@@ -10,13 +10,10 @@
   "N1",
   "N5"
  ],
- "known_rework": "unknown",
- "accepted_outcome": "unknown",
- "unknown": [
-  "known_rework",
-  "accepted_outcome"
- ],
- "_note": "important / immaterial are the tier's criteria, picked by the gate holder in 2026-09. known_rework and accepted_outcome are the gate holder's to write from ADMC's later history; they were not readable where this record was drafted.",
- "reviewed_by": null,
- "reviewed_on": null
+ "known_rework": "one re-spec after delivery: the membership key, entity and foreign key were re-ruled in review; the spec CR was closed unmerged",
+ "accepted_outcome": "none accepted: the amended contract has not shipped",
+ "unknown": [],
+ "_note": "important / immaterial are the tier's criteria, picked by the gate holder in 2026-09. known_rework and accepted_outcome summarise ADMC's later history as read on 2026-11-30; the details stay local, because ADMC is private.",
+ "reviewed_by": "Paul Liang",
+ "reviewed_on": "2026-12-01"
 }
