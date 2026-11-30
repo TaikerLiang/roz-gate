@@ -280,6 +280,15 @@ def run():
     text = paired({"F-63": {"retrospective": rev, "treatment": [res_u], "baseline": [res_b]}})
     check("paired: a run with an unscored criterion unpairs the issue and names it",
           "UNPAIRED" in text and "judge-invalid on P1" in text and "missed" not in text)
+    # the fixture's timeout is sized for the treatment's first gate; the
+    # baseline is told to finish (the 2026-11-30 F-51 calibration opened its
+    # pull request 3 s before the 1800 s kill)
+    timeout = wv.arm_timeout
+    check("timeout: the treatment runs under the fixture's own timeout",
+          timeout({"timeout": 1800}, "treatment") == 1800)
+    check("timeout: the baseline runs under twice the fixture's timeout",
+          timeout({"timeout": 1800}, "baseline") == 3600
+          and timeout({"timeout": 3600}, "baseline") == 7200)
     return out
 
 

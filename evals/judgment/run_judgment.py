@@ -441,8 +441,9 @@ def run_case(sut, name, fx, rdir, arm="treatment"):
     baseline = arm == "baseline"
     prompt = wv.baseline_prompt(fx["issue"]) if baseline else fx["command"]
     plugin_dir = None if baseline else rr.ROOT
-    ran = rr.invoke_claude(sut, work, os.path.join(rdir, "forge"), prompt, fx["timeout"],
-                           transcript, os.path.join(rdir, "stderr.log"), plugin_dir=plugin_dir)
+    ran = rr.invoke_claude(sut, work, os.path.join(rdir, "forge"), prompt,
+                           wv.arm_timeout(fx, arm), transcript,
+                           os.path.join(rdir, "stderr.log"), plugin_dir=plugin_dir)
     base = {"fixture": name, "pin": fx["pin"], "overlay_sha": overlay_sha, "sut": sut["name"],
             "arm": arm, "prompt": prompt, "plugins": session_plugins(transcript)}
     cost_counts = wv.cost(Run(rdir).tool_uses(), loop_config(admc_path()))
@@ -747,7 +748,7 @@ def main(argv):
                 continue
             print("run  %s run-%d (%s, %s, timeout %ds) ..."
                   % (name, it, arm, fx["command"] if arm == "treatment" else "baseline prompt",
-                     fx["timeout"]))
+                     wv.arm_timeout(fx, arm)))
             rc = run_case(sut, name, fx, rdir, arm)
             print({0: "VALID", 1: "INVALID"}.get(rc, "INVALID"), "%s run-%d" % (name, it))
             if rc == 3:
