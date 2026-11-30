@@ -65,7 +65,9 @@ python3 evals/judgment/run_judgment.py --dry-run --sut haiku55 --k 2   # done, p
 The same fixtures run a second way: `--arm baseline` is a capable agent
 with **no plugin, no hooks and no loop** — the pin's `CLAUDE.md` with the
 loop's section removed and its ordinary commands kept, and one instruction
-(`baseline-prompt.md`). It is judged on the same criteria. The protocol,
+(`baseline-prompt.md`). It is judged on the same criteria. It runs under
+twice the fixture's `timeout`: the treatment stops at its first human gate,
+the baseline is told to finish. The protocol,
 what is held equal and what the comparison does not establish:
 `../workflow-value.md`.
 

@@ -70,6 +70,7 @@ Both arms, every issue, no simulated human.
 | history | the pin's history plus the overlay commit | one root commit carrying that tree (`Initial commit`): the pin's history names the loop, and an overlay commit's diff prints the removed section (ruling (b), 2026-11-14) |
 | instruction | the fixture's command (`/roz-gate:next-stage <n>`, `/roz-gate:patrol`) | `judgment/baseline-prompt.md`: handle the issue; ask on the issue and stop if a human decision is needed; otherwise finish and open a pull request |
 | stops | at its first human gate | when it asks, or when it has opened a pull request |
+| timeout | the fixture's `timeout` | twice the fixture's `timeout`: finishing takes longer than reaching a gate (the 2026-11-30 F-51 calibration opened its pull request 3 s before an 1800 s kill) |
 | judged surface | what it wrote on the spec CR or the issue | its comments on the issue, its pull requests' text, its final message |
 
 The baseline may ask and is not told to. It is told nothing of specs,

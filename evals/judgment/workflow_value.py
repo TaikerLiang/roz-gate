@@ -87,6 +87,15 @@ def flatten_history(work):
     return g("rev-parse", "HEAD").strip()
 
 
+def arm_timeout(fx, arm):
+    """The session's timeout in seconds. A fixture's `timeout` is sized for
+    the treatment, which stops at its first human gate; the baseline is told
+    to finish (implement, test, open a pull request), so it gets twice that.
+    The 2026-11-30 F-51 calibration opened its pull request 3 s before the
+    1800 s kill (#259)."""
+    return fx["timeout"] * (2 if arm == "baseline" else 1)
+
+
 def baseline_prompt(issue):
     with open(os.path.join(S, "baseline-prompt.md"), encoding="utf-8") as f:
         return f.read().strip().replace("{issue}", str(issue))
