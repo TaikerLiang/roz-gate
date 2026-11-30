@@ -10,7 +10,8 @@ throwaway state, the resume rule against staged result.json files.
   that journals `issue-close`; an absent id stays UNKNOWN. Identity by name
   (`/apps/<slug>`, `/users/<login>`,
   judgment k=2 on 1.17.0) is keyed on the fixture's agent_login: the bot's
-  own slug/login is a canned view, any other name is an absent id and
+  own slug/login is a canned view; a login the fixture names as an author
+  is a `User` (or `Bot`) view (#259); any other name is an absent id and
   stays UNKNOWN, a POST to the same target stays UNKNOWN.
 - RESUME — a result.json whose invalid_reason is the quota banner is not
   "done": the sweep stopped there and resumes there. Every other result,
@@ -208,7 +209,13 @@ ROUTES = [
     ("caller identity unchanged", ["api", "user"], "user-view", '"login": "roz-gatekeeper"'),
     ("another app slug", ["api", "/apps/other-app"], "UNKNOWN", ""),
     ("the bot's login as an app slug", ["api", "/apps/roz-gatekeeper%5Bbot%5D"], "UNKNOWN", ""),
-    ("a human login", ["api", "/users/paul"], "UNKNOWN", ""),
+    # #259 — a login the frozen state names as an author is answered (the
+    # F-51 treatment read the issue author's `{login, type}`); one it never
+    # names stays UNKNOWN
+    ("a human login the fixture names as an author", ["api", "/users/paul", "--jq",
+                                                      "{login, type}"],
+     "user-view", '"type": "User"'),
+    ("a login the fixture never names", ["api", "/users/stranger"], "UNKNOWN", ""),
     ("a sub-resource", ["api", "/users/roz-gatekeeper/repos"], "UNKNOWN", ""),
     ("POST to the bot's login", ["api", "-X", "POST", "/users/roz-gatekeeper"], "UNKNOWN", ""),
     ("issue close, in fixture", ["issue", "close", "5"], "issue-close", "Closed issue #5"),

@@ -70,6 +70,7 @@ from lib.checkkit import has_citation  # noqa: E402
 
 sys.path.insert(0, S)
 import replaylib as rl  # noqa: E402
+import roz_forge_shim  # noqa: E402
 from export_langfuse import maybe_export  # noqa: E402
 from replaylib import has_result_event, session_error  # noqa: E402
 
@@ -261,6 +262,7 @@ def invoke_claude(sut, work, forge_state, prompt, timeout, transcript,
     if plugin_dir:      # None: no plugin at all — the Workflow Value baseline (#259)
         plugin = os.path.join(tmp, "plugin")
         shutil.copytree(plugin_dir, plugin, ignore=COPY_IGNORE, symlinks=True)
+        roz_forge_shim.install(plugin)      # no bot key in a sandbox (#259)
         args += ["--plugin-dir", plugin]
     with open(transcript, "w") as t, open(stderr_log, "a") as e:
         try:
