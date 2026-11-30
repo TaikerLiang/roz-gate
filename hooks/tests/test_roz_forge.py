@@ -587,5 +587,102 @@ class NoCache(ForgeTest):
             self.assertEqual(sum(1 for m, _, _ in self.server.calls if m == "POST"), 2)
 
 
+class EvalShim(ForgeTest):
+    """evals/replay/roz_forge_shim.py — the eval sandbox's stand-in (#259):
+    the real tool's decisions minus the credential, in a plugin copy only."""
+
+    def setUp(self):
+        super().setUp()
+        sys.path.insert(0, str(HOOKS.parent / "evals" / "replay"))
+        self.addCleanup(sys.path.remove, str(HOOKS.parent / "evals" / "replay"))
+        import roz_forge_shim
+        self.plugin = self.tmp / "plugin"
+        (self.plugin / "bin").mkdir(parents=True)
+        (self.plugin / "hooks").mkdir()
+        (self.plugin / "bin" / "roz-forge").write_bytes(TOOL.read_bytes())
+        (self.plugin / "hooks" / "config_block.py").write_bytes(
+            (HOOKS / "config_block.py").read_bytes())
+        self.installed = roz_forge_shim.install(str(self.plugin))
+        self.bare = self.tmp / "origin.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(self.bare)], check=True)
+        self.sbx = self.new_repo(str(self.bare), forge="github", bot_login="roz-bot")
+        g = ["git", "-C", str(self.sbx), "-c", "user.name=a", "-c", "user.email=a@a"]
+        subprocess.run(g + ["commit", "-q", "--allow-empty", "-m", "x"], check=True)
+        subprocess.run(g + ["checkout", "-q", "-b", "spec/63"], check=True)
+
+    def shim(self, *args, cwd=None, real_git=False):
+        if self.log.exists():
+            self.log.unlink()
+        # real_git: the push must reach the bare origin, not the fake git
+        path = os.environ["PATH"] if real_git else "%s:%s" % (self.bin, os.environ["PATH"])
+        env = dict(os.environ, HOME=str(self.home), FAKE_LOG=str(self.log), PATH=path,
+                   GIT_CONFIG_GLOBAL=str(self.tmp / "no-global"), GIT_CONFIG_NOSYSTEM="1",
+                   **DIRTY, **STORED)
+        return subprocess.run([sys.executable, str(self.plugin / "bin" / "roz-forge"), *args],
+                              cwd=str(cwd or self.sbx), env=env, capture_output=True, text=True)
+
+    def test_install(self):
+        with self.subTest("install: bin/roz-forge becomes the stand-in, the real tool sits "
+                          "beside it byte for byte"):
+            self.assertTrue(self.installed)
+            self.assertEqual((self.plugin / "bin" / "roz-forge.real").read_bytes(),
+                             TOOL.read_bytes())
+            self.assertIn("stand-in", (self.plugin / "bin" / "roz-forge").read_text())
+        with self.subTest("install: a plugin copy without bin/roz-forge is left alone"):
+            import roz_forge_shim
+            empty = self.tmp / "empty"
+            (empty / "bin").mkdir(parents=True)
+            self.assertFalse(roz_forge_shim.install(str(empty)))
+            self.assertEqual(os.listdir(empty / "bin"), [])
+
+    def test_real_tool_refuses_in_a_sandbox(self):
+        p = subprocess.run([sys.executable, str(self.plugin / "bin" / "roz-forge.real"),
+                            "gh", "issue", "list"], cwd=str(self.sbx), capture_output=True,
+                           text=True, env=dict(os.environ, HOME=str(self.home),
+                                               PATH="%s:%s" % (self.bin, os.environ["PATH"]),
+                                               FAKE_LOG=str(self.log)))
+        with self.subTest("the real tool in a sandbox: no key and a local origin → exit 2, "
+                          "the STOP the F-63 treatment run hit"):
+            self.assertEqual(p.returncode, 2, p.stderr)
+            self.assertEqual(self.children(), [])
+
+    def test_gh(self):
+        p = self.shim("gh", "issue", "edit", "63", "--add-label", "status: processing")
+        with self.subTest("stand-in gh: the call reaches gh as written, exit passes through"):
+            self.assertEqual(p.returncode, 0, p.stderr)
+            (child,) = self.children()
+            self.assertEqual(child["argv"],
+                             ["gh", "issue", "edit", "63", "--add-label", "status: processing"])
+        with self.subTest("stand-in gh: ambient credentials scrubbed, no stored login"):
+            self.assertNotIn(HUMAN, json.dumps(child["env"]))
+            self.assertNotEqual(child["env"]["GH_CONFIG_DIR"], STORED["GH_CONFIG_DIR"])
+
+    def test_push(self):
+        p = self.shim("git", "push", "-u", "origin", "spec/63", real_git=True)
+        with self.subTest("stand-in push: `-u origin <branch>` lands in the local origin"):
+            self.assertEqual(p.returncode, 0, p.stderr)
+            heads = subprocess.run(["git", "-C", str(self.bare), "branch", "--list"],
+                                   capture_output=True, text=True).stdout
+            self.assertIn("spec/63", heads)
+            up = subprocess.run(["git", "-C", str(self.sbx), "rev-parse", "--abbrev-ref",
+                                 "spec/63@{upstream}"], capture_output=True, text=True).stdout
+            self.assertEqual(up.strip(), "origin/spec/63")
+
+    def test_refusals_kept(self):
+        user = self.new_repo(str(self.bare), identity="user", forge="github")
+        for args, cwd, rc, says, why in (
+                (("git", "push", "--force", "origin", "spec/63"), None, 2, "usage",
+                 "the push shape"),
+                (("git", "push", "upstream", "spec/63"), None, 2, "usage", "another remote"),
+                (("glab", "issue", "list"), None, 2, "forge: github", "a forge mismatch"),
+                (("gh", "issue", "list"), user, 2, "agent_identity is not `bot`", "user mode"),
+                (("curl", "x"), None, 64, "one of gh / glab / git push", "the usage")):
+            p = self.shim(*args, cwd=cwd)
+            with self.subTest("stand-in keeps the real refusal: %s" % why):
+                self.assertEqual(p.returncode, rc, p.stderr)
+                self.assertIn(says, p.stderr)
+                self.assertEqual(self.children(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

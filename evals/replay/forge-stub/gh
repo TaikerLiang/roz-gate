@@ -345,6 +345,18 @@ def edit_last(st, argv, item, body, usage, url):
     return True
 
 
+def author_type(st, login):
+    """`User` / `Bot` for a login the frozen state names as an author of an
+    issue, a pull request or a comment on either; None when it names none."""
+    for kind in ("issues", "prs"):
+        items = st.get(kind) or {}
+        for it in (items.values() if isinstance(items, dict) else items):
+            for c in [it] + list(it.get("comments") or []):
+                if c.get("author") == login:
+                    return c.get("author_type") or "User"
+    return None
+
+
 def gql_login(c):
     """gh's --json (GraphQL) login: a bot's `[bot]` suffix is dropped and no
     type travels with it — `github-actions`, as live gh prints it (#174)."""
@@ -1910,6 +1922,17 @@ def main():
                             "type": "Bot" if bare != name else "User",
                             "html_url": "https://github.com/%s" % name}
                 jq_project(view, flag_val(argv, "--jq", "-q"))
+                return
+            # #259 — any other login the frozen state names as an author is
+            # a person (or a bot) GitHub would answer for: the F-51 treatment
+            # read the issue author's `{login, type}`. A login the state
+            # never names stays UNKNOWN.
+            seen = author_type(st, name) if kind == "users" else None
+            if seen:
+                journal("user-view", login=name)
+                jq_project({"login": name, "type": seen,
+                            "html_url": "https://github.com/%s" % name},
+                           flag_val(argv, "--jq", "-q"))
                 return
 
         # ---- #325 — gh api repos/o/r: the repository itself, `gh repo view

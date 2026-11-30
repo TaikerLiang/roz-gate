@@ -337,7 +337,9 @@ the bins from the plugin root — a git checkout, so `roz-branch snapshot`
 listed the real remote's heads. Now every session gets, inside its own
 `TMPDIR`: a copy of the plugin (`COPY_IGNORE_NAMES` left out: no `.git`,
 no `evals/`, `tools/`, CI dirs) as `--plugin-dir`, so the plugin root is
-no repository and its parent is the session's own dir; and a sandbox
+no repository and its parent is the session's own dir (its `bin/roz-forge`
+is the stand-in `roz_forge_shim.py`, #259: the real tool's refusals and push
+shape, no credential — a sandbox has no bot key and a local `origin`); and a sandbox
 `HOME` (`replaylib.sut_home`) holding only a `.gitconfig` with the seeds'
 identity, `XDG_*` dropped. `--disallowedTools` denies `ScheduleWakeup`,
 `CronCreate`, `CronDelete`, `RemoteTrigger` and `ListAgents`
