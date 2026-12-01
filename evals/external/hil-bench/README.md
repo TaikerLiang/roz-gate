@@ -125,8 +125,10 @@ Four facts per run, reported side by side and never folded into one
   `verifier_reward`.
 - `infrastructure` (sidecar, container, model API, verifier) and `invalid`
   runs are not measurements: rerun under § Budget, every attempt kept.
-- `timeout` is `--deadline-sec`: the pass's process group is killed, no
-  later pass starts. Transcripts and cost up to that point are kept.
+- `timeout` is `--deadline-sec`, one limit for the whole run: the pass's
+  process group is killed, no later pass starts, and the holder asks
+  nothing and approves nothing after it — a call in flight is cut at the
+  limit. Transcripts and cost up to that point are kept.
 - `stalled` is two rounds in a row with no change to the forge's state or
   to a ref of the shared remote. Uncommitted, unposted work is not progress.
 

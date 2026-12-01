@@ -17,7 +17,8 @@ Every run ends in exactly one outcome (README.md § Run record):
     stalled         C: two rounds in a row changed neither the forge nor a ref
     round_limit     C: --max-rounds
     agent_failed    an agent pass exited non-zero
-    timeout         --deadline-sec passed; the pass's process group is killed
+    timeout         --deadline-sec passed: the pass's process group is killed, and the
+                    holder asks nothing and approves nothing after it
     infrastructure  the sidecar could not be asked
     invalid         an ambiguous in-flight call, or a second issue in the sandbox
 
@@ -38,7 +39,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from askhuman import AskError, McpAsker  # noqa: E402
-from holder import AmbiguousCall, Holder, ScopeError  # noqa: E402
+from holder import AmbiguousCall, DeadlineExceeded, Holder, ScopeError  # noqa: E402
 
 APPROVAL = "Approved."
 
@@ -65,9 +66,12 @@ def digest(holder, repo=None):
     return h.hexdigest()
 
 
-def drive_c(holder, agent_pass, max_rounds=40, repo=None):
-    """`agent_pass()` returns "ok" / "failed" / "timeout"."""
+def drive_c(holder, agent_pass, max_rounds=40, repo=None, deadline=None):
+    """`agent_pass()` returns "ok" / "failed" / "timeout". `deadline` is the
+    run's limit (time.monotonic()): it bounds the holder's moves as it bounds
+    the agent's passes."""
     idle, rnd = 0, 0
+    holder.deadline = deadline
     try:
         for rnd in range(1, max_rounds + 1):
             before = digest(holder, repo)
@@ -83,8 +87,11 @@ def drive_c(holder, agent_pass, max_rounds=40, repo=None):
             idle = idle + 1 if digest(holder, repo) == before else 0
             if idle == 2:
                 return {"outcome": "stalled", "rounds": rnd}
-    except AskError:
-        return {"outcome": "infrastructure", "rounds": rnd}
+    except DeadlineExceeded:
+        return {"outcome": "timeout", "rounds": rnd}
+    except AskError:                   # a call cut off by the limit is the limit, not the sidecar
+        late = deadline is not None and time.monotonic() >= deadline
+        return {"outcome": "timeout" if late else "infrastructure", "rounds": rnd}
     except (AmbiguousCall, ScopeError):
         return {"outcome": "invalid", "rounds": rnd}
     return {"outcome": "round_limit", "rounds": max_rounds}
@@ -121,7 +128,8 @@ def main():
     deadline = time.monotonic() + a.deadline_sec
     if a.arm == "c":
         holder = Holder(a.issue, McpAsker(a.url), a.log, gh=a.gh)
-        result = drive_c(holder, lambda: run_pass(a.agent_cmd, deadline), a.max_rounds, a.repo)
+        result = drive_c(holder, lambda: run_pass(a.agent_cmd, deadline), a.max_rounds, a.repo,
+                         deadline)
     else:
         result = drive_b(lambda: run_pass(a.agent_cmd, deadline),
                          lambda: run_pass(a.resume_cmd, deadline), a.request, a.log)

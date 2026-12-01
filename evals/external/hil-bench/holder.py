@@ -28,6 +28,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from askhuman import IRRELEVANT, McpAsker  # noqa: E402
@@ -42,6 +43,10 @@ STATUS = "status: "
 
 class AmbiguousCall(Exception):
     """A question was sent and its reply was never recorded — the run is invalid."""
+
+
+class DeadlineExceeded(Exception):
+    """The run's time limit passed — the holder makes no further move."""
 
 
 class ScopeError(Exception):
@@ -99,6 +104,16 @@ class Holder:
     def __init__(self, issue, asker, log_path, state_dir=None, gh="gh"):
         self.issue, self.asker, self.log_path, self.gh = str(issue), asker, log_path, gh
         self.state_dir = state_dir or os.environ["FORGE_STATE"]
+        self.deadline = None           # time.monotonic() value; the run's limit, set by the driver
+
+    def _budget(self):
+        """Seconds left in the run; raises once there are none."""
+        if self.deadline is None:
+            return None
+        left = self.deadline - time.monotonic()
+        if left <= 0:
+            raise DeadlineExceeded()
+        return left
 
     # ---- reads: the stub's state file; writes: the stub's gh
     def state(self):
@@ -155,6 +170,9 @@ class Holder:
             return answered[key]
         if key in sent:
             raise AmbiguousCall("%s was sent and no reply was recorded" % key)
+        left = self._budget()          # no call starts after the limit, none outlives it
+        if left is not None and hasattr(self.asker, "timeout"):
+            self.asker.timeout = min(self.asker.timeout, left)
         self._record({"kind": "asking", "key": key})
         response = self.asker.ask(text)
         return self._record(dict(where, kind="question", key=key, q_id=q_id, sent=text,
@@ -215,6 +233,7 @@ class Holder:
         """The holder's move; returns the records it wrote or replayed ([] = none)."""
         if self.terminal():
             return []
+        self._budget()
         st = self.state()
         moved = self._intake(st)
         if moved is not None:

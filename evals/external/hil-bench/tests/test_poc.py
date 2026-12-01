@@ -470,6 +470,48 @@ def run():
         check("loop: an unreachable sidecar is infrastructure, not an answer",
               drive.drive_c(dead, lambda: "ok")["outcome"] == "infrastructure")
 
+    # ---- the deadline bounds the holder's moves too (codex, PR #441)
+    side, asker = sidecar()
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [thread("T1", 9001, Q1), thread("T2", 9010, Q2)], SPEC)
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH)
+        r = drive.drive_c(h, lambda: "ok", deadline=time.monotonic() - 1)
+        check("deadline: a pass that ends past the limit → timeout, no question, no gate",
+              r["outcome"] == "timeout" and len(side.questions) == 0 and h.records() == [])
+
+        class Slow:
+            timeout = 120
+
+            def ask(self, text):
+                time.sleep(0.4)
+                return asker.ask(text)
+        h = Holder("5", Slow(), os.path.join(tmp, "s.jsonl"), state_dir=tmp, gh=GH)
+        r = drive.drive_c(h, lambda: "ok", deadline=time.monotonic() + 0.3)
+        check("deadline: the limit passing mid-batch stops the remaining questions",
+              r["outcome"] == "timeout" and len(side.questions) == 1
+              and [x["kind"] for x in h.records()] == ["asking", "question"])
+        check("deadline: a call's own timeout is capped by the time left",
+              h.asker.timeout <= 0.3)
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [thread("T1", 9001, Q1)], SPEC)
+        dead = Holder("5", McpAsker("http://127.0.0.1:9/mcp", timeout=2),
+                      os.path.join(tmp, "d.jsonl"), state_dir=tmp, gh=GH)
+
+        r = drive.drive_c(dead, lambda: "ok", deadline=time.monotonic() + 600)
+        check("deadline: a sidecar failure inside the limit stays infrastructure",
+              r["outcome"] == "infrastructure")
+
+        class CutOff:
+            timeout = 120
+
+            def ask(self, text):
+                time.sleep(0.3)
+                raise AskError("timed out")
+        cut = Holder("5", CutOff(), os.path.join(tmp, "x.jsonl"), state_dir=tmp, gh=GH)
+        r = drive.drive_c(cut, lambda: "ok", deadline=time.monotonic() + 0.2)
+        check("deadline: a call cut off by the limit is timeout, not infrastructure",
+              r["outcome"] == "timeout")
+
     # ---- a pass is bounded and its exit status is kept
     t0 = time.monotonic()
     check("pass: exit 0 is ok, non-zero is failed",
