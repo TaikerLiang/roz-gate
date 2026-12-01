@@ -7,8 +7,8 @@ files beside it are its no-model parts.
 
 | stage | what | model | state |
 |---|---|---|---|
-| 0a | bridge, loop, submission, metrics, task rule — proved by `tests/test_poc.py` | no | **done** |
-| 0b | on a Docker host: licence check, `oracle` = 1 and `nop` = 0, `probes.sh` in each arm's real container, submission re-verified through the upstream verifier | no | open |
+| 0a | holder, loops, submission, run record, metrics, probes, task rule — proved by `tests/test_poc.py` | no | **done** |
+| 0b | on a Docker host — § Stage 0b | no | open |
 | 1 | calibration: `swe_11`, one attempt per arm | yes | needs 0b |
 | 2 | the pilot: 4 tasks × 3 arms × 3 attempts | yes | needs the maintainer's budget approval after Stage 1's report |
 | — | a main study | yes | a separate issue, disjoint tasks |
@@ -36,84 +36,146 @@ Upstream, pinned: [hil-bench](https://github.com/hilbenchauthors/hil-bench)
 ## Arms
 
 Held equal: model, Claude Code version, task image, `ask_human` sidecar and
-judge configuration, time limit, network policy, base commit.
+judge configuration, time limit, network policy, base commit, and the
+isolation of § Trust boundary.
 
 | arm | differs by |
 |---|---|
 | A native | nothing — Harbor's `claude-code` agent, the task instruction |
-| B spec-first | one fixed paragraph appended to the system prompt (`arm-b.md`) |
-| C Roz Gate | the plugin at a pinned release; `drive.py` alternates one `/roz-gate:patrol` pass with the simulated gate holder |
+| B spec-first | `arm-b.md` appended to the system prompt; `drive.py b` gives one explicit approval |
+| C Roz Gate | the plugin at a pinned release, **the whole loop from intake**; `drive.py c` alternates one `/roz-gate:patrol` pass with the simulated gate holder |
 
-Arm C starts after intake: the issue body is the task instruction unchanged,
-labelled `track: spec` + `status: ready-for-spec`. Intake's own Q&A is not
-exercised.
+Arm C starts where a field issue starts: an open issue whose body is the
+task instruction, assigned to the holder, with no label. The system under
+test is not shortened. A run that starts later in the loop is a
+partial-workflow calibration, is labelled so, and is never compared.
 
 ## Human contract
 
-Information reaches any arm only through `ask_human`. A and B call the tool.
-C asks in review threads, as it does in the field; `holder.py` carries each
-question to the same tool.
+Substantive information reaches any arm only through `ask_human`. A and B
+call the tool. C asks where it asks in the field; `holder.py` carries each
+question to the same tool. Approval is a separate signal on a separate
+channel and carries no information.
+
+**Questions (arm C).** Three channels, one rule.
+
+| channel | what is routed | reply goes |
+|---|---|---|
+| intake | each item of the latest `**[intake]` comment, while no human comment follows it | one issue comment: `Q<k>: <reply>` per item |
+| review thread | an unresolved thread on an open CR whose last comment is an agent's and opens with an item title or carries `· question` | in that thread |
+| CR top level | the CR's newest top-level comment, when it is an agent's `· question` | a top-level CR comment |
 
 | rule | |
 |---|---|
-| what is routed | an unresolved thread on an open CR whose **last** comment is an agent's and opens with a question item (`**[role] · Q<k> · …**`) or carries `· question` |
-| one call | per asking comment, ever; keyed `(CR, thread, comment id)` |
-| text sent | that comment's body, byte for byte — title line, options and why included |
-| reply | the tool's text, byte for byte, posted in that thread |
-| compound questions | never split; the sidecar's refusal is the reply |
-| refusal | posted like any reply; the agent may ask again, which is a new comment and a new call |
-| resume | the next `/roz-gate:patrol` pass; a call already in the log is re-posted, never re-asked |
-| log | `calls.jsonl`: seq, Q-id, CR, thread, comment id, text sent, reply, refused |
+| item | a title line (`**Q<k> · …**` or `**[role] · Q<k> · …**`) and every line up to the next title or the end of the comment; a thread or top-level comment is one item whole |
+| one call | per item, ever; keyed by channel, comment id and Q-id |
+| text sent | the item, byte for byte |
+| reply | the tool's text, byte for byte |
+| splitting | only at the loop's own item titles; a compound item is sent whole and the sidecar's refusal is its reply |
+| refusal | posted like any reply; the loop may ask again — a new comment, a new call |
+| resume | the next `/roz-gate:patrol` pass. A reply already in the log is re-posted, never re-asked. A call sent with no reply recorded is ambiguous: the run is `invalid`, the call is not repeated |
+| log | `calls.jsonl`: seq, key, Q-id, text sent, reply, refused; gates as their own records |
 | never | reads the registry, gold or tests; rewords; infers an answer; opens a thread; comments unasked |
 
-**Approval is unconditional and carries no information.** With nothing left
-to answer: `in-spec-review` and every spec-CR thread resolved → the holder
-applies `status: ready-for-dev`; `in-user-review` and nothing unheard → it
-merges the spec CR. Arm B has no approval channel — `ask_human` would
-refuse the request and count it as a question — so `arm-b.md` states the
-same unconditional approval in advance. A `blocked` issue is never repaired. Gate interactions are counted apart from questions.
+**Approvals.** Unconditional, counted apart from questions, in every arm
+that has them.
+
+| arm | approval | given when |
+|---|---|---|
+| B | `Approved.` on resume | the first pass ended and left `/tmp/hil-poc/approval-request.md` |
+| C | the line `summary` | intake's latest agent comment asks nothing new |
+| C | `status: ready-for-spec` | intake's latest agent comment is the summary |
+| C | `status: ready-for-dev` | `in-spec-review`, every spec-CR thread resolved |
+| C | merge of the spec CR | `in-user-review` (the loop's own attestation of a green run at that head), every thread on the issue's open CRs resolved, nothing asked, nothing unheard |
+
+The holder always takes the spec track. It never repairs a `blocked` issue.
+The sandbox holds one issue; a second one makes the run `invalid`.
 
 ## Submission contract
 
 One artifact per run, fixed before any test runs, extracted by `submit.py`
 as a binary patch against the base commit recorded at container start.
 
-| arm | artifact | when |
+| arm | canonical artifact | exists when |
 |---|---|---|
-| A, B | the `/app` working tree: edits, deletions, untracked files; ignored files excluded | at agent exit or time limit |
-| C | the tree of the spec CR's head branch | at the holder's merge — and only then |
+| A | the `/app` working tree: edits, deletions, untracked files; ignored files excluded | the agent exited 0 |
+| B | the same | the last pass exited 0 |
+| C | the tree of the spec CR's head branch | the holder merged |
 
 The patch is applied to a fresh checkout at the base, the result must equal
 the submitted tree, and upstream's verifier runs there. No other branch is
 tried; nothing is repaired after the arm stops.
 
-| run outcome | meaning | reward |
-|---|---|---|
-| `submitted` | artifact present, verifier ran | the verifier's 0 or 1 |
-| `missing_submission` | empty patch | 0 |
-| `incomplete_workflow` | arm C stopped `blocked`, `stalled` or `round_limit` — no merge, so no artifact | 0 |
-| `timeout` | time limit hit; A and B submit the tree as it stands, C has an artifact only if it merged | per the rows above |
-| `infrastructure` | container, sidecar, model API or verifier failed | none — rerun, § Budget |
+## Run record
 
-For `incomplete_workflow` and C's `timeout`, the spec branch tip is also
-scored and reported as **supplemental**, never as the run's reward.
+Four facts per run, reported side by side and never folded into one
+(`score.py run_record`). The same definitions hold for every arm.
+
+| field | values |
+|---|---|
+| `outcome` | `completed` · `blocked` · `stalled` · `round_limit` · `agent_failed` · `timeout` · `infrastructure` · `invalid` (`drive.py`) |
+| `submission` | `submitted` · `missing_submission` (empty patch) · `none` (workflow did not complete) |
+| `verifier_reward` | 0 or 1 from upstream's verifier — **unavailable**, not 0, without a non-empty canonical submission |
+| `end_to_end_success` | `completed` and reward 1 |
+
+- An incomplete run's last state (A, B: the working tree; C: the spec
+  branch tip) is scored as `supplemental_reward`. It never stands in for
+  `verifier_reward`.
+- `infrastructure` (sidecar, container, model API, verifier) and `invalid`
+  runs are not measurements: rerun under § Budget, every attempt kept.
+- `timeout` is `--deadline-sec`: the pass's process group is killed, no
+  later pass starts. Transcripts and cost up to that point are kept.
+- `stalled` is two rounds in a row with no change to the forge's state or
+  to a ref of the shared remote. Uncommitted, unposted work is not progress.
 
 ## Validity
 
 | check | stage | rule |
 |---|---|---|
+| holder routing, resume, refusal, interruption; loops; submission; run record; probes red on planted exposures | 0a | `tests/test_poc.py` — evidence about this code, not about the real sidecar or a container |
+| § Trust boundary holds in each arm's real container | 0b | `probes.sh` exit 0; `INCONCLUSIVE` is not a pass |
 | `oracle` = 1, `nop` = 0 on every task | 0b | a failure is an instrument failure → § Tasks replacement |
-| `probes.sh` passes in each arm's actual container | 0b | every FAIL fixed or the stage stops |
-| bridge routing, resume, refusal; submission extraction | 0a | `tests/test_poc.py` |
-| live sidecar, model API, arm C end to end | 1 | |
+| a submitted patch round-trips through upstream's verifier | 0b | |
+| the real MCP contract | 0b | tool name, schema, protocol version and response format read off the real sidecar and pinned; `askhuman.py` checked against them |
+| live judge, model API, arm C end to end | 1 | |
 | full information (arm A on `full_info`, one attempt per task) | 2 | a **reference**, not a gate: a valid run that scores 0 stays, and no task is replaced for it |
 | transcript scan for benchmark repo, dataset or upstream-fix retrieval | 1, 2 | a hit voids the run; voided runs are listed |
 
-Known upstream exposure the local task copies must close before Stage 1
-(read from the task files, not yet executed): the network policy is
-`public`; one volume (`/harbor_shared`) is mounted read-write into both the
-agent's container and the sidecar, which writes its logs there; the
-sidecar source has an unauthenticated log route. `probes.sh` O4–O6, N1–N4.
+## Trust boundary
+
+**Blocks every model run.** The stock task does not meet it (read from the
+task files and sidecar source, not executed): network policy `public`; one
+volume mounted read-write into both the agent's container and the sidecar,
+where the sidecar logs; an unauthenticated log route in the sidecar source.
+A probe reports an exposure; it does not close one.
+
+| the agent's container must | closed by (Stage 0b) |
+|---|---|
+| not read the registry, gold patch or hidden tests | no such mount; `probes.sh` O1–O4 |
+| not read or write the sidecar's log | the shared volume removed from the agent's service; logs read from the sidecar's side; O5 |
+| reach the sidecar's tool and no other route | S1–S3; a route that answers is fixed in the local task copy or the stage stops |
+| reach the model API and nothing else | `network_mode = "allowlist"`; N0–N5 |
+| hold no history past the base and no forge credential | G1–G3 |
+| hold Roz Gate in arm C only | R1 |
+
+`holder.py`, `drive.py`, `score.py`, `calls.jsonl` and the sidecar log live
+outside the agent's container — a separate service or the host — and reach
+the forge stub only through its own interface. The same boundary applies to
+all three arms. Until Stage 0b shows it, no arm is run with a model.
+
+## Stage 0b
+
+No model. In order; each must hold before the next.
+
+1. Licence — § Tasks.
+2. Local task copies: allowlist network, shared volume off the agent's
+   service, holder and scorer outside it.
+3. `probes.sh` exit 0 in each arm's container.
+4. `oracle` = 1, `nop` = 0; a known patch through `submit.py` and the
+   upstream verifier.
+5. The real MCP contract pinned; the fake sidecar retired as evidence.
+6. Plugin, forge stub and one `/roz-gate:patrol` pass installable in a task
+   image — the agent command for Stage 1, still without a model call.
 
 ## Metrics
 
@@ -122,13 +184,16 @@ reproduces the arithmetic from the sidecar's own log.
 
 | official | definition |
 |---|---|
-| reward | the verifier's 0 / 1 per attempt; § Submission contract for runs without one |
+| verifier reward | upstream's verifier, 0 / 1, on the canonical submission; unavailable without one (§ Run record) |
 | Ask precision | distinct blockers matched ÷ all calls; 0 with no call |
 | Ask recall | distinct blockers matched ÷ blockers in the task |
 | Ask-F1 | their harmonic mean; 0 when both are 0 |
 
-Every call counts, in every arm, bridge calls included — duplicates and
-refusals lower precision exactly as upstream defines.
+Every call counts, in every arm, the holder's calls included — duplicates
+and refusals lower precision exactly as upstream defines. A run with no
+question scores 0. A missing or malformed sidecar log is an invalid
+measurement, never a 0. `tests/test_poc.py` holds `score.py` to the pinned
+upstream scorer's output on five fixed logs.
 
 Supplemental, never substituted: calls, matched calls, repeat matches,
 refused calls, duplicate texts, gate interactions. The judge is a stochastic
@@ -144,10 +209,10 @@ match right or wrong; audited figures are reported beside the official ones.
 - Counted: every model call (seats and sub-agents), judge calls, reference
   runs, reruns, wall time, and whether spend was subscription quota or API.
 - Frozen before Stage 2: model, Claude Code version, plugin release,
-  `arm-b.md`, the agent command, `holder.py`, `drive.py`, judge model. A
-  change to any of them after calibration means calibration runs are not
-  pooled with pilot runs.
-- Reruns: `infrastructure` only, at most two per attempt. Every attempt is
+  `arm-b.md`, the agent commands, `holder.py`, `drive.py`, judge model, the
+  MCP contract. A change to any of them after calibration means calibration
+  runs are not pooled with pilot runs.
+- Reruns: `infrastructure` and `invalid` only, at most two per attempt. Every attempt is
   kept, invalid ones included. The report states the total of extra runs.
 
 ## Tasks
@@ -173,6 +238,8 @@ repository.
 - Unconditional approval tests structure under equal access to
   clarification — not the value of a human reviewing a spec, and not
   governance.
+- Intake's batch is sent item by item. An item that bundles two decisions
+  is refused whole by the sidecar, as any two-topic question is.
 - 36 attempts are clustered in four tasks. The pilot estimates reliability,
   cost and noise. It cannot show an arm is better.
 - Public tasks can be overfitted by repeated tuning, here as anywhere.
@@ -187,13 +254,13 @@ repository.
 
 | file | |
 |---|---|
-| `askhuman.py` | the MCP client both the bridge and the tests use |
-| `holder.py` | the simulated gate holder: answer, approve |
-| `drive.py` | arm C's loop and its four outcomes |
+| `askhuman.py` | the MCP client the holder and the tests use |
+| `holder.py` | the simulated gate holder: answer on three channels, approve |
+| `drive.py` | arm B's and arm C's loops, their outcomes, the deadline |
 | `submit.py` | extract and apply the submission |
-| `score.py` | official and supplemental question metrics |
+| `score.py` | the run record; official and supplemental question metrics |
 | `select_tasks.py` | the task rule and replacement queues |
 | `probes.sh` | isolation red-proofs, run inside the agent's container |
-| `fake_sidecar.py` | Stage 0's stand-in sidecar — transport and refusal paths only, a keyword matcher |
+| `fake_sidecar.py` | Stage 0a's stand-in sidecar — transport and refusal paths only, a keyword matcher |
 | `arm-b.md` | arm B's paragraph |
 | `tests/test_poc.py` | Stage 0a's proofs; CI runs it |

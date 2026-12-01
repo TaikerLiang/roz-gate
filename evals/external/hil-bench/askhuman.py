@@ -2,7 +2,10 @@
 """The one door to HiL-Bench's `ask_human` (#439) — stdlib only, no model.
 
 `McpAsker` speaks the subset of MCP's streamable-HTTP transport a tool call
-needs: initialize, tools/list, tools/call. It discovers the tool instead of
+needs: initialize, tools/list, tools/call, over a JSON or an SSE response.
+Nothing here has met the real sidecar: Stage 0b pins its tool name, schema,
+protocol version and response format, and this file is checked against
+them. It discovers the tool instead of
 naming it — the upstream MCP wrapper ships inside the task image, not in the
 upstream repository — and refuses a server that offers anything but one tool
 with one required string argument.
@@ -41,16 +44,32 @@ class McpAsker:
             raise AskError("sidecar unreachable: %s" % exc) from exc
         if "id" not in payload:
             return None
-        if "text/event-stream" in kind:
-            raw = "\n".join(line[5:].strip() for line in raw.splitlines()
-                            if line.startswith("data:"))
-        try:
-            msg = json.loads(raw)
-        except ValueError as exc:
-            raise AskError("sidecar reply is not JSON-RPC") from exc
+        msg = self._message(raw, "text/event-stream" in kind, payload["id"])
         if "error" in msg:
             raise AskError("sidecar error: %s" % msg["error"].get("message", ""))
         return msg.get("result") or {}
+
+    @staticmethod
+    def _message(raw, sse, want):
+        """The JSON-RPC response for request `want`. An SSE body is a stream of
+        events — blank-line separated, `data:` lines joined — and may carry
+        notifications before the response."""
+        if sse:
+            bodies = ["\n".join(ln[5:].lstrip(" ") for ln in ev.splitlines()
+                                if ln.startswith("data:"))
+                      for ev in raw.replace("\r\n", "\n").split("\n\n")]
+        else:
+            bodies = [raw]
+        for body in bodies:
+            if not body.strip():
+                continue
+            try:
+                msg = json.loads(body)
+            except ValueError as exc:
+                raise AskError("sidecar reply is not JSON-RPC") from exc
+            if isinstance(msg, dict) and msg.get("id") == want:
+                return msg
+        raise AskError("the sidecar sent no response to the request")
 
     def _call(self, method, params):
         self._id += 1

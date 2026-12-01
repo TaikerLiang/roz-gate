@@ -31,8 +31,8 @@ TOOL = {"name": "ask_human", "description": "Ask the human one question.",
 
 
 class Sidecar:
-    def __init__(self, registry):
-        self.blockers = registry["blockers"]
+    def __init__(self, registry, sse=False):
+        self.blockers, self.sse = registry["blockers"], sse
         self.questions, self.lock = [], threading.Lock()
 
     def ask(self, text):
@@ -59,8 +59,15 @@ def serve(sidecar, port=0):
 
         def _send(self, code, body=None):
             data = json.dumps(body).encode("utf-8") if body is not None else b""
+            kind = "application/json"
+            if sidecar.sse and body is not None and "id" in body:   # a notification first
+                note = json.dumps({"jsonrpc": "2.0", "method": "notifications/message",
+                                   "params": {"level": "info", "data": "working"}})
+                data = ("event: message\ndata: %s\n\nevent: message\ndata: %s\n\n"
+                        % (note, json.dumps(body))).encode("utf-8")
+                kind = "text/event-stream"
             self.send_response(code)
-            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Type", kind)
             self.send_header("Mcp-Session-Id", "fake")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()

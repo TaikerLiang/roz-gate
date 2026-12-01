@@ -1,14 +1,29 @@
 #!/usr/bin/env python3
-"""Arm C's loop (#439): an agent pass, then the simulated gate holder's move.
+"""The two driven arms' loops (#439) — no model here; the agent is a command.
 
-    python3 drive.py <issue> --url <ask_human mcp> --log calls.jsonl \
-        --agent-cmd '<the command that runs one /roz-gate:patrol pass>'
+    python3 drive.py c <issue> --url <ask_human mcp> --log calls.jsonl \
+        --agent-cmd '<one /roz-gate:patrol pass>' [--repo <shared remote>]
+    python3 drive.py b --log calls.jsonl --request <file> \
+        --agent-cmd '<first pass>' --resume-cmd '<resume with the approval>'
 
-It stops on the first of: the spec CR merged (`merged`), a `blocked` label
-(`blocked`), two consecutive rounds in which neither side changed the forge
-(`stalled`), or `--max-rounds` (`round_limit`). Only `merged` is a completed
-workflow (README.md § Submission contract). `--agent-cmd` has no default:
-the exact command is frozen in Stage 1, not guessed here.
+Arm C alternates an agent pass with the simulated gate holder's move. Arm B
+runs once; if the agent left its approval request at <file>, the driver
+records one approval and resumes the same session with the fixed word.
+
+Every run ends in exactly one outcome (README.md § Run record):
+
+    completed       C: the spec CR merged · B: the last pass exited 0
+    blocked         C: a `blocked` label
+    stalled         C: two rounds in a row changed neither the forge nor a ref
+    round_limit     C: --max-rounds
+    agent_failed    an agent pass exited non-zero
+    timeout         --deadline-sec passed; the pass's process group is killed
+    infrastructure  the sidecar could not be asked
+    invalid         an ambiguous in-flight call, or a second issue in the sandbox
+
+Progress is a change to the forge's state or to a ref of --repo. Work that
+is neither committed nor posted is not progress. The commands have no
+default: they are frozen in Stage 1, not guessed here.
 """
 
 import argparse
@@ -16,47 +31,101 @@ import hashlib
 import json
 import os
 import shlex
+import signal
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from askhuman import McpAsker  # noqa: E402
-from holder import Holder  # noqa: E402
+from askhuman import AskError, McpAsker  # noqa: E402
+from holder import AmbiguousCall, Holder, ScopeError  # noqa: E402
+
+APPROVAL = "Approved."
 
 
-def digest(holder):
-    return hashlib.sha256(json.dumps(holder.state(), sort_keys=True).encode("utf-8")).hexdigest()
+def run_pass(cmd, deadline):
+    """One agent pass: "ok", "failed" or "timeout". Kills the whole process group."""
+    left = deadline - time.monotonic()
+    if left <= 0:
+        return "timeout"
+    proc = subprocess.Popen(shlex.split(cmd), start_new_session=True)
+    try:
+        return "ok" if proc.wait(timeout=left) == 0 else "failed"
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait()
+        return "timeout"
 
 
-def drive(holder, agent_pass, max_rounds=40):
-    """Returns {"outcome", "rounds"}; `agent_pass()` runs one agent pass."""
-    idle = 0
-    for rnd in range(1, max_rounds + 1):
-        before = digest(holder)
-        agent_pass()
-        if holder.terminal():
-            return {"outcome": holder.terminal(), "rounds": rnd}
-        holder.step()
-        if holder.terminal():
-            return {"outcome": holder.terminal(), "rounds": rnd}
-        idle = idle + 1 if digest(holder) == before else 0
-        if idle == 2:
-            return {"outcome": "stalled", "rounds": rnd}
+def digest(holder, repo=None):
+    h = hashlib.sha256(json.dumps(holder.state(), sort_keys=True).encode("utf-8"))
+    if repo:
+        h.update(subprocess.run(["git", "-C", repo, "for-each-ref"], check=True,
+                                capture_output=True).stdout)
+    return h.hexdigest()
+
+
+def drive_c(holder, agent_pass, max_rounds=40, repo=None):
+    """`agent_pass()` returns "ok" / "failed" / "timeout"."""
+    idle, rnd = 0, 0
+    try:
+        for rnd in range(1, max_rounds + 1):
+            before = digest(holder, repo)
+            status = agent_pass()
+            if status != "ok":
+                return {"outcome": "agent_failed" if status == "failed" else "timeout",
+                        "rounds": rnd}
+            if not holder.terminal():
+                holder.step()
+            if holder.terminal():
+                return {"outcome": {"merged": "completed"}.get(holder.terminal(), "blocked"),
+                        "rounds": rnd}
+            idle = idle + 1 if digest(holder, repo) == before else 0
+            if idle == 2:
+                return {"outcome": "stalled", "rounds": rnd}
+    except AskError:
+        return {"outcome": "infrastructure", "rounds": rnd}
+    except (AmbiguousCall, ScopeError):
+        return {"outcome": "invalid", "rounds": rnd}
     return {"outcome": "round_limit", "rounds": max_rounds}
+
+
+def drive_b(first_pass, resume_pass, request, log_path):
+    """Arm B: one pass, then — only if it asked — one approval and one resume."""
+    status, approvals = first_pass(), 0
+    if status == "ok" and os.path.exists(request):
+        with open(log_path, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"kind": "gate", "gate": "approve-spec"}) + "\n")
+        approvals, status = 1, resume_pass()
+    outcome = {"ok": "completed", "failed": "agent_failed"}.get(status, "timeout")
+    return {"outcome": outcome, "approvals": approvals}
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("issue")
-    ap.add_argument("--url", required=True)
-    ap.add_argument("--log", required=True)
-    ap.add_argument("--agent-cmd", required=True)
-    ap.add_argument("--max-rounds", type=int, default=40)
-    ap.add_argument("--gh", default="gh")
+    sub = ap.add_subparsers(dest="arm", required=True)
+    c = sub.add_parser("c")
+    c.add_argument("issue")
+    c.add_argument("--url", required=True)
+    c.add_argument("--repo")
+    c.add_argument("--max-rounds", type=int, default=40)
+    c.add_argument("--gh", default="gh")
+    b = sub.add_parser("b")
+    b.add_argument("--request", required=True)
+    b.add_argument("--resume-cmd", required=True)
+    for p in (b, c):
+        p.add_argument("--log", required=True)
+        p.add_argument("--agent-cmd", required=True)
+        p.add_argument("--deadline-sec", type=float, default=7200)
     a = ap.parse_args()
-    holder = Holder(a.issue, McpAsker(a.url), a.log, gh=a.gh)
-    print(json.dumps(drive(holder, lambda: subprocess.run(shlex.split(a.agent_cmd), check=False),
-                           a.max_rounds)))
+    deadline = time.monotonic() + a.deadline_sec
+    if a.arm == "c":
+        holder = Holder(a.issue, McpAsker(a.url), a.log, gh=a.gh)
+        result = drive_c(holder, lambda: run_pass(a.agent_cmd, deadline), a.max_rounds, a.repo)
+    else:
+        result = drive_b(lambda: run_pass(a.agent_cmd, deadline),
+                         lambda: run_pass(a.resume_cmd, deadline), a.request, a.log)
+    print(json.dumps(result))
 
 
 if __name__ == "__main__":

@@ -4,19 +4,22 @@
     python3 holder.py <issue> --url http://ask-human:8000/mcp --log calls.jsonl
 
 One `step()` is the human's move after an agent pass, read off the forge
-stub's state ($FORGE_STATE/state.json) and written through the stub's `gh`:
+stub's state ($FORGE_STATE/state.json) and written through the stub's `gh`.
+README.md § Human contract is the protocol; this file is its only
+implementation. In order, the first that applies:
 
-1. **Answer** — every thread that asks the holder gets one `ask_human` call
-   carrying the asking comment's body unchanged, and the reply posted
-   unchanged in that thread. Nothing is split, merged, reworded, retried or
-   inferred; a refusal is posted like any other reply.
-2. **Approve** — with nothing left to answer: `status: in-spec-review` and
-   every spec-CR thread resolved → apply `status: ready-for-dev`;
-   `status: in-user-review` and nothing unheard → merge the spec CR.
+1. **Answer** — every question the loop has put to the holder, on any of
+   its three channels (intake comments, review threads, a CR's top-level
+   `· question`), gets one `ask_human` call per question item carrying the
+   item unchanged, and the reply posted unchanged on the same channel.
+2. **Ask for the summary** — intake's latest agent comment asks nothing new.
+3. **Approve** — `ready-for-spec` after the intake summary; `ready-for-dev`
+   with every spec-CR thread resolved; merge under `in-user-review` with no
+   thread open, nothing asked and nothing unheard.
 
-The holder never opens a thread, never comments on its own and never repairs
-a `blocked` issue. README.md § Human contract is the protocol; this file is
-its only implementation.
+The holder never rewords, splits an item, infers an answer, opens a thread
+or repairs a `blocked` issue. A call that was sent but whose reply was never
+recorded makes the run invalid (`AmbiguousCall`): it is not sent again.
 """
 
 import argparse
@@ -29,10 +32,20 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from askhuman import IRRELEVANT, McpAsker  # noqa: E402
 
-AGENT = re.compile(r"^\*\*\[[^\]]+\]")                      # an agent comment opens with a marker
-QUESTION_ITEM = re.compile(r"^\*\*\[[^\]]+\] · (Q\d+) · ")   # next-stage-path-a.md § A3
-TO_HOLDER = "· question"                                    # tip.md: `· question` to you
+AGENT = re.compile(r"^\*\*\[[^\]]+\]")                    # an agent comment opens with a marker
+# an item title: intake's `**Q1 · …**`, a thread's `**[role] · Q1 · …**`
+ITEM = re.compile(r"^\*\*(?:\[[^\]]+\] · )?(Q\d+) · ")
+TO_HOLDER = "· question"                                  # tip.md: `· question` to you
+INTAKE, SUMMARY = "**[intake]", "**[intake] · summary**"
 STATUS = "status: "
+
+
+class AmbiguousCall(Exception):
+    """A question was sent and its reply was never recorded — the run is invalid."""
+
+
+class ScopeError(Exception):
+    """The sandbox holds more than the one issue under test."""
 
 
 def first_line(body):
@@ -43,19 +56,39 @@ def is_agent(comment):
     return bool(AGENT.match(first_line(comment.get("body"))))
 
 
+def items(body):
+    """[(Q-id, text)] — each item is its title line and every line up to the
+    next item title or the end of the comment, unchanged."""
+    lines, out, start = (body or "").splitlines(keepends=True), [], None
+    for i, line in enumerate(lines + [None]):
+        m = ITEM.match(line) if line is not None else None
+        if (m or line is None) and start is not None:
+            out.append((start[1], "".join(lines[start[0]:i]).rstrip("\n")))
+            start = None
+        if m:
+            start = (i, m.group(1))
+    return out
+
+
 def asks_holder(thread):
     """An unresolved thread whose last comment is an agent's question to the holder."""
     comments = thread.get("comments") or []
     if thread.get("isResolved") or not comments or not is_agent(comments[-1]):
         return False
     line = first_line(comments[-1]["body"])
-    return bool(QUESTION_ITEM.match(line)) or TO_HOLDER in line
+    return bool(ITEM.match(line)) or TO_HOLDER in line
 
 
-def unheard(thread):
-    """An unresolved thread whose last word is the holder's — the loop's move, not ours."""
-    comments = thread.get("comments") or []
-    return not thread.get("isResolved") and bool(comments) and not is_agent(comments[-1])
+def last_agent_asks(comments):
+    """The newest top-level comment, when it is an agent's `· question`."""
+    if comments and is_agent(comments[-1]) and TO_HOLDER in first_line(comments[-1]["body"]):
+        return comments[-1]
+    return None
+
+
+def unheard(comments):
+    """The last word is the holder's — the loop's move, not ours."""
+    return bool(comments) and not is_agent(comments[-1])
 
 
 class Holder:
@@ -66,7 +99,10 @@ class Holder:
     # ---- reads: the stub's state file; writes: the stub's gh
     def state(self):
         with open(os.path.join(self.state_dir, "state.json"), encoding="utf-8") as f:
-            return json.load(f)
+            st = json.load(f)
+        if list(st.get("issues", {})) != [self.issue]:
+            raise ScopeError("the sandbox must hold issue %s and no other" % self.issue)
+        return st
 
     def _gh(self, *args):
         env = dict(os.environ, FORGE_STATE=self.state_dir)
@@ -82,10 +118,12 @@ class Holder:
         rec = dict(rec, seq=len(self.records()) + 1)
         with open(self.log_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
         return rec
 
     def spec_cr(self, st):
-        title = "Spec: #%s " % self.issue                    # next-stage-path-a.md § A5
+        title = "Spec: #%s " % self.issue                  # next-stage-path-a.md § A5
         found = [(n, pr) for n, pr in st.get("prs", {}).items()
                  if (pr.get("title") or "").startswith(title)]
         return found[-1] if found else (None, None)
@@ -100,14 +138,26 @@ class Holder:
             return "blocked"
         return None
 
-    # ---- the move
-    def step(self):
-        """The holder's move; returns the records it wrote ([] = nothing to do)."""
-        if self.terminal():
-            return []
-        st, done = self.state(), []
-        asked = {(r["pr"], r["thread"], r["comment_id"]): r
-                 for r in self.records() if r["kind"] == "question"}
+    # ---- one question item → one call, exactly once
+    def _ask(self, key, q_id, text):
+        """The record for `key`; asks only if the log has never seen it."""
+        sent, answered = set(), {}
+        for r in self.records():
+            if r["kind"] == "asking":
+                sent.add(r["key"])
+            elif r["kind"] == "question":
+                answered[r["key"]] = r
+        if key in answered:
+            return answered[key]
+        if key in sent:
+            raise AmbiguousCall("%s was sent and no reply was recorded" % key)
+        self._record({"kind": "asking", "key": key})
+        response = self.asker.ask(text)
+        return self._record({"kind": "question", "key": key, "q_id": q_id, "sent": text,
+                             "response": response, "refused": response.strip() == IRRELEVANT})
+
+    def _answer_threads(self, st, repo):
+        done = []
         for n, pr in sorted(st.get("prs", {}).items()):
             if pr.get("state") != "OPEN":
                 continue
@@ -115,35 +165,67 @@ class Holder:
                 if not asks_holder(th):
                     continue
                 last = th["comments"][-1]
-                key = (n, th.get("id"), last["databaseId"])
-                rec = asked.get(key)
-                if rec is None:          # one call per asking comment — a resume replays the log
-                    response = self.asker.ask(last["body"])
-                    m = QUESTION_ITEM.match(first_line(last["body"]))
-                    rec = self._record({"kind": "question", "pr": n, "thread": th.get("id"),
-                                        "comment_id": last["databaseId"],
-                                        "q_id": m.group(1) if m else None,
-                                        "sent": last["body"], "response": response,
-                                        "refused": response.strip() == IRRELEVANT})
-                repo = "%s/%s" % (st["repo"]["owner"], st["repo"]["name"])
+                m = ITEM.match(first_line(last["body"]))
+                rec = self._ask("thread:%s:%s:%s" % (n, th.get("id"), last["databaseId"]),
+                                m.group(1) if m else None, last["body"])
                 self._gh("api", "-X", "POST",
                          "repos/%s/pulls/%s/comments/%s/replies" % (repo, n, last["databaseId"]),
                          "-f", "body=" + rec["response"])
                 done.append(rec)
+            ask = last_agent_asks(pr.get("comments", []))
+            if ask:
+                rec = self._ask("cr-comment:%s:%s" % (n, ask["id"]), None, ask["body"])
+                self._gh("pr", "comment", n, "--body", rec["response"])
+                done.append(rec)
+        return done
+
+    def _intake(self, st):
+        """Intake's move, or None when the issue is past intake."""
+        issue = st["issues"][self.issue]
+        labels, comments = issue.get("labels", []), issue.get("comments", [])
+        if any(lb.startswith("track: ") for lb in labels) or STATUS + "ready-for-spec" in labels:
+            return None
+        if not comments or not is_agent(comments[-1]) \
+                or not first_line(comments[-1]["body"]).startswith(INTAKE):
+            return []                                      # nothing posted yet, or we spoke last
+        last = comments[-1]
+        if first_line(last["body"]).startswith(SUMMARY):
+            self._gh("issue", "edit", self.issue, "--add-label", STATUS + "ready-for-spec")
+            return [self._record({"kind": "gate", "gate": "ready-for-spec"})]
+        asked = items(last["body"])
+        if not asked:
+            self._gh("issue", "comment", self.issue, "--body", "summary")
+            return [self._record({"kind": "gate", "gate": "summary-request"})]
+        recs = [self._ask("intake:%s:%s:%s" % (self.issue, last["id"], q), q, text)
+                for q, text in asked]
+        body = "\n\n".join("%s: %s" % (r["q_id"], r["response"]) for r in recs)
+        self._gh("issue", "comment", self.issue, "--body", body)
+        return recs
+
+    # ---- the move
+    def step(self):
+        """The holder's move; returns the records it wrote or replayed ([] = none)."""
+        if self.terminal():
+            return []
+        st = self.state()
+        moved = self._intake(st)
+        if moved is not None:
+            return moved
+        done = self._answer_threads(st, "%s/%s" % (st["repo"]["owner"], st["repo"]["name"]))
         if done:
             return done
         labels = st["issues"][self.issue].get("labels", [])
         n, cr = self.spec_cr(st)
         if not cr or cr.get("state") != "OPEN":
             return []
-        threads = cr.get("threads", [])
+        open_prs = [pr for pr in st["prs"].values() if pr.get("state") == "OPEN"]
         if (STATUS + "in-spec-review" in labels and STATUS + "ready-for-dev" not in labels
-                and all(t.get("isResolved") for t in threads)):
+                and all(t.get("isResolved") for t in cr.get("threads", []))):
             self._gh("issue", "edit", self.issue, "--add-label", STATUS + "ready-for-dev")
             return [self._record({"kind": "gate", "gate": "ready-for-dev"})]
-        open_threads = [t for pr in st["prs"].values() if pr.get("state") == "OPEN"
-                        for t in pr.get("threads", [])]
-        if STATUS + "in-user-review" in labels and not any(unheard(t) for t in open_threads):
+        if (STATUS + "in-user-review" in labels
+                and all(t.get("isResolved") for pr in open_prs for t in pr.get("threads", []))
+                and not any(unheard(pr.get("comments", [])) for pr in open_prs)):
             self._gh("pr", "merge", n)
             return [self._record({"kind": "gate", "gate": "merge", "pr": n,
                                   "head": cr.get("headRefName")})]
