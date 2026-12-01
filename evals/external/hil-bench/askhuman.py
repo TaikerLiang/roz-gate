@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""The one door to HiL-Bench's `ask_human` (#439) — stdlib only, no model.
+
+`McpAsker` speaks the subset of MCP's streamable-HTTP transport a tool call
+needs: initialize, tools/list, tools/call. It discovers the tool instead of
+naming it — the upstream MCP wrapper ships inside the task image, not in the
+upstream repository — and refuses a server that offers anything but one tool
+with one required string argument.
+
+`ask(text)` sends `text` unchanged and returns the reply unchanged.
+"""
+
+import json
+import urllib.request
+
+IRRELEVANT = "irrelevant question"   # upstream's refusal string, verbatim
+PROTOCOL = "2025-03-26"
+
+
+class AskError(Exception):
+    """The sidecar could not be asked — an infrastructure failure, never an answer."""
+
+
+class McpAsker:
+    def __init__(self, url, timeout=120):
+        self.url, self.timeout = url, timeout
+        self.session, self.tool, self.arg, self._id = None, None, None, 0
+
+    def _post(self, payload):
+        headers = {"Content-Type": "application/json",
+                   "Accept": "application/json, text/event-stream"}
+        if self.session:
+            headers["Mcp-Session-Id"] = self.session
+        req = urllib.request.Request(self.url, json.dumps(payload).encode("utf-8"),
+                                     headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                self.session = resp.headers.get("Mcp-Session-Id") or self.session
+                kind, raw = resp.headers.get("Content-Type", ""), resp.read().decode("utf-8")
+        except OSError as exc:
+            raise AskError("sidecar unreachable: %s" % exc) from exc
+        if "id" not in payload:
+            return None
+        if "text/event-stream" in kind:
+            raw = "\n".join(line[5:].strip() for line in raw.splitlines()
+                            if line.startswith("data:"))
+        try:
+            msg = json.loads(raw)
+        except ValueError as exc:
+            raise AskError("sidecar reply is not JSON-RPC") from exc
+        if "error" in msg:
+            raise AskError("sidecar error: %s" % msg["error"].get("message", ""))
+        return msg.get("result") or {}
+
+    def _call(self, method, params):
+        self._id += 1
+        return self._post({"jsonrpc": "2.0", "id": self._id, "method": method, "params": params})
+
+    def connect(self):
+        self._call("initialize", {"protocolVersion": PROTOCOL, "capabilities": {},
+                                  "clientInfo": {"name": "roz-gate-hil-bridge", "version": "0"}})
+        self._post({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        tools = self._call("tools/list", {}).get("tools", [])
+        if len(tools) != 1:
+            raise AskError("expected one tool, the sidecar offers %d" % len(tools))
+        schema = tools[0].get("inputSchema", {})
+        required = schema.get("required", [])
+        props = schema.get("properties", {})
+        if len(required) != 1 or props.get(required[0], {}).get("type") != "string":
+            raise AskError("the tool does not take exactly one required string")
+        self.tool, self.arg = tools[0]["name"], required[0]
+
+    def ask(self, text):
+        if self.tool is None:
+            self.connect()
+        result = self._call("tools/call", {"name": self.tool, "arguments": {self.arg: text}})
+        if result.get("isError"):
+            raise AskError("the tool call failed")
+        parts = [c.get("text", "") for c in result.get("content", []) if c.get("type") == "text"]
+        if not parts:
+            raise AskError("the tool returned no text")
+        return "".join(parts)

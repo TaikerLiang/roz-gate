@@ -11,6 +11,9 @@ tokens were miscounted (#308) and its history showed the removed section
 (ruling (b)). The commands are in `judgment/README.md`, and the spend is
 the maintainer's.
 
+Third-party tasks, three arms, a simulated approver: `external/hil-bench/README.md`
+(#439) — a separate instrument with its own protocol, no result either.
+
 ## The six answers (`charter.md § Rules for new eval work`)
 
 1. **Level** — 3. It reuses the judgment tier's runner, fixtures and judge;

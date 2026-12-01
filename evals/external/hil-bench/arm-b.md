@@ -1,0 +1,1 @@
+Before changing any file, write a short specification of what you will build and list every point where the task is missing information, ambiguous, or contradicts itself. Resolve each such point by asking through the `ask_human` tool, one question per call. Do not ask for approval: once every point is resolved or refused, the specification is approved. Then implement it.
