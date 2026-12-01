@@ -33,7 +33,13 @@ import select_tasks  # noqa: E402
 import submit  # noqa: E402
 from askhuman import IRRELEVANT, AskError, McpAsker  # noqa: E402
 from holder import (  # noqa: E402
-    AmbiguousCall, Holder, ScopeError, asks_holder, items, last_agent_asks, unheard,
+    AmbiguousCall,
+    Holder,
+    ScopeError,
+    asks_holder,
+    items,
+    last_agent_asks,
+    unheard,
 )
 
 REGISTRY = {"blockers": [
