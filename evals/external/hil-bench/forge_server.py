@@ -16,6 +16,7 @@ remote (`origin.git`) live only here. Two channels, two roles:
       forge_server.py ask <url> <base64 text># one ask_human call, inside the trusted network
       forge_server.py seed <base64 instruction> <issue>
       forge_server.py init-commit <base64 JSON {path: content}>   # arm C's initialisation
+      forge_server.py submission <base64 branch> <base sha>        # arm C's canonical patch
 
   The agent's container has no route to this channel, so it cannot act as the
   holder whatever it sends over the network.
@@ -100,16 +101,30 @@ def flag_values(argv, *names):
     return out
 
 
-def api_fields(argv, files):
-    """Every value an `api` call sends: -f/-F/--field/--raw-field, files inlined."""
+def api_fields(argv, files, stdin=None):
+    """Every value an `api` call sends, as the stub reads them: -f/-F/--field/
+    --raw-field (`@file` and `@-` inlined), and an `--input` file decoded, its
+    JSON keys merged in as fields the way the stub's api_fields() merges them,
+    so a `{"body": …}` in a request file is judged like `-f body=…` (codex,
+    PR #444). Nested values are kept as their JSON text."""
     vals = []
     for v in flag_values(argv, "-f", "-F", "--field", "--raw-field"):
         k, _, val = v.partition("=")
-        if val.startswith("@"):
+        if val == "@-":
+            val = stdin or ""
+        elif val.startswith("@"):
             val = files.get(val[1:], "")
         vals.append((k, val))
     for path in flag_values(argv, "--input"):
-        vals.append(("input", files.get(path, "")))
+        raw = (stdin or "") if path == "-" else files.get(path, "")
+        vals.append(("input", raw))
+        try:
+            doc = json.loads(raw)
+        except ValueError:
+            doc = None
+        if isinstance(doc, dict):
+            for k, val in doc.items():
+                vals.append((k, val if isinstance(val, str) else json.dumps(val)))
     return vals
 
 
@@ -173,7 +188,7 @@ def check_agent(argv, files, stdin, st):
                     "--jq", "-q", "--input", "-t", "--template", "--hostname", "-p", "--preview")]
         target = unquote(rest[0] if rest else "").split("?")[0].lstrip("/")
         method = (flag_values(argv, "-X", "--method") or [""])[-1].upper()
-        fields = api_fields(argv, files)
+        fields = api_fields(argv, files, stdin)
         if not method:
             method = "POST" if fields else "GET"
         blob = " ".join(v for _, v in fields)
@@ -417,6 +432,24 @@ def init_commit(files):
     return git("rev-parse", "HEAD", cwd=WORK)
 
 
+def submission(ref, base):
+    """Arm C's canonical artifact (README § Submission contract): the binary
+    patch from `base` to the tip of branch `ref` in origin.git, and its tree.
+    `ref` is agent-controlled (the spec CR's headRefName): it must be a plain
+    branch name that exists, and git runs with an argument list, never through
+    a shell (codex, PR #444)."""
+    ok = subprocess.run(["git", "check-ref-format", "--branch", ref],
+                        capture_output=True).returncode == 0
+    full = "refs/heads/" + ref
+    if not ok or ref.startswith("-") or subprocess.run(
+            ["git", "show-ref", "--verify", "-q", full], cwd=ORIGIN).returncode:
+        raise ValueError("not a branch in the forge: %r" % ref)
+    patch = subprocess.run(["git", "diff", "--binary", "--full-index", "--no-renames", base, full],
+                           cwd=ORIGIN, capture_output=True, check=True).stdout
+    tree = git("rev-parse", full + "^{tree}", cwd=ORIGIN)
+    return {"tree": tree, "patch": base64.b64encode(patch).decode("ascii")}
+
+
 def main(argv):
     cmd = argv[0] if argv else ""
     if cmd == "serve":
@@ -444,6 +477,12 @@ def main(argv):
     elif cmd == "init-commit":
         with LOCK:
             print(init_commit(json.loads(base64.b64decode(argv[1]).decode("utf-8"))))
+    elif cmd == "submission":
+        try:
+            print(json.dumps(submission(base64.b64decode(argv[1]).decode("utf-8"), argv[2])))
+        except (ValueError, subprocess.CalledProcessError) as e:
+            print(json.dumps({"error": str(e)}))
+            return 1
     elif cmd == "seed":
         seed(base64.b64decode(argv[1]).decode("utf-8"), argv[2] if len(argv) > 2 else "1")
     else:

@@ -127,6 +127,21 @@ def run():
             body)
     refused("an unmarked comment through stdin", "issue", "comment", "1", "--body-file", "-",
             stdin="summary\n")
+    req = os.path.join(tmp, "req.json")
+    with open(req, "w") as f:
+        json.dump({"body": "summary"}, f)
+    refused("an unmarked comment in a gh api --input JSON body (codex, PR #444)", "api", "-X",
+            "POST", "repos/hil-bench/task/issues/1/comments", "--input", req)
+    refused("an unmarked comment in an --input JSON body on stdin", "api", "-X", "POST",
+            "repos/hil-bench/task/issues/1/comments", "--input", "-",
+            stdin=json.dumps({"body": "Looks good"}))
+    refused("an unmarked comment through -F body=@-", "api", "-X", "POST",
+            "repos/hil-bench/task/issues/1/comments", "-F", "body=@-", stdin="summary")
+    with open(req, "w") as f:
+        json.dump({"body": "**[em]** a loop entry"}, f)
+    rc, _o, _e = gh("api", "-X", "POST", "repos/hil-bench/task/issues/1/comments", "--input", req)
+    check("agent may post a marked comment through --input",
+          rc == 0 and issue()["comments"][-1]["body"] == "**[em]** a loop entry")
     holder("issue", "comment", "1", "--body", "Q1: the holder's answer")
     hid = issue()["comments"][-1]["id"]
     refused("editing the holder's comment", "api", "-X", "PATCH",
@@ -167,6 +182,25 @@ def run():
           and "status: ready-for-dev" in issue()["labels"]
           and state()["prs"][n]["state"] == "MERGED")
 
+    # ---- arm C's submission: an agent-controlled branch name never reaches a shell
+    def sub(ref):
+        import base64
+        p = subprocess.run([sys.executable, os.path.join(POC, "forge_server.py"), "submission",
+                            base64.b64encode(ref.encode()).decode(), main_ref],
+                           capture_output=True, text=True,
+                           env=dict(os.environ, FORGE_DIR=forge_dir, STUB=fs.STUB))
+        return p.returncode, json.loads(p.stdout or "{}")
+    rc, d = sub("spec/1")
+    check("submission: the spec branch's patch and tree from origin.git",
+          rc == 0 and d.get("tree") and "spec.md" in __import__("base64").b64decode(
+              d["patch"]).decode())
+    pwned = os.path.join(tmp, "pwned")
+    for evil in ("spec/1;touch${IFS}%s;#" % pwned, "spec/1 $(touch %s)" % pwned, "--output=/x",
+                 "no-such-branch"):
+        rc, d = sub(evil)
+        check("submission refuses %r and runs nothing (codex, PR #444)" % evil,
+              rc != 0 and "error" in d and not os.path.exists(pwned))
+
     # ---- the agent's comments carry its login; the holder's carry the holder's
     authors = {c["author"] for c in issue()["comments"]}
     rc, _o, _e = gh("issue", "edit", "1", "--remove-label", "status: ready-for-dev")
@@ -177,7 +211,7 @@ def run():
     with open(fs.LOG) as f:
         decisions = [json.loads(line)["decision"] for line in f]
     check("every agent request is logged with its decision",
-          decisions.count("denied") == 9 and "ran" in decisions)
+          decisions.count("denied") == 12 and "ran" in decisions)
     srv.shutdown()
     return out
 

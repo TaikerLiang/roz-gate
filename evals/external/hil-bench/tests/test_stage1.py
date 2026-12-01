@@ -116,6 +116,19 @@ def run():
           rec["submission"] == "none" and rec["verifier_reward"] is None
           and not rec["end_to_end_success"])
 
+    t6 = trial(tmp, "verifier-timeout", {"outcome": "completed", "submission": "submitted"},
+               passes, [start, call], sidecar)
+    write(os.path.join(t6, "result.json"), {"exception_info": {
+        "exception_type": "VerifierTimeoutError"}, "verifier_result": None})
+    try:
+        rec = account.account(t6)
+        ok = (rec["outcome"] == "infrastructure" and rec["verifier_reward"] is None
+              and not rec["measurement"])
+    except ValueError:
+        ok = False
+    check("a verifier failure after a submission is infrastructure, not a crash (codex, PR #444)",
+          ok)
+
     # ---- the judge proxy over HTTP
     def serve(mode, key=None):
         s = socket.socket()

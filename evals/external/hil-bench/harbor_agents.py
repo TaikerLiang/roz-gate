@@ -338,14 +338,22 @@ class _ArmC(ClaudeCode):
                                    % self.base, user="root")
             out["submission"] = "none"
             return out
-        ref = "refs/heads/%s" % head
-        diff = await environment.service_exec(
-            "git -C /forge/origin.git diff --binary --full-index --no-renames %s %s"
-            % (self.base, ref), service="forge")
-        tree = await environment.service_exec(
-            "git -C /forge/origin.git rev-parse %s^{tree}" % ref, service="forge")
-        patch = diff.stdout or ""
-        out.update(tree=tree.stdout.strip(), bytes=len(patch.encode()),
+        # headRefName is the agent's: it reaches the forge base64-encoded and is
+        # validated there; git runs without a shell (codex, PR #444)
+        r = await environment.service_exec("%s submission %s %s"
+                                           % (FORGE, b64(head), shlex.quote(self.base)),
+                                           service="forge")
+        try:
+            sub = json.loads(r.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            sub = {"error": (r.stderr or "no output")[-300:]}
+        if "error" in sub:
+            await environment.exec("cd /app && git reset -q --hard %s && git clean -qfd"
+                                   % shlex.quote(self.base), user="root")
+            out.update(submission="none", submission_error=sub["error"])
+            return out
+        patch = base64.b64decode(sub["patch"]).decode("utf-8", "replace")
+        out.update(tree=sub["tree"], bytes=len(patch.encode()),
                    submission="submitted" if patch else "missing_submission")
         out.update(await canonical(environment, self.logs_dir, self.base, patch, out["tree"]))
         return out

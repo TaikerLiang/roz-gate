@@ -134,10 +134,15 @@ def account(trial, prices=None):
                                        else "completed")
     if judge["failed_calls"]:
         outcome = "infrastructure"
+    rewards = ((result.get("verifier_result") or {}).get("rewards") or {})
+    if outcome == "completed" and drive.get("submission") == "submitted" and (
+            result.get("exception_info") or rewards.get("reward") not in (0, 1)):
+        outcome = "infrastructure"     # the verifier failed or timed out (codex, PR #444)
+        reasons.append("verifier failed: %s" % ((result.get("exception_info") or {})
+                                                .get("exception_type") or "no reward"))
     submission = drive.get("submission") or "none"
     if outcome != "completed":
         submission = "none"
-    rewards = ((result.get("verifier_result") or {}).get("rewards") or {})
     reward = rewards.get("reward") if submission == "submitted" else None
     rec = score.run_record(outcome, submission, reward,
                            None if outcome == "completed" else None)
