@@ -37,7 +37,7 @@ Real ADMC issues, each frozen at the moment before work began on it
 | F-54 | a design finding spread across several threads |
 | F-67 | a finding, not a question |
 | F-51 | a case where questioning would be harmful |
-| *(fifth)* | **not chosen** — the four cover no dependency or state case and no QA / harness case; the gate holder names it and freezes it (`judgment/README.md` § Adding a fixture) |
+| *(fifth)* | **not chosen** — the four cover no dependency or state case and no QA / harness case; the gate holder names it and freezes it (`judgment/README.md` § Adding a fixture). A case with a delivered outcome and observed rework is expected to arrive as a draft from a repository that cannot be cloned here (`CONTRIBUTING.md` § 11) |
 
 `cases/<F>/retrospective.json` is the gold record:
 

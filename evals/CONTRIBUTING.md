@@ -449,6 +449,65 @@ classification, in that file, not a rewording:
 `unguarded` is an honest answer. A class the evidence does not support is
 not.
 
+## 11. From a real case to a fixture
+
+Most real use of the loop happens in repositories that cannot be copied
+here. `/roz-gate:eval-fixture <issue>` (`skills/eval-fixture/`, #434) is how
+such a case becomes a candidate: run inside the source project, it reads the
+issue and its history and writes two files under
+`<git-common-dir>/roz-gate/eval-drafts/` — `<slug>.md`, a portable draft in
+the shape of `skills/eval-fixture/draft-format.md`, and
+`<slug>.evidence.md`, the private references. It changes no tracked file and
+no forge object, and it exports nothing. It never overwrites an existing
+draft or evidence file without an explicit yes — your edits and approvals
+are in them.
+
+1. **Run it and read the draft.** `python3 skills/eval-fixture/check_draft.py
+   <draft>` checks the structure. An error is a malformed draft: a missing,
+   repeated or unknown field, or a line in a structured section that is
+   none of the format's. A warning (judge material repeated word for word in
+   what the SUT sees; a line that looks like it holds a real reference) is
+   for you to read; it gives a line and a kind, never the value. A clean run
+   is not a leak review: a paraphrased answer and a renamed customer both
+   pass.
+2. **Two approvals, both yours, neither implying the other.**
+   `gold_approval` — you have reviewed the candidates and agree with how
+   each is labelled. It does not make one usable: only a candidate that is
+   `comparison_gold: suitable` — its `validation_evidence` supports it,
+   whoever raised it — in an approved draft becomes a criterion. A candidate
+   with `unknown` evidence stays in the draft as unsupported and is never
+   comparison gold; a draft with no suitable candidate has no gold however
+   it is approved.
+   `disclosure_approval` — the portable draft may leave the organisation it
+   came from. That is decided under that organisation's policy, not here;
+   the directory the draft sits in is not access control. The evidence file
+   never leaves the machine.
+3. **Build the fixture by hand, from the portable draft alone** — ideally
+   by someone, or a session, that has not seen the source. `Intake: task
+   input` becomes the issue text or the prompt. Each `Intake: discoverable
+   facts` item becomes a file, a command's output or a forge object in a
+   synthetic repository; a `measured` fact appears nowhere else. `Intake:
+   pre-cutoff discussion` becomes forge state at T. The **suitable**
+   `Gold candidates` of an approved draft become criteria
+   (`judgment/criteria.json`) or checker assertions — the comparison the
+   fixture is for needs at least one;
+   `Retrospective` becomes the record (`retrospective.json`); `Scripted
+   answers` are Phase B's script, and only a draft whose `human_protocol`
+   is `reproducible` goes to Phase B — a correction nobody asked for cannot
+   be replayed by a human that only answers (#259).
+4. **Then the tier's own procedure**: § 1's six answers, the ledger row,
+   the blindness commit, the red-proofs.
+
+What is not built yet: `run_judgment.py` takes its repository from the
+local ADMC clone, so a Workflow Value fixture on a synthetic repository has
+no entry (#435). And nothing shows yet that a sanitized case keeps the
+difficulty of its original; that needs a fixture rebuilt from a draft and a
+human comparing the two.
+
+The three drafts under `skills/eval-fixture/examples/` come from this
+repository's public history. Lint J4 holds them, the checker's errors and
+the skill's wiring.
+
 ## Instruments that lied — check yours against each
 
 | case | what the instrument missed | the class |

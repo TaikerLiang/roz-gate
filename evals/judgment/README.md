@@ -102,6 +102,12 @@ add `cases/<F>/fixture.json` in the shape of the others; run
 `cases/<F>/retrospective.json`. `--check` and lint J1 / J3 must be green
 before any run.
 
+A case from a repository that cannot be cloned here starts as a draft
+instead (`../CONTRIBUTING.md` § 11, `/roz-gate:eval-fixture`): its record
+and criteria come from the draft's `Retrospective` and `Gold candidates`,
+and its repository is synthetic. This runner cannot load a synthetic
+repository yet (#435).
+
 ## Contamination is the whole game
 
 Every comment after T contains the answer. So:

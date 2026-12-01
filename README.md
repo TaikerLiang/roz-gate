@@ -539,6 +539,7 @@ Retirement is two steps, **in this order**:
 | `references/` | protocol docs, seat briefs, forge adapters | the agent, when a command names the file (`next-stage` reads only its routed path's, `references/next-stage-path-*.md`) | runtime |
 | `agents/` | the built-in personas (product, em, qa, reviewer) — referenced, never copied | the agent, at dispatch | dispatch |
 | `bin/` | the loop's stdlib Python tools — `roz-config`, `roz-branch`, `roz-state`, `roz-check`, `roz-persona`, `roz-forge` (bot mode) | the agent, through a shell call | runtime |
+| `skills/` | `eval-fixture` — a maintainer's tool that drafts a sanitized eval fixture from a real issue; **not part of the loop**, never loaded by a command, invoked by the user only (`/roz-gate:eval-fixture <issue>`) | the maintainer, in a source project | when typed |
 | `templates/` | target-repo scaffolding, instantiated by `init` and removed by `uninit` | the target repo | install time |
 | `hooks/` | deterministic enforcement, the `/roz-gate:config` mod and the seat pane (one entry, `hooks/mods.tsx`), and their tests ([hooks/README.md](hooks/README.md)) | the machine, before a tool runs or a command answers | tool time |
 | `evals/` | the eval ledger — lint, replay, judgment ([evals/README.md](evals/README.md)) | developers of the plugin | dev time; lint on pre-push and CI |
@@ -596,6 +597,11 @@ version, date, k and interval, and the cases never measured — is in
 rendered from data; this page carries no figure that can go stale. Every case
 derives from one repository and one operator — green proves no regression on
 work shaped like that, nothing about shapes never run.
+
+New fixtures start as drafts: `/roz-gate:eval-fixture <issue>`
+(`skills/eval-fixture/`) turns one real issue of the project it runs in into
+a sanitized, portable draft for human review. It is a maintainer's authoring
+tool, not a stage of the loop (`evals/CONTRIBUTING.md` § 11).
 
 ## Design principles (the short version)
 

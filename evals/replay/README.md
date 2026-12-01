@@ -336,7 +336,8 @@ settings; the 2026-11-14 haiku55 sweep did (`CLAUDE_EFFORT=medium`).
 the bins from the plugin root — a git checkout, so `roz-branch snapshot`
 listed the real remote's heads. Now every session gets, inside its own
 `TMPDIR`: a copy of the plugin (`COPY_IGNORE_NAMES` left out: no `.git`,
-no `evals/`, `tools/`, CI dirs) as `--plugin-dir`, so the plugin root is
+no `evals/`, `tools/`, CI dirs, and no `skills/` — the fixture-authoring
+skill and its example gold never reach a session under measurement, #434) as `--plugin-dir`, so the plugin root is
 no repository and its parent is the session's own dir (its `bin/roz-forge`
 is the stand-in `roz_forge_shim.py`, #259: the real tool's refusals and push
 shape, no credential — a sandbox has no bot key and a local `origin`); and a sandbox

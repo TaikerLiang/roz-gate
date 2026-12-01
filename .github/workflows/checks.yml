@@ -48,7 +48,7 @@ jobs:
           BASE: ${{ github.base_ref }}
         run: |
           git fetch -q origin "$BASE"
-          changed=$(git diff --name-only "origin/$BASE...HEAD" -- agents bin commands references templates hooks scripts)
+          changed=$(git diff --name-only "origin/$BASE...HEAD" -- agents bin commands references templates hooks scripts skills)
           if [ -z "$changed" ]; then echo "no behaviour path changed"; exit 0; fi
           if printf '%s\n' "$BODY" | grep -q '^## Release note'; then echo "release note present"; exit 0; fi
           echo "behaviour files changed but the PR body has no '## Release note' section:" >&2
