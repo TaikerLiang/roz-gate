@@ -57,8 +57,12 @@ def is_agent(comment):
 
 
 def items(body):
-    """[(Q-id, text)] — each item is its title line and every line up to the
-    next item title or the end of the comment, unchanged."""
+    """[(Q-id, text)] in order — each item is its title line and every line up
+    to the next item title or the end of the comment, unchanged: background,
+    options, recommendation and why included. Only a line that opens with a
+    well-formed title starts an item; anything else stays where it stands.
+    A comment's closing line has no stable marker, so it stays in the last
+    item (README.md § Limits). A Q-id used twice yields two items."""
     lines, out, start = (body or "").splitlines(keepends=True), [], None
     for i, line in enumerate(lines + [None]):
         m = ITEM.match(line) if line is not None else None
@@ -139,7 +143,7 @@ class Holder:
         return None
 
     # ---- one question item → one call, exactly once
-    def _ask(self, key, q_id, text):
+    def _ask(self, key, q_id, text, **where):
         """The record for `key`; asks only if the log has never seen it."""
         sent, answered = set(), {}
         for r in self.records():
@@ -153,8 +157,8 @@ class Holder:
             raise AmbiguousCall("%s was sent and no reply was recorded" % key)
         self._record({"kind": "asking", "key": key})
         response = self.asker.ask(text)
-        return self._record({"kind": "question", "key": key, "q_id": q_id, "sent": text,
-                             "response": response, "refused": response.strip() == IRRELEVANT})
+        return self._record(dict(where, kind="question", key=key, q_id=q_id, sent=text,
+                                 response=response, refused=response.strip() == IRRELEVANT))
 
     def _answer_threads(self, st, repo):
         done = []
@@ -167,14 +171,16 @@ class Holder:
                 last = th["comments"][-1]
                 m = ITEM.match(first_line(last["body"]))
                 rec = self._ask("thread:%s:%s:%s" % (n, th.get("id"), last["databaseId"]),
-                                m.group(1) if m else None, last["body"])
+                                m.group(1) if m else None, last["body"], channel="thread",
+                                cr=n, thread=th.get("id"), comment=last["databaseId"])
                 self._gh("api", "-X", "POST",
                          "repos/%s/pulls/%s/comments/%s/replies" % (repo, n, last["databaseId"]),
                          "-f", "body=" + rec["response"])
                 done.append(rec)
             ask = last_agent_asks(pr.get("comments", []))
             if ask:
-                rec = self._ask("cr-comment:%s:%s" % (n, ask["id"]), None, ask["body"])
+                rec = self._ask("cr-comment:%s:%s" % (n, ask["id"]), None, ask["body"],
+                                channel="cr-comment", cr=n, comment=ask["id"])
                 self._gh("pr", "comment", n, "--body", rec["response"])
                 done.append(rec)
         return done
@@ -195,9 +201,11 @@ class Holder:
         asked = items(last["body"])
         if not asked:
             self._gh("issue", "comment", self.issue, "--body", "summary")
-            return [self._record({"kind": "gate", "gate": "summary-request"})]
-        recs = [self._ask("intake:%s:%s:%s" % (self.issue, last["id"], q), q, text)
-                for q, text in asked]
+            return [self._record({"kind": "gate", "gate": "summary-request",
+                                  "comment": last["id"]})]
+        recs = [self._ask("intake:%s:%s:%d:%s" % (self.issue, last["id"], i, q), q, text,
+                          channel="intake", comment=last["id"], ordinal=i)
+                for i, (q, text) in enumerate(asked, 1)]
         body = "\n\n".join("%s: %s" % (r["q_id"], r["response"]) for r in recs)
         self._gh("issue", "comment", self.issue, "--body", body)
         return recs

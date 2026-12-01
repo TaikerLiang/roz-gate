@@ -68,13 +68,15 @@ channel and carries no information.
 | rule | |
 |---|---|
 | item | a title line (`**Q<k> · …**` or `**[role] · Q<k> · …**`) and every line up to the next title or the end of the comment; a thread or top-level comment is one item whole |
-| one call | per item, ever; keyed by channel, comment id and Q-id |
+| one call | per item, ever — one Q-id per call; keyed by channel, comment id, position in the comment and Q-id |
 | text sent | the item, byte for byte |
 | reply | the tool's text, byte for byte |
-| splitting | only at the loop's own item titles; a compound item is sent whole and the sidecar's refusal is its reply |
+| splitting | only at the loop's own item titles, never inside an item; an item that holds several topics is sent whole, and the sidecar's refusal is a valid outcome — not split, not retried |
+| malformed titles | only a line that opens with a well-formed title starts an item; anything else stays in the item above it, or is not sent when there is none |
+| duplicate Q-ids | two items, two calls, two reply lines in order — never one answer reused |
 | refusal | posted like any reply; the loop may ask again — a new comment, a new call |
 | resume | the next `/roz-gate:patrol` pass. A reply already in the log is re-posted, never re-asked. A call sent with no reply recorded is ambiguous: the run is `invalid`, the call is not repeated |
-| log | `calls.jsonl`: seq, key, Q-id, text sent, reply, refused; gates as their own records |
+| log | `calls.jsonl`: seq, key, channel, comment id, position, Q-id, text sent, reply, refused — every call traces to the comment that asked; gates as their own records |
 | never | reads the registry, gold or tests; rewords; infers an answer; opens a thread; comments unasked |
 
 **Approvals.** Unconditional, counted apart from questions, in every arm
@@ -240,6 +242,11 @@ repository.
   governance.
 - Intake's batch is sent item by item. An item that bundles two decisions
   is refused whole by the sidecar, as any two-topic question is.
+- An intake comment's closing line (the flow reminder) has no stable
+  marker, so it is sent as part of the last item. Whether it costs that
+  item a match is read off the refused-call audit, not guessed here.
+- A batch whose titles are all malformed is not sent; the holder asks for
+  the summary and the questions resolve to their recommendations.
 - 36 attempts are clustered in four tasks. The pilot estimates reliability,
   cost and noise. It cannot show an arm is better.
 - Public tasks can be overfitted by repeated tuning, here as anywhere.

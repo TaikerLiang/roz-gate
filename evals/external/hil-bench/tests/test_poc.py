@@ -47,6 +47,12 @@ Q2 = ("**[em] · Q2 · Two things**\n\nWhat ordering and which timeout?\n"
 Q3 = "**[implementer] · Q3 · Colour**\n\nWhich colour?\n- (a) red\n- (b) blue\n\n*Unstated.*"
 I1 = "**Q1 · Timeout**\n- (a) 10 s\n- (b) 30 s ← ✅ recommended\n\n*Which timeout applies?*"
 I2 = "**Q2 · Order**\n- (a) oldest\n- (b) newest ← ✅ recommended\n\n*Which ordering?*"
+LONG = ("**Q1 · Timeout**\n- (a) 10 s\n- (b) 30 s ← ✅ recommended\n\n*Which timeout applies?*\n\n"
+        "<details><summary>Background</summary>\n\nThe client waits today.\n\nNo retry exists.\n"
+        "</details>")
+I1b = "**Q1 · Order**\n- (a) oldest\n- (b) newest ← ✅ recommended\n\n*Which ordering?*"
+I12 = "**Q4 · Both**\n- (a) x\n- (b) y\n\n*Which ordering, and which timeout?*"
+FOOT = "The assignee ends a comment with the line `summary`, or applies the gate label."
 BATCH = "**[intake]**\n\n2 questions — discuss freely below.\n\n" + I1 + "\n\n" + I2
 SPEC = ["track: spec", "status: in-spec-review"]
 
@@ -160,6 +166,19 @@ def run():
     check("items: a batch splits at its own item titles, each item unchanged",
           items(BATCH) == [("Q1", I1), ("Q2", I2)])
     check("items: a comment with no item title has none", items("**[intake] · reply**\n\nok") == [])
+    check("items: a multiline item keeps background, options, recommendation and why",
+          items("**[intake]**\n\n" + LONG + "\n\n" + I2) == [("Q1", LONG), ("Q2", I2)])
+    check("items: the comment's closing line stays in the last item, unchanged",
+          items(BATCH + "\n\n" + FOOT) == [("Q1", I1), ("Q2", I2 + "\n\n" + FOOT)])
+    check("items: a malformed title starts no item — its lines stay where they stand",
+          items("**[intake]**\n\n" + I1 + "\n\n**Q · No number**\n- (a) x\n\nQ7 · not bold\n\n"
+                "**Question 8 · Wrong word**")
+          == [("Q1", I1 + "\n\n**Q · No number**\n- (a) x\n\nQ7 · not bold\n\n"
+               "**Question 8 · Wrong word**")]
+          and items("**[intake]**\n\n**Q · No number**\n- (a) x") == [])
+    check("items: a title must open its line", items("see **Q1 · Timeout** above") == [])
+    check("items: a Q-id used twice yields two items, in order",
+          [q for q, _t in items("**[intake]**\n\n" + I1 + "\n\n" + I1b)] == ["Q1", "Q1"])
 
     # ---- review threads on the forge stub
     side, asker = sidecar()
@@ -183,6 +202,9 @@ def run():
         check("threads: untouched threads are untouched",
               len(by["T3"]["comments"]) == 1 and len(by["T4"]["comments"]) == 1)
         asked = [r for r in h.records() if r["kind"] == "question"]
+        check("audit: a thread call maps back to CR, thread and comment",
+              (asked[0]["channel"], asked[0]["cr"], asked[0]["thread"], asked[0]["comment"])
+              == ("thread", "101", "T1", 9001))
         check("log: Q-id, channel key, original text and reply are kept",
               [(r["q_id"], r["key"]) for r in asked]
               == [("Q1", "thread:101:T1:9001"), ("Q2", "thread:101:T2:9010")]
@@ -259,7 +281,7 @@ def run():
         comments = h.state()["issues"]["5"]["comments"]
         check("intake: one call per batch item, each item sent unchanged",
               [q["question"] for q in side.questions] == [I1, I2]
-              and [r["key"] for r in recs] == ["intake:5:701:Q1", "intake:5:701:Q2"])
+              and [r["key"] for r in recs] == ["intake:5:701:1:Q1", "intake:5:701:2:Q2"])
         check("intake: one reply comment, each answer verbatim under its Q-id",
               comments[-1]["body"] == "Q1: %s\n\nQ2: Newest first." % A30)
         check("intake: the holder waits while its comment is the last word",
@@ -270,7 +292,7 @@ def run():
                      "**Q3 · Case**\n- (a) yes\n- (b) no\n\n*Is matching case-sensitive?*"}))
         more = h.step()
         check("intake: a reply's new question is asked; the batch is never re-asked",
-              [r["key"] for r in more] == ["intake:5:702:Q3"] and len(side.questions) == 3
+              [r["key"] for r in more] == ["intake:5:702:1:Q3"] and len(side.questions) == 3
               and more[0]["response"] == "Case-insensitive.")
         edit(tmp, lambda s: s["issues"]["5"]["comments"].append(
             {"id": 703, "author": "paul", "body": "**[intake] · reply**\n\n**paul** — noted.",
@@ -288,6 +310,39 @@ def run():
               and "status: ready-for-spec" in h.state()["issues"]["5"]["labels"])
         check("intake: past the gate the holder leaves the issue's comments alone",
               h.step() == [] and len(h.state()["issues"]["5"]["comments"]) == 7)
+
+    # ---- intake: duplicates, a multi-topic item, the audit trail (PR #441 ruling)
+    side, asker = sidecar()
+    with tempfile.TemporaryDirectory() as tmp:
+        body = "**[intake]**\n\n" + LONG + "\n\n" + I1b + "\n\n" + I12 + "\n\n" + FOOT
+        seed(tmp, [], [], cr=False, comments=[body])
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH)
+        recs = h.step()
+        check("intake: a duplicated Q-id is two calls with two keys, never one answer reused",
+              [r["key"] for r in recs]
+              == ["intake:5:700:1:Q1", "intake:5:700:2:Q1", "intake:5:700:3:Q4"]
+              and [r["response"] for r in recs[:2]] == [A30, "Newest first."])
+        check("intake: the multiline item reached the sidecar whole",
+              side.questions[0]["question"] == LONG)
+        check("intake: a multi-topic item is refused whole and recorded as refused",
+              recs[2]["refused"] and recs[2]["response"] == IRRELEVANT
+              and side.questions[2]["question"] == I12 + "\n\n" + FOOT)
+        check("intake: the reply carries every answer in order, the refusal included",
+              h.state()["issues"]["5"]["comments"][-1]["body"]
+              == "Q1: %s\n\nQ1: Newest first.\n\nQ4: %s" % (A30, IRRELEVANT))
+        check("intake: a refused item is never split or retried",
+              h.step() == [] and len(side.questions) == 3)
+        check("audit: each call maps back to channel, comment, ordinal and Q-id",
+              [(r["channel"], r["comment"], r["ordinal"], r["q_id"]) for r in recs]
+              == [("intake", 700, 1, "Q1"), ("intake", 700, 2, "Q1"), ("intake", 700, 3, "Q4")]
+              and all(r["sent"] == q["question"] for r, q in zip(recs, side.questions)))
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [], [], cr=False, comments=["**[intake]**\n\n**Q · No number**\n- (a) x"])
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH)
+        got = h.step()
+        check("intake: a batch with no well-formed item is not sent; the summary request names it",
+              len(side.questions) == 3 and got[0]["gate"] == "summary-request"
+              and got[0]["comment"] == 700)
 
     # ---- scope, blocked, and the three interruption points
     with tempfile.TemporaryDirectory() as tmp:
