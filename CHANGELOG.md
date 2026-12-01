@@ -2,6 +2,35 @@
 
 Generated from the GitHub releases (`gh release list`, `gh release view <tag>`), newest first, one entry per tag with its title and body verbatim. **The release note is canonical**; this file is a convenience copy — regenerate it, never edit it by hand. It exists because "why does this rule exist" is answered by the release that introduced it better than by any other document here.
 
+## v2.24.0 — eval fixture authoring skill — 2026-12-01
+
+<https://github.com/TaikerLiang/roz-gate/releases/tag/v2.24.0>
+
+**Behavior:** nothing changes for the loop. The plugin now ships a maintainer's skill, `/roz-gate:eval-fixture <issue>`, that drafts a sanitized eval fixture from a real case; it is invoked by the user only, writes two local files, and exports nothing.
+
+### Tooling
+- **`skills/eval-fixture/`** (new; #434, PR #436): the skill, the draft format (`draft-format.md`) and three example drafts. Read-only on the source project; drafts land under `<git-common-dir>/roz-gate/eval-drafts/`. That directory keeps a draft out of a commit; it is not access control and approves no disclosure.
+- **`skills/eval-fixture/check_draft.py`** (new; PR #436): a draft's structure — every line read, no field or checklist line repeated — each gold candidate's `discovery_source` and `validation_evidence`, Phase B's `human_protocol`, and the two approvals. Verbatim overlap between judge material and SUT-visible material is a warning; a finding never prints the matched value. A pass is not a leak review.
+
+### Evals
+- **Eval plugin copies leave `skills/` out** (#434, PR #436): the authoring skill and its example gold never reach a session under measurement. Harness red-proof § SANDBOX.
+- **Lint `J4`** (PR #436): the examples pass the checker with both approvals `pending`; each structural error is red on a mutation; the skill is user-invoked, names its format and checker, and never overwrites an existing draft.
+- **The four Workflow Value records are signed** (#259, PR #431). `--paired` now pairs F-51, F-54, F-63 and F-67.
+- **The Workflow Value baseline arm runs under twice the fixture's `timeout`** (#259, PR #429). It is told to finish, while the treatment stops at its first gate. The F-51 calibration opened its pull request 3 s before an 1800 s kill.
+- **Eval sessions run a `roz-forge` stand-in** (#259, PR #430). The plugin copy's `bin/roz-forge` keeps the real tool's refusals and push shape but carries no credential, because a sandbox has no bot key and a local `origin`. Before this, a bot-mode judgment fixture stopped at its first forge write (F-63 treatment, 2026-11-30).
+- **The forge stub answers `gh api users/<login>`** for a login the frozen state names as an author (#259, PR #430). A login it never names stays UNKNOWN.
+- **Judgment V1 approval** carries `approved_ref` (a permalink to the review comment) and `approved_fp` (the fingerprint of the record and snapshot reviewed) (#296, PR #426). A stamped record whose content changed is a stale approval — a corpus defect (lint J2) that starts no model call; the scorer red-proof still runs. `run_v1.py --check` prints each unapproved item's review fingerprint.
+- No case's fingerprint moves (PR #436).
+
+### Docs
+- **The fixture-authoring path** (PR #436): `README.md` § Repository layout and § How we know it works; `evals/CONTRIBUTING.md` § 11 (from a real case to a fixture); `evals/judgment/README.md` § Adding a fixture; `evals/workflow-value.md`; `evals/replay/README.md`.
+- **`skills` joins the paths that require a `## Release note`** (PR #436): `.github/workflows/checks.yml`, `docs/releasing.md`.
+- **`evals/judgment/v1/README.md` § Approval** (PR #426): recorded / auditable / verified-not-established, the review fingerprint, the stale approval.
+- **`docs/ROADMAP.md`: a project memory system** (PR #427): requirements and architecture decisions recorded, with no release commitment.
+
+### Checks
+Hook tests 1896/1896 · lint 2160/2160 · red-proofs 60/60 · ruff · judgment `--check` · ledger `--check` current
+
 ## v2.23.0 — bot credential through roz-forge — 2026-11-21
 
 <https://github.com/TaikerLiang/roz-gate/releases/tag/v2.23.0>
