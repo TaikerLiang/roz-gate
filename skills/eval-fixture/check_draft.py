@@ -24,8 +24,11 @@ inside its one fenced block. Nothing is skipped in silence, so nothing the
 overlap check cannot see can sit in a draft.
 
 A finding names where it is — a line, a section, an item, a field — and
-what kind of thing it is. It never prints the value: a warning about a
-reference must not repeat the reference.
+what kind of thing it is. It prints only names the format itself defines:
+never a value, and never a heading, an item id or a field name the format
+does not know, since any of those may be where a private reference landed.
+An item id is a few capitals and a number (`G1`, `D2`); anything else is
+reported by its line.
 
 What this is not: evidence that a draft is free of a semantic leak, or of
 confidential or identifying content. A paraphrased answer and a renamed
@@ -105,6 +108,7 @@ H3 = re.compile(r"^### +(.+?)\s*$")
 FIELD = re.compile(r"^- ([a-z_]+):[ \t]*(.*)$")
 BOX = re.compile(r"^- \[( |x|X)\] +(.+?)\s*$")
 FENCE = re.compile(r"^(`{3,}|~{3,})(.*)$")
+ITEM_ID = re.compile(r"^[A-Z]{1,3}[0-9]{1,3}$")
 
 
 def norm(s):
@@ -133,9 +137,13 @@ def split(text, err):
         h = H2.match(line)
         if h:
             cur = h.group(1)
-            if cur in sections:
+            if cur not in SECTIONS:
+                err.append("line %d: a section heading that is not part of the format" % n)
+                cur = "\0%d" % n            # its lines are kept apart and never read
+                sections[cur] = []
+            elif cur in sections:
                 err.append("line %d: section `## %s` appears twice" % (n, cur))
-                cur = cur + "\0%d" % n       # keep its lines apart; never matched
+                cur = "\0%d" % n
                 sections[cur] = []
             else:
                 order.append(cur)
@@ -170,7 +178,7 @@ def read_fields(lines, allowed, where, err, boxes=None):
         if m:
             key = m.group(1)
             if key not in allowed:
-                err.append("line %d: %s: `%s` is not a field of this section" % (n, where, key))
+                err.append("line %d: %s: a field this section does not have" % (n, where))
                 key = None
             elif key in out:
                 err.append("line %d: %s: `%s` appears twice" % (n, where, key))
@@ -203,7 +211,11 @@ def read_items(lines, allowed, where, err):
         if m:
             close()
             cur, buf = m.group(1), []
-            if cur in seen:
+            if not ITEM_ID.match(cur):
+                err.append("line %d: %s: an item id is a few capitals and a number, like "
+                           "`G1`" % (n, where))
+                cur = "(item at line %d)" % n
+            elif cur in seen:
                 err.append("line %d: %s %s: the id is used twice" % (n, where, cur))
             seen.add(cur)
         elif cur is None:
@@ -257,9 +269,6 @@ def check(text):
     for name in SECTIONS:
         if name not in sections:
             err.append("section `## %s` is missing" % name)
-    for name in order:
-        if name not in SECTIONS:
-            err.append("section `## %s` is not part of the format" % name)
     known = [n for n in order if n in SECTIONS]
     if known != [n for n in SECTIONS if n in sections]:
         err.append("sections are out of order — expected: %s" % " · ".join(SECTIONS))

@@ -14,7 +14,9 @@ lines indented by two spaces. A field the evidence does not settle says
 Every nonblank line is one of: the title, a section heading, an item
 heading (`### <id>`), a field of that section, a field's continuation, a
 checklist line, the single word `none`, or the literal text inside the task
-input's fenced block. A field or a checklist line appears once. A stray
+input's fenced block. A field or a checklist line appears once. An item id is a few capitals and a
+number — `D1`, `G2`, `A1` — and nothing else: the checker repeats an id in
+its findings, so an id must never be able to carry a name. A stray
 sentence, an unknown field or a repeated one is an error: nothing in a
 draft is skipped in silence, because what the checker does not read it
 cannot compare. `check_draft.py` (beside this file) holds the same

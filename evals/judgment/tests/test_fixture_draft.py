@@ -76,6 +76,31 @@ def run():
     mutated("a section removed", value, "## Retrospective\n", "", "is missing")
     mutated("a section the format does not have", value,
             "## Suitability\n", "## Suitability and notes\n", "is not part of the format")
+    # --- Codex, PR #436 round 2: a finding prints only names the format defines
+    secret = "https://forge.internal.example/private-project"
+
+    def silent(text):
+        err, warn = cd.check(text)
+        return bool(err) and not any(secret in x or "private-project" in x for x in err + warn)
+
+    check("no echo — an unknown section heading is reported by its line",
+          silent(judgment.replace("## Suitability\n", "## %s\n" % secret, 1)))
+    check("no echo — an unknown heading beside a complete skeleton",
+          silent(judgment.replace("## Status\n", "## %s\nx\n\n## Status\n" % secret, 1)))
+    check("no echo — an item id that is not `G1`-shaped is reported by its line",
+          silent(value.replace("### G2\n", "### %s\n" % secret, 1))
+          and errors(value.replace("### G2\n", "### %s\n" % secret, 1),
+                     "an item id is a few capitals and a number"))
+    check("no echo — a malformed item's own field errors do not name it",
+          silent(value.replace("### G2\n- kind: important\n",
+                               "### private-project\n- kind: nonsense\n", 1)))
+    _field = value.replace("- cutoff: the issue asking",
+                           "- privateproject_owner: x\n- cutoff: the issue asking", 1)
+    check("no echo — an unknown field name is not repeated",
+          cd.check(_field)[0] and not any("privateproject" in e for e in cd.check(_field)[0]))
+    check("no echo — a task-input heading is never a finding at all",
+          cd.check(judgment.replace("````\nYou are the tester",
+                                    "````\n## %s\nYou are the tester" % secret, 1))[0] == [])
     _a, _b = thin.index("## Scripted answers"), thin.index("## Oracle and reconstruction")
     _c = thin.index("## Suitability")
     check("mutation — two sections in the wrong order: red",
@@ -156,12 +181,12 @@ def run():
             "not a field, a continuation")
     mutated("an unknown field inside an item", value, "- kind: important\n- statement: once",
             "- kind: important\n- answer_key: judge the worktree\n- statement: once",
-            "`answer_key` is not a field of this section")
+            "a field this section does not have")
     mutated("a sentence in a flat section", value, "## Retrospective\n",
             "## Retrospective\nSee the release note.\n", "not a field, a continuation")
     mutated("an unknown field in a flat section", value, "- cutoff: the issue asking",
             "- reviewer: someone\n- cutoff: the issue asking",
-            "`reviewer` is not a field of this section")
+            "a field this section does not have")
     mutated("a checklist line the format does not list", value, "- [ ] no credentials\n",
             "- [ ] no credentials\n- [x] reviewed by legal\n",
             "not in the format's list")
@@ -260,7 +285,7 @@ def run():
           not any("usable gold" in w for w in cd.check(
               value.replace("- gold_approval: pending", "- gold_approval: approved", 1))[1]))
     check("the checker says what a pass is not",
-          "semantic leak" in (cd.__doc__ or "") and "never prints the value" in (cd.__doc__ or ""))
+          "semantic leak" in (cd.__doc__ or "") and "never a value" in (cd.__doc__ or ""))
     return out
 
 
