@@ -19,9 +19,12 @@ META = {
     "tier": "lint (#434)",
     "ledger": "Every example draft under `skills/eval-fixture/examples/` passes "
               "`check_draft.py` with both approvals `pending`; each structural error the "
-              "checker names is red on one mutation, and verbatim overlap is a warning, never "
-              "an error; the skill is `disable-model-invocation: true`, names its format and "
-              "its checker, and `skills` is left out of every eval plugin copy (#434: a draft "
+              "checker names — a missing, repeated or unknown field, an unread line — is red "
+              "on one mutation; the task input is literal inside its fence; verbatim overlap "
+              "is a warning that names a field and never its value; Phase B needs a human a "
+              "script can replay; the skill is `disable-model-invocation: true`, names its "
+              "format and its checker, and `skills` is left out of every eval plugin copy "
+              "(#434: a draft "
               "whose retrospective reaches the SUT measures reading, and authoring gold that "
               "reaches a session contaminates it).",
 }
@@ -43,6 +46,16 @@ src("J4: the skill runs the checker", SKILL, "${CLAUDE_SKILL_DIR}/check_draft.py
 src("J4: the skill writes under the git common directory", SKILL, "roz-gate/eval-drafts/")
 src("J4: the skill leaves both approvals to the human", SKILL,
     "set an approval to `approved`")
+src("J4: the skill never overwrites an existing pair", SKILL,
+    "Never overwrite an existing draft or evidence file without an explicit yes")
+src("J4: the skill names the kind of a sensitive detail, never the detail", SKILL,
+    "never\n  the detail itself")
+src("J4: the format's task input is one fenced block", "skills/eval-fixture/draft-format.md",
+    "## Intake: task input\n````\n")
+src("J4: the format states the human-protocol judgment", "skills/eval-fixture/draft-format.md",
+    "- human_protocol: reproducible | not-reproducible | not-applicable")
+src("J4: the format says an approved review is not usable gold",
+    "skills/eval-fixture/draft-format.md", "It does not\nmake a candidate usable")
 src("J4: the format states both evidence fields", "skills/eval-fixture/draft-format.md",
     "- validation_evidence: repository-fact | confirmed-decision | observed-rework | "
     "observed-defect | accepted-outcome | unknown")

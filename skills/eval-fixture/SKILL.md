@@ -24,6 +24,11 @@ format, and its rules are part of these steps.
   --git-common-dir` prints, under `roz-gate/eval-drafts/` (create it):
   `<slug>.md`, the portable draft, and `<slug>.evidence.md`, the private
   references.
+- **Never over an existing file.** Before writing, check both paths. If
+  either `<slug>.md` or `<slug>.evidence.md` exists, stop and ask: the
+  human may have edited the draft or set an approval. Overwrite only on an
+  explicit yes for that pair; otherwise take a fresh slug for **both**
+  files (`<slug>-2`), never one new file beside one old.
 - **Nothing else.** No tracked file changes, no commit, no branch, no forge
   comment, label or edit, no upload, no message to anyone, no copy outside
   that directory.
@@ -64,7 +69,10 @@ human's decision under their own policy, recorded in `disclosure_approval`.
 6. **Write the retrospective** from what happened, in the record's words:
    rework that occurred, corrections a human made, the outcome that was
    delivered and accepted. What did not happen, or cannot be shown, is
-   `unknown`.
+   `unknown`. Then judge the human's part for `Suitability`: was each
+   response and correction an answer to something asked, or did someone
+   volunteer it? A correction nobody asked for cannot be replayed by a
+   scripted human, and the case does not qualify for Phase B.
 7. **Abstract it.** Replace the product, the people, the organisation, the
    paths and the identifiers with a synthetic scenario that keeps the same
    causal structure: the same kind of ambiguity, the same thing hidden in
@@ -79,13 +87,18 @@ human's decision under their own policy, recorded in `disclosure_approval`.
    legitimate. A clean run is not a leak review; say so.
 10. **Report and stop.** Name the two files; the eval type and value shape;
     how many candidates are suitable as comparison gold; whether Phase B
-    qualifies; what is `unknown`; and what a human must still review.
+    qualifies; what is `unknown`; and what a human must still review. The
+    report describes; it does not quote. No internal URL, name, e-mail,
+    identifier or line of the evidence file is repeated in it — say "three
+    references are in the evidence file", not what they are.
 
 ## When to stop without a draft
 
 - **It cannot be abstracted safely.** If the problem only makes sense with
   detail that identifies the organisation, a customer, a person or
-  proprietary code, write no draft. Say what could not be removed.
+  proprietary code, write no draft. Name the **kind** of detail that could
+  not be removed — "a customer's name", "a proprietary algorithm" — never
+  the detail itself.
 - **There is nothing to judge.** No decision, finding, silence or outcome
   the evidence supports → say so; an evidence-free draft is not written to
   fill a quota.
@@ -99,10 +112,14 @@ human's decision under their own policy, recorded in `disclosure_approval`.
 - Never take a candidate from what the loop asked at the time and call it
   gold on that ground alone — its evidence decides.
 - Never check a sanitization box or set an approval to `approved`.
+- Never overwrite an existing draft or evidence file without an explicit yes.
+- Never repeat a private reference in what you say; the checker's warnings
+  give a line and a kind for the same reason.
 - Never send, upload, post or commit either file.
 
 ## After the draft
 
 The human reviews the draft, sets the two approvals, and — for an approved
-one — builds the executable fixture by hand. The steps are in the Roz Gate
+one — builds the executable fixture by hand, from its `suitable` candidates
+only. The steps are in the Roz Gate
 repository, `evals/CONTRIBUTING.md` § From a real case to a fixture.

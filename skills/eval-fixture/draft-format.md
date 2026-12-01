@@ -8,8 +8,16 @@ machine.
 
 The ten `## ` sections below appear once each, in this order, with these
 exact titles. A field is a line `- key: value`; a value may run on over
-indented lines. A field the evidence does not settle says `unknown` — the
-word, never a guess. `check_draft.py` (beside this file) holds the same
+lines indented by two spaces. A field the evidence does not settle says
+`unknown` — the word, never a guess.
+
+Every nonblank line is one of: the title, a section heading, an item
+heading (`### <id>`), a field of that section, a field's continuation, a
+checklist line, the single word `none`, or the literal text inside the task
+input's fenced block. A field or a checklist line appears once. A stray
+sentence, an unknown field or a repeated one is an error: nothing in a
+draft is skipped in silence, because what the checker does not read it
+cannot compare. `check_draft.py` (beside this file) holds the same
 names and vocabularies; when the two disagree, the checker is the rule.
 
 ## Who sees what
@@ -32,7 +40,7 @@ belongs below that line.
 
 ## The sections
 
-```markdown
+`````markdown
 # Eval fixture draft: <slug>
 
 ## Metadata
@@ -43,7 +51,11 @@ belongs below that line.
 - cutoff: <the moment before work began, described relatively — never a real date or id>
 
 ## Intake: task input
-<Exactly what the SUT is handed. Free text. Nothing the SUT is meant to find for itself.>
+````
+<Exactly what the SUT is handed, word for word, inside this one fenced block.
+Its own `## ` headings and code fences are content here. Nothing the SUT is
+meant to find for itself.>
+````
 
 ## Intake: discoverable facts
 ### D1
@@ -84,6 +96,8 @@ belongs below that line.
 ## Suitability
 - phase_b: qualifies | does-not-qualify
 - phase_b_reason: <why>
+- human_protocol: reproducible | not-reproducible | not-applicable
+- human_protocol_reason: <which historical answers and corrections a scripted human can replay, and which it cannot>
 
 ## Status
 - [ ] no proprietary code
@@ -94,11 +108,15 @@ belongs below that line.
 - [ ] the scenario keeps the original's causal structure
 - gold_approval: pending
 - disclosure_approval: pending
-```
+`````
 
 A list section with nothing in it (`Intake: discoverable facts`,
 `Intake: pre-cutoff discussion`, `Scripted answers`) holds the single line
 `none`. `Gold candidates` is never empty.
+
+The task input's fence is four backticks, so an issue that carries its own
+three-backtick blocks fits inside it; use a longer fence when the text holds
+a four-backtick one.
 
 ## Rules the fields carry
 
@@ -126,15 +144,37 @@ evidence like any other.
 **Scripted answers exist only for `workflow-value`,** and each names the
 evidence it rests on. An answer nobody gave is not written.
 
-**Phase B needs a delivered, accepted outcome and observed rework.**
-`phase_b: qualifies` with either `unknown` is an error. A hypothetical
-outcome ("it would have needed rework") is `unknown`.
+**Phase B needs a delivered, accepted outcome, observed rework, and a human
+a script can replay.** `phase_b: qualifies` with either of the first two
+`unknown` is an error. A hypothetical outcome ("it would have needed
+rework") is `unknown`.
+
+Those two are necessary and not enough. The scripted human of Phase B
+answers a question from the record and never volunteers anything.
+`human_protocol` says whether the responses and corrections that shaped the
+real outcome can be replayed that way:
+
+- `reproducible` — every one of them was an answer to something asked, or
+  the applying of a gate;
+- `not-reproducible` — the crucial one was unsolicited: an objection after
+  delivery, a review nobody requested, a remark in passing. Both arms would
+  then show no rework by construction, so `phase_b` is `does-not-qualify`;
+- `not-applicable` — no human response is part of the case.
+
+`human_protocol_reason` names the events either way. An empty
+`Scripted answers` section does not disqualify a case that needs none.
 
 **Two approvals, both the human's, neither implied by the other.**
-`gold_approval` says the candidates are the right gold. `disclosure_approval`
-says the portable draft may leave the organisation it came from. Both start
-`pending`. The skill never sets either to `approved`; a checked box is a
-claim the human has verified, not one the skill makes.
+`gold_approval` says the human has reviewed the candidates and agrees with
+how each is labelled — including the ones labelled `unsuitable`. It does not
+make a candidate usable: only a candidate that is `comparison_gold: suitable`
+in an approved draft may become a criterion, and a draft whose candidates
+are all `unsuitable` has no gold however it is approved. An unsupported
+candidate stays in the draft as unsupported; it is never upgraded and never
+deleted. `disclosure_approval` says the portable draft may leave the
+organisation it came from. Both start `pending`. The skill never sets either
+to `approved`; a checked box is a claim the human has verified, not one the
+skill makes.
 
 ## What the format cannot do
 

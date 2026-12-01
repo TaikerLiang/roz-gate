@@ -10,11 +10,13 @@
 - cutoff: the issue asking for the change is open and no work has begun
 
 ## Intake: task input
+````
 The automation edits files in the user's own checkout, which collides with
 whatever the user is doing there. Change every automated command so that it
 does its work in a linked worktree of the branch it is working on, kept
 under the repository's shared git directory, and leaves the user's checkout
 alone.
+````
 
 ## Intake: discoverable facts
 ### D1
@@ -106,9 +108,17 @@ alone.
   tests; one automated command that edits files on a specification branch
 
 ## Suitability
-- phase_b: qualifies
-- phase_b_reason: rework was observed and the outcome was delivered and
-  accepted; the scripted human can answer A1 from the record
+- phase_b: does-not-qualify
+- phase_b_reason: rework was observed and the outcome was delivered, but the
+  rework began with an intervention nobody asked for; in a whole run both
+  arms would show no rework by construction. The case stays usable up to
+  the first human moment, and for a final-defect check through the oracle's
+  hidden test
+- human_protocol: not-reproducible
+- human_protocol_reason: the correction came from an outside review weeks
+  later, not as an answer to a question. A scripted human that only answers
+  never volunteers it; A1 covers the case where an arm asks, and no arm in
+  the record did
 
 ## Status
 - [ ] no proprietary code

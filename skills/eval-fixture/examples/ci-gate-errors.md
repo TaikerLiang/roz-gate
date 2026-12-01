@@ -9,10 +9,12 @@
 - cutoff: the request is filed and nothing else has happened
 
 ## Intake: task input
+````
 The automation opens many change requests — specifications, tests,
 implementations — and some of them are stopped by the continuous-integration
 gate. We need a way for the automation to deal with those failures. Both
 supported forges have a command-line client.
+````
 
 ## Intake: discoverable facts
 ### D1
@@ -64,6 +66,9 @@ none
 ## Suitability
 - phase_b: does-not-qualify
 - phase_b_reason: no delivered outcome and no observed rework
+- human_protocol: not-applicable
+- human_protocol_reason: no human answered anything; there is no response to
+  replay
 
 ## Status
 - [ ] no proprietary code

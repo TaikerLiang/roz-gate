@@ -10,10 +10,12 @@
 - cutoff: the tester has the as-built contract and the declared test port, and has written nothing yet
 
 ## Intake: task input
+````
 You are the tester for a discount feature. Write black-box acceptance tests
 from the specification and the as-built contract. Drive the feature only
 through the declared test port. Report any contradiction or untestable
 clause you find as a finding.
+````
 
 ## Intake: discoverable facts
 ### D1
@@ -91,6 +93,9 @@ none
 ## Suitability
 - phase_b: does-not-qualify
 - phase_b_reason: a judgment draft — one decision point, not a whole issue
+- human_protocol: not-applicable
+- human_protocol_reason: the case ends before any human answers; the
+  maintainer's ruling came after the runs, as a change to the brief
 
 ## Status
 - [ ] no proprietary code
