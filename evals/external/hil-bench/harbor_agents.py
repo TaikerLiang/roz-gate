@@ -353,7 +353,9 @@ class _ArmC(ClaudeCode):
         if "error" in sub:
             await environment.exec("cd /app && git reset -q --hard %s && git clean -qfd"
                                    % shlex.quote(self.base), user="root")
-            out.update(submission="none", submission_error=sub["error"])
+            # the workflow completed and left no artifact (e.g. a spec CR whose head was
+            # never pushed): the agent's doing, a missing submission (codex, PR #444)
+            out.update(submission="missing_submission", submission_error=sub["error"])
             return out
         patch = base64.b64decode(sub["patch"])
         out.update(tree=sub["tree"], bytes=len(patch),

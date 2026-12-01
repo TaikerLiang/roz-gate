@@ -147,6 +147,8 @@ def account(trial, prices=None):
     submission = drive.get("submission") or "none"
     if outcome != "completed":
         submission = "none"
+    elif submission == "none":         # completed, yet no artifact was recorded
+        submission = "missing_submission"
     reward = rewards.get("reward") if submission == "submitted" else None
     rec = score.run_record(outcome, submission, reward,
                            None if outcome == "completed" else None)

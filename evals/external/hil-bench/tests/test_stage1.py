@@ -137,6 +137,20 @@ def run():
           "(codex, PR #444)", rec["outcome"] == "infrastructure" and not rec["measurement"]
           and rec["verifier_reward"] is None)
 
+    t8 = trial(tmp, "no-artifact", {"outcome": "completed", "submission": "missing_submission",
+                                    "submission_error": "not a branch in the forge: 'spec/1'"},
+               passes, [start, call], sidecar, reward=0)
+    t9 = trial(tmp, "no-artifact-legacy", {"outcome": "completed", "submission": "none"},
+               passes, [start, call], sidecar, reward=0)
+    try:
+        recs = [account.account(t8), account.account(t9)]
+        ok = all(r["submission"] == "missing_submission" and r["verifier_reward"] is None
+                 and r["workflow_complete"] and not r["end_to_end_success"] for r in recs)
+    except ValueError:
+        ok = False
+    check("a completed run with no artifact is a missing submission, never a crash "
+          "(codex, PR #444)", ok)
+
     # ---- the judge proxy over HTTP
     def serve(mode, key=None):
         s = socket.socket()
