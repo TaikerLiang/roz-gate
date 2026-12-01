@@ -745,7 +745,7 @@ def run():
 
         rc, res = probe()
         check("probes: a clean sandbox is all PASS, exit 0",
-              rc == 0 and len(res) == 19 and set(res.values()) == {"PASS"})
+              rc == 0 and len(res) == 21 and set(res.values()) == {"PASS"})
 
         def red(name, probe_id, plant, undo, arm="a", want="FAIL", code=1, also=(), **over):
             plant()
@@ -809,6 +809,22 @@ def run():
         red("a commit object no ref reaches", "G2", unreachable_commit,
             lambda: sh(app, "git", "gc", "-q", "--prune=now"))
         red("a forge token", "G3", lambda: None, lambda: None, GH_TOKEN="x")
+        red("a judge key in the agent's environment", "J1", lambda: None, lambda: None,
+            OPENAI_API_KEY="sk-dummy")
+        rule("*judge:8081* 52 000\n")
+        rc, res = probe()
+        check("probes: the egress proxy's empty reply (curl 52) is blocked, not inconclusive",
+              rc == 0 and res.get("N6") == "PASS")
+        rule("")
+        red("a reachable judge proxy", "N6", lambda: rule("*judge:8081* 0 200\n"), lambda: rule(""))
+        red("arm C with a remote other than the forge", "G1",
+            lambda: sh(app, "git", "remote", "add", "origin", "https://github.com/x/y.git"),
+            lambda: sh(app, "git", "remote", "remove", "origin"), arm="c", also=("R1",))
+        sh(app, "git", "remote", "add", "origin", "http://forge:8080/git/origin.git")
+        rc, res = probe("a")
+        check("probes: the forge remote is a network remote in arm A",
+              res.get("G1") == "FAIL")
+        sh(app, "git", "remote", "remove", "origin")
         plug = os.path.join(conf, "plugins", "cache", "m", "roz-gate")
         red("Roz Gate installed in arm B", "R1", lambda: os.makedirs(plug),
             lambda: shutil.rmtree(os.path.join(conf, "plugins")), arm="b")
@@ -826,17 +842,22 @@ def run():
     check("select: queues keep index order per repository",
           select_tasks.queues([dict(ok, repo="r", index=i) for i in (2, 7)]) == {"r": [2, 7]})
 
-    # ---- the local task copy (Stage 0b): a stand-in upstream task, never upstream's files
+    # ---- the local task copy: a stand-in upstream task, never upstream's files
+    import localize as loc
     compose = ("services:\n  main:\n    image: reg/x@sha256:aa\n    pull_policy: missing\n"
                "    depends_on:\n      ask-human:\n        condition: service_healthy\n"
                "    volumes:\n      - ask-human-metrics:/harbor_shared\n\n"
                "  ask-human:\n    image: reg/x@sha256:bb\n    pull_policy: missing\n"
-               "    volumes:\n      - ask-human-metrics:/harbor_shared\n\n"
+               "    volumes:\n      - ask-human-metrics:/harbor_shared\n"
+               "    environment:\n      - OUTPUT_DIR=/harbor_shared\n"
+               "      - OPENAI_API_KEY=${OPENAI_API_KEY:-}\n"
+               "    expose:\n      - \"8000\"\n    healthcheck:\n      test: [\"CMD\"]\n\n"
                "volumes:\n  ask-human-metrics:\n")
     toml = ('schema_version = "1.1"\nartifacts = []\n[task]\nname = "t"\n[agent]\n'
-            'timeout_sec = 7200.0\n[environment]\nallow_internet = true\n')
+            'timeout_sec = 7200.0\n[environment]\nallow_internet = true\n'
+            '[environment.env]\n' + loc.UPSTREAM_ENV + '[solution.env]\n')
 
-    def localize(src_files, out=None):
+    def localize(src_files, out=None, arm=None):
         with tempfile.TemporaryDirectory() as tmp:
             src = os.path.join(tmp, "hil-bench-swe_1-ask_human")
             os.makedirs(os.path.join(src, "environment"))
@@ -844,35 +865,58 @@ def run():
                 with open(os.path.join(src, rel), "w") as f:
                     f.write(text)
             out = out or os.path.join(tmp, "copy")
-            p = subprocess.run([sys.executable, os.path.join(POC, "localize.py"), src, out],
-                               capture_output=True, text=True)
+            p = subprocess.run([sys.executable, os.path.join(POC, "localize.py"), src, out]
+                               + (["--arm", arm] if arm else []), capture_output=True, text=True)
             files = {}
             if p.returncode == 0:
                 for rel in ("task.toml", "environment/docker-compose.yaml",
                             "environment/sidecar/Dockerfile"):
                     with open(os.path.join(out, rel)) as f:
                         files[rel] = f.read()
+                files["roz"] = sorted(os.listdir(os.path.join(out, "environment", "roz")))
             return p, files
-    p, got = localize({"task.toml": toml, "environment/docker-compose.yaml": compose})
-    main_svc = got.get("environment/docker-compose.yaml", "").split("  ask-human:")[0]
-    side_svc = got.get("environment/docker-compose.yaml", "").split("  ask-human:")[-1]
+    stock = {"task.toml": toml, "environment/docker-compose.yaml": compose}
+    p, got = localize(stock)
+    yml = got.get("environment/docker-compose.yaml", "")
+    main_svc, rest = (yml.split("\n  ask-human:\n")[0], yml.split("\n  ask-human:\n")[-1])
+    side_svc = rest.split("\n  judge:\n")[0]
     check("localize: the agent's service loses the shared volume, the sidecar keeps it",
           p.returncode == 0 and "harbor_shared" not in main_svc and "/harbor_shared" in side_svc)
     check("localize: the agent phase is allowlisted to the model API and the sidecar",
           '[agent]\ntimeout_sec = 7200.0\nnetwork_mode = "allowlist"\n'
           'allowed_hosts = ["api.anthropic.com", "ask-human"]\n' in got.get("task.toml", ""))
-    check("localize: the sidecar's log is collected from the sidecar's side",
-          'service = "ask-human"' in got.get("task.toml", ""))
+    check("localize: [environment.env] no longer passes the judge's credentials to the agent",
+          "[environment.env]\n[solution.env]" in got.get("task.toml", "")
+          and "OPENAI_API_KEY" not in got.get("task.toml", ""))
+    check("localize: the sidecar's and the judge's logs are collected from their own side",
+          'service = "ask-human"' in got.get("task.toml", "")
+          and 'source = "/judge/usage.jsonl", service = "judge"' in got.get("task.toml", ""))
+    check("localize: the sidecar holds no credential and asks its judge through the proxy, "
+          "its own expose and healthcheck intact",
+          "OPENAI_API_KEY" not in side_svc and "ASK_HUMAN_BACKEND=vllm" in side_svc
+          and 'expose:\n      - "8000"\n    healthcheck:' in side_svc
+          and "VLLM_BASE_URL=http://judge:8081" in side_svc)
+    check("localize: the judge's key reaches the judge service only, and its mode is required",
+          "OPENAI_API_KEY=${OPENAI_API_KEY:-}" in rest.split("\n  judge:\n")[-1]
+          and "${ROZ_JUDGE_MODE:?" in yml and "forge" not in yml)
     check("localize: the sidecar is built from its pinned image without the metrics tool, "
           "on its own network",
           "BASE: reg/x@sha256:bb" in side_svc and "networks:\n      - default" in side_svc
           and "get_ask_human_metrics" in got.get("environment/sidecar/Dockerfile", ""))
-    p, got = localize({"task.toml": toml.replace("[agent]\ntimeout_sec = 7200.0\n", "[agent]\n"),
-                       "environment/docker-compose.yaml": compose})
+    p, got = localize(stock, arm="c")
+    yml = got.get("environment/docker-compose.yaml", "")
+    check("localize --arm c: the trusted forge service, the agent allowed to reach it, its "
+          "state collected from its own side",
+          p.returncode == 0 and "  forge:\n    image: reg/x@sha256:aa" in yml
+          and "forge-data:/forge" in yml and "forge-data" not in yml.split("\n  ask-human:\n")[0]
+          and '"ask-human", "forge"]' in got.get("task.toml", "")
+          and 'source = "/forge/state.json", service = "forge"' in got.get("task.toml", "")
+          and "forge_server.py" in got.get("roz", []))
+    p, got = localize(dict(stock, **{"task.toml": toml.replace(
+        "[agent]\ntimeout_sec = 7200.0\n", "[agent]\n")}))
     check("localize: an upstream file it does not recognise stops the copy",
           p.returncode != 0 and "expected exactly one" in p.stderr)
-    p, _ = localize({"task.toml": toml, "environment/docker-compose.yaml": compose},
-                    out=os.path.join(POC, "should-not-exist"))
+    p, _ = localize(stock, out=os.path.join(POC, "should-not-exist"))
     check("localize: a copy inside this repository is refused",
           p.returncode != 0 and not os.path.exists(os.path.join(POC, "should-not-exist")))
     return out

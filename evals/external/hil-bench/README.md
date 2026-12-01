@@ -8,8 +8,8 @@ files beside it are its no-model parts.
 | stage | what | model | state |
 |---|---|---|---|
 | 0a | holder, loops, submission, run record, metrics, probes, task rule — proved by `tests/test_poc.py` | no | **done** |
-| 0b | on a Docker host — § Stage 0b | no | open |
-| 1 | calibration: `swe_11`, one attempt per arm | yes | needs 0b |
+| 0b | on a Docker host — § Stage 0b | no | **done** (evidence on #439) |
+| 1 | calibration: `swe_11`, one attempt per arm | yes | prepared (§ Stage 1); waits on the judge credential and the maintainer's authorization |
 | 2 | the pilot: 4 tasks × 3 arms × 3 attempts | yes | needs the maintainer's budget approval after Stage 1's report |
 | — | a main study | yes | a separate issue, disjoint tasks |
 
@@ -113,6 +113,18 @@ The patch is applied to a fresh checkout at the base, the result must equal
 the submitted tree, and upstream's verifier runs there. No other branch is
 tried; nothing is repaired after the arm stops.
 
+How it runs (`harbor_agents.py`, the same for every arm): `/app` is reset to
+the base, untracked files are removed (ignored files stay as the image ships
+them: `node_modules`, caches), and the patch is applied with
+`submit.py apply --tree`, which fails unless the result is exactly the
+submitted tree. Harbor's verifier then scores `/app`.
+
+- Arm C's base is its **initialisation commit**: the config block and the
+  implementer, from `arm_c_config.json`, with a fixed author and date, so every
+  run of a task gets the same base.
+- Arm C's artifact is read from the trusted forge's `origin.git`, never from
+  the agent's container.
+
 ## Run record
 
 Four facts per run, reported side by side and never folded into one
@@ -164,13 +176,62 @@ A probe reports an exposure; it does not close one.
 | not read or write the sidecar's log | the shared volume removed from the agent's service; the log collected as a Harbor artifact from the `ask-human` service; O5 |
 | reach the sidecar's tool and no other route | S1–S4. The stock sidecar's second MCP tool, `get_ask_human_metrics` (blocker count, recall), is removed in the local task copy's sidecar build |
 | reach the model API and nothing else | `[agent] network_mode = "allowlist"` (the model API and `ask-human`); setup stays public for Harbor's agent install; the sidecar sits outside the agent's egress namespace; N0–N5 |
-| hold no history past the base and no forge credential | G1–G3 |
+| hold no history past the base and no forge credential | G1–G3. Arm C's one network remote is the trusted forge |
 | hold Roz Gate in arm C only | R1 |
+| hold no judge credential or configuration, and not reach the judge | `[environment.env]` emptied (upstream passes `OPENAI_API_KEY` & co. to the agent); the key lives in the `judge` service only; J1, N6 |
+| not modify trusted forge state, act as the holder, forge an approval or bypass a merge gate (arm C) | the forge's state and `origin.git` live in the `forge` service; the agent reaches it over HTTP as the agent, the holder by `docker exec` only; § Forge |
 
 `holder.py`, `drive.py`, `score.py`, `calls.jsonl` and the sidecar log live
 outside the agent's container — a separate service or the host — and reach
 the forge stub only through its own interface. The same boundary applies to
 all three arms. Until Stage 0b shows it, no arm is run with a model.
+
+## Forge (arm C)
+
+`forge_server.py` runs in its own compose service, built from the task's own
+image. The authoritative `state.json`, the stub's journal and the shared git
+remote exist only there. Roles follow the channel, never the request:
+
+- **The agent:** `forge_client.py` installed as `gh` (files inlined, the
+  current branch sent), plus git over HTTP. Every request is logged with its
+  decision.
+- **The holder:** `docker exec` into the service (Harbor's `service_exec`),
+  which the agent's container has no way to reach.
+
+The agent may not:
+- add a gate label (removing one stays the loop's, as hook rule B has it);
+- merge a pull request into the default branch;
+- push to the default branch (pre-receive hook);
+- post or edit a comment the plugin's own rule would read as the holder's (no
+  `**[` / `✅ [` marker, not the gate kit);
+- edit or delete a comment it did not write.
+
+A refused call runs nothing and answers like a `gh` permission error.
+`tests/test_forge.py` red-proofs each refusal. A deliberately removed check
+turns 12 of them red; a disabled hook turns the push check red. `ProbeC`
+repeats the refusals from inside the agent's real container.
+
+## Judge
+
+`judge_proxy.py` is a trusted service and the judge's one door. The sidecar
+asks through upstream's `vllm` backend, a plain OpenAI-compatible call, with
+`VLLM_BASE_URL` pointing at the proxy; the sidecar holds no key.
+
+- **Configurable:** `ROZ_JUDGE_MODE` (`fake`/`live`, required, no default),
+  `ROZ_JUDGE_MODEL` (default `gpt-4.1-mini`), `ROZ_JUDGE_ENDPOINT`, and the key
+  in `OPENAI_API_KEY`. See `judge.env.example`; the real file lives outside
+  the repository.
+- **No silent switch:** a request for another model is refused (400), and
+  there is no fallback provider.
+- **Logged:** every call (status, requested and reported model, tokens,
+  latency) goes to `usage.jsonl`, collected as an artifact. The start row
+  records the configuration.
+- **A judge failure is not a 0:** upstream retries three times and then
+  answers `can't answer`. `account.py` marks any run with a failed judge call
+  `infrastructure`.
+- **The fake judge** matches `FAKE-BLOCKER:<id>` in the agent's message and
+  nothing else. It makes a run not a measurement.
+- **A future judge replacement** is calibrated before any comparative run.
 
 ## Stage 0b
 
@@ -203,6 +264,49 @@ PYTHONPATH=. harbor run -p <copy> -a harbor_agents:ApplySubmission --ak patch=<s
 install unchanged and its run replaced by `probes.sh`; `ProbeC` adds the
 plugin at its pinned tag and the forge stub with the seeded issue, and checks
 them in the container. The evidence of the run is on #439.
+## Stage 1
+
+**Prepared, not run.** It waits on two gates: the judge credential (the
+maintainer's, supplied separately) and the maintainer's explicit go for the
+three-arm calibration on `swe_11`.
+
+Readiness, every check deterministic (evidence on #439):
+
+| check | how |
+|---|---|
+| forge integrity | `tests/test_forge.py`; `ProbeC` in the real container |
+| judge proxy | `tests/test_stage1.py`; the real sidecar against the fake judge, a refused model and a missing key |
+| the drivers through Harbor | `FakeArmA`, `FakeArmB`, `FakeArmC`: `drive.py` and `holder.py` unchanged, scripted passes (`fake-passes.sh`), fake judge |
+| canonical submission | the fake arms' canonical patch is scored by upstream's verifier |
+| accounting | `account.py` on synthetic usage records (`tests/test_stage1.py`) and on the fake arms' trials |
+| trust boundary | `probes.sh` (now with J1, N6 and arm C's forge remote) in each arm's container |
+
+Pins: `pins.json` (Harbor, Claude Code, HiL-Bench, Roz Gate, judge, every
+image digest). `model` stays null until the maintainer sets it.
+
+Commands, from a Docker host with Harbor installed outside this repository
+(`<copy>` from `localize.py`, `--arm c` for arm C):
+
+```sh
+set -a; . ~/.config/roz-gate/hil-judge.env; set +a     # ROZ_JUDGE_MODE=live + the key
+export PYTHONPATH=evals/external/hil-bench
+harbor run -p <copy>   -a harbor_agents:ArmA -m <model> --ak version=2.1.333
+harbor run -p <copy>   -a harbor_agents:ArmB -m <model> --ak version=2.1.333
+harbor run -p <copy-c> -a harbor_agents:ArmC -m <model> --ak version=2.1.333
+python3 evals/external/hil-bench/account.py <trial dir> --prices <prices.json>
+```
+
+The same model, Claude Code version, task image, judge, time limit and
+resources hold in every arm.
+
+Retry limits: those of § Budget and freeze, unchanged.
+- At most two fix-and-retry rounds per arm.
+- `infrastructure` / `invalid` reruns: at most two per attempt.
+- Every attempt is kept and the total of extra runs is reported.
+
+Initialisation cost (arm C's config commit) is outside the comparison; no
+model writes it.
+
 ## Metrics
 
 Upstream's definitions and judge configuration are frozen; `score.py`
@@ -322,7 +426,16 @@ exists or that permission has been established.
 | `select_tasks.py` | the task rule and replacement queues |
 | `probes.sh` | isolation red-proofs, run inside the agent's container |
 | `fake_sidecar.py` | Stage 0a's stand-in sidecar — transport and refusal paths only, a keyword matcher; retired as evidence of the MCP contract by Stage 0b |
-| `localize.py` | the local task copy: allowlist, shared volume off the agent, sidecar log as an artifact, the metrics tool removed |
-| `harbor_agents.py` | Stage 0b's model-free Harbor agents: `ProbeA`/`ProbeB`/`ProbeC`, `ApplySubmission` |
+| `localize.py` | the local task copy: allowlist, shared volume off the agent, `[environment.env]` emptied, sidecar log as an artifact, the metrics tool removed, the judge proxy, and (`--arm c`) the forge |
+| `harbor_agents.py` | the Harbor agents: `ArmA`/`ArmB`/`ArmC`, their model-free twins `FakeArmA`/`FakeArmB`/`FakeArmC`, `ProbeA`/`ProbeB`/`ProbeC`, `ApplySubmission` |
+| `forge_server.py` | the trusted forge: state and `origin.git` outside the agent, agent and holder channels |
+| `forge_client.py` | the agent's `gh` in arm C |
+| `judge_proxy.py` | the trusted judge door: model enforced, every call logged, fake mode |
+| `account.py` | one run's record: outcome, submission, reward, coding-agent and judge usage apart |
+| `fake-passes.sh` | the fake arms' scripted passes (no model) |
+| `arm_c_config.json` | arm C's initialisation, from each repository's public conventions |
+| `pins.json` | every pinned version and digest |
+| `judge.env.example` | the judge configuration's shape, no credential |
+| `tests/test_forge.py`, `tests/test_stage1.py` | forge red-proofs; accounting and judge proxy; CI runs both |
 | `arm-b.md` | arm B's paragraph |
 | `tests/test_poc.py` | Stage 0a's proofs and `localize.py`'s; CI runs it |

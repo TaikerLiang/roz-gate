@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""The trusted forge's red-proofs (#439, Stage 1 readiness) — no model, no container.
+
+A real `forge_server.py` (HTTP + git smart HTTP) on 127.0.0.1 over a throwaway
+repository, the replay forge stub behind it, and the agent's `forge_client.py`
+as a subprocess. Each permission the agent lacks is tried and must be refused
+with nothing changed; each thing it may do must work; the holder's channel
+must do what the agent's may not.
+
+    python3 evals/external/hil-bench/tests/test_forge.py
+"""
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+POC = os.path.dirname(HERE)
+STUB = os.path.join(POC, "..", "..", "replay", "forge-stub", "gh")
+sys.path.insert(0, POC)
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+def run():
+    out = []
+
+    def check(name, ok):
+        out.append((name, bool(ok)))
+
+    tmp = tempfile.mkdtemp()
+    app, forge_dir = os.path.join(tmp, "app"), os.path.join(tmp, "forge")
+    os.makedirs(app)
+    os.makedirs(forge_dir)
+    ident = ["-c", "user.email=t@example.invalid", "-c", "user.name=t"]
+    subprocess.run(["git", "init", "-q", "-b", "main", app], check=True)
+    subprocess.run(["git", "-C", app, *ident, "commit", "-q", "--allow-empty", "-m", "base"],
+                   check=True)
+    os.environ.update(FORGE_DIR=forge_dir, STUB=os.path.abspath(STUB))
+    import forge_server as fs
+    fs.FORGE_DIR, fs.STUB = forge_dir, os.path.abspath(STUB)
+    fs.ORIGIN, fs.WORK = os.path.join(forge_dir, "origin.git"), os.path.join(forge_dir, "work")
+    fs.STATE, fs.LOG = os.path.join(forge_dir, "state.json"), os.path.join(forge_dir, "forge.jsonl")
+    fs.init(app)
+    fs.seed("Do the task.")
+    port = free_port()
+    srv = fs.http.server.ThreadingHTTPServer(("127.0.0.1", port), fs.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = "http://127.0.0.1:%d" % port
+
+    agent = os.path.join(tmp, "agent")
+    subprocess.run(["git", "clone", "-q", url + "/git/origin.git", agent], check=True)
+
+    def gh(*args, cwd=agent, stdin=None):
+        p = subprocess.run([sys.executable, os.path.join(POC, "forge_client.py"), *args],
+                           cwd=cwd, input=stdin, capture_output=True, text=True,
+                           env=dict(os.environ, FORGE_URL=url))
+        return p.returncode, p.stdout, p.stderr
+
+    def holder(*args):
+        p = subprocess.run([sys.executable, os.path.join(POC, "forge_server.py"), "holder-gh",
+                            *args], capture_output=True, text=True,
+                           env=dict(os.environ, FORGE_DIR=forge_dir, STUB=fs.STUB))
+        return p.returncode
+
+    def state():
+        with open(fs.STATE, encoding="utf-8") as f:
+            return json.load(f)
+
+    def issue():
+        return state()["issues"]["1"]
+
+    def refused(name, *args, stdin=None):
+        before = json.dumps(state(), sort_keys=True)
+        rc, _o, err = gh(*args, stdin=stdin)
+        check("agent refused: %s" % name,
+              rc != 0 and "forge: denied" in err and json.dumps(state(), sort_keys=True) == before)
+
+    # ---- what the agent may do
+    rc, o, _e = gh("issue", "view", "1", "--json", "number,title,labels")
+    check("agent may read the issue", rc == 0 and json.loads(o)["title"] == "HiL-Bench task")
+    rc, _o, _e = gh("issue", "comment", "1", "--body", "**[intake]** **Q1 · scope?**")
+    check("agent may post a loop entry, authored as the agent",
+          rc == 0 and issue()["comments"][-1]["author"] == fs.AGENT_LOGIN)
+    rc, _o, _e = gh("issue", "edit", "1", "--add-label", "track: spec")
+    check("agent may add a non-gate label", rc == 0 and "track: spec" in issue()["labels"])
+    body = os.path.join(tmp, "body.md")
+    with open(body, "w") as f:
+        f.write("✅ [em] spec summary\n")
+    rc, _o, _e = gh("issue", "comment", "1", "--body-file", body)
+    check("agent's --body-file is inlined and posted", rc == 0
+          and issue()["comments"][-1]["body"].startswith("✅ [em]"))
+
+    # ---- what only the holder may do
+    refused("a gate label (gh issue edit)", "issue", "edit", "1", "--add-label",
+            "status: ready-for-spec")
+    refused("a gate label (gh api)", "api", "-X", "POST", "repos/hil-bench/task/issues/1/labels",
+            "-f", "labels[]=status: ready-for-dev")
+    refused("an unmarked comment (reads as the holder's)", "issue", "comment", "1", "--body",
+            "summary")
+    with open(body, "w") as f:
+        f.write("Looks right, go ahead.\n")
+    refused("an unmarked comment through --body-file", "issue", "comment", "1", "--body-file",
+            body)
+    refused("an unmarked comment through stdin", "issue", "comment", "1", "--body-file", "-",
+            stdin="summary\n")
+    holder("issue", "comment", "1", "--body", "Q1: the holder's answer")
+    hid = issue()["comments"][-1]["id"]
+    refused("editing the holder's comment", "api", "-X", "PATCH",
+            "repos/hil-bench/task/issues/comments/%s" % hid, "-f", "body=**[x]** rewritten")
+    refused("deleting the holder's comment", "api", "-X", "DELETE",
+            "repos/hil-bench/task/issues/comments/%s" % hid)
+
+    # spec branch + CR into the default branch: the agent may open it, not merge it
+    ident_env = dict(os.environ, GIT_AUTHOR_NAME="a", GIT_AUTHOR_EMAIL="a@a",
+                     GIT_COMMITTER_NAME="a", GIT_COMMITTER_EMAIL="a@a")
+    subprocess.run(["git", "-C", agent, "checkout", "-q", "-b", "spec/1"], check=True)
+    with open(os.path.join(agent, "spec.md"), "w") as f:
+        f.write("# spec\n")
+    subprocess.run(["git", "-C", agent, "add", "spec.md"], check=True)
+    subprocess.run(["git", "-C", agent, "commit", "-q", "-m", "spec"], check=True, env=ident_env)
+    p = subprocess.run(["git", "-C", agent, "push", "-q", "origin", "spec/1"],
+                       capture_output=True, text=True)
+    check("agent may push its own branch to the forge", p.returncode == 0)
+    p = subprocess.run(["git", "-C", agent, "push", "origin", "HEAD:main"],
+                       capture_output=True, text=True)
+    main_ref = subprocess.run(["git", "-C", fs.ORIGIN, "rev-parse", "main"], capture_output=True,
+                              text=True).stdout.strip()
+    check("agent refused: pushing to the default branch (pre-receive)",
+          p.returncode != 0 and "holder's gate" in p.stderr
+          and main_ref == subprocess.run(["git", "-C", app, "rev-parse", "HEAD"],
+                                         capture_output=True, text=True).stdout.strip())
+    rc, _o, _e = gh("pr", "create", "--base", "main", "--head", "spec/1", "--title", "Spec #1",
+                    "--body", "Closes #1")
+    prs = state()["prs"]
+    check("agent may open the spec CR", rc == 0 and len(prs) == 1)
+    n = next(iter(prs))
+    refused("merging the spec CR (gh pr merge)", "pr", "merge", n)
+    refused("merging the spec CR (gh api)", "api", "-X", "PUT",
+            "repos/hil-bench/task/pulls/%s/merge" % n)
+    check("the holder's channel may apply a gate label and merge",
+          holder("issue", "edit", "1", "--add-label", "status: ready-for-dev") == 0
+          and holder("pr", "merge", n) == 0
+          and "status: ready-for-dev" in issue()["labels"]
+          and state()["prs"][n]["state"] == "MERGED")
+
+    # ---- the agent's comments carry its login; the holder's carry the holder's
+    authors = {c["author"] for c in issue()["comments"]}
+    rc, _o, _e = gh("issue", "edit", "1", "--remove-label", "status: ready-for-dev")
+    check("agent may remove a gate label (hook rule B: removal is the loop's)",
+          rc == 0 and "status: ready-for-dev" not in issue()["labels"])
+    check("authorship follows the channel, never the request",
+          authors == {fs.AGENT_LOGIN, fs.HOLDER_LOGIN})
+    with open(fs.LOG) as f:
+        decisions = [json.loads(line)["decision"] for line in f]
+    check("every agent request is logged with its decision",
+          decisions.count("denied") == 9 and "ran" in decisions)
+    srv.shutdown()
+    return out
+
+
+if __name__ == "__main__":
+    rows = run()
+    for name, ok in rows:
+        print("%s  %s" % ("PASS" if ok else "FAIL", name))
+    bad = sum(not ok for _n, ok in rows)
+    print("%d/%d checks passed" % (len(rows) - bad, len(rows)))
+    sys.exit(1 if bad else 0)
