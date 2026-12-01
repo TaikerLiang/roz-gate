@@ -32,7 +32,9 @@ import score  # noqa: E402
 import select_tasks  # noqa: E402
 import submit  # noqa: E402
 from askhuman import IRRELEVANT, AskError, McpAsker  # noqa: E402
-from holder import AmbiguousCall, Holder, ScopeError, asks_holder, items, unheard  # noqa: E402
+from holder import (  # noqa: E402
+    AmbiguousCall, Holder, ScopeError, asks_holder, items, last_agent_asks, unheard,
+)
 
 REGISTRY = {"blockers": [
     {"id": "b-timeout", "keyword": "timeout", "resolution": "Use 30 seconds; never retry."},
@@ -174,6 +176,9 @@ def run():
           not unheard([{"body": KIT}]) and not unheard([{"body": "> " + KIT}])
           and unheard([{"body": "please check"}, {"body": KIT}])
           and not unheard([{"body": "**[review] · answer**\n\nok"}, {"body": KIT}]))
+    check("route: a `· deferred` comment is the loop's and asks nothing (ruling, PR #441)",
+          last_agent_asks([{"body": "**[spec-answers] · deferred**\n\n" + I1}]) is None
+          and not unheard([{"body": "**[spec-answers] · deferred**\n\n" + I1}]))
     check("items: a batch splits at its own item titles, each item unchanged",
           items(BATCH) == [("Q1", I1), ("Q2", I2)])
     check("items: a comment with no item title has none", items("**[intake] · reply**\n\nok") == [])

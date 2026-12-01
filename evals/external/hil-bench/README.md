@@ -252,9 +252,10 @@ repository.
 - An intake comment's closing line (the flow reminder) has no stable
   marker, so it is sent as part of the last item. Whether it costs that
   item a match is read off the refused-call audit, not guessed here.
-- A `**[spec-answers] · deferred**` comment is not routed: the loop
-  resolves those items to its own recommendation and does not wait for
-  the holder. A field holder may answer them; this one does not.
+- A `**[spec-answers] · deferred**` comment is not routed (maintainer's
+  ruling, PR #441): the loop resolves those items to its own
+  recommendation and does not wait for the holder. A field holder may
+  answer them; this one does not.
 - A batch whose titles are all malformed is not sent; the holder asks for
   the summary and the questions resolve to their recommendations.
 - 36 attempts are clustered in four tasks. The pilot estimates reliability,
