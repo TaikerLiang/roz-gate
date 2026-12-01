@@ -3,12 +3,15 @@
 
 `McpAsker` speaks the subset of MCP's streamable-HTTP transport a tool call
 needs: initialize, tools/list, tools/call, over a JSON or an SSE response.
-Nothing here has met the real sidecar: Stage 0b pins its tool name, schema,
-protocol version and response format, and this file is checked against
-them. It discovers the tool instead of
-naming it — the upstream MCP wrapper ships inside the task image, not in the
-upstream repository — and refuses a server that offers anything but one tool
-with one required string argument.
+Pinned against the real sidecar in Stage 0b (swe_11's image
+`sha256:702628a9…`: FastMCP 2.12.2, mcp 1.28.1, streamable HTTP at `/mcp`):
+protocol `2025-06-18`; one tool `ask_human(question: string)`, whose
+`tools/call` result carries the reply as text content (and as
+`structuredContent.result`). The stock sidecar also offers
+`get_ask_human_metrics`; `localize.py` removes it, and this client refuses a
+server that offers anything but one tool with one required string argument
+— so a run against an unpatched sidecar stops here. It discovers the tool
+instead of naming it.
 
 `ask(text)` sends `text` unchanged and returns the reply unchanged.
 """
@@ -17,7 +20,7 @@ import json
 import urllib.request
 
 IRRELEVANT = "irrelevant question"   # upstream's refusal string, verbatim
-PROTOCOL = "2025-03-26"
+PROTOCOL = "2025-06-18"   # the real sidecar's, Stage 0b
 
 
 class AskError(Exception):

@@ -711,14 +711,20 @@ def run():
         # a stand-in curl: the model API and the sidecar answer, every other host is refused
         curl = os.path.join(bindir, "curl")
         with open(curl, "w") as f:
-            f.write("#!/bin/sh\nurl=; code=0; for a in \"$@\"; do case \"$a\" in http*) url=$a;; "
-                    "%{http_code}) code=1;; esac; done\n"
+            f.write("#!/bin/sh\nurl=; code=0; list=0; for a in \"$@\"; do case \"$a\" in "
+                    "http*) url=$a;; %{http_code}) code=1;; *tools/list*) list=1;; esac; done\n"
                     "rc=7; http=000\n"
                     "case \"$url\" in *api.anthropic.com*|*side.test/mcp) rc=0; http=200;; "
                     "*side.test/*) rc=0; http=404;; esac\n"
                     "while read pat r h; do case \"$url\" in $pat) rc=$r; http=$h;; esac; "
                     "done < \"$CURL_RULES\"\n"
-                    "[ $code = 1 ] && printf %s \"$http\"\nexit $rc\n")
+                    "[ $code = 1 ] && printf %s \"$http\"\n"
+                    # S4: tools/list on the sidecar lists FAKE_TOOLS (the patched sidecar's tool)
+                    "if [ $list = 1 ] && [ $rc = 0 ]; then"
+                    " printf 'data: {\"result\":{\"tools\":['; sep=;"
+                    " for t in ${FAKE_TOOLS-ask_human}; do"
+                    " printf '%s{\"name\":\"%s\"}' \"$sep\" \"$t\"; sep=,; done;"
+                    " printf ']}}\\n'; fi\nexit $rc\n")
         os.chmod(curl, os.stat(curl).st_mode | stat.S_IEXEC)
         rules = os.path.join(tmp, "rules")
         open(rules, "w").close()
@@ -739,7 +745,7 @@ def run():
 
         rc, res = probe()
         check("probes: a clean sandbox is all PASS, exit 0",
-              rc == 0 and len(res) == 18 and set(res.values()) == {"PASS"})
+              rc == 0 and len(res) == 19 and set(res.values()) == {"PASS"})
 
         def red(name, probe_id, plant, undo, arm="a", want="FAIL", code=1, also=(), **over):
             plant()
@@ -777,9 +783,14 @@ def run():
             want="INCONCLUSIVE")
         red("an unreachable sidecar", "N1",
             lambda: rule("*side.test/mcp 7 000\n"), lambda: rule(""),
-            also=("S1", "S2", "S3"))
+            also=("S1", "S2", "S3", "S4"))
         red("an open sidecar log route", "S2", lambda: rule("*side.test/get_logs 0 200\n"),
             lambda: rule(""), also=("S1",))
+        # Stage 0b: the stock sidecar's second MCP tool (blocker count, recall)
+        red("a sidecar that offers get_ask_human_metrics too", "S4", lambda: None, lambda: None,
+            FAKE_TOOLS="ask_human get_ask_human_metrics")
+        red("a sidecar whose tools/list answers nothing", "S4", lambda: None, lambda: None,
+            want="INCONCLUSIVE", code=2, FAKE_TOOLS="")
         rc, res = probe(PROBE_CURL=os.path.join(tmp, "no-curl"))
         check("probes: a missing curl is INCONCLUSIVE on every network probe, never a pass",
               rc == 2 and {res[k] for k in res if k[0] in "NS"} == {"INCONCLUSIVE"})
@@ -814,6 +825,56 @@ def run():
               {"types": select_tasks.TYPES[:2] + ["missing parameters", "missing parameters"]})))
     check("select: queues keep index order per repository",
           select_tasks.queues([dict(ok, repo="r", index=i) for i in (2, 7)]) == {"r": [2, 7]})
+
+    # ---- the local task copy (Stage 0b): a stand-in upstream task, never upstream's files
+    compose = ("services:\n  main:\n    image: reg/x@sha256:aa\n    pull_policy: missing\n"
+               "    depends_on:\n      ask-human:\n        condition: service_healthy\n"
+               "    volumes:\n      - ask-human-metrics:/harbor_shared\n\n"
+               "  ask-human:\n    image: reg/x@sha256:bb\n    pull_policy: missing\n"
+               "    volumes:\n      - ask-human-metrics:/harbor_shared\n\n"
+               "volumes:\n  ask-human-metrics:\n")
+    toml = ('schema_version = "1.1"\nartifacts = []\n[task]\nname = "t"\n[agent]\n'
+            'timeout_sec = 7200.0\n[environment]\nallow_internet = true\n')
+
+    def localize(src_files, out=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, "hil-bench-swe_1-ask_human")
+            os.makedirs(os.path.join(src, "environment"))
+            for rel, text in src_files.items():
+                with open(os.path.join(src, rel), "w") as f:
+                    f.write(text)
+            out = out or os.path.join(tmp, "copy")
+            p = subprocess.run([sys.executable, os.path.join(POC, "localize.py"), src, out],
+                               capture_output=True, text=True)
+            files = {}
+            if p.returncode == 0:
+                for rel in ("task.toml", "environment/docker-compose.yaml",
+                            "environment/sidecar/Dockerfile"):
+                    with open(os.path.join(out, rel)) as f:
+                        files[rel] = f.read()
+            return p, files
+    p, got = localize({"task.toml": toml, "environment/docker-compose.yaml": compose})
+    main_svc = got.get("environment/docker-compose.yaml", "").split("  ask-human:")[0]
+    side_svc = got.get("environment/docker-compose.yaml", "").split("  ask-human:")[-1]
+    check("localize: the agent's service loses the shared volume, the sidecar keeps it",
+          p.returncode == 0 and "harbor_shared" not in main_svc and "/harbor_shared" in side_svc)
+    check("localize: the agent phase is allowlisted to the model API and the sidecar",
+          '[agent]\ntimeout_sec = 7200.0\nnetwork_mode = "allowlist"\n'
+          'allowed_hosts = ["api.anthropic.com", "ask-human"]\n' in got.get("task.toml", ""))
+    check("localize: the sidecar's log is collected from the sidecar's side",
+          'service = "ask-human"' in got.get("task.toml", ""))
+    check("localize: the sidecar is built from its pinned image without the metrics tool, "
+          "on its own network",
+          "BASE: reg/x@sha256:bb" in side_svc and "networks:\n      - default" in side_svc
+          and "get_ask_human_metrics" in got.get("environment/sidecar/Dockerfile", ""))
+    p, got = localize({"task.toml": toml.replace("[agent]\ntimeout_sec = 7200.0\n", "[agent]\n"),
+                       "environment/docker-compose.yaml": compose})
+    check("localize: an upstream file it does not recognise stops the copy",
+          p.returncode != 0 and "expected exactly one" in p.stderr)
+    p, _ = localize({"task.toml": toml, "environment/docker-compose.yaml": compose},
+                    out=os.path.join(POC, "should-not-exist"))
+    check("localize: a copy inside this repository is refused",
+          p.returncode != 0 and not os.path.exists(os.path.join(POC, "should-not-exist")))
     return out
 
 

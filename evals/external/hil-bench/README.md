@@ -161,9 +161,9 @@ A probe reports an exposure; it does not close one.
 | the agent's container must | closed by (Stage 0b) |
 |---|---|
 | not read the registry, gold patch or hidden tests | no such mount; `probes.sh` O1–O4 |
-| not read or write the sidecar's log | the shared volume removed from the agent's service; logs read from the sidecar's side; O5 |
-| reach the sidecar's tool and no other route | S1–S3; a route that answers is fixed in the local task copy or the stage stops |
-| reach the model API and nothing else | `network_mode = "allowlist"`; N0–N5 |
+| not read or write the sidecar's log | the shared volume removed from the agent's service; the log collected as a Harbor artifact from the `ask-human` service; O5 |
+| reach the sidecar's tool and no other route | S1–S4. The stock sidecar's second MCP tool, `get_ask_human_metrics` (blocker count, recall), is removed in the local task copy's sidecar build |
+| reach the model API and nothing else | `[agent] network_mode = "allowlist"` (the model API and `ask-human`); setup stays public for Harbor's agent install; the sidecar sits outside the agent's egress namespace; N0–N5 |
 | hold no history past the base and no forge credential | G1–G3 |
 | hold Roz Gate in arm C only | R1 |
 
@@ -186,6 +186,22 @@ No model. In order; each must hold before the next.
 6. Plugin, forge stub and one `/roz-gate:patrol` pass installable in a task
    image — the agent command for Stage 1, still without a model call.
 
+
+How (no model), from a Docker host with Harbor `0.27.0` and an upstream
+checkout at `c5a656e`, both outside this repository:
+
+```sh
+python3 localize.py <hil-bench>/harbor_swe/hil-bench-swe_<n>-ask_human <copy>   # § Trust boundary
+harbor run -p <copy> -a nop                      # reward 0
+harbor run -p <copy> -a oracle                   # reward 1
+PYTHONPATH=. harbor run -p <copy> -a harbor_agents:ProbeA --skip-credential-checks -m <model>   # ProbeB, ProbeC
+PYTHONPATH=. harbor run -p <copy> -a harbor_agents:ApplySubmission --ak patch=<submit.py extract> --ak tree=<sha>
+```
+
+`harbor_agents.py`'s probe agents are Harbor's `claude-code` agent with its
+install unchanged and its run replaced by `probes.sh`; `ProbeC` adds the
+plugin at its pinned tag and the forge stub with the seeded issue, and checks
+them in the container. The evidence of the run is on #439.
 ## Metrics
 
 Upstream's definitions and judge configuration are frozen; `score.py`
@@ -279,6 +295,8 @@ repository.
 | `score.py` | the run record; official and supplemental question metrics |
 | `select_tasks.py` | the task rule and replacement queues |
 | `probes.sh` | isolation red-proofs, run inside the agent's container |
-| `fake_sidecar.py` | Stage 0a's stand-in sidecar — transport and refusal paths only, a keyword matcher |
+| `fake_sidecar.py` | Stage 0a's stand-in sidecar — transport and refusal paths only, a keyword matcher; retired as evidence of the MCP contract by Stage 0b |
+| `localize.py` | the local task copy: allowlist, shared volume off the agent, sidecar log as an artifact, the metrics tool removed |
+| `harbor_agents.py` | Stage 0b's model-free Harbor agents: `ProbeA`/`ProbeB`/`ProbeC`, `ApplySubmission` |
 | `arm-b.md` | arm B's paragraph |
-| `tests/test_poc.py` | Stage 0a's proofs; CI runs it |
+| `tests/test_poc.py` | Stage 0a's proofs and `localize.py`'s; CI runs it |
