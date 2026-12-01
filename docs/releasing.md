@@ -12,7 +12,7 @@ Only in the release PR (step 2). A feature PR never touches
 `.claude-plugin/plugin.json`; it carries a `## Release note` section in
 its body instead, and CI's `release-note` job refuses a PR that changes a
 behaviour path (`agents/`, `bin/`, `commands/`, `references/`, `templates/`,
-`hooks/`, `scripts/`) without one. The release is assembled from those
+`hooks/`, `scripts/`, `skills/`) without one. The release is assembled from those
 sections, never reconstructed. (Until 1.39.0 the pre-push gate demanded the
 bump in every feature PR — and every second feature PR conflicted on that
 one line, issue #131.)
@@ -38,7 +38,7 @@ A judgment, and the release history is the guide:
    ```sh
    git fetch origin --tags
    git log --merges --format='%s' v<prev>..origin/main
-   git diff --stat v<prev> origin/main -- agents bin commands references templates hooks scripts .claude-plugin
+   git diff --stat v<prev> origin/main -- agents bin commands references templates hooks scripts skills .claude-plugin
    ```
 
 2. **Bump, with its changelog entry.** Branch `release/<x.y.z>` from

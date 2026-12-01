@@ -290,6 +290,7 @@ a single rule and has its own row above.
 | D21 | the dispatch steps' own lint — a step that enumerates a dispatch's contents names the seat's R&R row (#294) |
 | J2 | Judgment V1's own lint — the corpus is leak-free, an approval is whole and still matches the record and snapshot it was given for (#296), and the scorer reproduces hand-computed numbers (#258) |
 | J3 | the Workflow Value pilot's own lint — the baseline is told nothing of the loop, the gold is the retrospective record, an invalid or unreviewed pair is never compared (#259) |
+| J4 | the fixture-draft checker's own lint — the examples pass, each structural error is red on a mutation, overlap is a warning, the authoring skill is user-invoked and absent from eval plugin copies (#434) |
 
 ## Duplicated mechanical interpretation
 

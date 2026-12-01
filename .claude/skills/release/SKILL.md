@@ -44,7 +44,7 @@ CI re-runs the same suites; a red there is a stop, never a merge.
    cd /Users/taiker/dev/roz-gate && git fetch -q origin --tags
    PREV=$(git describe --tags --abbrev=0 origin/main)
    git log --merges --format='%s' $PREV..origin/main        # "Merge pull request #N …"
-   git diff --stat $PREV origin/main -- agents bin commands references templates hooks scripts
+   git diff --stat $PREV origin/main -- agents bin commands references templates hooks scripts skills
    git show origin/main:.claude-plugin/plugin.json | grep '"version"'   # must equal $PREV without the v
    ```
    If the version on `origin/main` is not `$PREV`, stop and report: a

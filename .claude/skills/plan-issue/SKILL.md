@@ -116,7 +116,7 @@ idea template). `CHANGELOG.md` is never edited by hand.
 - **Version**: minor or patch, by `docs/releasing.md` § Minor or patch,
   with the one-sentence reason — stated for the release, never bumped in
   the PR: the version moves only in the release PR, and CI refuses a PR
-  that changes `agents bin commands references templates hooks scripts`
+  that changes `agents bin commands references templates hooks scripts skills`
   without a `## Release note` section in its body.
 - **Release-note block**, written now in `docs/releasing.md`'s layout
   (runtime-impact line first, then Behavior / Evals / Hooks / Tooling /
