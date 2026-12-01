@@ -176,7 +176,8 @@ all three arms. Until Stage 0b shows it, no arm is run with a model.
 
 No model. In order; each must hold before the next.
 
-1. Licence — § Tasks.
+1. Licence — § Licence: the risk-acceptance record exists and nothing
+   found since states an explicit restriction.
 2. Local task copies: allowlist network, shared volume off the agent's
    service, holder and scorer outside it.
 3. `probes.sh` exit 0 in each arm's container.
@@ -236,11 +237,36 @@ Replacement is for a deterministic instrument failure (image will not pull,
 the same repository's queue. Flipt's queue has one entry; if `swe_49`
 fails, the pilot runs three tasks.
 
-**Licence — open, blocks Stage 0b.** The upstream repository has no licence
-file and the dataset's and images' terms are unread. Before downloading,
-running, altering task configuration or publishing results, the maintainer
-confirms the terms that apply. Nothing of upstream's is copied into this
-repository.
+## Licence — documented risk acceptance (HiL-Bench, #439 only)
+
+**Status: unresolved upstream.** No licence or usage terms were found for
+the code, the dataset or the images. Checked 2026-12-01; the commands and
+results are in #439:
+
+| artifact | version checked | source | terms |
+|---|---|---|---|
+| code | `hilbenchauthors/hil-bench` `c5a656e` (2026-10-13) | GitHub API `license`; recursive tree; README | none. `license: null`; the only licence file is the bundled `SWE-agent/LICENSE` |
+| dataset | `ScaleAI/hil-bench` `045419d` (2026-03-31) | Hugging Face API `cardData`, tags; dataset card | none. Not gated; the card is schema only |
+| images | `public.ecr.aws/b2z8n5q1/hil-bench`, the digests in each task's `task.toml` | ECR Public gallery `getRepositoryCatalogData` | none. `catalogData` is empty |
+| paper | arXiv 2604.09408 | arXiv abstract page | CC BY 4.0, which covers the paper text only |
+
+**Decision (maintainer, 2026-12-01, #439 issuecomment-7311101743).** Roz
+Gate is a non-commercial open-source research project. The maintainer
+accepts the residual licensing uncertainty for this narrowly scoped local
+evaluation. This is a risk-management decision, not a claim that a licence
+exists or that permission has been established.
+
+| allowed | not allowed |
+|---|---|
+| local retrieval, execution and the local configuration changes this protocol needs, subject to any terms that apply | committing, vendoring, redistributing or republishing upstream code, datasets, gold answers, test patches or images |
+| upstream artifacts and modified task copies kept **outside** this repository | raw transcripts or other artifacts holding upstream material or private data, without separate clearance |
+| publishing this project's own integration code, methodology, reproducibility instructions that reference upstream artifacts, and independently measured aggregate and per-run numbers, with attribution and limits | extending this exception to another benchmark or to commercial use |
+
+- Every published report states that the licensing status is unresolved.
+- An explicit restriction, or another material legal concern, found at any
+  point stops the work and goes to the maintainer.
+- Upstream clarification is welcome but no longer a prerequisite for this
+  PoC.
 
 ## Limits
 
