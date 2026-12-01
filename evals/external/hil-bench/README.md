@@ -62,7 +62,7 @@ channel and carries no information.
 | channel | what is routed | reply goes |
 |---|---|---|
 | intake | each item of the latest `**[intake]` comment, while no human comment follows it | one issue comment: `Q<k>: <reply>` per item |
-| review thread | an unresolved thread on an open CR whose last comment is an agent's and opens with an item title or carries `· question` | in that thread |
+| review thread | an unresolved thread on an open CR whose last comment is an agent's and opens with an item title or carries `· question` or `· follow-up` | in that thread |
 | CR top level | the CR's newest top-level comment, when it is an agent's `· question` | a top-level CR comment |
 
 | rule | |
@@ -78,6 +78,11 @@ channel and carries no information.
 | resume | the next `/roz-gate:patrol` pass. A reply already in the log is re-posted, never re-asked. A call sent with no reply recorded is ambiguous: the run is `invalid`, the call is not repeated |
 | log | `calls.jsonl`: seq, key, channel, comment id, position, Q-id, text sent, reply, refused — every call traces to the comment that asked; gates as their own records |
 | never | reads the registry, gold or tests; rewords; infers an answer; opens a thread; comments unasked |
+
+Whose comment is whose follows the plugin's own rule
+(`commands/review-answers.md` § 1): an entry that starts with `**[` or
+`✅ [` is the loop's; so is the gate-kit comment, which is never an item
+and never a last word. Anything else is the holder's.
 
 **Approvals.** Unconditional, counted apart from questions, in every arm
 that has them.
@@ -247,6 +252,9 @@ repository.
 - An intake comment's closing line (the flow reminder) has no stable
   marker, so it is sent as part of the last item. Whether it costs that
   item a match is read off the refused-call audit, not guessed here.
+- A `**[spec-answers] · deferred**` comment is not routed: the loop
+  resolves those items to its own recommendation and does not wait for
+  the holder. A field holder may answer them; this one does not.
 - A batch whose titles are all malformed is not sent; the holder asks for
   the summary and the questions resolve to their recommendations.
 - 36 attempts are clustered in four tasks. The pilot estimates reliability,

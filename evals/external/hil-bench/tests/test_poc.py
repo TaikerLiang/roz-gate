@@ -32,7 +32,7 @@ import score  # noqa: E402
 import select_tasks  # noqa: E402
 import submit  # noqa: E402
 from askhuman import IRRELEVANT, AskError, McpAsker  # noqa: E402
-from holder import AmbiguousCall, Holder, ScopeError, asks_holder, items  # noqa: E402
+from holder import AmbiguousCall, Holder, ScopeError, asks_holder, items, unheard  # noqa: E402
 
 REGISTRY = {"blockers": [
     {"id": "b-timeout", "keyword": "timeout", "resolution": "Use 30 seconds; never retry."},
@@ -47,6 +47,8 @@ Q2 = ("**[em] · Q2 · Two things**\n\nWhat ordering and which timeout?\n"
 Q3 = "**[implementer] · Q3 · Colour**\n\nWhich colour?\n- (a) red\n- (b) blue\n\n*Unstated.*"
 I1 = "**Q1 · Timeout**\n- (a) 10 s\n- (b) 30 s ← ✅ recommended\n\n*Which timeout applies?*"
 I2 = "**Q2 · Order**\n- (a) oldest\n- (b) newest ← ✅ recommended\n\n*Which ordering?*"
+KIT = ("*\"Generated from the same artifacts by the same team that wrote them — it can be\n"
+       "wrong in the same direction they are. A map of where to look, not a verdict.\"*\n\n## Kit")
 LONG = ("**Q1 · Timeout**\n- (a) 10 s\n- (b) 30 s ← ✅ recommended\n\n*Which timeout applies?*\n\n"
         "<details><summary>Background</summary>\n\nThe client waits today.\n\nNo retry exists.\n"
         "</details>")
@@ -163,6 +165,15 @@ def run():
           not asks_holder(thread("T", 1, "Please add a limit.")))
     check("route: an agent follow-up question after an answer asks again",
           asks_holder(thread("T", 1, Q1, more=["(b)", Q3])))
+    check("route: a `· follow-up` after an answer asks again (spec-answers step 3)",
+          asks_holder(thread("T", 1, Q1, more=["(b)", "**[product] · follow-up**\n\nWhich unit?"])))
+    check("route: a `✅ [role] resolved` reply is the loop's, not a question and not unheard",
+          not asks_holder(thread("T", 1, Q1, more=["(b)", "✅ [product] resolved — folded."]))
+          and not unheard([{"body": "ok"}, {"body": "✅ [em] amended — x, folded into spec.md."}]))
+    check("route: the gate kit is never the last word, however it is emphasised",
+          not unheard([{"body": KIT}]) and not unheard([{"body": "> " + KIT}])
+          and unheard([{"body": "please check"}, {"body": KIT}])
+          and not unheard([{"body": "**[review] · answer**\n\nok"}, {"body": KIT}]))
     check("items: a batch splits at its own item titles, each item unchanged",
           items(BATCH) == [("Q1", I1), ("Q2", I2)])
     check("items: a comment with no item title has none", items("**[intake] · reply**\n\nok") == [])
@@ -213,11 +224,21 @@ def run():
               h.step() == [] and len(side.questions) == 2
               and "status: ready-for-dev" not in h.state()["issues"]["5"]["labels"])
 
+        # the loop needs more on Q1: a follow-up in the same thread is asked like the question
+        fup = "**[product] · follow-up**\n\nDoes that timeout cover retries too?"
+        edit(tmp, lambda s: s["prs"]["101"]["threads"][0]["comments"].append(
+            {"databaseId": 9400, "author": "paul", "body": fup,
+             "createdAt": "2026-08-22T07:00:00Z"}))
+        f = h.step()
+        check("threads: a follow-up is sent unchanged, under the thread's Q-id (codex, PR #441)",
+              side.questions[-1]["question"] == fup and f[0]["q_id"] == "Q1"
+              and f[0]["key"] == "thread:101:T1:9400" and f[0]["response"] == A30)
+
         # resume: the reply was recorded, the forge write was lost — post it, never re-ask
         edit(tmp, lambda s: s["prs"]["101"]["threads"][0]["comments"].pop())
         again = h.step()
         check("resume: a recorded reply is re-posted without a second call",
-              len(side.questions) == 2 and again[0]["key"] == "thread:101:T1:9001"
+              len(side.questions) == 3 and again[0]["key"] == "thread:101:T1:9400"
               and h.state()["prs"]["101"]["threads"][0]["comments"][-1]["body"] == A30)
 
         def reask(s):
@@ -228,7 +249,7 @@ def run():
         edit(tmp, reask)
         third = h.step()
         check("threads: a re-asked question is a new call and is counted",
-              len(side.questions) == 3 and third[0]["key"] == "thread:101:T2:9500"
+              len(side.questions) == 4 and third[0]["key"] == "thread:101:T2:9500"
               and third[0]["response"] == "Newest first.")
 
         def resolve_all(s):
@@ -241,7 +262,7 @@ def run():
               and "status: ready-for-dev" in h.state()["issues"]["5"]["labels"] and h.step() == [])
 
         # (7): a top-level `· question` on the CR is asked before any merge (codex, PR #441)
-        ask7 = "**[review] · question**\n\nWhich timeout did you mean for retries?"
+        ask7 = "**[review] · question**\n\nIs matching case-sensitive here?"
         edit(tmp, lambda s: s["issues"]["5"].update(
             labels=["track: spec", "status: in-user-review"]))
         edit(tmp, lambda s: s["prs"]["101"]["comments"].append(
@@ -250,7 +271,7 @@ def run():
         cr = h.state()["prs"]["101"]
         check("(7): a top-level question is asked and answered on the CR, not merged past",
               top[0]["key"] == "cr-comment:101:850" and side.questions[-1]["question"] == ask7
-              and cr["comments"][-1]["body"] == A30 and cr["state"] == "OPEN")
+              and cr["comments"][-1]["body"] == "Case-insensitive." and cr["state"] == "OPEN")
         check("(7): no merge while the holder's last word is unheard", h.step() == [])
         edit(tmp, lambda s: s["prs"]["101"]["comments"].append(
             {"id": 851, "author": "paul", "body": "**[review] · answer**\n\nNoted.",
@@ -260,14 +281,19 @@ def run():
         check("(7): no merge while any thread is open, an agent's non-question included",
               h.step() == [] and h.terminal() is None)
         edit(tmp, lambda s: s["prs"]["101"]["threads"][-1].update(isResolved=True))
+        # the gate kit is the CR's newest top-level comment, as integrate leaves it
+        edit(tmp, lambda s: s["prs"]["101"]["comments"].append(
+            {"id": 852, "author": "paul", "body": KIT, "created_at": "2026-08-23T10:00:00Z"}))
         merged = h.step()
+        check("(7): the gate kit as the newest comment does not hold the merge (codex, PR #441)",
+              bool(merged) and merged[0].get("gate") == "merge")
         check("(7): in-user-review, no thread open, nothing asked, nothing unheard → merge",
               merged[0]["gate"] == "merge" and merged[0]["head"] == "spec/5"
               and h.terminal() == "merged")
         check("gate: nothing after the terminal state", h.step() == [])
         s = score.supplemental(side.log(), h.records())
         check("score: gate interactions are counted apart from questions",
-              (s["bridge_calls"], s["bridge_refusals"], s["gate_interactions"]) == (4, 1, 2))
+              (s["bridge_calls"], s["bridge_refusals"], s["gate_interactions"]) == (5, 1, 2))
 
     # ---- intake on the forge stub
     side, asker = sidecar()

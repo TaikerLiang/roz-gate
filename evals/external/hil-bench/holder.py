@@ -33,10 +33,14 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from askhuman import IRRELEVANT, McpAsker  # noqa: E402
 
-AGENT = re.compile(r"^\*\*\[[^\]]+\]")                    # an agent comment opens with a marker
+# The plugin's own rule (commands/review-answers.md § 1): an entry is the loop's
+# when it starts with `**[` or `✅ [`; the gate-kit comment is the loop's too.
+AGENT = re.compile(r"^(?:\*\*\[|✅ \[)")
+KIT = "Generated from the same artifacts"                 # references/gate-kit.md rule 5
 # an item title: intake's `**Q1 · …**`, a thread's `**[role] · Q1 · …**`
 ITEM = re.compile(r"^\*\*(?:\[[^\]]+\] · )?(Q\d+) · ")
-TO_HOLDER = "· question"                                  # tip.md: `· question` to you
+# a thread put back to the holder: tip.md's `· question`, spec-answers.md step 3's `· follow-up`
+TO_HOLDER = ("· question", "· follow-up")
 INTAKE, SUMMARY = "**[intake]", "**[intake] · summary**"
 STATUS = "status: "
 
@@ -59,6 +63,16 @@ def first_line(body):
 
 def is_agent(comment):
     return bool(AGENT.match(first_line(comment.get("body"))))
+
+
+def is_kit(comment):
+    """The gate kit: its first line, emphasis and quoting aside, is the blind-spot header."""
+    return first_line(comment.get("body")).lstrip("*_>\"“ ").startswith(KIT)
+
+
+def conversation(comments):
+    """A CR's top-level comments without the gate kit — never an item, never a last word."""
+    return [c for c in comments or [] if not is_kit(c)]
 
 
 def items(body):
@@ -85,18 +99,20 @@ def asks_holder(thread):
     if thread.get("isResolved") or not comments or not is_agent(comments[-1]):
         return False
     line = first_line(comments[-1]["body"])
-    return bool(ITEM.match(line)) or TO_HOLDER in line
+    return bool(ITEM.match(line)) or any(m in line for m in TO_HOLDER)
 
 
 def last_agent_asks(comments):
-    """The newest top-level comment, when it is an agent's `· question`."""
-    if comments and is_agent(comments[-1]) and TO_HOLDER in first_line(comments[-1]["body"]):
+    """The newest top-level comment, the kit aside, when it is an agent's `· question`."""
+    comments = conversation(comments)
+    if comments and is_agent(comments[-1]) and "· question" in first_line(comments[-1]["body"]):
         return comments[-1]
     return None
 
 
 def unheard(comments):
-    """The last word is the holder's — the loop's move, not ours."""
+    """The last word, the kit aside, is the holder's — the loop's move, not ours."""
+    comments = conversation(comments)
     return bool(comments) and not is_agent(comments[-1])
 
 
@@ -187,7 +203,9 @@ class Holder:
                 if not asks_holder(th):
                     continue
                 last = th["comments"][-1]
-                m = ITEM.match(first_line(last["body"]))
+                # a follow-up has no title of its own: it is the thread's question, still
+                m = (ITEM.match(first_line(last["body"]))
+                     or ITEM.match(first_line(th["comments"][0]["body"])))
                 rec = self._ask("thread:%s:%s:%s" % (n, th.get("id"), last["databaseId"]),
                                 m.group(1) if m else None, last["body"], channel="thread",
                                 cr=n, thread=th.get("id"), comment=last["databaseId"])
