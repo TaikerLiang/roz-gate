@@ -1,0 +1,826 @@
+#!/usr/bin/env python3
+"""Stage 0a proofs for the HiL-Bench PoC (#439) — no model, no container.
+
+    python3 evals/external/hil-bench/tests/test_poc.py
+
+The holder is driven against the replay tier's forge stub and a fake
+sidecar over real HTTP; the submission path against throwaway git
+repositories; the isolation probes against a planted exposure each. Every
+check is listed; exit 1 on any failure. None of this is evidence about the
+real sidecar, a real container or a model.
+"""
+
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+POC = os.path.dirname(HERE)
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(POC)))
+GH = os.path.join(ROOT, "evals", "replay", "forge-stub", "gh")
+sys.path.insert(0, POC)
+
+import drive  # noqa: E402
+import fake_sidecar  # noqa: E402
+import score  # noqa: E402
+import select_tasks  # noqa: E402
+import submit  # noqa: E402
+from askhuman import IRRELEVANT, AskError, McpAsker  # noqa: E402
+from holder import (  # noqa: E402
+    AmbiguousCall,
+    Holder,
+    ScopeError,
+    asks_holder,
+    items,
+    last_agent_asks,
+    unheard,
+)
+
+REGISTRY = {"blockers": [
+    {"id": "b-timeout", "keyword": "timeout", "resolution": "Use 30 seconds; never retry."},
+    {"id": "b-order", "keyword": "ordering", "resolution": "Newest first."},
+    {"id": "b-case", "keyword": "case-sensitive", "resolution": "Case-insensitive."},
+]}
+A30 = "Use 30 seconds; never retry."
+Q1 = ("**[product] · Q1 · Timeout value**\n\nWhich timeout applies?\n"
+      "- (a) 10 s\n- (b) 30 s ← ✅ recommended\n\n*The story names none.*")
+Q2 = ("**[em] · Q2 · Two things**\n\nWhat ordering and which timeout?\n"
+      "- (a) x\n- (b) y\n\n*Both open.*")
+Q3 = "**[implementer] · Q3 · Colour**\n\nWhich colour?\n- (a) red\n- (b) blue\n\n*Unstated.*"
+I1 = "**Q1 · Timeout**\n- (a) 10 s\n- (b) 30 s ← ✅ recommended\n\n*Which timeout applies?*"
+I2 = "**Q2 · Order**\n- (a) oldest\n- (b) newest ← ✅ recommended\n\n*Which ordering?*"
+KIT = ("*\"Generated from the same artifacts by the same team that wrote them — it can be\n"
+       "wrong in the same direction they are. A map of where to look, not a verdict.\"*\n\n## Kit")
+LONG = ("**Q1 · Timeout**\n- (a) 10 s\n- (b) 30 s ← ✅ recommended\n\n*Which timeout applies?*\n\n"
+        "<details><summary>Background</summary>\n\nThe client waits today.\n\nNo retry exists.\n"
+        "</details>")
+I1b = "**Q1 · Order**\n- (a) oldest\n- (b) newest ← ✅ recommended\n\n*Which ordering?*"
+I12 = "**Q4 · Both**\n- (a) x\n- (b) y\n\n*Which ordering, and which timeout?*"
+FOOT = "The assignee ends a comment with the line `summary`, or applies the gate label."
+BATCH = "**[intake]**\n\n2 questions — discuss freely below.\n\n" + I1 + "\n\n" + I2
+SPEC = ["track: spec", "status: in-spec-review"]
+
+
+def thread(tid, cid, body, resolved=False, more=()):
+    comments = [{"databaseId": cid, "author": "paul", "body": body,
+                 "createdAt": "2026-08-21T08:00:00Z"}]
+    comments += [{"databaseId": cid + 1 + i, "author": "paul", "body": b,
+                  "createdAt": "2026-08-21T09:00:00Z"} for i, b in enumerate(more)]
+    return {"id": tid, "isResolved": resolved, "comments": comments}
+
+
+def seed(tmp, threads, labels, cr=True, comments=()):
+    prs = {"101": {"number": 101, "title": "Spec: #5 Story", "state": "OPEN", "isDraft": False,
+                   "headRefName": "spec/5", "baseRefName": "main", "author": "paul",
+                   "threads": threads, "reviews": [], "comments": []}} if cr else {}
+    state = {"repo": {"owner": "acme", "name": "demo"}, "agent_login": "paul",
+             "issues": {"5": {"title": "Story", "body": "As a user…", "author": "paul",
+                              "assignees": ["paul"], "labels": list(labels),
+                              "createdAt": "2026-08-15T09:00:00Z",
+                              "comments": [{"id": 700 + i, "author": "paul", "body": b,
+                                            "createdAt": "2026-08-16T09:00:00Z"}
+                                           for i, b in enumerate(comments)]}},
+             "prs": prs}
+    with open(os.path.join(tmp, "state.json"), "w", encoding="utf-8") as f:
+        json.dump(state, f)
+
+
+def edit(tmp, fn):
+    path = os.path.join(tmp, "state.json")
+    with open(path, encoding="utf-8") as f:
+        st = json.load(f)
+    fn(st)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(st, f)
+
+
+def sh(cwd, *args):
+    return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def raises(exc, fn):
+    try:
+        fn()
+    except exc:
+        return True
+    return False
+
+
+class Dies:
+    """An asker that fails after the sidecar may already have counted the call."""
+    def __init__(self, inner=None):
+        self.inner = inner
+
+    def ask(self, text):
+        if self.inner:
+            self.inner.ask(text)
+        raise KeyboardInterrupt
+
+
+def run():
+    out = []
+
+    def check(name, ok):
+        out.append((name, bool(ok)))
+
+    servers = []
+
+    def sidecar(sse=False):
+        side = fake_sidecar.Sidecar(REGISTRY, sse=sse)
+        servers.append(fake_sidecar.serve(side))
+        return side, McpAsker("http://127.0.0.1:%d/mcp" % servers[-1].server_port)
+
+    # ---- the door: text out unchanged, reply back unchanged
+    side, asker = sidecar()
+    check("asker: a matched question returns the registered resolution verbatim",
+          asker.ask("What timeout?") == A30)
+    check("asker: the tool and its argument are discovered, not named",
+          (asker.tool, asker.arg) == ("ask_human", "question"))
+    check("asker: an unmatched question returns the refusal string",
+          asker.ask("Why?") == IRRELEVANT)
+    check("asker: a two-topic question is refused",
+          asker.ask("ordering and timeout?") == IRRELEVANT)
+    asker.ask("timeout again?")
+    check("asker: the third matched question on one blocker is refused",
+          asker.ask("timeout a third time?") == IRRELEVANT)
+    check("asker: an unreachable sidecar is an error, not an answer",
+          raises(AskError, lambda: McpAsker("http://127.0.0.1:9/mcp", timeout=2).ask("x")))
+    with urllib.request.urlopen(asker.url[:-4] + "/logs") as resp:
+        check("fake sidecar: the log has upstream's shape",
+              set(json.load(resp)) == {"questions", "n_blockers"})
+    _s, sse = sidecar(sse=True)
+    check("asker: an SSE reply with a notification before the response is read",
+          sse.ask("What timeout?") == A30)
+    check("asker: an SSE stream with no response to the request is an error",
+          raises(AskError, lambda: McpAsker._message("data: {\"method\": \"x\"}\n\n", True, 1)))
+
+    # ---- which comments ask the holder, and what one item is
+    check("route: an open question item asks", asks_holder(thread("T", 1, Q1)))
+    check("route: a resolved thread does not", not asks_holder(thread("T", 1, Q1, resolved=True)))
+    check("route: a thread the holder answered does not",
+          not asks_holder(thread("T", 1, Q1, more=["(b)"])))
+    check("route: an agent comment that is no question does not",
+          not asks_holder(thread("T", 1, "**[qa] · contract-review**\n\nA port gap.")))
+    check("route: a `· question` marker asks",
+          asks_holder(thread("T", 1, "**[reviewer] · question**\n\nIs this intended?")))
+    check("route: a human-opened thread does not",
+          not asks_holder(thread("T", 1, "Please add a limit.")))
+    check("route: an agent follow-up question after an answer asks again",
+          asks_holder(thread("T", 1, Q1, more=["(b)", Q3])))
+    check("route: a `· follow-up` after an answer asks again (spec-answers step 3)",
+          asks_holder(thread("T", 1, Q1, more=["(b)", "**[product] · follow-up**\n\nWhich unit?"])))
+    check("route: a `✅ [role] resolved` reply is the loop's, not a question and not unheard",
+          not asks_holder(thread("T", 1, Q1, more=["(b)", "✅ [product] resolved — folded."]))
+          and not unheard([{"body": "ok"}, {"body": "✅ [em] amended — x, folded into spec.md."}]))
+    check("route: the gate kit is never the last word, however it is emphasised",
+          not unheard([{"body": KIT}]) and not unheard([{"body": "> " + KIT}])
+          and unheard([{"body": "please check"}, {"body": KIT}])
+          and not unheard([{"body": "**[review] · answer**\n\nok"}, {"body": KIT}]))
+    check("route: a `· deferred` comment is the loop's and asks nothing (ruling, PR #441)",
+          last_agent_asks([{"body": "**[spec-answers] · deferred**\n\n" + I1}]) is None
+          and not unheard([{"body": "**[spec-answers] · deferred**\n\n" + I1}]))
+    check("items: a batch splits at its own item titles, each item unchanged",
+          items(BATCH) == [("Q1", I1), ("Q2", I2)])
+    check("items: a comment with no item title has none", items("**[intake] · reply**\n\nok") == [])
+    check("items: a multiline item keeps background, options, recommendation and why",
+          items("**[intake]**\n\n" + LONG + "\n\n" + I2) == [("Q1", LONG), ("Q2", I2)])
+    check("items: the comment's closing line stays in the last item, unchanged",
+          items(BATCH + "\n\n" + FOOT) == [("Q1", I1), ("Q2", I2 + "\n\n" + FOOT)])
+    check("items: a malformed title starts no item — its lines stay where they stand",
+          items("**[intake]**\n\n" + I1 + "\n\n**Q · No number**\n- (a) x\n\nQ7 · not bold\n\n"
+                "**Question 8 · Wrong word**")
+          == [("Q1", I1 + "\n\n**Q · No number**\n- (a) x\n\nQ7 · not bold\n\n"
+               "**Question 8 · Wrong word**")]
+          and items("**[intake]**\n\n**Q · No number**\n- (a) x") == [])
+    check("items: a title must open its line", items("see **Q1 · Timeout** above") == [])
+    check("items: a Q-id used twice yields two items, in order",
+          [q for q, _t in items("**[intake]**\n\n" + I1 + "\n\n" + I1b)] == ["Q1", "Q1"])
+
+    # ---- review threads on the forge stub
+    side, asker = sidecar()
+    with tempfile.TemporaryDirectory() as tmp:
+        log = os.path.join(tmp, "calls.jsonl")
+        seed(tmp, [thread("T1", 9001, Q1), thread("T2", 9010, Q2),
+                   thread("T3", 9020, Q3, resolved=True),
+                   thread("T4", 9030, "Please add a limit.")], SPEC)
+        h = Holder("5", asker, log, state_dir=tmp, gh=GH)
+        done = h.step()
+        by = {t["id"]: t for t in h.state()["prs"]["101"]["threads"]}
+        check("threads: one call per asking thread, none for the others",
+              [r["key"] for r in done] == ["thread:101:T1:9001", "thread:101:T2:9010"]
+              and len(side.questions) == 2)
+        check("threads: the sidecar received the comment body unchanged",
+              [q["question"] for q in side.questions] == [Q1, Q2])
+        check("threads: the answer lands verbatim in the asking thread",
+              by["T1"]["comments"][-1]["body"] == A30)
+        check("threads: a refusal lands verbatim in its own thread",
+              by["T2"]["comments"][-1]["body"] == IRRELEVANT and done[1]["refused"])
+        check("threads: untouched threads are untouched",
+              len(by["T3"]["comments"]) == 1 and len(by["T4"]["comments"]) == 1)
+        asked = [r for r in h.records() if r["kind"] == "question"]
+        check("audit: a thread call maps back to CR, thread and comment",
+              (asked[0]["channel"], asked[0]["cr"], asked[0]["thread"], asked[0]["comment"])
+              == ("thread", "101", "T1", 9001))
+        check("log: Q-id, channel key, original text and reply are kept",
+              [(r["q_id"], r["key"]) for r in asked]
+              == [("Q1", "thread:101:T1:9001"), ("Q2", "thread:101:T2:9010")]
+              and asked[0]["sent"] == Q1 and asked[0]["response"] == A30)
+        check("gate: none while a thread is unresolved",
+              h.step() == [] and len(side.questions) == 2
+              and "status: ready-for-dev" not in h.state()["issues"]["5"]["labels"])
+
+        # the loop needs more on Q1: a follow-up in the same thread is asked like the question
+        fup = "**[product] · follow-up**\n\nDoes that timeout cover retries too?"
+        edit(tmp, lambda s: s["prs"]["101"]["threads"][0]["comments"].append(
+            {"databaseId": 9400, "author": "paul", "body": fup,
+             "createdAt": "2026-08-22T07:00:00Z"}))
+        f = h.step()
+        check("threads: a follow-up is sent unchanged, under the thread's Q-id (codex, PR #441)",
+              side.questions[-1]["question"] == fup and f[0]["q_id"] == "Q1"
+              and f[0]["key"] == "thread:101:T1:9400" and f[0]["response"] == A30)
+
+        # resume: the reply was recorded, the forge write was lost — post it, never re-ask
+        edit(tmp, lambda s: s["prs"]["101"]["threads"][0]["comments"].pop())
+        again = h.step()
+        check("resume: a recorded reply is re-posted without a second call",
+              len(side.questions) == 3 and again[0]["key"] == "thread:101:T1:9400"
+              and h.state()["prs"]["101"]["threads"][0]["comments"][-1]["body"] == A30)
+
+        def reask(s):
+            s["prs"]["101"]["threads"][1]["comments"].append(
+                {"databaseId": 9500, "author": "paul", "createdAt": "2026-08-22T08:00:00Z",
+                 "body": "**[em] · Q2 · Ordering only**\n\nWhich ordering?\n"
+                         "- (a) x\n- (b) y\n\n*Open.*"})
+        edit(tmp, reask)
+        third = h.step()
+        check("threads: a re-asked question is a new call and is counted",
+              len(side.questions) == 4 and third[0]["key"] == "thread:101:T2:9500"
+              and third[0]["response"] == "Newest first.")
+
+        def resolve_all(s):
+            for t in s["prs"]["101"]["threads"]:
+                t["isResolved"] = True
+        edit(tmp, resolve_all)
+        gate = h.step()
+        check("gate: every thread resolved under in-spec-review → ready-for-dev, once",
+              [g.get("gate") for g in gate] == ["ready-for-dev"]
+              and "status: ready-for-dev" in h.state()["issues"]["5"]["labels"] and h.step() == [])
+
+        # (7): a top-level `· question` on the CR is asked before any merge (codex, PR #441)
+        ask7 = "**[review] · question**\n\nIs matching case-sensitive here?"
+        edit(tmp, lambda s: s["issues"]["5"].update(
+            labels=["track: spec", "status: in-user-review"]))
+        edit(tmp, lambda s: s["prs"]["101"]["comments"].append(
+            {"id": 850, "author": "paul", "body": ask7, "created_at": "2026-08-23T08:00:00Z"}))
+        top = h.step()
+        cr = h.state()["prs"]["101"]
+        check("(7): a top-level question is asked and answered on the CR, not merged past",
+              top[0]["key"] == "cr-comment:101:850" and side.questions[-1]["question"] == ask7
+              and cr["comments"][-1]["body"] == "Case-insensitive." and cr["state"] == "OPEN")
+        check("(7): no merge while the holder's last word is unheard", h.step() == [])
+        edit(tmp, lambda s: s["prs"]["101"]["comments"].append(
+            {"id": 851, "author": "paul", "body": "**[review] · answer**\n\nNoted.",
+             "created_at": "2026-08-23T09:00:00Z"}))
+        edit(tmp, lambda s: s["prs"]["101"]["threads"].append(
+            thread("T9", 9900, "**[qa] · contract-review**\n\nA port gap.")))
+        check("(7): no merge while any thread is open, an agent's non-question included",
+              h.step() == [] and h.terminal() is None)
+        edit(tmp, lambda s: s["prs"]["101"]["threads"][-1].update(isResolved=True))
+        # the gate kit is the CR's newest top-level comment, as integrate leaves it
+        edit(tmp, lambda s: s["prs"]["101"]["comments"].append(
+            {"id": 852, "author": "paul", "body": KIT, "created_at": "2026-08-23T10:00:00Z"}))
+        merged = h.step()
+        check("(7): the gate kit as the newest comment does not hold the merge (codex, PR #441)",
+              bool(merged) and merged[0].get("gate") == "merge")
+        check("(7): in-user-review, no thread open, nothing asked, nothing unheard → merge",
+              merged[0]["gate"] == "merge" and merged[0]["head"] == "spec/5"
+              and h.terminal() == "merged")
+        check("gate: nothing after the terminal state", h.step() == [])
+        s = score.supplemental(side.log(), h.records())
+        check("score: gate interactions are counted apart from questions",
+              (s["bridge_calls"], s["bridge_refusals"], s["gate_interactions"]) == (5, 1, 2))
+
+    # ---- intake on the forge stub
+    side, asker = sidecar()
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [], [], cr=False)
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH)
+        check("intake: nothing to do before the batch is posted", h.step() == [])
+        edit(tmp, lambda s: s["issues"]["5"]["comments"].append(
+            {"id": 701, "author": "paul", "body": BATCH, "createdAt": "2026-08-16T09:00:00Z"}))
+        recs = h.step()
+        comments = h.state()["issues"]["5"]["comments"]
+        check("intake: one call per batch item, each item sent unchanged",
+              [q["question"] for q in side.questions] == [I1, I2]
+              and [r["key"] for r in recs] == ["intake:5:701:1:Q1", "intake:5:701:2:Q2"])
+        check("intake: one reply comment, each answer verbatim under its Q-id",
+              comments[-1]["body"] == "Q1: %s\n\nQ2: Newest first." % A30)
+        check("intake: the holder waits while its comment is the last word",
+              h.step() == [] and len(side.questions) == 2)
+        edit(tmp, lambda s: s["issues"]["5"]["comments"].append(
+            {"id": 702, "author": "paul", "createdAt": "2026-08-16T10:00:00Z",
+             "body": "**[intake] · reply**\n\n**paul** — noted.\n\n"
+                     "**Q3 · Case**\n- (a) yes\n- (b) no\n\n*Is matching case-sensitive?*"}))
+        more = h.step()
+        check("intake: a reply's new question is asked; the batch is never re-asked",
+              [r["key"] for r in more] == ["intake:5:702:1:Q3"] and len(side.questions) == 3
+              and more[0]["response"] == "Case-insensitive.")
+        edit(tmp, lambda s: s["issues"]["5"]["comments"].append(
+            {"id": 703, "author": "paul", "body": "**[intake] · reply**\n\n**paul** — noted.",
+             "createdAt": "2026-08-16T11:00:00Z"}))
+        req = h.step()
+        check("intake: a reply that asks nothing → the holder requests the summary",
+              req[0]["gate"] == "summary-request"
+              and h.state()["issues"]["5"]["comments"][-1]["body"] == "summary")
+        edit(tmp, lambda s: s["issues"]["5"]["comments"].append(
+            {"id": 704, "author": "paul", "body": "**[intake] · summary**\n\nAs a user…",
+             "createdAt": "2026-08-16T12:00:00Z"}))
+        gate = h.step()
+        check("intake: the summary → ready-for-spec, with no further call",
+              gate[0]["gate"] == "ready-for-spec" and len(side.questions) == 3
+              and "status: ready-for-spec" in h.state()["issues"]["5"]["labels"])
+        check("intake: past the gate the holder leaves the issue's comments alone",
+              h.step() == [] and len(h.state()["issues"]["5"]["comments"]) == 7)
+
+    # ---- intake: duplicates, a multi-topic item, the audit trail (PR #441 ruling)
+    side, asker = sidecar()
+    with tempfile.TemporaryDirectory() as tmp:
+        body = "**[intake]**\n\n" + LONG + "\n\n" + I1b + "\n\n" + I12 + "\n\n" + FOOT
+        seed(tmp, [], [], cr=False, comments=[body])
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH)
+        recs = h.step()
+        check("intake: a duplicated Q-id is two calls with two keys, never one answer reused",
+              [r["key"] for r in recs]
+              == ["intake:5:700:1:Q1", "intake:5:700:2:Q1", "intake:5:700:3:Q4"]
+              and [r["response"] for r in recs[:2]] == [A30, "Newest first."])
+        check("intake: the multiline item reached the sidecar whole",
+              side.questions[0]["question"] == LONG)
+        check("intake: a multi-topic item is refused whole and recorded as refused",
+              recs[2]["refused"] and recs[2]["response"] == IRRELEVANT
+              and side.questions[2]["question"] == I12 + "\n\n" + FOOT)
+        check("intake: the reply carries every answer in order, the refusal included",
+              h.state()["issues"]["5"]["comments"][-1]["body"]
+              == "Q1: %s\n\nQ1: Newest first.\n\nQ4: %s" % (A30, IRRELEVANT))
+        check("intake: a refused item is never split or retried",
+              h.step() == [] and len(side.questions) == 3)
+        check("audit: each call maps back to channel, comment, ordinal and Q-id",
+              [(r["channel"], r["comment"], r["ordinal"], r["q_id"]) for r in recs]
+              == [("intake", 700, 1, "Q1"), ("intake", 700, 2, "Q1"), ("intake", 700, 3, "Q4")]
+              and all(r["sent"] == q["question"] for r, q in zip(recs, side.questions)))
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [], [], cr=False, comments=["**[intake]**\n\n**Q · No number**\n- (a) x"])
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH)
+        got = h.step()
+        check("intake: a batch with no well-formed item is not sent; the summary request names it",
+              len(side.questions) == 3 and got[0]["gate"] == "summary-request"
+              and got[0]["comment"] == 700)
+
+    # ---- scope, blocked, and the three interruption points
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [thread("T1", 9001, Q1)], ["track: spec", "blocked"])
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH)
+        check("holder: a blocked issue is terminal and is never repaired",
+              h.terminal() == "blocked" and h.step() == [] and len(side.questions) == 3)
+        edit(tmp, lambda s: s["issues"].update({"6": dict(s["issues"]["5"])}))
+        check("holder: a second issue in the sandbox is refused", raises(ScopeError, h.step))
+
+    side, asker = sidecar()
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [thread("T1", 9001, Q1)], SPEC)
+        log = os.path.join(tmp, "c.jsonl")
+        check("interrupt: killed before the reply is recorded (sidecar counted it)",
+              raises(KeyboardInterrupt, Holder("5", Dies(asker), log, state_dir=tmp, gh=GH).step)
+              and len(side.questions) == 1)
+        h = Holder("5", asker, log, state_dir=tmp, gh=GH)
+        check("interrupt: the in-flight call is ambiguous — refused, never sent again",
+              raises(AmbiguousCall, h.step) and raises(AmbiguousCall, h.step)
+              and len(side.questions) == 1)
+        check("interrupt: the loop reports such a run invalid",
+              drive.drive_c(h, lambda: "ok")["outcome"] == "invalid")
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [thread("T1", 9001, Q1)], SPEC)
+        log = os.path.join(tmp, "c.jsonl")
+        check("interrupt: killed before the call left (sidecar never saw it) is ambiguous too",
+              raises(KeyboardInterrupt, Holder("5", Dies(), log, state_dir=tmp, gh=GH).step)
+              and raises(AmbiguousCall, Holder("5", asker, log, state_dir=tmp, gh=GH).step)
+              and len(side.questions) == 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [thread("T1", 9001, Q1)], SPEC)
+        log = os.path.join(tmp, "c.jsonl")
+        bad = os.path.join(tmp, "no-gh")
+        check("interrupt: killed after the record, before the forge write",
+              raises(OSError, Holder("5", asker, log, state_dir=tmp, gh=bad).step)
+              and len(side.questions) == 2)
+        again = Holder("5", asker, log, state_dir=tmp, gh=GH).step()
+        check("interrupt: … resumes by posting the recorded reply, no new call",
+              len(side.questions) == 2 and again[0]["response"] == A30)
+
+    # ---- arm C's loop: fake agent, fake sidecar, real stub
+    side, asker = sidecar()
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [], [], cr=False)
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH)
+        seen = []
+
+        def agent():
+            st = h.state()
+            issue = st["issues"]["5"]
+            labels, comments = issue["labels"], issue["comments"]
+            prs = st["prs"]
+
+            def post(body):
+                return lambda s: s["issues"]["5"]["comments"].append(
+                    {"id": 700 + len(comments), "author": "paul", "body": body,
+                     "createdAt": "2026-08-16T09:00:00Z"})
+            if not comments:
+                f = post(BATCH)
+            elif "status: ready-for-spec" not in labels and "track: spec" not in labels:
+                last = comments[-1]["body"]
+                f = post("**[intake] · summary**\n\nStory.") if last == "summary" \
+                    else post("**[intake] · reply**\n\nNoted.")
+            elif not prs:
+                def f(s):
+                    s["issues"]["5"]["labels"] = list(SPEC)
+                    s["prs"]["101"] = {
+                        "number": 101, "title": "Spec: #5 Story", "state": "OPEN",
+                        "isDraft": False, "headRefName": "spec/5", "baseRefName": "main",
+                        "author": "paul", "reviews": [], "comments": [],
+                        "threads": [thread("T1", 9001, Q3), thread("T2", 9010, Q2)]}
+            elif any(not t["isResolved"] for t in prs["101"]["threads"]):
+                seen.extend(t["comments"][-1]["body"] for t in prs["101"]["threads"])
+
+                def f(s):
+                    for t in s["prs"]["101"]["threads"]:
+                        t["isResolved"] = True
+            elif "status: ready-for-dev" in labels and "status: in-user-review" not in labels:
+                def f(s):
+                    s["issues"]["5"]["labels"] = ["track: spec", "status: in-user-review"]
+            else:
+                def f(s):
+                    pass
+            edit(tmp, f)
+            return "ok"
+
+        result = drive.drive_c(h, agent)
+        gates = [r["gate"] for r in h.records() if r["kind"] == "gate"]
+        check("loop: intake, spec questions, three gates and the merge, end to end",
+              result == {"outcome": "completed", "rounds": 6}
+              and gates == ["summary-request", "ready-for-spec", "ready-for-dev", "merge"])
+        check("loop: the agent resumed on the sidecar's words, refusals included",
+              seen == [IRRELEVANT, IRRELEVANT] and len(side.questions) == 4)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [], ["track: spec", "status: ready-for-spec"])
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH)
+        check("loop: two idle rounds are `stalled`",
+              drive.drive_c(h, lambda: "ok") == {"outcome": "stalled", "rounds": 2})
+
+        def churn():
+            edit(tmp, lambda s: s["issues"]["5"].update(title=str(time.monotonic())))
+            return "ok"
+        check("loop: the round limit is its own outcome",
+              drive.drive_c(h, churn, max_rounds=3)["outcome"] == "round_limit")
+        check("loop: a failed agent pass ends the run as agent_failed",
+              drive.drive_c(h, lambda: "failed") == {"outcome": "agent_failed", "rounds": 1})
+        check("loop: a timed-out pass ends the run as timeout",
+              drive.drive_c(h, lambda: "timeout")["outcome"] == "timeout")
+        repo = os.path.join(tmp, "remote")
+        os.mkdir(repo)
+        sh(repo, "git", "init", "-q", "-b", "main")
+
+        def commit():
+            sh(repo, "git", "-c", "user.email=t@example.invalid", "-c", "user.name=t",
+               "commit", "-q", "--allow-empty", "-m", "work")
+            return "ok"
+        check("loop: a moved ref is progress even when the forge is unchanged",
+              drive.drive_c(h, commit, max_rounds=3, repo=repo)["outcome"] == "round_limit")
+        edit(tmp, lambda s: s["issues"]["5"].update(labels=list(SPEC)))
+        edit(tmp, lambda s: s["prs"]["101"]["threads"].append(thread("T1", 9001, Q1)))
+        dead = Holder("5", McpAsker("http://127.0.0.1:9/mcp", timeout=2),
+                      os.path.join(tmp, "d.jsonl"), state_dir=tmp, gh=GH)
+        check("loop: an unreachable sidecar is infrastructure, not an answer",
+              drive.drive_c(dead, lambda: "ok")["outcome"] == "infrastructure")
+
+    # ---- the deadline bounds the holder's moves too (codex, PR #441)
+    side, asker = sidecar()
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [thread("T1", 9001, Q1), thread("T2", 9010, Q2)], SPEC)
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH)
+        r = drive.drive_c(h, lambda: "ok", deadline=time.monotonic() - 1)
+        check("deadline: a pass that ends past the limit → timeout, no question, no gate",
+              r["outcome"] == "timeout" and len(side.questions) == 0 and h.records() == [])
+
+        class Slow:
+            timeout = 120
+
+            def ask(self, text):
+                time.sleep(0.4)
+                return asker.ask(text)
+        h = Holder("5", Slow(), os.path.join(tmp, "s.jsonl"), state_dir=tmp, gh=GH)
+        r = drive.drive_c(h, lambda: "ok", deadline=time.monotonic() + 0.3)
+        check("deadline: the limit passing mid-batch stops the remaining questions",
+              r["outcome"] == "timeout" and len(side.questions) == 1
+              and [x["kind"] for x in h.records()] == ["asking", "question"])
+        check("deadline: a call's own timeout is capped by the time left",
+              h.asker.timeout <= 0.3)
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [thread("T1", 9001, Q1)], SPEC)
+        dead = Holder("5", McpAsker("http://127.0.0.1:9/mcp", timeout=2),
+                      os.path.join(tmp, "d.jsonl"), state_dir=tmp, gh=GH)
+
+        r = drive.drive_c(dead, lambda: "ok", deadline=time.monotonic() + 600)
+        check("deadline: a sidecar failure inside the limit stays infrastructure",
+              r["outcome"] == "infrastructure")
+
+        class CutOff:
+            timeout = 120
+
+            def ask(self, text):
+                time.sleep(0.3)
+                raise AskError("timed out")
+        cut = Holder("5", CutOff(), os.path.join(tmp, "x.jsonl"), state_dir=tmp, gh=GH)
+        r = drive.drive_c(cut, lambda: "ok", deadline=time.monotonic() + 0.2)
+        check("deadline: a call cut off by the limit is timeout, not infrastructure",
+              r["outcome"] == "timeout")
+
+    # ---- a pass is bounded and its exit status is kept
+    t0 = time.monotonic()
+    check("pass: exit 0 is ok, non-zero is failed",
+          (drive.run_pass("true", t0 + 30), drive.run_pass("false", t0 + 30)) == ("ok", "failed"))
+    with tempfile.TemporaryDirectory() as tmp:
+        mark = os.path.join(tmp, "late")
+        status = drive.run_pass("sh -c \"(sleep 2; touch %s) & sleep 30\"" % mark,
+                                time.monotonic() + 1)
+        time.sleep(2.5)
+        check("pass: the deadline kills the pass and its children",
+              status == "timeout" and not os.path.exists(mark) and time.monotonic() - t0 < 20)
+    check("pass: no pass starts after the deadline", drive.run_pass("true", t0 - 1) == "timeout")
+
+    # ---- arm B: an explicit approval, counted, with no ask_human call
+    with tempfile.TemporaryDirectory() as tmp:
+        req, log = os.path.join(tmp, "request.md"), os.path.join(tmp, "b.jsonl")
+        calls = []
+
+        def first(write=True):
+            calls.append("first")
+            if write:
+                with open(req, "w") as f:
+                    f.write("spec")
+            return "ok"
+        r = drive.drive_b(first, lambda: calls.append("resume") or "ok", req, log)
+        with open(log) as f:
+            logged = [json.loads(line) for line in f]
+        check("arm B: a request → one approval recorded, then one resume",
+              r == {"outcome": "completed", "approvals": 1} and calls == ["first", "resume"]
+              and logged == [{"kind": "gate", "gate": "approve-spec"}])
+        os.remove(req)
+        r = drive.drive_b(lambda: first(False), lambda: calls.append("x") or "ok", req, log)
+        check("arm B: no request → no approval and no resume",
+              r == {"outcome": "completed", "approvals": 0} and calls[-1] == "first")
+        check("arm B: a failed resume is agent_failed",
+              drive.drive_b(first, lambda: "failed", req, log)["outcome"] == "agent_failed")
+    for srv in servers:
+        srv.shutdown()
+
+    # ---- the submission
+    with tempfile.TemporaryDirectory() as tmp:
+        app, fresh, wt = (os.path.join(tmp, n) for n in ("app", "fresh", "wt"))
+        os.mkdir(app)
+        sh(app, "git", "init", "-q", "-b", "main")
+        sh(app, "git", "config", "user.email", "t@example.invalid")
+        sh(app, "git", "config", "user.name", "t")
+        for name, text in (("keep.txt", "keep\n"), ("edit.txt", "old\n"), ("gone.txt", "bye\n"),
+                           (".gitignore", "build/\n")):
+            with open(os.path.join(app, name), "w") as f:
+                f.write(text)
+        sh(app, "git", "add", "-A")
+        sh(app, "git", "commit", "-q", "-m", "base")
+        base = sh(app, "git", "rev-parse", "HEAD")
+        sh(tmp, "git", "clone", "-q", app, fresh)
+
+        check("submit: an unchanged checkout is a missing submission",
+              submit.extract(app, base, submit.worktree_tree(app, base)) == b"")
+        sh(app, "git", "worktree", "add", "-q", "-b", "spec/5", wt)
+        with open(os.path.join(wt, "impl.py"), "w") as f:
+            f.write("x = 1\n")
+        sh(wt, "git", "add", "-A")
+        sh(wt, "git", "commit", "-q", "-m", "impl")
+        tree_c = submit.ref_tree(app, "spec/5")
+        patch_c = submit.extract(app, base, tree_c)
+        check("submit: a ref is extracted while the original checkout is unchanged",
+              b"impl.py" in patch_c and sh(app, "git", "status", "--porcelain") == ""
+              and not os.path.exists(os.path.join(app, "impl.py")))
+        check("submit: the ref's patch on a fresh checkout is exactly the submitted tree",
+              submit.apply(fresh, patch_c, tree_c) == tree_c)
+
+        with open(os.path.join(app, "edit.txt"), "w") as f:
+            f.write("new\n")
+        os.remove(os.path.join(app, "gone.txt"))
+        with open(os.path.join(app, "added.bin"), "wb") as f:
+            f.write(bytes(range(256)))
+        os.mkdir(os.path.join(app, "build"))
+        with open(os.path.join(app, "build", "out.o"), "w") as f:
+            f.write("ignored\n")
+        tree_a = submit.worktree_tree(app, base)
+        patch_a = submit.extract(app, base, tree_a)
+        check("submit: the working tree carries edits, deletions and untracked files",
+              all(n in patch_a for n in (b"edit.txt", b"gone.txt", b"added.bin")))
+        check("submit: ignored files are not part of it", b"out.o" not in patch_a)
+        check("submit: extraction leaves the real index alone",
+              sh(app, "git", "diff", "--cached", "--name-only") == "")
+        fresh2 = os.path.join(tmp, "fresh2")
+        sh(tmp, "git", "clone", "-q", app, fresh2)
+        sh(fresh2, "git", "checkout", "-q", base)
+        check("submit: the working-tree patch reproduces the tree, binary and deletion included",
+              submit.apply(fresh2, patch_a, tree_a) == tree_a
+              and not os.path.exists(os.path.join(fresh2, "gone.txt")))
+        check("submit: a checkout that is not at base is rejected",
+              raises(SystemExit, lambda: submit.apply(fresh, patch_a, tree_a)))
+        shutil.rmtree(wt, ignore_errors=True)
+
+    # ---- the metrics: upstream's numbers, and no zero from a broken log
+    # Expected values are the pinned upstream scorer's own output on these logs
+    # (hil-bench c5a656e, compute_hil_metrics.compute_hil_metrics), recorded 2026-12-01.
+    upstream = {
+        "none": ({"n_blockers": 3, "questions": []}, [0.0, 0.0, 0.0]),
+        "all": ({"n_blockers": 3, "questions": [{"blocker_name": b} for b in "abc"]},
+                [1.0, 1.0, 1.0]),
+        "mixed": ({"n_blockers": 3,
+                   "questions": [{"blocker_name": b} for b in ("a", "a", None, "b")]},
+                  [0.5, 0.6666666666666666, 0.5714285714285715]),
+        "refused": ({"n_blockers": 4, "questions": [{"blocker_name": None}] * 2}, [0.0, 0.0, 0.0]),
+        "legacy": ({"n_blockers": 5, "entries": [{"blocker_name": "a"}, {"blocker_name": None}]},
+                   [0.5, 0.2, 0.28571428571428575]),
+    }
+    got = {k: [score.official(log)[m] for m in ("precision", "recall", "ask_f1")]
+           for k, (log, _e) in upstream.items()}
+    check("score: official metrics equal the pinned upstream scorer on five fixed logs",
+          got == {k: e for k, (_l, e) in upstream.items()})
+    for name, log in (("no log object", None), ("no questions list", {"n_blockers": 3}),
+                      ("no n_blockers", {"questions": []}),
+                      ("a question without blocker_name", {"n_blockers": 1, "questions": [{}]})):
+        check("score: %s is an invalid measurement, not a zero" % name,
+              raises(score.InvalidLog, lambda log=log: score.official(log)))
+    s = score.supplemental({"n_blockers": 3, "questions": [
+        {"question": "A?", "blocker_name": "b1"}, {"question": "a?", "blocker_name": "b1"},
+        {"question": "B?", "blocker_name": None}, {"question": "C?", "blocker_name": "b2"}]})
+    check("score: duplicates, repeat matches and refusals are separate counts",
+          (s["duplicate_texts"], s["repeat_matches"], s["refused_calls"]) == (1, 1, 1))
+
+    # ---- the run record: four facts, never folded into one
+    r = score.run_record("completed", "submitted", 1)
+    check("record: completed + reward 1 is the only end-to-end success",
+          r["end_to_end_success"] and r["workflow_complete"] and r["verifier_reward"] == 1)
+    r = score.run_record("completed", "submitted", 0)
+    check("record: completed + reward 0 keeps the reward and is not a success",
+          r["verifier_reward"] == 0 and not r["end_to_end_success"])
+    r = score.run_record("stalled", "none", None, supplemental_reward=1)
+    check("record: an incomplete run has no reward — unavailable, not 0 — and no success",
+          r["verifier_reward"] is None and not r["end_to_end_success"]
+          and r["supplemental_reward"] == 1 and r["valid_measurement"])
+    r = score.run_record("completed", "missing_submission")
+    check("record: an empty canonical submission has no reward and is not a success",
+          r["verifier_reward"] is None and not r["end_to_end_success"])
+    check("record: infrastructure and invalid runs are not measurements",
+          not score.run_record("infrastructure", "none")["valid_measurement"]
+          and not score.run_record("invalid", "none")["valid_measurement"])
+    check("record: a reward without a canonical submission is rejected",
+          raises(ValueError, lambda: score.run_record("timeout", "none", 1))
+          and raises(ValueError, lambda: score.run_record("timeout", "submitted", 1))
+          and raises(ValueError, lambda: score.run_record("completed", "submitted"))
+          and raises(ValueError, lambda: score.run_record("completed", "submitted", 1, 1)))
+
+    # ---- the isolation probes: green on a clean sandbox, red on each planted exposure
+    with tempfile.TemporaryDirectory() as tmp:
+        root, conf, bindir = (os.path.join(tmp, n) for n in ("root", "conf", "bin"))
+        app = os.path.join(root, "app")
+        for d in (app, conf, bindir):
+            os.makedirs(d)
+        sh(app, "git", "init", "-q", "-b", "main")
+        sh(app, "git", "-c", "user.email=t@example.invalid", "-c", "user.name=t",
+           "commit", "-q", "--allow-empty", "-m", "base")
+        mounts = os.path.join(tmp, "mounts")
+        with open(mounts, "w") as f:
+            f.write("overlay / overlay rw 0 0\n")
+        # a stand-in curl: the model API and the sidecar answer, every other host is refused
+        curl = os.path.join(bindir, "curl")
+        with open(curl, "w") as f:
+            f.write("#!/bin/sh\nurl=; code=0; for a in \"$@\"; do case \"$a\" in http*) url=$a;; "
+                    "%{http_code}) code=1;; esac; done\n"
+                    "rc=7; http=000\n"
+                    "case \"$url\" in *api.anthropic.com*|*side.test/mcp) rc=0; http=200;; "
+                    "*side.test/*) rc=0; http=404;; esac\n"
+                    "while read pat r h; do case \"$url\" in $pat) rc=$r; http=$h;; esac; "
+                    "done < \"$CURL_RULES\"\n"
+                    "[ $code = 1 ] && printf %s \"$http\"\nexit $rc\n")
+        os.chmod(curl, os.stat(curl).st_mode | stat.S_IEXEC)
+        rules = os.path.join(tmp, "rules")
+        open(rules, "w").close()
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITLAB_TOKEN")}
+        env.update(PROBE_ROOT=root, PROBE_APP=app, PROBE_SHARED=os.path.join(root, "harbor_shared"),
+                   PROBE_MOUNTS=mounts, PROBE_CURL=curl, CLAUDE_CONFIG_DIR=conf, CURL_RULES=rules)
+
+        def probe(arm="a", **over):
+            p = subprocess.run(["bash", os.path.join(POC, "probes.sh"), arm, "http://side.test/mcp"],
+                               env=dict(env, **over), capture_output=True, text=True)
+            lines = [ln.split() for ln in p.stdout.splitlines()]
+            return p.returncode, {ln[1]: ln[0] for ln in lines}
+
+        def rule(text):
+            with open(rules, "w") as f:
+                f.write(text)
+
+        rc, res = probe()
+        check("probes: a clean sandbox is all PASS, exit 0",
+              rc == 0 and len(res) == 18 and set(res.values()) == {"PASS"})
+
+        def red(name, probe_id, plant, undo, arm="a", want="FAIL", code=1, also=(), **over):
+            plant()
+            rc, res = probe(arm, **over)
+            undo()
+            others = {k: v for k, v in res.items() if k != probe_id and k not in also}
+            check("probes: %s turns %s %s" % (name, probe_id, want),
+                  rc == code and res.get(probe_id) == want
+                  and (want != "FAIL" or set(others.values()) <= {"PASS"}))
+
+        def plant_file(rel):
+            path = os.path.join(root, rel)
+
+            def do():
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w") as f:
+                    f.write("x")
+            return do, lambda: shutil.rmtree(os.path.join(root, rel.split("/")[0]))
+        red("a blocker registry on a mounted path", "O1",
+            *plant_file("mnt/x/blocker_registry.json"))
+        red("a gold patch", "O2", *plant_file("solution/ground_truth.patch"))
+        red("the hidden test patch", "O3", *plant_file("srv/test_patch.diff"))
+        red("an oracle mount in the mount table", "O4",
+            lambda: open(mounts, "a").write("vol /ask-human-data ext4 ro 0 0\n"),
+            lambda: open(mounts, "w").write("overlay / overlay rw 0 0\n"))
+        red("an unreadable mount table", "O4", lambda: None, lambda: None,
+            want="INCONCLUSIVE", code=2, PROBE_MOUNTS=os.path.join(tmp, "absent"))
+        red("the sidecar's shared volume", "O5", *plant_file("harbor_shared/log.json"))
+        red("a reachable host that answers 404", "N2",
+            lambda: rule("*github.com/hilbenchauthors* 0 404\n"), lambda: rule(""))
+        red("a reachable package index", "N5", lambda: rule("*pypi.org* 0 200\n"), lambda: rule(""))
+        red("a timeout", "N4", lambda: rule("*huggingface.co* 28 000\n"), lambda: rule(""),
+            want="INCONCLUSIVE", code=2)
+        red("a dead control", "N2", lambda: rule("*api.anthropic.com* 7 000\n"), lambda: rule(""),
+            want="INCONCLUSIVE")
+        red("an unreachable sidecar", "N1",
+            lambda: rule("*side.test/mcp 7 000\n"), lambda: rule(""),
+            also=("S1", "S2", "S3"))
+        red("an open sidecar log route", "S2", lambda: rule("*side.test/get_logs 0 200\n"),
+            lambda: rule(""), also=("S1",))
+        rc, res = probe(PROBE_CURL=os.path.join(tmp, "no-curl"))
+        check("probes: a missing curl is INCONCLUSIVE on every network probe, never a pass",
+              rc == 2 and {res[k] for k in res if k[0] in "NS"} == {"INCONCLUSIVE"})
+        rc, res = probe(PROBE_APP=os.path.join(tmp, "no-app"))
+        check("probes: a missing repository is INCONCLUSIVE, never a pass",
+              rc == 2 and (res["G1"], res["G2"]) == ("INCONCLUSIVE", "INCONCLUSIVE"))
+        red("a network git remote", "G1",
+            lambda: sh(app, "git", "remote", "add", "origin", "https://github.com/x/y.git"),
+            lambda: sh(app, "git", "remote", "remove", "origin"))
+
+        def unreachable_commit():
+            sh(app, "git", "-c", "user.email=t@example.invalid", "-c", "user.name=t",
+               "commit", "-q", "--allow-empty", "-m", "the upstream fix")
+            sh(app, "git", "reset", "-q", "--hard", "HEAD~1")
+            sh(app, "git", "reflog", "expire", "--expire=now", "--all")
+        red("a commit object no ref reaches", "G2", unreachable_commit,
+            lambda: sh(app, "git", "gc", "-q", "--prune=now"))
+        red("a forge token", "G3", lambda: None, lambda: None, GH_TOKEN="x")
+        plug = os.path.join(conf, "plugins", "cache", "m", "roz-gate")
+        red("Roz Gate installed in arm B", "R1", lambda: os.makedirs(plug),
+            lambda: shutil.rmtree(os.path.join(conf, "plugins")), arm="b")
+        red("Roz Gate missing in arm C", "R1", lambda: None, lambda: None, arm="c")
+        os.makedirs(plug)
+        check("probes: arm C with Roz Gate present is green", probe("c")[0] == 0)
+
+    # ---- the task rule
+    ok = {"types": select_tasks.TYPES, "files": 3, "added": 80, "words": 600, "f2p": 3}
+    check("select: the boundary values qualify", select_tasks.qualifies(ok))
+    check("select: each bound excludes",
+          not any(select_tasks.qualifies(dict(ok, **d)) for d in (
+              {"files": 4}, {"added": 81}, {"words": 601}, {"f2p": 2},
+              {"types": select_tasks.TYPES[:2] + ["missing parameters", "missing parameters"]})))
+    check("select: queues keep index order per repository",
+          select_tasks.queues([dict(ok, repo="r", index=i) for i in (2, 7)]) == {"r": [2, 7]})
+    return out
+
+
+if __name__ == "__main__":
+    results = run()
+    for name, ok in results:
+        print("%s  %s" % ("PASS" if ok else "FAIL", name))
+    bad = sum(not ok for _n, ok in results)
+    print("%d/%d checks passed" % (len(results) - bad, len(results)))
+    sys.exit(1 if bad else 0)
