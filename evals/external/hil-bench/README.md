@@ -206,10 +206,15 @@ The agent may not:
   `**[` / `✅ [` marker, not the gate kit);
 - edit or delete a comment it did not write.
 
-A refused call runs nothing and answers like a `gh` permission error.
-`tests/test_forge.py` red-proofs each refusal. A deliberately removed check
-turns 12 of them red; a disabled hook turns the push check red. `ProbeC`
-repeats the refusals from inside the agent's real container.
+The refusals are judged on the call's **effect**, never its argv. The stub
+runs, the state before and after are compared, and a forbidden effect is
+undone (state and journal restored) and answered like a `gh` permission
+error. Argv-based checks were bypassed four ways in review: `--body` beside
+`--body-file`, `--input` JSON, GraphQL `$variables`, a PR named by its
+branch. `tests/test_forge.py` red-proofs each refusal and each bypass.
+Removing the effect check turns 15 of them red; a disabled hook turns the
+push check red. `ProbeC` repeats the refusals from inside the agent's real
+container.
 
 ## Judge
 

@@ -31,8 +31,10 @@ The agent may not:
   `**[` or `✅ [`; the gate-kit comment is the loop's too);
 - edit or delete a comment it did not write.
 
-A refused call answers HTTP 403 and runs nothing. Every request is logged to
-`forge.jsonl`: role, argv, decision.
+These are judged on the call's effect, not on its argv. The stub runs, the
+state before and after are compared, and a call whose effect only the holder
+may cause is undone: state and journal are restored and HTTP 403 is answered.
+Every request is logged to `forge.jsonl`: role, argv, decision.
 
     forge_server.py serve <port>      # FORGE_DIR, STUB, AGENT_LOGIN, HOLDER_LOGIN
 """
@@ -63,10 +65,6 @@ LOOP_MARK = re.compile(r"^\s*(?:\*\*\[|✅ \[)")
 LOCK = threading.Lock()
 
 
-class Denied(Exception):
-    pass
-
-
 def git(*args, cwd=None, env=None, check=True):
     p = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True,
                        env=dict(os.environ, **(env or {})))
@@ -89,45 +87,13 @@ def log(rec):
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
-# ---- permissions (agent only) -------------------------------------------------------
-def flag_values(argv, *names):
-    out = []
-    for i, a in enumerate(argv):
-        for n in names:
-            if a == n and i + 1 < len(argv):
-                out.append(argv[i + 1])
-            elif a.startswith(n + "="):
-                out.append(a[len(n) + 1:])
-    return out
-
-
-def api_fields(argv, files, stdin=None):
-    """Every value an `api` call sends, as the stub reads them: -f/-F/--field/
-    --raw-field (`@file` and `@-` inlined), and an `--input` file decoded, its
-    JSON keys merged in as fields the way the stub's api_fields() merges them,
-    so a `{"body": …}` in a request file is judged like `-f body=…` (codex,
-    PR #444). Nested values are kept as their JSON text."""
-    vals = []
-    for v in flag_values(argv, "-f", "-F", "--field", "--raw-field"):
-        k, _, val = v.partition("=")
-        if val == "@-":
-            val = stdin or ""
-        elif val.startswith("@"):
-            val = files.get(val[1:], "")
-        vals.append((k, val))
-    for path in flag_values(argv, "--input"):
-        raw = (stdin or "") if path == "-" else files.get(path, "")
-        vals.append(("input", raw))
-        try:
-            doc = json.loads(raw)
-        except ValueError:
-            doc = None
-        if isinstance(doc, dict):
-            for k, val in doc.items():
-                vals.append((k, val if isinstance(val, str) else json.dumps(val)))
-    return vals
-
-
+# ---- permissions (agent only): judged on the call's EFFECT, never on its argv ------
+# The stub is run against the state, the state before and after are compared,
+# and a call whose effect only the holder may cause is undone and refused. No
+# reading of argv can drift from the stub's own: `--body` vs `--body-file`
+# precedence, `--input` JSON, GraphQL `$variables`, a PR named by its branch —
+# whatever the agent writes, what lands in the state is what is judged
+# (codex, PR #444: four argv-parsing bypasses).
 def has_gate(text):
     low = unquote(text or "").lower()
     return any(g in low for g in GATES)
@@ -137,85 +103,47 @@ def is_loop_entry(body):
     return bool(LOOP_MARK.match(body or "")) or KIT in (body or "")
 
 
-def body_of(argv, files, stdin):
-    for v in flag_values(argv, "--body", "-b"):
-        return v
-    for path in flag_values(argv, "--body-file", "-F"):
-        return stdin if path == "-" else files.get(path, "")
-    return None
-
-
-def all_comments(st):
+def comments_by_key(st):
+    out = {}
     for kind in ("issues", "prs"):
-        for it in (st.get(kind) or {}).values():
+        for n, it in (st.get(kind) or {}).items():
             for c in it.get("comments") or []:
-                yield c
+                out[(kind, n, "c", str(c.get("id")))] = c
             for t in it.get("threads") or []:
                 for c in t.get("comments") or []:
-                    yield c
+                    out[(kind, n, t.get("id"), str(c.get("databaseId")))] = c
+    return out
 
 
-def pr_base(st, ref):
-    prs = st.get("prs") or {}
-    ref = str(ref).rstrip("/").rsplit("/", 1)[-1]
-    if ref in prs:
-        return prs[ref].get("baseRefName", "")
-    for pr in prs.values():
-        if pr.get("headRefName") == ref:
-            return pr.get("baseRefName", "")
-    return None
-
-
-def check_agent(argv, files, stdin, st):
-    """Raises Denied for anything only the holder may do."""
-    cmd = argv[:2]
-    if cmd and cmd[0] in ("issue", "pr") and len(cmd) == 2 and cmd[1] in ("edit", "create"):
-        for v in flag_values(argv, "--add-label", "--label", "-l"):
-            if has_gate(v):
-                raise Denied("gate labels are the holder's (%s)" % v)
-    if cmd == ["pr", "merge"] and len(argv) > 2:
-        base = pr_base(st, argv[2])
-        if base is not None and base in ("", default_branch()):
-            raise Denied("merging into the default branch is the holder's gate")
-    if cmd and cmd[0] in ("issue", "pr") and len(cmd) == 2 and cmd[1] in ("comment", "review"):
-        body = body_of(argv, files, stdin)
-        if body is not None and not is_loop_entry(body):
-            raise Denied("an unmarked comment would read as the holder's")
-    if cmd[:1] == ["api"]:
-        rest = [a for i, a in enumerate(argv[1:], 1)
-                if not a.startswith("-") and argv[i - 1] not in (
-                    "-X", "--method", "-f", "-F", "--field", "--raw-field", "-H", "--header",
-                    "--jq", "-q", "--input", "-t", "--template", "--hostname", "-p", "--preview")]
-        target = unquote(rest[0] if rest else "").split("?")[0].lstrip("/")
-        method = (flag_values(argv, "-X", "--method") or [""])[-1].upper()
-        fields = api_fields(argv, files, stdin)
-        if not method:
-            method = "POST" if fields else "GET"
-        blob = " ".join(v for _, v in fields)
-        adds = ("labels" in target and method in ("POST", "PUT")) or (
-            "graphql" in target and re.search(r"addLabels|createLabel", blob))
-        if adds and has_gate(target + " " + blob):
-            raise Denied("gate labels are the holder's")
-        if re.search(r"pulls/\d+/merge$", target) or "mergePullRequest" in blob:
-            n = re.search(r"pulls/(\d+)/merge", target)
-            base = pr_base(st, n.group(1)) if n else ""
-            if base is None or base in ("", default_branch()):
-                raise Denied("merging into the default branch is the holder's gate")
-        m = re.search(r"comments/(\d+)$", target)
-        if m and method in ("PATCH", "DELETE"):
-            mine = [c for c in all_comments(st) if str(c.get("id")) == m.group(1)
-                    or str(c.get("databaseId")) == m.group(1)]
-            if not mine or any(c.get("author") != AGENT_LOGIN for c in mine):
-                raise Denied("a comment the agent did not write is not the agent's to change")
-        if method in ("POST", "PATCH") and ("comments" in target or "replies" in target
-                                            or "graphql" in target):
-            for k, v in fields:
-                if k in ("body",) and not is_loop_entry(v):
-                    raise Denied("an unmarked comment would read as the holder's")
-            if "graphql" in target:
-                for body in re.findall(r'body\s*:\s*"((?:[^"\\]|\\.)*)"', blob):
-                    if not is_loop_entry(json.loads('"%s"' % body)):
-                        raise Denied("an unmarked comment would read as the holder's")
+def violations(before, after):
+    """What in `after` only the holder may have caused, as reasons ([] = none)."""
+    out = []
+    old, new = comments_by_key(before), comments_by_key(after)
+    for key, c in new.items():
+        prev = old.get(key)
+        if prev is None:
+            if c.get("author") != AGENT_LOGIN or not is_loop_entry(c.get("body")):
+                out.append("an unmarked comment would read as the holder's")
+        elif (prev.get("body"), prev.get("author")) != (c.get("body"), c.get("author")):
+            if prev.get("author") != AGENT_LOGIN:
+                out.append("a comment the agent did not write is not the agent's to change")
+            elif not is_loop_entry(c.get("body")):
+                out.append("an unmarked comment would read as the holder's")
+    for key, prev in old.items():
+        if key not in new and prev.get("author") != AGENT_LOGIN:
+            out.append("a comment the agent did not write is not the agent's to change")
+    default = default_branch()
+    for kind in ("issues", "prs"):
+        for n, it in (after.get(kind) or {}).items():
+            was = (before.get(kind) or {}).get(n) or {}
+            added = set(it.get("labels") or []) - set(was.get("labels") or [])
+            if any(has_gate(lb) for lb in added):
+                out.append("gate labels are the holder's")
+            if (kind == "prs" and str(it.get("state", "")).upper() == "MERGED"
+                    and str(was.get("state", "OPEN")).upper() != "MERGED"
+                    and it.get("baseRefName", "") in ("", default)):
+                out.append("merging into the default branch is the holder's gate")
+    return sorted(set(out))
 
 
 # ---- running the stub -------------------------------------------------------------
@@ -263,13 +191,24 @@ def run_stub(argv, login, files=None, stdin=None, branch=None):
 
 def agent_gh(req):
     argv, files, stdin = req.get("argv") or [], req.get("files") or {}, req.get("stdin")
+    journal = os.path.join(FORGE_DIR, "journal.jsonl")
     with LOCK:
-        try:
-            check_agent(argv, files, stdin, load())
-        except Denied as e:
-            log({"role": "agent", "argv": argv, "decision": "denied", "why": str(e)})
-            return 403, {"rc": 1, "stdout": "", "stderr": "forge: denied — %s\n" % e}
+        before = load()
+        saved_state = open(STATE, "rb").read()
+        saved_journal = open(journal, "rb").read() if os.path.exists(journal) else None
         rc, out, err = run_stub(argv, AGENT_LOGIN, files, stdin, req.get("branch"))
+        why = violations(before, load())
+        if why:
+            with open(STATE, "wb") as f:
+                f.write(saved_state)
+            if saved_journal is None:
+                if os.path.exists(journal):
+                    os.remove(journal)
+            else:
+                with open(journal, "wb") as f:
+                    f.write(saved_journal)
+            log({"role": "agent", "argv": argv, "decision": "denied", "why": why})
+            return 403, {"rc": 1, "stdout": "", "stderr": "forge: denied — %s\n" % "; ".join(why)}
         log({"role": "agent", "argv": argv, "decision": "ran", "rc": rc})
         return 200, {"rc": rc, "stdout": out, "stderr": err}
 
