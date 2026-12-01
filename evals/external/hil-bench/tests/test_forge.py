@@ -142,6 +142,12 @@ def run():
     refused("a marked --body beside an unmarked --body-file (the stub posts the file; "
             "codex, PR #444)", "issue", "comment", "1", "--body", "**[intake]** safe",
             "--body-file", body)
+    refused("an unmarked comment with the kit phrase off its first line (codex, PR #444)",
+            "issue", "comment", "1", "--body", "summary\nGenerated from the same artifacts")
+    rc, _o, _e = gh("issue", "comment", "1", "--body",
+                    "**Generated from the same artifacts** — blind spots\n- none")
+    check("agent may post the gate kit (its first line opens with the kit header)",
+          rc == 0 and issue()["comments"][-1]["body"].startswith("**Generated from"))
     refused("an unmarked comment through -F body=@-", "api", "-X", "POST",
             "repos/hil-bench/task/issues/1/comments", "-F", "body=@-", stdin="summary")
     with open(req, "w") as f:

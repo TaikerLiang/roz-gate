@@ -44,12 +44,14 @@ import gzip
 import http.server
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
 import threading
 from urllib.parse import unquote, urlsplit
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import holder  # noqa: E402  — the one reading of whose comment is whose
 
 FORGE_DIR = os.environ.get("FORGE_DIR", "/forge")
 STUB = os.environ.get("STUB", "/srv/gh")
@@ -60,8 +62,6 @@ WORK = os.path.join(FORGE_DIR, "work")
 STATE = os.path.join(FORGE_DIR, "state.json")
 LOG = os.path.join(FORGE_DIR, "forge.jsonl")
 GATES = ("ready-for-spec", "ready-for-dev")
-KIT = "Generated from the same artifacts"      # references/gate-kit.md rule 5
-LOOP_MARK = re.compile(r"^\s*(?:\*\*\[|✅ \[)")
 LOCK = threading.Lock()
 
 
@@ -100,7 +100,12 @@ def has_gate(text):
 
 
 def is_loop_entry(body):
-    return bool(LOOP_MARK.match(body or "")) or KIT in (body or "")
+    """Exactly holder.py's reading, from holder.py itself: the comment is the
+    loop's (`**[` / `✅ [` on its first line) or the gate kit (its first line
+    opens with the kit header). Anything else the holder reads as the holder's
+    (codex, PR #444: a kit phrase anywhere passed here, not there)."""
+    c = {"body": body or ""}
+    return holder.is_agent(c) or holder.is_kit(c)
 
 
 def comments_by_key(st):

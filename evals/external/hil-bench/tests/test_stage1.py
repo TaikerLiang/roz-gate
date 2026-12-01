@@ -129,6 +129,14 @@ def run():
     check("a verifier failure after a submission is infrastructure, not a crash (codex, PR #444)",
           ok)
 
+    t7 = trial(tmp, "not-applied", {"outcome": "completed", "submission": "submitted",
+                                    "applied": False, "apply_error": "tree mismatch"},
+               passes, [start, call], sidecar, reward=1)
+    rec = account.account(t7)
+    check("a canonical submission that did not apply is infrastructure, whatever Harbor scored "
+          "(codex, PR #444)", rec["outcome"] == "infrastructure" and not rec["measurement"]
+          and rec["verifier_reward"] is None)
+
     # ---- the judge proxy over HTTP
     def serve(mode, key=None):
         s = socket.socket()

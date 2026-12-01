@@ -121,7 +121,7 @@ async def canonical(environment, logs_dir, base, patch, tree):
     base (ignored files stay, as the image ships them: node_modules, caches),
     the patch applied with `submit.py apply --tree`, which fails unless the
     result is exactly the submitted tree. Harbor's verifier then scores /app."""
-    (logs_dir / "submission.patch").write_text(patch)
+    (logs_dir / "submission.patch").write_bytes(patch)      # bytes: CRLF, non-UTF-8 intact
     await environment.upload_file(HERE / "submit.py", "/tmp/roz-submit.py")
     await environment.upload_file(logs_dir / "submission.patch", "/tmp/roz-sub.patch")
     r = await environment.exec(
@@ -130,7 +130,10 @@ async def canonical(environment, logs_dir, base, patch, tree):
         user="root", timeout_sec=600)
     out = {"applied": r.return_code == 0}
     if r.return_code:
-        out["apply_error"] = (r.stderr or r.stdout or "")[-500:]
+        # no canonical tree to verify: the run is infrastructure, never scored
+        # on whatever /app holds (codex, PR #444)
+        out.update(apply_error=(r.stderr or r.stdout or "")[-500:], outcome="infrastructure",
+                   submission="none")
     return out
 
 
@@ -143,7 +146,7 @@ async def worktree_submission(environment, logs_dir, base):
                                timeout_sec=600)
     meta = json.loads(r.stdout.strip().splitlines()[-1])
     await environment.download_file("/tmp/roz-out.patch", str(logs_dir / "extracted.patch"))
-    patch = (logs_dir / "extracted.patch").read_text()
+    patch = (logs_dir / "extracted.patch").read_bytes()
     out = {"base": base, "tree": meta["tree"], "bytes": meta["bytes"],
            "submission": meta["status"]}
     out.update(await canonical(environment, logs_dir, base, patch, meta["tree"]))
@@ -352,8 +355,8 @@ class _ArmC(ClaudeCode):
                                    % shlex.quote(self.base), user="root")
             out.update(submission="none", submission_error=sub["error"])
             return out
-        patch = base64.b64decode(sub["patch"]).decode("utf-8", "replace")
-        out.update(tree=sub["tree"], bytes=len(patch.encode()),
+        patch = base64.b64decode(sub["patch"])
+        out.update(tree=sub["tree"], bytes=len(patch),
                    submission="submitted" if patch else "missing_submission")
         out.update(await canonical(environment, self.logs_dir, self.base, patch, out["tree"]))
         return out

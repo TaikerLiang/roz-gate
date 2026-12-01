@@ -134,6 +134,10 @@ def account(trial, prices=None):
                                        else "completed")
     if judge["failed_calls"]:
         outcome = "infrastructure"
+    if drive.get("applied") is False:          # no canonical tree reached the verifier
+        outcome = "infrastructure"
+        reasons.append("canonical submission did not apply: %s"
+                       % (drive.get("apply_error") or "")[-120:])
     rewards = ((result.get("verifier_result") or {}).get("rewards") or {})
     if outcome == "completed" and drive.get("submission") == "submitted" and (
             result.get("exception_info") or rewards.get("reward") not in (0, 1)):

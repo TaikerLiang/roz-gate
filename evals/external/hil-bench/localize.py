@@ -51,6 +51,7 @@ FORGE_LOGS = ("/forge/state.json", "/forge/forge.jsonl", "/forge/journal.jsonl")
 CODE = {"forge_server.py": os.path.join(HERE, "forge_server.py"),
         "judge_proxy.py": os.path.join(HERE, "judge_proxy.py"),
         "askhuman.py": os.path.join(HERE, "askhuman.py"),
+        "holder.py": os.path.join(HERE, "holder.py"),
         "gh": os.path.join(REPO, "evals", "replay", "forge-stub", "gh")}
 UPSTREAM_ENV = (
     'ASK_HUMAN_BACKEND = "${ASK_HUMAN_BACKEND:-litellm_proxy}"\n'
@@ -190,7 +191,7 @@ def main(argv):
         f.write(SIDECAR_DOCKERFILE)
     os.makedirs(os.path.join(env, "roz"))
     for name, path in CODE.items():
-        if name != "forge_server.py" or arm == "c":
+        if name not in ("forge_server.py", "holder.py") or arm == "c":
             shutil.copy(path, os.path.join(env, "roz", name))
     print(json.dumps({"copy": out, "arm": arm, "agent_allowlist": hosts,
                       "main_shared_volume": "removed", "environment_env": "emptied",

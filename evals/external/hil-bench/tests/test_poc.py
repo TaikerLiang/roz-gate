@@ -911,7 +911,7 @@ def run():
           and "forge-data:/forge" in yml and "forge-data" not in yml.split("\n  ask-human:\n")[0]
           and '"ask-human", "forge"]' in got.get("task.toml", "")
           and 'source = "/forge/state.json", service = "forge"' in got.get("task.toml", "")
-          and "forge_server.py" in got.get("roz", []))
+          and "forge_server.py" in got.get("roz", []) and "holder.py" in got.get("roz", []))
     p, got = localize(dict(stock, **{"task.toml": toml.replace(
         "[agent]\ntimeout_sec = 7200.0\n", "[agent]\n")}))
     check("localize: an upstream file it does not recognise stops the copy",
