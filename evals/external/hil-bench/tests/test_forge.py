@@ -60,6 +60,19 @@ def run():
 
     agent = os.path.join(tmp, "agent")
     subprocess.run(["git", "clone", "-q", url + "/git/origin.git", agent], check=True)
+    for v in ("0", "2"):
+        p = subprocess.run(["git", "-c", "protocol.version=" + v, "ls-remote",
+                            url + "/git/origin.git"], capture_output=True, text=True)
+        check("git smart HTTP, protocol v%s: the forge advertises its refs" % v,
+              p.returncode == 0 and "refs/heads/main" in p.stdout)
+    import urllib.error
+    import urllib.request
+    try:
+        urllib.request.urlopen(url + "/git/origin.git/info/refs", timeout=10)
+        code = 200
+    except urllib.error.HTTPError as e:
+        code = e.code
+    check("dumb HTTP (no service) is refused, never an empty 200", code == 403)
 
     def gh(*args, cwd=agent, stdin=None):
         p = subprocess.run([sys.executable, os.path.join(POC, "forge_client.py"), *args],

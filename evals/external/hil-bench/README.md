@@ -307,6 +307,41 @@ Retry limits: those of § Budget and freeze, unchanged.
 Initialisation cost (arm C's config commit) is outside the comparison; no
 model writes it.
 
+### Proposed Stage 1 budget (the maintainer sets the cap)
+
+Three runs on `swe_11`, one per arm. The worst case with two fix-and-retry
+rounds per arm is nine runs, plus any `infrastructure` reruns, which the cap
+also bounds.
+
+Token profile per run, **[estimate]** from the #259 haiku55 runs on another
+repository:
+- **A / B:** an end-to-end implementation was 0.25M input, 11M cache read,
+  0.15M output.
+- **C:** the whole loop, taken as about 4× the first-gate treatment: 1.5M
+  input, 25M cache read, 0.6M output.
+
+Prices are Anthropic's first-party list prices per MTok (input / output /
+cache read): Haiku 5.5 $0.10 / $0.50 / ≈$0.01 (assumed 0.1× input), or
+$0.50 / $2.50 for prompts over 100K; Sonnet 5.5 $2 / $10 / $0.10; Opus 5.5
+$4 / $20 / $0.20. Cache writes are counted at the input price, which
+understates them slightly.
+
+| model (the maintainer's choice) | A or B, one run | C, one run | Stage 1, 3 runs | worst case, 9 runs | proposed cap |
+|---|---|---|---|---|---|
+| `claude-haiku-5-5` | $0.21–$1.05 | $0.70–$3.50 | $1.10–$5.60 | ≈ $17 | **$25** |
+| `claude-sonnet-5-5` | ≈ $3.10 | ≈ $11.50 | ≈ $18 | ≈ $53 | **$75** |
+| `claude-opus-5-5` | ≈ $6.20 | ≈ $23 | ≈ $35 | ≈ $106 | **$150** |
+
+- **Judge:** about 1.5–3k prompt and 0.1–0.3k completion tokens per call;
+  worst case about 0.4M prompt tokens over nine runs. Its cost comes from the
+  maintainer's price table (`account.py --prices`), and no price is assumed
+  here. It is reported apart from the coding agent's.
+- **Subscription quota:** a run on Claude Code's subscription login spends
+  quota, not dollars. Each run records which one was used.
+- **Wall time:** the agent limit is 7,200 s per run, the same in every arm.
+  Under amd64 emulation the verifier alone takes 1.5 s (swe_11) to about
+  245 s (swe_49).
+
 ## Metrics
 
 Upstream's definitions and judge configuration are frozen; `score.py`

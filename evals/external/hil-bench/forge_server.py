@@ -37,6 +37,7 @@ A refused call answers HTTP 403 and runs nothing. Every request is logged to
 """
 
 import base64
+import gzip
 import http.server
 import json
 import os
@@ -274,29 +275,52 @@ def read_body(handler):
 
 
 def git_backend(handler, method):
+    """git's smart HTTP, served with `git upload-pack` / `git receive-pack
+    --stateless-rpc` directly. Every git build carries those two;
+    `git http-backend` is not in every image (Alpine packages it apart:
+    swe_31's image has none). The agent's role is set here, never by the
+    request. A git that fails answers 500, never an empty 200."""
     parts = urlsplit(handler.path)
-    body = read_body(handler) if method == "POST" else b""
-    env = dict(os.environ, GIT_PROJECT_ROOT=FORGE_DIR, GIT_HTTP_EXPORT_ALL="1",
-               PATH_INFO=parts.path[len("/git"):], QUERY_STRING=parts.query,
-               REQUEST_METHOD=method, REMOTE_USER=AGENT_LOGIN, REMOTE_ADDR="agent",
-               CONTENT_TYPE=handler.headers.get("Content-Type", ""),
-               CONTENT_LENGTH=str(len(body)), FORGE_ROLE="agent")
-    for h in ("Content-Encoding", "Git-Protocol"):
-        if handler.headers.get(h):
-            env["HTTP_" + h.upper().replace("-", "_")] = handler.headers[h]
-    with LOCK:
-        p = subprocess.run(["git", "http-backend"], input=body, capture_output=True, env=env)
-    head, _, payload = p.stdout.partition(b"\r\n\r\n")
-    status, headers = 200, []
-    for line in head.decode("latin-1").split("\r\n"):
-        k, _, v = line.partition(":")
-        if k.lower() == "status":
-            status = int(v.strip().split()[0])
-        elif k:
-            headers.append((k, v.strip()))
-    handler.send_response(status)
-    for k, v in headers:
-        handler.send_header(k, v)
+    path = parts.path[len("/git/"):]
+    repo = path.split("/", 1)[0]
+    if repo != "origin.git":
+        return send(handler, 404, b"no such repository\n")
+    proto = handler.headers.get("Git-Protocol", "")
+    env = dict(os.environ, FORGE_ROLE="agent", GIT_PROTOCOL=proto,
+               REMOTE_USER=AGENT_LOGIN)
+    if method == "GET" and path == "origin.git/info/refs":
+        svc = dict(kv.split("=", 1) for kv in parts.query.split("&") if "=" in kv).get("service")
+        if svc not in ("git-upload-pack", "git-receive-pack"):
+            return send(handler, 403, b"dumb HTTP is not served\n")
+        with LOCK:
+            p = subprocess.run(["git", svc[4:], "--stateless-rpc", "--advertise-refs", ORIGIN],
+                               capture_output=True, env=env)
+        if p.returncode:
+            return send(handler, 500, p.stderr or b"git failed\n")
+        head = b""
+        if "version=2" not in proto or svc == "git-receive-pack":
+            line = ("# service=%s\n" % svc).encode()
+            head = b"%04x%s0000" % (len(line) + 4, line)
+        return send(handler, 200, head + p.stdout,
+                    "application/x-%s-advertisement" % svc)
+    if method == "POST" and path in ("origin.git/git-upload-pack", "origin.git/git-receive-pack"):
+        svc = path.split("/", 1)[1]
+        body = read_body(handler)
+        if handler.headers.get("Content-Encoding", "").lower() in ("gzip", "x-gzip"):
+            body = gzip.decompress(body)
+        with LOCK:
+            p = subprocess.run(["git", svc[4:], "--stateless-rpc", ORIGIN], input=body,
+                               capture_output=True, env=env)
+        if p.returncode and not p.stdout:
+            return send(handler, 500, p.stderr or b"git failed\n")
+        return send(handler, 200, p.stdout, "application/x-%s-result" % svc)
+    return send(handler, 404, b"no such route\n")
+
+
+def send(handler, code, payload, ctype="text/plain"):
+    handler.send_response(code)
+    handler.send_header("Content-Type", ctype)
+    handler.send_header("Cache-Control", "no-cache")
     handler.send_header("Content-Length", str(len(payload)))
     handler.end_headers()
     handler.wfile.write(payload)
@@ -355,7 +379,6 @@ def init(app="/app"):
         with open(hook, "w") as f:
             f.write(PRE_RECEIVE)
         os.chmod(hook, 0o755)
-        git("config", "http.receivepack", "true", cwd=ORIGIN)
     if not os.path.isdir(WORK):
         git("clone", "-q", ORIGIN, WORK)
 

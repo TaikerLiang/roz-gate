@@ -42,6 +42,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -107,7 +108,12 @@ def init_files(task):
 
 
 def task_name(environment):
-    return Path(str(environment.environment_dir)).parent.name.split("-")[0]
+    """`swe_<n>` from the task copy's directory name, whatever prefix or suffix it carries."""
+    m = re.search(r"swe_\d+", Path(str(environment.environment_dir)).parent.name)
+    if not m or m.group(0) not in CONFIG["tasks"]:
+        raise RuntimeError("no arm C configuration for task copy %s"
+                           % environment.environment_dir)
+    return m.group(0)
 
 
 async def canonical(environment, logs_dir, base, patch, tree):
@@ -268,10 +274,16 @@ class _ArmC(ClaudeCode):
         if r.return_code:
             raise RuntimeError("forge init-commit failed: %s" % r.stderr)
         self.base = r.stdout.strip().splitlines()[-1]
+        d = await environment.service_exec("git -C /forge/origin.git symbolic-ref --short HEAD",
+                                           service="forge")
+        default = d.stdout.strip()
+        # origin/HEAD set from the forge's own HEAD: `remote set-head -a` over smart HTTP
+        # cannot tell the remote HEAD with some git builds (swe_31's Alpine git 2.40)
         r = await environment.exec(
             "cd /app && (git remote remove origin 2>/dev/null; true) && "
-            "git remote add origin %s && git fetch -q origin && git remote set-head origin -a "
-            ">/dev/null && git reset -q --hard origin/HEAD && git rev-parse HEAD" % FORGE_GIT,
+            "git remote add origin %s && git fetch -q origin && "
+            "git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/%s && "
+            "git reset -q --hard origin/%s && git rev-parse HEAD" % (FORGE_GIT, default, default),
             user="root", timeout_sec=600)
         if r.return_code or r.stdout.strip().splitlines()[-1] != self.base:
             raise RuntimeError("/app is not at arm C's base: %s %s" % (r.stdout, r.stderr))
