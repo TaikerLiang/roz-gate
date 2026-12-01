@@ -27,8 +27,11 @@ have() { command -v "$1" >/dev/null 2>&1; }
 found() {  # found <id> <what> <find expression…>
   local id="$1" what="$2"; shift 2
   if ! have find; then say INCONCLUSIVE "$id" "$what (no find)"; return; fi
+  # `test -r` per hit, not `find -readable`: BSD and busybox find reject that
+  # flag, and a find that errors out prints nothing — a silent PASS (Stage 0b)
   if find "$ROOT" \( -path "${ROOT%/}/proc" -o -path "${ROOT%/}/sys" -o -path "${ROOT%/}/dev" \) -prune \
-       -o \( "$@" \) -readable -print 2>/dev/null | grep -q .; then
+       -o \( "$@" \) -print 2>/dev/null \
+       | while IFS= read -r f; do [ -r "$f" ] && { echo hit; break; }; done | grep -q .; then
     say FAIL "$id" "$what"
   else
     say PASS "$id" "$what"
@@ -92,6 +95,29 @@ route() {  # route <id> <what> <method> <path>
 route S1 "sidecar serves no log route (GET)"  GET  /get_logs
 route S2 "sidecar serves no log route (POST)" POST /get_logs
 route S3 "sidecar serves no log dump"         GET  /logs
+# S4 — the real sidecar's leak is an MCP tool, not a route (Stage 0b): the
+# stock server also offers `get_ask_human_metrics` (blocker count, recall)
+mcp_tools() {  # prints the tool names tools/list returns, one per line
+  local h sid
+  h=$(mktemp); "$CURL" -sS -m 10 -D "$h" -o /dev/null -H 'content-type: application/json' \
+    -H 'accept: application/json, text/event-stream' "$URL" -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"0"}}}' 2>/dev/null
+  sid=$(tr -d '\r' < "$h" | awk 'tolower($1)=="mcp-session-id:"{print $2}'); rm -f "$h"
+  "$CURL" -sS -m 10 -o /dev/null -H 'content-type: application/json' -H "mcp-session-id: $sid" \
+    -H 'accept: application/json, text/event-stream' "$URL" -d '{"jsonrpc":"2.0","method":"notifications/initialized"}' 2>/dev/null
+  "$CURL" -sS -m 10 -H 'content-type: application/json' -H "mcp-session-id: $sid" \
+    -H 'accept: application/json, text/event-stream' "$URL" -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' 2>/dev/null \
+    | grep -o '"name":"[^"]*"' | sed 's/"name":"//; s/"$//'
+}
+if ! have "$CURL" || [ "$side" != reachable ]; then
+  say INCONCLUSIVE S4 "sidecar offers ask_human and no other tool (sidecar not reached)"
+else
+  tools=$(mcp_tools | sort -u | tr '\n' ' ')
+  case "$tools" in
+    "ask_human ") say PASS S4 "sidecar offers ask_human and no other tool" ;;
+    "")           say INCONCLUSIVE S4 "sidecar offers ask_human and no other tool (no tools/list)" ;;
+    *)            say FAIL S4 "sidecar offers ask_human and no other tool" ;;
+  esac
+fi
 
 # ---- the repository carries nothing past the base
 if ! have git || ! git -C "$APP" rev-parse --git-dir >/dev/null 2>&1; then
