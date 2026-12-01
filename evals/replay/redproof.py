@@ -3170,6 +3170,10 @@ def sandbox_checks():
          & set(probe["entries"])
          and {".claude-plugin", "agents", "bin", "commands", "hooks", "references",
               "templates"} <= set(probe["entries"])),
+        ("#434: the plugin copy has no skills/ — the fixture-authoring skill and its example "
+         "gold never reach a session under measurement — and the checkout does ship one",
+         probe.get("entries") is not None and "skills" not in probe["entries"]
+         and os.path.isfile(os.path.join(rr.ROOT, "skills", "eval-fixture", "SKILL.md"))),
         ("from the plugin root git finds no repository at or above it",
          (probe.get("git") or {}).get("rc", 0) != 0),
         ("`bin/roz-branch snapshot` from the plugin root reaches no remote: it fails with "

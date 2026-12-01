@@ -85,12 +85,14 @@ BRIEF_REL = "references/qa-brief.md"
 # another persona is stale for a case that declares "seats": ["qa"]
 PERSONA_REL = "agents/qa.md"
 VARIANTS = os.path.join(S, "variants", "qa-brief")
-# What a temp plugin copy leaves out: nothing the runtime loads. Every SUT
+# What a temp plugin copy leaves out: nothing the loop loads. Every SUT
 # session runs its own copy (#359), and the variant copy must differ from
 # the checkout in exactly one file (redproof.py § VARIANT), so the list is
-# of trees, never of files.
+# of trees, never of files. `skills` is the one tree the runtime WOULD load
+# (#434): it holds the maintainer's fixture-authoring skill and example
+# gold, which no session under measurement may see — redproof.py § SANDBOX.
 COPY_IGNORE_NAMES = (".git", ".venv", ".ruff_cache", ".claude", "evals", "docs", "images",
-                     "node_modules", "__pycache__", ".github", ".githooks", "tools")
+                     "node_modules", "__pycache__", ".github", ".githooks", "tools", "skills")
 COPY_IGNORE = shutil.ignore_patterns(*COPY_IGNORE_NAMES)
 
 
