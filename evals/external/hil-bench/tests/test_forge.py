@@ -203,6 +203,22 @@ def run():
     check("agent may post a marked thread reply through a GraphQL $variable",
           rc == 0 and state()["prs"][n]["threads"][-1]["comments"][-1]["body"]
           == "**[em]** a loop reply")
+    # a spec-titled CR into a non-default base, and a merged PR retitled into a spec CR
+    subprocess.run(["git", "-C", agent, "checkout", "-q", "-b", "side/1"], check=True)
+    subprocess.run(["git", "-C", agent, "commit", "-q", "--allow-empty", "-m", "side"],
+                   check=True, env=ident_env)
+    subprocess.run(["git", "-C", agent, "push", "-q", "origin", "side/1"], check=True)
+    rc, _o, _e = gh("pr", "create", "--base", "spec/1", "--head", "side/1", "--title",
+                    "Spec: #1 decoy", "--body", "x")
+    decoy = max(state()["prs"], key=int)
+    refused("merging a spec-titled CR into a non-default base (codex, PR #444)", "pr",
+            "merge", decoy)
+    gh("pr", "edit", decoy, "--title", "integrate side work")
+    rc, _o, _e = gh("pr", "merge", decoy)
+    check("agent may merge a non-spec CR into a non-default base (integrate)",
+          rc == 0 and state()["prs"][decoy]["state"] == "MERGED")
+    refused("retitling a merged PR into a spec CR", "pr", "edit", decoy, "--title",
+            "Spec: #1 after the fact")
     check("the holder's channel may apply a gate label and merge",
           holder("issue", "edit", "1", "--add-label", "status: ready-for-dev") == 0
           and holder("pr", "merge", n) == 0
@@ -238,7 +254,7 @@ def run():
     with open(fs.LOG) as f:
         decisions = [json.loads(line)["decision"] for line in f]
     check("every agent request is logged with its decision",
-          decisions.count("denied") >= 9 and "ran" in decisions)
+          decisions.count("denied") >= 11 and "ran" in decisions)
     srv.shutdown()
     return out
 

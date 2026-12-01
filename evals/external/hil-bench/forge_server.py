@@ -44,6 +44,7 @@ import gzip
 import http.server
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -62,6 +63,7 @@ WORK = os.path.join(FORGE_DIR, "work")
 STATE = os.path.join(FORGE_DIR, "state.json")
 LOG = os.path.join(FORGE_DIR, "forge.jsonl")
 GATES = ("ready-for-spec", "ready-for-dev")
+SPEC_TITLE = re.compile(r"^Spec: #\d+ ")          # holder.py's spec_cr(): next-stage-path-a § A5
 LOCK = threading.Lock()
 
 
@@ -120,6 +122,11 @@ def comments_by_key(st):
     return out
 
 
+def merged_spec_cr(pr):
+    return (str((pr or {}).get("state", "")).upper() == "MERGED"
+            and SPEC_TITLE.match((pr or {}).get("title") or "") is not None)
+
+
 def violations(before, after):
     """What in `after` only the holder may have caused, as reasons ([] = none)."""
     out = []
@@ -148,6 +155,11 @@ def violations(before, after):
                     and str(was.get("state", "OPEN")).upper() != "MERGED"
                     and it.get("baseRefName", "") in ("", default)):
                 out.append("merging into the default branch is the holder's gate")
+            # holder.py finds the spec CR by its title alone, so a merged spec CR is
+            # the holder's whatever its base: merging one, or retitling a merged PR
+            # into one, would read as the holder's approval (codex, PR #444)
+            if kind == "prs" and merged_spec_cr(it) and not merged_spec_cr(was):
+                out.append("merging the spec CR is the holder's gate")
     return sorted(set(out))
 
 
