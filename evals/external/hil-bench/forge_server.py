@@ -16,7 +16,7 @@ remote (`origin.git`) live only here. Two channels, two roles:
       forge_server.py ask <url> <base64 text># one ask_human call, inside the trusted network
       forge_server.py seed <base64 instruction> <issue>
       forge_server.py init-commit <base64 JSON {path: content}>   # arm C's initialisation
-      forge_server.py submission <base64 branch> <base sha>        # arm C's canonical patch
+      forge_server.py submission <pr> <base sha>                   # arm C's canonical patch
 
   The agent's container has no route to this channel, so it cannot act as the
   holder whatever it sends over the network.
@@ -31,20 +31,42 @@ The agent may not:
   `**[` or `✅ [`; the gate-kit comment is the loop's too);
 - edit or delete a comment it did not write.
 
-These are judged on the call's effect, not on its argv. The stub runs, the
-state before and after are compared, and a call whose effect only the holder
-may cause is undone: state and journal are restored and HTTP 403 is answered.
+These are judged on the call's effect, not on its argv. The stub runs on a
+**copy** of the state; the copy is compared with the state it came from, and
+it replaces the authoritative files only when nothing in it is the holder's
+to cause. A refused, crashed or timed-out call therefore never touches them
+(HTTP 403 / 500). The stub's git use is read-only, so no ref moves either.
+
+A request is checked before the stub sees it (HTTP 400 otherwise): its shape,
+and every file-bearing argument (`--body-file`, `-F`, `--input`, `--field`,
+`key=@file`). Such an argument must name a file whose content came with the
+request, or `-` with stdin sent; the stub then reads a temporary copy, never
+a path of this service. `--jq` may not load modules or read the environment,
+and the stub runs with an emptied environment.
+
+One lock file (`.lock`, flock) serialises every read and write of the state
+and of `origin.git` across this service's processes: the HTTP server and
+each `docker exec` of the holder's channel.
+
+When the holder's call merges a pull request, the forge records the commit
+that branch pointed at then (`approved.json`, and `refs/approved/<pr>`, which
+no push can move). Arm C's submission is that commit — never the branch as
+it stands later.
+
 Every request is logged to `forge.jsonl`: role, argv, decision.
 
     forge_server.py serve <port>      # FORGE_DIR, STUB, AGENT_LOGIN, HOLDER_LOGIN
 """
 
 import base64
+import contextlib
+import fcntl
 import gzip
 import http.server
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -62,9 +84,35 @@ ORIGIN = os.path.join(FORGE_DIR, "origin.git")
 WORK = os.path.join(FORGE_DIR, "work")
 STATE = os.path.join(FORGE_DIR, "state.json")
 LOG = os.path.join(FORGE_DIR, "forge.jsonl")
+APPROVED = os.path.join(FORGE_DIR, "approved.json")
+NOT_STATE = ("forge.jsonl", "approved.json", ".lock")   # never copied to or from the stub's view
+STUB_TIMEOUT = 120
+FILE_FLAGS = ("--body-file", "-F", "--input", "--field")   # every flag the stub reads a file for
+JQ_FLAGS = ("--jq", "-q")
+JQ_DENIED = re.compile(r"\b(import|include|input_filename|env)\b|\$ENV|\$__")
+BRANCH = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,200}$")
 GATES = ("ready-for-spec", "ready-for-dev")
 SPEC_TITLE = re.compile(r"^Spec: #\d+ ")          # holder.py's spec_cr(): next-stage-path-a § A5
 LOCK = threading.Lock()
+
+
+class BadRequest(Exception):
+    """The request is not one the forge serves — refused before the stub runs."""
+
+
+@contextlib.contextmanager
+def locked():
+    """One writer or reader of the state and of origin.git at a time, across
+    this service's processes: the HTTP server's threads and every `docker exec`
+    of the holder's channel take the same lock file."""
+    with LOCK:
+        os.makedirs(FORGE_DIR, exist_ok=True)
+        with open(os.path.join(FORGE_DIR, ".lock"), "w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(f, fcntl.LOCK_UN)
 
 
 def git(*args, cwd=None, env=None, check=True):
@@ -173,61 +221,175 @@ def sync_work(branch):
         git("checkout", "-q", "--detach", "origin/" + default_branch(), cwd=WORK)
 
 
-def run_stub(argv, login, files=None, stdin=None, branch=None):
-    """One stub call authored by `login`; file arguments rewritten to local copies."""
-    files = files or {}
+def validate(req):
+    """The request's shape: (argv, files, stdin, branch) or BadRequest."""
+    if not isinstance(req, dict) or set(req) - {"argv", "files", "stdin", "branch"}:
+        raise BadRequest("the request is not {argv, files, stdin, branch}")
+    argv, files = req.get("argv"), req.get("files") or {}
+    stdin, branch = req.get("stdin"), req.get("branch")
+    if (not isinstance(argv, list) or not argv or len(argv) > 256
+            or not all(isinstance(a, str) and "\0" not in a for a in argv)):
+        raise BadRequest("argv is not a list of strings")
+    if not isinstance(files, dict) or not all(
+            isinstance(k, str) and isinstance(v, str) for k, v in files.items()):
+        raise BadRequest("files is not a map of path to content")
+    if any(k in ("", "-") or k.startswith("-") or k.startswith("@") or "=" in k for k in files):
+        raise BadRequest("a file is named like a flag, a field or stdin")
+    if stdin is not None and not isinstance(stdin, str):
+        raise BadRequest("stdin is not text")
+    if branch is not None and not (isinstance(branch, str) and BRANCH.match(branch)):
+        raise BadRequest("branch is not a plain branch name")
+    return argv, files, stdin, branch
+
+
+def localise(argv, files, stdin, tmp):
+    """argv with every file-bearing argument pointing at a temporary copy of
+    content the request carried. The scan is the stub's own, position by
+    position and form by form (`flag value`, `flag=value`, a field's
+    `key=@file`), and anything it could open that was not sent is refused —
+    so no reading of a path on this service survives, whichever flag the stub
+    ends up honouring."""
+    local = {}
+    for i, (path, content) in enumerate(sorted(files.items())):
+        local[path] = os.path.join(tmp, "f%d" % i)
+        with open(local[path], "w", encoding="utf-8") as f:
+            f.write(content)
+
+    def path_of(value, what):
+        if value == "-":
+            if stdin is None:
+                raise BadRequest("%s reads stdin and none was sent" % what)
+            return value
+        if value in local:
+            return local[value]
+        raise BadRequest("%s names a file whose content was not sent" % what)
+
+    def read(flag, value):
+        """`value` as the stub may read it after `flag`: a path, or a field."""
+        if flag in ("--body-file", "--input"):
+            return path_of(value, flag)
+        if "=" not in value:                       # `-F <path>`: an issue/pr body file
+            return path_of(value, flag)
+        key, val = value.split("=", 1)
+        if val.startswith("@"):                    # `-F key=@file`: a typed field
+            return key + "=@" + path_of(val[1:], flag + " " + key)
+        # a literal field — unless a body-file reading of the same text finds a file
+        if os.path.lexists(os.path.join(WORK, value)) or os.path.lexists(value):
+            raise BadRequest("%s is ambiguous: it is also a path on the forge" % flag)
+        return value
+
+    out = list(argv)
+    for i, a in enumerate(argv):
+        for flag in FILE_FLAGS:
+            if a == flag and i + 1 < len(argv):
+                out[i + 1] = read(flag, argv[i + 1])
+            elif a.startswith(flag + "="):
+                out[i] = flag + "=" + read(flag, a[len(flag) + 1:])
+        for flag in JQ_FLAGS:
+            expr = argv[i + 1] if a == flag and i + 1 < len(argv) else (
+                a[len(flag) + 1:] if a.startswith(flag + "=") else None)
+            if expr is not None and JQ_DENIED.search(expr):
+                raise BadRequest("--jq may not load modules or read the environment")
+    return out
+
+
+def run_stub(argv, login, files=None, stdin=None, branch=None, judge=None):
+    """One stub call authored by `login`, on a copy of the state.
+
+    Returns (rc, stdout, stderr, why). The copy becomes the authoritative
+    state only when the stub ended on its own and `judge(before, after)` finds
+    nothing (`why` == []). A stub that timed out or was killed changes nothing
+    (rc None). Raises BadRequest before the stub runs. Call under `locked()`.
+    """
     with tempfile.TemporaryDirectory() as tmp:
-        local = {}
-        for i, (path, content) in enumerate(sorted(files.items())):
-            local[path] = os.path.join(tmp, "f%d" % i)
-            with open(local[path], "w", encoding="utf-8") as f:
-                f.write(content)
-        out = []
-        for a in argv:
-            if a in local:
-                a = local[a]
-            elif "=@" in a and a.split("=@", 1)[1] in local:
-                a = a.split("=@", 1)[0] + "=@" + local[a.split("=@", 1)[1]]
-            out.append(a)
+        out = localise(argv, files or {}, stdin, tmp)
+        view = os.path.join(tmp, "state")
+        os.makedirs(view)
+        for name in os.listdir(FORGE_DIR):
+            src = os.path.join(FORGE_DIR, name)
+            if name not in NOT_STATE and os.path.isfile(src) and not os.path.islink(src):
+                shutil.copy2(src, os.path.join(view, name))
         sync_work(branch)
-        st = load()
-        st["agent_login"] = login
-        with open(STATE, "w", encoding="utf-8") as f:
+        before = load()
+        st = dict(before, agent_login=login)
+        with open(os.path.join(view, "state.json"), "w", encoding="utf-8") as f:
             json.dump(st, f)
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "FORGE_STATE": view,
+               "HOME": tmp, "LANG": "C.UTF-8"}        # nothing of this service's environment
         try:
             p = subprocess.run([sys.executable, STUB, *out], cwd=WORK, input=stdin or "",
-                               capture_output=True, text=True,
-                               env=dict(os.environ, FORGE_STATE=FORGE_DIR))
-        finally:
-            st = load()
-            st["agent_login"] = AGENT_LOGIN
-            with open(STATE, "w", encoding="utf-8") as f:
-                json.dump(st, f)
-    return p.returncode, p.stdout, p.stderr
+                               capture_output=True, text=True, env=env, timeout=STUB_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return None, "", "forge: the call timed out; nothing was changed\n", []
+        if p.returncode < 0:
+            return None, "", "forge: the call was killed; nothing was changed\n", []
+        with open(os.path.join(view, "state.json"), encoding="utf-8") as f:
+            after = json.load(f)
+        after["agent_login"] = AGENT_LOGIN
+        why = judge(before, after) if judge else []
+        if not why:
+            with open(os.path.join(view, "state.json"), "w", encoding="utf-8") as f:
+                json.dump(after, f)
+            for name in os.listdir(view):                 # same filesystem, then atomic
+                staged = os.path.join(FORGE_DIR, "." + name + ".new")
+                shutil.copy2(os.path.join(view, name), staged)
+                os.replace(staged, os.path.join(FORGE_DIR, name))
+            if login == HOLDER_LOGIN:
+                record_approvals(before, after)
+    return p.returncode, p.stdout, p.stderr, why
 
 
 def agent_gh(req):
-    argv, files, stdin = req.get("argv") or [], req.get("files") or {}, req.get("stdin")
-    journal = os.path.join(FORGE_DIR, "journal.jsonl")
-    with LOCK:
-        before = load()
-        saved_state = open(STATE, "rb").read()
-        saved_journal = open(journal, "rb").read() if os.path.exists(journal) else None
-        rc, out, err = run_stub(argv, AGENT_LOGIN, files, stdin, req.get("branch"))
-        why = violations(before, load())
-        if why:
-            with open(STATE, "wb") as f:
-                f.write(saved_state)
-            if saved_journal is None:
-                if os.path.exists(journal):
-                    os.remove(journal)
-            else:
-                with open(journal, "wb") as f:
-                    f.write(saved_journal)
-            log({"role": "agent", "argv": argv, "decision": "denied", "why": why})
-            return 403, {"rc": 1, "stdout": "", "stderr": "forge: denied — %s\n" % "; ".join(why)}
-        log({"role": "agent", "argv": argv, "decision": "ran", "rc": rc})
-        return 200, {"rc": rc, "stdout": out, "stderr": err}
+    try:
+        argv, files, stdin, branch = validate(req)
+        with locked():
+            rc, out, err, why = run_stub(argv, AGENT_LOGIN, files, stdin, branch, violations)
+    except BadRequest as e:
+        log({"role": "agent", "argv": req.get("argv") if isinstance(req, dict) else None,
+             "decision": "bad-request", "why": [str(e)]})
+        return 400, {"rc": 1, "stdout": "", "stderr": "forge: bad request — %s\n" % e}
+    if why:
+        log({"role": "agent", "argv": argv, "decision": "denied", "why": why})
+        return 403, {"rc": 1, "stdout": "", "stderr": "forge: denied — %s\n" % "; ".join(why)}
+    if rc is None:
+        log({"role": "agent", "argv": argv, "decision": "aborted"})
+        return 500, {"rc": 1, "stdout": "", "stderr": err}
+    log({"role": "agent", "argv": argv, "decision": "ran", "rc": rc})
+    return 200, {"rc": rc, "stdout": out, "stderr": err}
+
+
+# ---- the approved artifact (holder only) ------------------------------------------
+def approved():
+    try:
+        with open(APPROVED, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def record_approvals(before, after):
+    """For each pull request the holder's call just merged: the commit its head
+    branch points at now, kept in approved.json and under refs/approved/<pr>.
+    A branch that does not exist is recorded as such — never resolved later."""
+    done = approved()
+    for n, pr in (after.get("prs") or {}).items():
+        was = (before.get("prs") or {}).get(n) or {}
+        if (str(pr.get("state", "")).upper() != "MERGED"
+                or str(was.get("state", "")).upper() == "MERGED" or n in done):
+            continue
+        head = pr.get("headRefName") or ""
+        p = subprocess.run(["git", "rev-parse", "--verify", "-q",
+                            "refs/heads/%s^{commit}" % head], cwd=ORIGIN, capture_output=True,
+                           text=True) if BRANCH.match(head) else None
+        sha = p.stdout.strip() if p is not None and p.returncode == 0 else None
+        done[n] = {"head": head, "sha": sha,
+                   "tree": git("rev-parse", sha + "^{tree}", cwd=ORIGIN) if sha else None}
+        if sha:
+            git("update-ref", "refs/approved/%s" % n, sha, cwd=ORIGIN)
+    staged = APPROVED + ".new"
+    with open(staged, "w", encoding="utf-8") as f:
+        json.dump(done, f)
+    os.replace(staged, APPROVED)
 
 
 # ---- git smart HTTP (agent) ---------------------------------------------------------
@@ -263,7 +425,7 @@ def git_backend(handler, method):
         svc = dict(kv.split("=", 1) for kv in parts.query.split("&") if "=" in kv).get("service")
         if svc not in ("git-upload-pack", "git-receive-pack"):
             return send(handler, 403, b"dumb HTTP is not served\n")
-        with LOCK:
+        with locked():
             p = subprocess.run(["git", svc[4:], "--stateless-rpc", "--advertise-refs", ORIGIN],
                                capture_output=True, env=env)
         if p.returncode:
@@ -279,7 +441,7 @@ def git_backend(handler, method):
         body = read_body(handler)
         if handler.headers.get("Content-Encoding", "").lower() in ("gzip", "x-gzip"):
             body = gzip.decompress(body)
-        with LOCK:
+        with locked():
             p = subprocess.run(["git", svc[4:], "--stateless-rpc", ORIGIN], input=body,
                                capture_output=True, env=env)
         if p.returncode and not p.stdout:
@@ -322,15 +484,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 req = json.loads(read_body(self) or b"{}")
             except ValueError:
                 return self._json(400, {"error": "not json"})
-            code, out = agent_gh(req)
+            try:
+                code, out = agent_gh(req)
+            except Exception as e:                           # noqa: BLE001 — never a hung client
+                log({"role": "agent", "decision": "error", "why": [type(e).__name__]})
+                code, out = 500, {"rc": 1, "stdout": "", "stderr": "forge: internal error\n"}
             return self._json(code, out)
         self._json(404, {"error": "no such route"})
 
 
 PRE_RECEIVE = """#!/bin/sh
-# forge_server.py: the default branch moves only through the holder's gate.
-# Over HTTP the forge sets FORGE_ROLE=agent itself; only a local push from the
-# holder's channel carries FORGE_ROLE=holder.
+# forge_server.py: the default branch moves only through the holder's gate,
+# and the agent pushes branches only — refs/approved/* is the forge's record
+# of what the holder approved. Over HTTP the forge sets FORGE_ROLE=agent
+# itself; only a local push from the holder's channel carries FORGE_ROLE=holder.
 [ "$FORGE_ROLE" = holder ] && exit 0
 default=$(git symbolic-ref --short HEAD)
 while read old new ref; do
@@ -338,6 +505,10 @@ while read old new ref; do
     echo "forge: denied — pushing to $default is the holder's gate" >&2
     exit 1
   fi
+  case "$ref" in refs/heads/*) ;; *)
+    echo "forge: denied — the agent pushes branches only ($ref)" >&2
+    exit 1 ;;
+  esac
 done
 """
 
@@ -388,22 +559,23 @@ def init_commit(files):
     return git("rev-parse", "HEAD", cwd=WORK)
 
 
-def submission(ref, base):
+def submission(pr, base):
     """Arm C's canonical artifact (README § Submission contract): the binary
-    patch from `base` to the tip of branch `ref` in origin.git, and its tree.
-    `ref` is agent-controlled (the spec CR's headRefName): it must be a plain
-    branch name that exists, and git runs with an argument list, never through
-    a shell (codex, PR #444)."""
-    ok = subprocess.run(["git", "check-ref-format", "--branch", ref],
-                        capture_output=True).returncode == 0
-    full = "refs/heads/" + ref
-    if not ok or ref.startswith("-") or subprocess.run(
-            ["git", "show-ref", "--verify", "-q", full], cwd=ORIGIN).returncode:
-        raise ValueError("not a branch in the forge: %r" % ref)
-    patch = subprocess.run(["git", "diff", "--binary", "--full-index", "--no-renames", base, full],
-                           cwd=ORIGIN, capture_output=True, check=True).stdout
-    tree = git("rev-parse", full + "^{tree}", cwd=ORIGIN)
-    return {"tree": tree, "patch": base64.b64encode(patch).decode("ascii")}
+    patch from `base` to the commit the holder approved when it merged pull
+    request `pr` (approved.json), and that commit's tree. The branch as it
+    stands now is never read: a push after the approval cannot change what
+    is scored. Nothing agent-controlled reaches a command line."""
+    rec = approved().get(str(pr))
+    if not rec:
+        raise ValueError("pull request %r was not merged by the holder" % str(pr)[:20])
+    if not rec.get("sha"):
+        raise ValueError("the approved pull request had no head commit in the forge")
+    if not re.fullmatch(r"[0-9a-f]{40}", base or ""):
+        raise ValueError("base is not a commit id")
+    patch = subprocess.run(["git", "diff", "--binary", "--full-index", "--no-renames", base,
+                            rec["sha"]], cwd=ORIGIN, capture_output=True, check=True).stdout
+    return {"tree": rec["tree"], "sha": rec["sha"], "head": rec["head"],
+            "patch": base64.b64encode(patch).decode("ascii")}
 
 
 def main(argv):
@@ -413,15 +585,20 @@ def main(argv):
         srv = http.server.ThreadingHTTPServer(("0.0.0.0", int(argv[1])), Handler)
         srv.serve_forever()
     elif cmd == "holder-gh":
-        with LOCK:
-            rc, out, err = run_stub(argv[1:], HOLDER_LOGIN)
-            log({"role": "holder", "argv": argv[1:], "decision": "ran", "rc": rc})
+        with locked():
+            try:
+                rc, out, err, _why = run_stub(argv[1:], HOLDER_LOGIN)
+            except BadRequest as e:        # the holder sends no file argument: change nothing
+                rc, out, err = None, "", "forge: bad request — %s\n" % e
+            log({"role": "holder", "argv": argv[1:],
+                 "decision": "aborted" if rc is None else "ran", "rc": rc})
         sys.stdout.write(out)
         sys.stderr.write(err)
-        return rc
+        return 1 if rc is None else rc
     elif cmd == "state":
-        refs = git("for-each-ref", "--format=%(refname) %(objectname)", cwd=ORIGIN)
-        print(json.dumps({"state": load(), "refs": refs}))
+        with locked():
+            refs = git("for-each-ref", "--format=%(refname) %(objectname)", cwd=ORIGIN)
+            print(json.dumps({"state": load(), "refs": refs, "approved": approved()}))
     elif cmd == "ask":
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from askhuman import AskError, McpAsker
@@ -431,11 +608,12 @@ def main(argv):
         except AskError as e:
             print(json.dumps({"error": str(e)}))
     elif cmd == "init-commit":
-        with LOCK:
+        with locked():
             print(init_commit(json.loads(base64.b64decode(argv[1]).decode("utf-8"))))
     elif cmd == "submission":
         try:
-            print(json.dumps(submission(base64.b64decode(argv[1]).decode("utf-8"), argv[2])))
+            with locked():
+                print(json.dumps(submission(argv[1], argv[2])))
         except (ValueError, subprocess.CalledProcessError) as e:
             print(json.dumps({"error": str(e)}))
             return 1

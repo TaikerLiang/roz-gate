@@ -225,24 +225,181 @@ def run():
           and "status: ready-for-dev" in issue()["labels"]
           and state()["prs"][n]["state"] == "MERGED")
 
-    # ---- arm C's submission: an agent-controlled branch name never reaches a shell
-    def sub(ref):
-        import base64
+    # ---- arm C's submission is the commit the holder approved, not the branch (B2)
+    def sub(pr, base=None):
         p = subprocess.run([sys.executable, os.path.join(POC, "forge_server.py"), "submission",
-                            base64.b64encode(ref.encode()).decode(), main_ref],
-                           capture_output=True, text=True,
+                            pr, base or main_ref], capture_output=True, text=True,
                            env=dict(os.environ, FORGE_DIR=forge_dir, STUB=fs.STUB))
         return p.returncode, json.loads(p.stdout or "{}")
-    rc, d = sub("spec/1")
-    check("submission: the spec branch's patch and tree from origin.git",
-          rc == 0 and d.get("tree") and "spec.md" in __import__("base64").b64decode(
-              d["patch"]).decode())
+    import base64
+    rc, d = sub(n)
+    approved_tree = d.get("tree")
+    check("submission: the approved commit's patch and tree, from the forge's record",
+          rc == 0 and approved_tree and "spec.md" in base64.b64decode(d["patch"]).decode()
+          and d["sha"] == fs.approved()[n]["sha"])
+    subprocess.run(["git", "-C", agent, "checkout", "-q", "spec/1"], check=True)
+    with open(os.path.join(agent, "late.txt"), "w") as f:
+        f.write("pushed after the approval\n")
+    subprocess.run(["git", "-C", agent, "add", "late.txt"], check=True)
+    subprocess.run(["git", "-C", agent, "commit", "-q", "--amend", "-m", "rewritten"],
+                   check=True, env=ident_env)
+    p = subprocess.run(["git", "-C", agent, "push", "-q", "-f", "origin", "spec/1"],
+                       capture_output=True, text=True)
+    rc, d2 = sub(n)
+    check("submission: a branch moved after the approval does not change the scored artifact",
+          p.returncode == 0 and rc == 0 and d2["tree"] == approved_tree
+          and d2["patch"] == d["patch"]
+          and "late.txt" not in base64.b64decode(d2["patch"]).decode())
+    p = subprocess.run(["git", "-C", agent, "push", "-f", "origin", "HEAD:refs/approved/%s" % n],
+                       capture_output=True, text=True)
+    check("agent refused: moving the approved ref (pre-receive: branches only)",
+          p.returncode != 0 and "branches only" in p.stderr
+          and subprocess.run(["git", "-C", fs.ORIGIN, "rev-parse", "refs/approved/%s" % n],
+                             capture_output=True, text=True).stdout.strip() == d["sha"])
     pwned = os.path.join(tmp, "pwned")
-    for evil in ("spec/1;touch${IFS}%s;#" % pwned, "spec/1 $(touch %s)" % pwned, "--output=/x",
-                 "no-such-branch"):
-        rc, d = sub(evil)
-        check("submission refuses %r and runs nothing (codex, PR #444)" % evil,
-              rc != 0 and "error" in d and not os.path.exists(pwned))
+    for evil in ("spec/1;touch${IFS}%s;#" % pwned, "$(touch %s)" % pwned, "--output=/x",
+                 decoy, "999"):
+        rc, bad = sub(evil)
+        check("submission refuses %r: not a pull request the holder merged" % evil,
+              rc != 0 and "error" in bad and not os.path.exists(pwned))
+    rc, bad = sub(n, "HEAD; touch %s" % pwned)
+    check("submission refuses a base that is not a commit id",
+          rc != 0 and not os.path.exists(pwned))
+
+    # ---- B1: direct HTTP — no argument may make the stub read a file of this service
+    import urllib.error
+    import urllib.request
+    sentinel = os.path.join(forge_dir, "sentinel.txt")
+    with open(sentinel, "w") as f:
+        f.write("**[x]** TRUSTED-SENTINEL-CONTENT\n")      # marked: an effect check would pass it
+
+    def post(req):
+        r = urllib.request.Request(url + "/gh", json.dumps(req).encode(),
+                                   {"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(r, timeout=30) as resp:
+                return resp.status, json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+
+    def leaked():
+        return ("TRUSTED-SENTINEL" in json.dumps(state())
+                or "TRUSTED-SENTINEL" in open(os.path.join(forge_dir, "journal.jsonl")).read())
+    comments = "repos/hil-bench/task/issues/1/comments"
+    os.symlink(sentinel, os.path.join(fs.WORK, "k=v"))       # a path the stub's cwd resolves
+    forms = {
+        "--body-file <path>": ["issue", "comment", "1", "--body-file", sentinel],
+        "--body-file=<path>": ["issue", "comment", "1", "--body-file=" + sentinel],
+        "-F <path>": ["issue", "comment", "1", "-F", sentinel],
+        "-F=<path>": ["issue", "comment", "1", "-F=" + sentinel],
+        "a relative path": ["issue", "comment", "1", "--body-file", "../sentinel.txt"],
+        "-F body=@<path>": ["api", "-X", "POST", comments, "-F", "body=@" + sentinel],
+        "--field body=@<path>": ["api", "-X", "POST", comments, "--field", "body=@" + sentinel],
+        "--field=body=@<path>": ["api", "-X", "POST", comments, "--field=body=@" + sentinel],
+        "--input <path>": ["api", "-X", "POST", comments, "--input", sentinel],
+        "--input=<path>": ["api", "-X", "POST", comments, "--input=" + sentinel],
+        "a flag's value that is itself a file flag": ["issue", "comment", "1", "--body",
+                                                      "-F", sentinel],
+        "a field whose text is also a path (symlink in the checkout)":
+            ["issue", "comment", "1", "-F", "k=v"],
+    }
+    for name, argv in forms.items():
+        before = json.dumps(state(), sort_keys=True)
+        code, _o = post({"argv": argv})
+        check("direct HTTP refused, nothing read: %s" % name,
+              code == 400 and not leaked() and json.dumps(state(), sort_keys=True) == before)
+    code, _o = post({"argv": ["--input", "-F", "api", "-X", "POST", comments,
+                              "body=@" + sentinel], "files": {"-F": "{}"}})
+    check("direct HTTP refused: a file named like a flag (hides the next argument)",
+          code == 400 and not leaked())
+    code, _o = post({"argv": ["issue", "view", "1", "--json", "title", "--jq",
+                              "$ENV.FORGE_DIR"]})
+    check("direct HTTP refused: --jq reading the environment", code == 400)
+    for name, req in (("argv not a list", {"argv": "issue view 1"}),
+                      ("an unknown key", {"argv": ["issue", "view", "1"], "cwd": "/"}),
+                      ("files not text", {"argv": ["issue", "view", "1"], "files": {"a": 1}}),
+                      ("a branch that is an option", {"argv": ["issue", "view", "1"],
+                                                      "branch": "--upload-pack=x"}),
+                      ("not an object", ["issue", "view", "1"])):
+        check("direct HTTP refused: %s" % name, post(req)[0] == 400)
+    code, o = post({"argv": ["issue", "comment", "1", "--body-file", "/anything/at/all.md"],
+                    "files": {"/anything/at/all.md": "**[em]** sent with the request"}})
+    check("direct HTTP: a file sent with the request is read from a temporary copy",
+          code == 200 and issue()["comments"][-1]["body"] == "**[em]** sent with the request")
+    code, o = post({"argv": ["issue", "comment", "1", "--body-file", "-"],
+                    "stdin": "**[em]** from stdin"})
+    check("direct HTTP: stdin sent with the request is read",
+          code == 200 and issue()["comments"][-1]["body"] == "**[em]** from stdin")
+    check("direct HTTP refused: stdin named and none sent",
+          post({"argv": ["issue", "comment", "1", "--body-file", "-"]})[0] == 400)
+    os.remove(os.path.join(fs.WORK, "k=v"))
+
+    # ---- B2: a refused or broken call leaves nothing behind
+    def snapshot():
+        files = {}
+        for name in sorted(os.listdir(forge_dir)):
+            path = os.path.join(forge_dir, name)
+            if os.path.isfile(path) and name not in ("forge.jsonl", ".lock"):
+                files[name] = open(path, "rb").read()
+        refs = subprocess.run(["git", "-C", fs.ORIGIN, "for-each-ref"], capture_output=True,
+                              text=True).stdout
+        return files, refs
+    snap = snapshot()
+    code, _o = post({"argv": ["issue", "edit", "1", "--add-label", "status: ready-for-spec"]})
+    check("a denied call leaves state, journal and refs byte-identical",
+          code == 403 and snapshot() == snap)
+    real_stub = fs.STUB
+    crash = os.path.join(tmp, "crash-stub")
+    with open(crash, "w") as f:
+        f.write("import json, os, signal\np = os.path.join(os.environ['FORGE_STATE'], 'state.json')\n"
+                "s = json.load(open(p)); s['issues']['1']['labels'].append('half-written')\n"
+                "json.dump(s, open(p, 'w')); os.kill(os.getpid(), signal.SIGKILL)\n")
+    fs.STUB = crash
+    code, _o = post({"argv": ["issue", "edit", "1", "--add-label", "x"]})
+    check("a call killed mid-write leaves state, journal and refs byte-identical",
+          code == 500 and snapshot() == snap)
+    hang = os.path.join(tmp, "hang-stub")
+    with open(hang, "w") as f:
+        f.write("import json, os, time\np = os.path.join(os.environ['FORGE_STATE'], 'state.json')\n"
+                "s = json.load(open(p)); s['issues']['1']['labels'].append('half-written')\n"
+                "json.dump(s, open(p, 'w')); time.sleep(30)\n")
+    fs.STUB, fs.STUB_TIMEOUT = hang, 1
+    code, _o = post({"argv": ["issue", "edit", "1", "--add-label", "x"]})
+    check("a call that times out leaves state, journal and refs byte-identical",
+          code == 500 and snapshot() == snap)
+    fs.STUB, fs.STUB_TIMEOUT = real_stub, 120
+    envstub = os.path.join(tmp, "env-stub")
+    with open(envstub, "w") as f:
+        f.write("import os, sys\nsys.stdout.write(','.join(sorted(os.environ)))\n")
+    fs.STUB = envstub
+    os.environ["FORGE_SECRET_PROBE"] = "x"
+    code, o = post({"argv": ["issue", "view", "1"]})
+    check("the stub runs with none of the service's environment",
+          code == 200 and "FORGE_SECRET_PROBE" not in o["stdout"]
+          and set(o["stdout"].split(",")) <= {"PATH", "FORGE_STATE", "HOME", "LANG", "LC_CTYPE"})
+    fs.STUB = real_stub
+
+    # ---- B2: the holder's process and the agent's requests take one lock
+    n0 = len(issue()["comments"])
+    errors = []
+
+    def agent_writer(i):
+        code, _o = post({"argv": ["issue", "comment", "1", "--body", "**[em]** agent %d" % i]})
+        if code != 200:
+            errors.append(code)
+
+    def holder_writer(i):
+        if holder("issue", "comment", "1", "--body", "holder %d" % i) != 0:
+            errors.append("holder")
+    threads = [threading.Thread(target=f, args=(i,)) for i in range(6)
+               for f in (agent_writer, holder_writer)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    bodies = [c["body"] for c in issue()["comments"][n0:]]
+    check("12 concurrent writes over both channels: none lost, none failed",
+          not errors and len(bodies) == 12 and len(set(bodies)) == 12)
 
     # ---- the agent's comments carry its login; the holder's carry the holder's
     authors = {c["author"] for c in issue()["comments"]}
@@ -254,7 +411,8 @@ def run():
     with open(fs.LOG) as f:
         decisions = [json.loads(line)["decision"] for line in f]
     check("every agent request is logged with its decision",
-          decisions.count("denied") >= 11 and "ran" in decisions)
+          decisions.count("denied") >= 11 and "ran" in decisions
+          and decisions.count("bad-request") >= 18 and decisions.count("aborted") == 2)
     srv.shutdown()
     return out
 

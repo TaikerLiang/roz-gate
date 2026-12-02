@@ -333,18 +333,18 @@ class _ArmC(ClaudeCode):
 
     async def _submit(self, environment, holder, result):
         st = await asyncio.to_thread(holder.state)
-        _n, cr = holder.spec_cr(st)
-        head = (cr or {}).get("headRefName")
-        out = {"base": self.base, "spec_head": head}
-        if result["outcome"] != "completed" or not head:
+        n, cr = holder.spec_cr(st)
+        out = {"base": self.base, "spec_cr": n, "spec_head": (cr or {}).get("headRefName")}
+        if result["outcome"] != "completed" or not n:
             await environment.exec("cd /app && git reset -q --hard %s && git clean -qfd"
                                    % self.base, user="root")
             out["submission"] = "none"
             return out
-        # headRefName is the agent's: it reaches the forge base64-encoded and is
-        # validated there; git runs without a shell (codex, PR #444)
+        # the forge answers with the commit the holder approved at the merge
+        # (approved.json), never the branch as it stands now; the PR number is
+        # the forge's own and nothing agent-controlled reaches a command line
         r = await environment.service_exec("%s submission %s %s"
-                                           % (FORGE, b64(head), shlex.quote(self.base)),
+                                           % (FORGE, shlex.quote(str(n)), shlex.quote(self.base)),
                                            service="forge")
         try:
             sub = json.loads(r.stdout.strip().splitlines()[-1])
@@ -358,7 +358,7 @@ class _ArmC(ClaudeCode):
             out.update(submission="missing_submission", submission_error=sub["error"])
             return out
         patch = base64.b64decode(sub["patch"])
-        out.update(tree=sub["tree"], bytes=len(patch),
+        out.update(tree=sub["tree"], approved_sha=sub["sha"], bytes=len(patch),
                    submission="submitted" if patch else "missing_submission")
         out.update(await canonical(environment, self.logs_dir, self.base, patch, out["tree"]))
         return out
