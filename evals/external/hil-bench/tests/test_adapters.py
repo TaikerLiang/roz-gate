@@ -212,6 +212,17 @@ def run():
             "judge": dict({k: ha.PINS["judge"].get(k) for k in (
                 "model", "endpoint", "model_snapshot", "max_calls", "max_request_bytes",
                 "max_completion_tokens")}, mode="live")}
+    policy = {"judge": {"max_calls_per_run": ha.PINS["judge"]["max_calls"],
+                        "max_request_bytes": ha.PINS["judge"]["max_request_bytes"],
+                        "max_completion_tokens": ha.PINS["judge"]["max_completion_tokens"]}}
+    check("S2: a proxy that enforces exactly the approved judge limits is no drift there",
+          not any("budget policy" in x for x in ha.manifest_drift(base, False, policy)))
+    tight = {"judge": dict(policy["judge"], max_calls_per_run=1)}
+    check("S2: an approved judge limit below the proxy's stops the run (codex, PR #444)",
+          any("judge max_calls is 120, the approved budget policy says 1" in x
+              for x in ha.manifest_drift(base, False, tight)))
+    check("S2: a model arm with no approved judge limits at all stops",
+          sum("budget policy" in x for x in ha.manifest_drift(base, False, None)) == 3)
     check("S2: a model arm cannot run while pins.json names no model",
           any("names no model" in x for x in ha.manifest_drift(base, False)))
     moved = dict(base, plugin_tag_commit="0" * 40)

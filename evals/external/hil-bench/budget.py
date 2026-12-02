@@ -30,7 +30,9 @@ bills, and nothing here can stop a call already sent.
 A cost that is missing or incomplete is never read as free. A finished pass
 with no valid `total_cost_usd` stops the run (`pass_cost` returns None), and
 a ledger entry whose coding cost is not `complete` stops every further
-attempt until the maintainer writes its `resolved_usd` by hand.
+attempt until the maintainer writes its `resolved_usd` by hand. The judge
+is held to the same rule: calls whose usage is not `complete` have no cost,
+only a lower bound, and stop further attempts until `resolved_judge_usd`.
 
 `basis` says what the dollars are:
 - `billed` — an API key; `total_cost_usd` is Claude Code's own estimate of the
@@ -111,10 +113,17 @@ def spent(rows):
             raise Refused("ledger entry %d (%s) has no complete coding cost; the maintainer "
                           "writes its resolved_usd before any further attempt"
                           % (i, r.get("trial")))
-        if number(r.get("judge_usd")):
+        # a judge figure priced from partial usage is a lower bound, not a cost: a
+        # failed provider call with unknown usage would read as 0.0 (codex, PR #444)
+        if number(r.get("resolved_judge_usd")):
+            judge += r["resolved_judge_usd"]
+        elif not r.get("judge_calls"):
+            pass
+        elif r.get("judge_usage_status") == "complete" and number(r.get("judge_usd")):
             judge += r["judge_usd"]
-        elif r.get("judge_calls"):
-            raise Refused("ledger entry %d (%s) made judge calls with no known cost"
+        else:
+            raise Refused("ledger entry %d (%s) made judge calls with no complete cost; the "
+                          "maintainer writes its resolved_judge_usd before any further attempt"
                           % (i, r.get("trial")))
     return round(coding, 6), round(judge, 6)
 

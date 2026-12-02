@@ -489,7 +489,11 @@ match right or wrong; audited figures are reported beside the official ones.
   is billed, and only the provider's invoice is the bill.
 - A cost that is missing or partial is never free: it stops the run, and in
   the ledger it stops every further attempt until the maintainer writes the
-  figure in.
+  figure in. That holds for the judge too: a judge cost priced from partial
+  usage is a lower bound, not a cost.
+- The judge limits a run starts with are the approved ones: the proxy's own
+  effective configuration must equal both `pins.json` and the policy's
+  `judge.*`, or the run stops before its first pass.
 - `basis` names what the dollars are: `billed` (API key; Claude Code's
   estimate of the bill) or `api_equivalent` (subscription; what the usage
   would have cost — a bound on quota, not money spent). The judge's dollars

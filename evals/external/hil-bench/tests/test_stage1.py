@@ -317,7 +317,7 @@ def run():
     check("B5: another model than the approved one refuses",
           _raises(budget.Refused, lambda: budget.check(policy, led, "claude-y")))
     row = {"trial": "r1", "coding_usd": 6.5, "coding_cost_status": "complete", "judge_usd": 0.01,
-           "judge_calls": 3}
+           "judge_calls": 3, "judge_usage_status": "complete"}
     write(led, lines=[row])
     check("B5: spend is read from the ledger",
           budget.check(policy, led)["spent_usd"] == 6.5)
@@ -334,6 +334,25 @@ def run():
     write(led, lines=[dict(row, judge_usd=None)])
     check("B5: judge calls with no known cost stop further attempts",
           _raises(budget.Refused, lambda: budget.check(policy, led)))
+    partial = dict(row, judge_usd=0.0, judge_usage_status="partial")
+    write(led, lines=[partial])
+    check("B5: a judge cost priced from partial usage is a lower bound and stops further "
+          "attempts (codex, PR #444)", _raises(budget.Refused, lambda: budget.check(policy, led)))
+    write(led, lines=[dict(partial, resolved_judge_usd=0.2)])
+    check("B5: … until the maintainer writes its resolved_judge_usd",
+          budget.check(policy, led)["judge_spent_usd"] == 0.2)
+    write(led, lines=[dict(row, judge_calls=0, judge_usd=None, judge_usage_status="complete")])
+    check("B5: a run that made no judge call has no judge cost to resolve",
+          budget.check(policy, led)["judge_spent_usd"] == 0.0)
+    jrun = trial(tmp, "judge-unknown", {"outcome": "completed", "submission": "submitted"},
+                 full, [start, dict(call, status=502, prompt_tokens=None,
+                                    completion_tokens=None)], sidecar)
+    je = budget.entry(account.account(jrun, prices), "a", "swe_11")
+    write(led, lines=[je])
+    check("B5: end to end — a failed provider call with unknown usage is priced 0.0, marked "
+          "partial, and refused by the ledger", je["judge_usd"] == 0.0
+          and je["judge_usage_status"] == "partial"
+          and _raises(budget.Refused, lambda: budget.check(policy, led)))
     write(led, lines=[dict(row, judge_usd=1.0)])
     check("B5: the judge has its own cap",
           _raises(budget.Refused, lambda: budget.check(policy, led)))

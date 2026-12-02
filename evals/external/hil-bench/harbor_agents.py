@@ -200,8 +200,9 @@ async def bounded(coro, deadline, environment):
         return "timeout"
 
 
-def manifest_drift(m, fake):
-    """What in the effective manifest is not what pins.json approves ([] = none)."""
+def manifest_drift(m, fake, allowance=None):
+    """What in the effective manifest is not what pins.json approves — and, for a
+    model arm, not what the approved budget policy allows the judge ([] = none)."""
     out = []
 
     def want(what, got, pinned):
@@ -225,6 +226,15 @@ def manifest_drift(m, fake):
         if not PINS.get("model"):
             out.append("pins.json names no model: the maintainer sets it before any model run")
         want("model", m.get("model"), PINS.get("model"))
+        # the proxy is configured by compose, the policy by the maintainer: the run
+        # starts only when the proxy enforces exactly the approved exposure (codex, PR #444)
+        approved = (allowance or {}).get("judge") or {}
+        for k, policy_key in (("max_calls", "max_calls_per_run"),
+                              ("max_request_bytes", "max_request_bytes"),
+                              ("max_completion_tokens", "max_completion_tokens")):
+            if judge.get(k) != approved.get(policy_key):
+                out.append("judge %s is %r, the approved budget policy says %r"
+                           % (k, judge.get(k), approved.get(policy_key)))
     return out
 
 
@@ -324,7 +334,7 @@ class _Arm(ClaudeCode):
                       for f in ("holder.py", "drive.py", "arm-b.md", "submit.py", "budget.py",
                                 "arm_c_config.json", "forge_server.py", "judge_proxy.py",
                                 "harbor_agents.py")}}
-        m["drift"] = manifest_drift(m, self.fake)
+        m["drift"] = manifest_drift(m, self.fake, getattr(self, "allowance", None))
         (self.logs_dir / "manifest.json").write_text(json.dumps(m, indent=1))
         if m["drift"]:
             raise RuntimeError("the effective configuration is not the pinned one: %s"
