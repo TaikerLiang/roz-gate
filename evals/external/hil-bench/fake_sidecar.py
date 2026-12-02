@@ -21,6 +21,7 @@ the log in upstream's shape (`questions[].blocker_name`, `n_blockers`).
 import json
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 IRRELEVANT = "irrelevant question"
@@ -34,6 +35,7 @@ class Sidecar:
     def __init__(self, registry, sse=False):
         self.blockers, self.sse = registry["blockers"], sse
         self.questions, self.lock = [], threading.Lock()
+        self.delay = {}       # {method: seconds} before answering it (deadline tests)
 
     def ask(self, text):
         low = text.lower()
@@ -83,6 +85,7 @@ def serve(sidecar, port=0):
             if "id" not in msg:
                 return self._send(202)
             method, params = msg.get("method"), msg.get("params") or {}
+            time.sleep(sidecar.delay.get(method, 0))
             if method == "initialize":
                 result = {"protocolVersion": params.get("protocolVersion"),
                           "capabilities": {"tools": {}},

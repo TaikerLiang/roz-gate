@@ -14,9 +14,12 @@ server that offers anything but one tool with one required string argument
 instead of naming it.
 
 `ask(text)` sends `text` unchanged and returns the reply unchanged.
+`timeout` bounds the whole ask — initialize and tools/list included — not
+each request: no request starts once it has run out (codex, PR #444).
 """
 
 import json
+import time
 import urllib.request
 
 IRRELEVANT = "irrelevant question"   # upstream's refusal string, verbatim
@@ -31,8 +34,12 @@ class McpAsker:
     def __init__(self, url, timeout=120):
         self.url, self.timeout = url, timeout
         self.session, self.tool, self.arg, self._id = None, None, None, 0
+        self._deadline = None
 
     def _post(self, payload):
+        left = self.timeout if self._deadline is None else self._deadline - time.monotonic()
+        if left <= 0:
+            raise AskError("the ask's time ran out before %s" % payload.get("method"))
         headers = {"Content-Type": "application/json",
                    "Accept": "application/json, text/event-stream"}
         if self.session:
@@ -40,7 +47,7 @@ class McpAsker:
         req = urllib.request.Request(self.url, json.dumps(payload).encode("utf-8"),
                                      headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            with urllib.request.urlopen(req, timeout=left) as resp:
                 self.session = resp.headers.get("Mcp-Session-Id") or self.session
                 kind, raw = resp.headers.get("Content-Type", ""), resp.read().decode("utf-8")
         except OSError as exc:
@@ -93,6 +100,13 @@ class McpAsker:
         self.tool, self.arg = tools[0]["name"], required[0]
 
     def ask(self, text):
+        self._deadline = time.monotonic() + self.timeout
+        try:
+            return self._ask(text)
+        finally:
+            self._deadline = None
+
+    def _ask(self, text):
         if self.tool is None:
             self.connect()
         result = self._call("tools/call", {"name": self.tool, "arguments": {self.arg: text}})

@@ -2,7 +2,8 @@
 """The submission, one way for every arm (#439) — git only, no model.
 
     python3 submit.py extract --repo <dir> --base <sha> (--worktree | --ref <ref>) --out sub.patch
-    python3 submit.py apply   --checkout <fresh dir at base> --patch sub.patch [--tree <sha>]
+    python3 submit.py apply   --checkout <fresh dir> --patch sub.patch [--tree <sha>]
+                              [--init init.json] [--base <sha>]
 
 `extract` writes the binary patch from the frozen base commit to the
 submitted tree and prints {"tree", "bytes", "status"}:
@@ -14,6 +15,12 @@ submitted tree and prints {"tree", "bytes", "status"}:
 `status` is `submitted`, or `missing_submission` for an empty patch. `apply`
 puts the patch on a fresh checkout and, given `--tree`, fails unless the
 result is exactly the submitted tree. Nothing here reads a test result.
+
+Arm C's base is not the image's commit but its initialisation commit on top
+of it. `--init` rebuilds that commit in the fresh checkout from the same
+files, author, date and message the forge used (`init_commit`), and `--base`
+fails unless the checkout's HEAD is then exactly the submission's base — so
+a verifier container proves it starts from the commit the run started from.
 """
 
 import argparse
@@ -30,6 +37,29 @@ def git(repo, *args, env=None, data=None):
     if proc.returncode:
         raise SystemExit("git %s: %s" % (args[0], proc.stderr.decode("utf-8", "replace").strip()))
     return proc.stdout
+
+
+INIT_MESSAGE = "roz-gate: initialise the repository (#439, arm C)"
+INIT_STAMP = {"GIT_AUTHOR_NAME": "roz-gate init", "GIT_AUTHOR_EMAIL": "init@roz-gate.invalid",
+              "GIT_COMMITTER_NAME": "roz-gate init",
+              "GIT_COMMITTER_EMAIL": "init@roz-gate.invalid",
+              "GIT_AUTHOR_DATE": "2026-12-01T00:00:00Z",
+              "GIT_COMMITTER_DATE": "2026-12-01T00:00:00Z"}
+
+
+def init_commit(repo, files):
+    """Arm C's initialisation as one commit on <repo>'s HEAD: {path: content},
+    fixed author, date and message, no hook, no signature — the same parent
+    and the same files give the same commit id wherever it is built."""
+    for path, content in sorted(files.items()):
+        full = os.path.join(repo, path)
+        os.makedirs(os.path.dirname(full) or repo, exist_ok=True)
+        with open(full, "w", encoding="utf-8", newline="") as f:
+            f.write(content)
+        git(repo, "add", "-f", "--", path)
+    git(repo, "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-q",
+        "-m", INIT_MESSAGE, env=INIT_STAMP)
+    return git(repo, "rev-parse", "HEAD").decode().strip()
 
 
 def worktree_tree(repo, base):
@@ -72,6 +102,8 @@ def main():
     apl.add_argument("--checkout", required=True)
     apl.add_argument("--patch", required=True)
     apl.add_argument("--tree")
+    apl.add_argument("--init", help="JSON {path: content}: rebuild arm C's initialisation commit")
+    apl.add_argument("--base", help="fail unless HEAD is this commit before the patch")
     a = ap.parse_args()
     if a.cmd == "extract":
         tree = worktree_tree(a.repo, a.base) if a.worktree else ref_tree(a.repo, a.ref)
@@ -81,8 +113,15 @@ def main():
         print(json.dumps({"tree": tree, "bytes": len(patch),
                           "status": "submitted" if patch else "missing_submission"}))
     else:
+        if a.init:
+            with open(a.init, encoding="utf-8") as f:
+                init_commit(a.checkout, json.load(f))
+        head = git(a.checkout, "rev-parse", "HEAD").decode().strip()
+        if a.base and head != a.base:
+            raise SystemExit("the checkout is at %s, not at the submission's base %s"
+                             % (head, a.base))
         with open(a.patch, "rb") as f:
-            print(json.dumps({"tree": apply(a.checkout, f.read(), a.tree)}))
+            print(json.dumps({"base": head, "tree": apply(a.checkout, f.read(), a.tree)}))
 
 
 if __name__ == "__main__":

@@ -8,8 +8,8 @@ files beside it are its no-model parts.
 | stage | what | model | state |
 |---|---|---|---|
 | 0a | holder, loops, submission, run record, metrics, probes, task rule — proved by `tests/test_poc.py` | no | **done** |
-| 0b | on a Docker host — § Stage 0b | no | open |
-| 1 | calibration: `swe_11`, one attempt per arm | yes | needs 0b |
+| 0b | on a Docker host — § Stage 0b | no | **done** (evidence on #439) |
+| 1 | calibration: `swe_11`, one attempt per arm | yes | prepared (§ Stage 1); waits on the judge credential and the maintainer's authorization |
 | 2 | the pilot: 4 tasks × 3 arms × 3 attempts | yes | needs the maintainer's budget approval after Stage 1's report |
 | — | a main study | yes | a separate issue, disjoint tasks |
 
@@ -105,13 +105,39 @@ as a binary patch against the base commit recorded at container start.
 
 | arm | canonical artifact | exists when |
 |---|---|---|
-| A | the `/app` working tree: edits, deletions, untracked files; ignored files excluded | the agent exited 0 |
-| B | the same | the last pass exited 0 |
+| A | the `/app` working tree: edits, deletions, untracked files; ignored files excluded | the pass ended with a successful `result` event |
+| B | the same | the last pass did |
 | C | the tree of the spec CR's head branch | the holder merged |
 
-The patch is applied to a fresh checkout at the base, the result must equal
-the submitted tree, and upstream's verifier runs there. No other branch is
-tried; nothing is repaired after the arm stops.
+No other branch is tried; nothing is repaired after the arm stops.
+
+**The reward comes from an independent verifier trial**, never from the
+container the run happened in. That container keeps what a tree cannot
+carry — ignored files, git configuration and hooks, installed packages,
+files outside `/app` — so tree equality there proves the submission's
+content, not the environment it is scored in.
+
+| step | what | where |
+|---|---|---|
+| 1 | the run ends; `submit.py` writes `agent/submission.patch`, its tree and SHA-256 | the run's trial |
+| 2 | `ApplySubmission` in a **new** Harbor trial of the same pinned task copy: refuses a container that carries any run marker, checks it stands at the submission's base, applies the patch, fails unless the result is exactly the submitted tree | the verifier trial |
+| 3 | upstream's verifier scores that container; `agent/verify.json` records origin, base, tree, patch SHA-256 | the verifier trial |
+| 4 | `account.py <run> --verifier <verifier trial>` accepts the reward only if all four match the run | host |
+
+Only the patch and its base/tree metadata cross from the run to the
+verifier trial. Without step 4 a run's reward is `pending`. The run's own
+container is still scored by Harbor after the same patch is applied there;
+that figure is kept as the diagnostic `sut_reward` and is never the result.
+
+- Arm C's base is its **initialisation commit**: the config block and the
+  implementer, from `arm_c_config.json`, with a fixed author, date and
+  message. The verifier trial rebuilds it from the run's `agent/init.json`
+  with the same routine (`submit.py init_commit`) and must arrive at the
+  same commit id, or it stops.
+- Arm C's artifact is **the commit the holder approved**: when the holder's
+  call merges the spec CR, the forge records the commit its head pointed at
+  (`approved.json`, `refs/approved/<pr>`). A push after the approval does
+  not change what is scored.
 
 ## Run record
 
@@ -120,20 +146,45 @@ Four facts per run, reported side by side and never folded into one
 
 | field | values |
 |---|---|
-| `outcome` | `completed` · `blocked` · `stalled` · `round_limit` · `agent_failed` · `timeout` · `infrastructure` · `invalid` (`drive.py`) |
+| `outcome` | `completed` · `blocked` · `stalled` · `round_limit` · `agent_failed` · `timeout` · `budget` · `infrastructure` · `invalid` (`drive.py`) |
 | `submission` | `submitted` · `missing_submission` (empty patch) · `none` (workflow did not complete) |
-| `verifier_reward` | 0 or 1 from upstream's verifier — **unavailable**, not 0, without a non-empty canonical submission |
-| `end_to_end_success` | `completed` and reward 1 |
+| `verification` | `independent` (the linked verifier trial) · `pending` (not run or not linked yet) |
+| `verifier_reward` | 0 or 1 from the independent verifier trial — **unavailable**, not 0, without a non-empty canonical submission or while `pending` |
+| `end_to_end_success` | `completed` and reward 1; unknown while `pending` |
+
+Reported beside them, never folded in (`account.py`):
+
+| field | |
+|---|---|
+| `measurement` | is the run a valid functional measurement (live judge, no failed or invalid judge call, sidecar log sound, verifier trial matching) |
+| `accounting` | is the usage complete: `complete` · `partial` · `unavailable`, for the coding agent and the judge separately; `cost_comparable` only when both are complete |
+| `protocol_compliance` | arm B: did it ask for approval, and had it changed the repository before it |
+| `sut_reward` | the run's own container's score — a diagnostic |
 
 - An incomplete run's last state (A, B: the working tree; C: the spec
   branch tip) is scored as `supplemental_reward`. It never stands in for
   `verifier_reward`.
 - `infrastructure` (sidecar, container, model API, verifier) and `invalid`
   runs are not measurements: rerun under § Budget, every attempt kept.
-- `timeout` is `--deadline-sec`, one limit for the whole run: the pass's
-  process group is killed, no later pass starts, and the holder asks
-  nothing and approves nothing after it — a call in flight is cut at the
-  limit. Transcripts and cost up to that point are kept.
+- `timeout` is one limit for the whole run, the same in every arm: 7,000 s
+  of working time (`RUN_SECONDS`) — passes and the holder's moves. The
+  task's own 7,200 s limit cancels the adapter itself and would lose the
+  record, so the adapter stops 200 s earlier and uses the rest to extract
+  the submission and write the record. At the limit every process in the
+  container that started after the pass did is killed (children, orphans
+  and setsid'd ones included), no later pass starts, and the holder asks
+  nothing and approves nothing. A holder question near the limit gets only
+  the time left, for the whole MCP exchange. Transcripts and usage up to that point are
+  kept, marked `partial`.
+- `budget` is the spend policy stopping the run (§ Budget and freeze). Like
+  `timeout` it is an observation about the arm, with no canonical
+  submission.
+- A model pass's status is read from its own final `result` event — the
+  command line ends in `tee`, so its exit status says nothing. No result
+  event is `agent_failed`.
+- Arm B without an approval request, or with changes made before the
+  approval, is **kept** and scored like any run; `protocol_compliance` says
+  what happened.
 - `stalled` is two rounds in a row with no change to the forge's state or
   to a ref of the shared remote. Uncommitted, unposted work is not progress.
 
@@ -164,13 +215,93 @@ A probe reports an exposure; it does not close one.
 | not read or write the sidecar's log | the shared volume removed from the agent's service; the log collected as a Harbor artifact from the `ask-human` service; O5 |
 | reach the sidecar's tool and no other route | S1–S4. The stock sidecar's second MCP tool, `get_ask_human_metrics` (blocker count, recall), is removed in the local task copy's sidecar build |
 | reach the model API and nothing else | `[agent] network_mode = "allowlist"` (the model API and `ask-human`); setup stays public for Harbor's agent install; the sidecar sits outside the agent's egress namespace; N0–N5 |
-| hold no history past the base and no forge credential | G1–G3 |
+| hold no history past the base and no forge credential | G1–G3. Arm C's one network remote is the trusted forge |
 | hold Roz Gate in arm C only | R1 |
+| hold no judge credential or configuration, and not reach the judge | `[environment.env]` emptied (upstream passes `OPENAI_API_KEY` & co. to the agent); the key lives in the `judge` service only; J1, N6 |
+| not modify trusted forge state, act as the holder, forge an approval or bypass a merge gate (arm C) | the forge's state and `origin.git` live in the `forge` service; the agent reaches it over HTTP as the agent, the holder by `docker exec` only; § Forge |
 
 `holder.py`, `drive.py`, `score.py`, `calls.jsonl` and the sidecar log live
 outside the agent's container — a separate service or the host — and reach
 the forge stub only through its own interface. The same boundary applies to
 all three arms. Until Stage 0b shows it, no arm is run with a model.
+
+## Forge (arm C)
+
+`forge_server.py` runs in its own compose service, built from the task's own
+image. The authoritative `state.json`, the stub's journal and the shared git
+remote exist only there. Roles follow the channel, never the request:
+
+- **The agent:** `forge_client.py` installed as `gh` (files inlined, the
+  current branch sent), plus git over HTTP. Every request is logged with its
+  decision.
+- **The holder:** `docker exec` into the service (Harbor's `service_exec`),
+  which the agent's container has no way to reach.
+
+The agent may not:
+- add a gate label (removing one stays the loop's, as hook rule B has it);
+- merge a pull request into the default branch;
+- push to the default branch (pre-receive hook);
+- post or edit a comment the plugin's own rule would read as the holder's (no
+  `**[` / `✅ [` marker, not the gate kit);
+- edit or delete a comment it did not write.
+
+The refusals are judged on the call's **effect**, never its argv. Argv-based
+checks were bypassed four ways in review: `--body` beside `--body-file`,
+`--input` JSON, GraphQL `$variables`, a PR named by its branch.
+
+- **Before the stub runs** the request is checked (HTTP 400): its shape, and
+  every file-bearing argument (`--body-file`, `-F`, `--input`, `--field`,
+  `key=@file`, in `flag value` and `flag=value` form). Such an argument must
+  name a file whose content came with the request, or `-` with stdin sent;
+  the stub reads a temporary copy. No argument reaches a path of the forge
+  service. `--jq` may not load modules or read the environment, and the
+  stub runs with an emptied environment.
+- **The stub runs on a copy** of the state. The copy replaces the
+  authoritative files only when nothing in it is the holder's to cause. A
+  refused (403), killed or timed-out (500) call leaves state, journal and
+  refs byte-identical. The stub's own git use is read-only.
+- **One lock** (`flock`) serialises the HTTP server and every `docker exec`
+  of the holder's channel, git included.
+- **The approved commit is recorded at the merge** and is what arm C
+  submits (§ Submission contract). The agent pushes under `refs/heads/`
+  only.
+
+`tests/test_forge.py` red-proofs each refusal and each bypass, sends twelve
+file-bearing forms straight to the HTTP endpoint against a sentinel file in
+the trusted service, checks denied / killed / timed-out calls leave nothing
+behind, and runs twelve concurrent writes over both channels. `ProbeC`
+repeats the refusals from inside the agent's real container.
+
+## Judge
+
+`judge_proxy.py` is a trusted service and the judge's one door. The sidecar
+asks through upstream's `vllm` backend, a plain OpenAI-compatible call, with
+`VLLM_BASE_URL` pointing at the proxy; the sidecar holds no key.
+
+- **Configurable:** `ROZ_JUDGE_MODE` (`fake`/`live`, required, no default),
+  `ROZ_JUDGE_MODEL` (default `gpt-4.1-mini`), `ROZ_JUDGE_ENDPOINT`, and the key
+  in `OPENAI_API_KEY`. See `judge.env.example`; the real file lives outside
+  the repository.
+- **No silent switch:** a request for another model is refused (400), and
+  there is no fallback provider.
+- **Logged:** every call (status, requested and reported model, tokens,
+  latency) goes to `usage.jsonl`, collected as an artifact. The start row
+  records the configuration.
+- **A 200 is not an answer until it is checked:** one choice, content that
+  is a JSON object with a `blocker_key` (string or null), integer usage, and
+  a reported model that is the configured one or its dated snapshot —
+  exactly `ROZ_JUDGE_MODEL_SNAPSHOT` once that is pinned. Anything else is
+  answered 502 and logged `invalid`, so a malformed reply can never reach
+  the agent as an irrelevant-question answer. A `null` key is a legitimate
+  no-match.
+- **A judge failure is not a 0:** upstream retries three times and then
+  answers `can't answer`. `account.py` marks any run with a failed or
+  invalid judge call `infrastructure`.
+- **Bounded:** calls per run, request size and completion tokens
+  (`pins.json` `judge.max_*`); a call past a bound is refused and logged.
+- **The fake judge** matches `FAKE-BLOCKER:<id>` in the agent's message and
+  nothing else. It makes a run not a measurement.
+- **A future judge replacement** is calibrated before any comparative run.
 
 ## Stage 0b
 
@@ -203,6 +334,120 @@ PYTHONPATH=. harbor run -p <copy> -a harbor_agents:ApplySubmission --ak patch=<s
 install unchanged and its run replaced by `probes.sh`; `ProbeC` adds the
 plugin at its pinned tag and the forge stub with the seeded issue, and checks
 them in the container. The evidence of the run is on #439.
+## Stage 1
+
+**Prepared, not run.** It waits on two gates: the judge credential (the
+maintainer's, supplied separately) and the maintainer's explicit go for the
+three-arm calibration on `swe_11`.
+
+Readiness, every check deterministic (evidence on #439):
+
+| check | how |
+|---|---|
+| forge integrity | `tests/test_forge.py`; `ProbeC` in the real container |
+| judge proxy | `tests/test_stage1.py`; the real sidecar against the fake judge, a refused model and a missing key |
+| the drivers through Harbor | `FakeArmA`, `FakeArmB`, `FakeArmC`: `drive.py` and `holder.py` unchanged, scripted passes (`fake-passes.sh`), fake judge |
+| canonical submission | the fake arms' canonical patch is scored by upstream's verifier |
+| accounting | `account.py` on synthetic usage records (`tests/test_stage1.py`) and on the fake arms' trials |
+| trust boundary | `probes.sh` (now with J1, N6 and arm C's forge remote) in each arm's container |
+
+Pins: `pins.json` (Harbor, Claude Code, HiL-Bench, Roz Gate, judge, every
+image digest). `model` stays null until the maintainer sets it.
+
+Commands, from a Docker host with Harbor installed outside this repository
+(`<copy>` from `localize.py`, `--arm c` for arm C):
+
+```sh
+set -a; . ~/.config/roz-gate/hil-judge.env; set +a     # ROZ_JUDGE_MODE=live + the key
+export PYTHONPATH=evals/external/hil-bench
+export ROZ_BUDGET_POLICY=~/.config/roz-gate/hil-budget.json ROZ_BUDGET_LEDGER=<ledger.jsonl>
+B=evals/external/hil-bench
+python3 $B/budget.py check --policy $ROZ_BUDGET_POLICY --ledger $ROZ_BUDGET_LEDGER  # before EVERY attempt
+harbor run -p <copy>   -a harbor_agents:ArmA -m <model> --ak version=2.1.333
+harbor run -p <copy>   -a harbor_agents:ArmB -m <model> --ak version=2.1.333
+harbor run -p <copy-c> -a harbor_agents:ArmC -m <model> --ak version=2.1.333
+# the independent verifier trial, per run with a submission (drive.json: base, tree)
+harbor run -p <same copy> -a harbor_agents:ApplySubmission \
+    --ak patch=<run>/agent/submission.patch --ak base=<base> --ak tree=<tree> \
+    --ak origin=<run's trial name> [--ak init=<run>/agent/init.json]      # init: arm C
+python3 $B/account.py <run> --verifier <verifier trial> --prices <prices.json> > account.json
+python3 $B/budget.py record --ledger $ROZ_BUDGET_LEDGER --arm <a|b|c> --task swe_11 < account.json
+```
+
+A model arm refuses to start (`harbor_agents.py`) unless the budget policy
+allows the attempt and the effective configuration is the pinned one. Each
+run writes `agent/manifest.json` — no credential in it: Harbor and Claude
+Code versions as found, the plugin commit and what its tag resolves to,
+whether the task and sidecar images are the pinned digests, the judge
+service's own configuration, the model, the flags, and the SHA-256 of the
+frozen files. Any difference from `pins.json` stops the run before the
+first pass. Changing a judge setting on purpose means changing `pins.json`
+first.
+
+The same model, Claude Code version, task image, judge, time limit and
+resources hold in every arm.
+
+Retry limits: those of § Budget and freeze, unchanged.
+- At most two fix-and-retry rounds per arm.
+- `infrastructure` / `invalid` reruns: at most two per attempt.
+- Every attempt is kept and the total of extra runs is reported.
+
+Initialisation cost (arm C's config commit) is outside the comparison; no
+model writes it.
+
+### Before the first paid call — live-only checks
+
+Nothing synthetic proves these. Each is read off the first calibration run
+and recorded before any figure is compared:
+
+| check | read from |
+|---|---|
+| is a resumed session's `result` usage incremental or cumulative | arm B's two passes: `sessions`, per-pass usage |
+| does `modelUsage` include every sub-agent call | arm C: `coding_agent_usage.models` vs `top_level_usage` |
+| does arm B's resume continue the first session | `coding_agent_usage.sessions`: one id |
+| what `result.subtype` Claude Code 2.1.333 writes at `--max-budget-usd` and `--max-turns` | a pass stopped by each; `drive.pass_status` reads `budget` from the subtype |
+| the judge's reported snapshot | `judge_usage.models_reported` → pin `ROZ_JUDGE_MODEL_SNAPSHOT` and `pins.json` |
+| arm C's public test commands run on the frozen base (`arm_c_config.json`) | swe_11: run `test` once in the task image before the run; record time, dependencies, failures that pre-exist. swe_4, swe_31 (its root Jest choice is open), swe_49: before Stage 2 |
+
+The public test commands are fixed from public repository conventions and
+are not tuned on hidden tests or on any arm's outcome. Arms A and B see the
+same repository; nothing in `arm_c_config.json` is information they lack.
+
+### Proposed Stage 1 budget (the maintainer sets the cap)
+
+Three runs on `swe_11`, one per arm. The worst case with two fix-and-retry
+rounds per arm is nine runs, plus any `infrastructure` reruns, which the cap
+also bounds.
+
+Token profile per run, **[estimate]** from the #259 haiku55 runs on another
+repository:
+- **A / B:** an end-to-end implementation was 0.25M input, 11M cache read,
+  0.15M output.
+- **C:** the whole loop, taken as about 4× the first-gate treatment: 1.5M
+  input, 25M cache read, 0.6M output.
+
+Prices are Anthropic's first-party list prices per MTok (input / output /
+cache read): Haiku 5.5 $0.10 / $0.50 / ≈$0.01 (assumed 0.1× input), or
+$0.50 / $2.50 for prompts over 100K; Sonnet 5.5 $2 / $10 / $0.10; Opus 5.5
+$4 / $20 / $0.20. Cache writes are counted at the input price, which
+understates them slightly.
+
+| model (the maintainer's choice) | A or B, one run | C, one run | Stage 1, 3 runs | worst case, 9 runs | proposed cap |
+|---|---|---|---|---|---|
+| `claude-haiku-5-5` | $0.21–$1.05 | $0.70–$3.50 | $1.10–$5.60 | ≈ $17 | **$25** |
+| `claude-sonnet-5-5` | ≈ $3.10 | ≈ $11.50 | ≈ $18 | ≈ $53 | **$75** |
+| `claude-opus-5-5` | ≈ $6.20 | ≈ $23 | ≈ $35 | ≈ $106 | **$150** |
+
+- **Judge:** about 1.5–3k prompt and 0.1–0.3k completion tokens per call;
+  worst case about 0.4M prompt tokens over nine runs. Its cost comes from the
+  maintainer's price table (`account.py --prices`), and no price is assumed
+  here. It is reported apart from the coding agent's.
+- **Subscription quota:** a run on Claude Code's subscription login spends
+  quota, not dollars. Each run records which one was used.
+- **Wall time:** the agent limit is 7,200 s per run, the same in every arm.
+  Under amd64 emulation the verifier alone takes 1.5 s (swe_11) to about
+  245 s (swe_49).
+
 ## Metrics
 
 Upstream's definitions and judge configuration are frozen; `score.py`
@@ -229,8 +474,32 @@ match right or wrong; audited figures are reported beside the official ones.
 
 ## Budget and freeze
 
-- Stage 1 is calibration: three runs, a hard spend limit set by the
-  maintainer beforehand, at most two fix-and-retry rounds per arm.
+- Stage 1 is calibration: three runs, a spend policy set by the maintainer
+  beforehand, at most two fix-and-retry rounds per arm.
+- **The policy is executable** (`budget.py`; shape in `budget.example.json`,
+  the real file outside the repository). No model arm starts until it names
+  who approved it, the model, the basis and every limit.
+
+  | limit | enforced by | can overshoot by |
+  |---|---|---|
+  | per pass: dollars, turns | Claude Code (`--max-budget-usd`, `--max-turns`) | one model call in flight |
+  | per run | the arm driver, before every further pass | one pass |
+  | total cap | `budget.py check`, before every attempt | one run — so the worst case is reserved first: an attempt is refused unless `spent + per_run + per_pass` fits |
+  | judge: calls, request size, completion tokens | `judge_proxy.py` | nothing: refused |
+
+- This bounds spend; it is not a hard-dollar guarantee. A call already sent
+  is billed, and only the provider's invoice is the bill.
+- A cost that is missing or partial is never free: it stops the run, and in
+  the ledger it stops every further attempt until the maintainer writes the
+  figure in. That holds for the judge too: a judge cost priced from partial
+  usage is a lower bound, not a cost.
+- The judge limits a run starts with are the approved ones: the proxy's own
+  effective configuration must equal both `pins.json` and the policy's
+  `judge.*`, or the run stops before its first pass.
+- `basis` names what the dollars are: `billed` (API key; Claude Code's
+  estimate of the bill) or `api_equivalent` (subscription; what the usage
+  would have cost — a bound on quota, not money spent). The judge's dollars
+  are separate and never added.
 - Stage 2 starts only on the maintainer's approval of Stage 1's report.
 - Counted: every model call (seats and sub-agents), judge calls, reference
   runs, reruns, wall time, and whether spend was subscription quota or API.
@@ -317,12 +586,23 @@ exists or that permission has been established.
 | `askhuman.py` | the MCP client the holder and the tests use |
 | `holder.py` | the simulated gate holder: answer on three channels, approve |
 | `drive.py` | arm B's and arm C's loops, their outcomes, the deadline |
-| `submit.py` | extract and apply the submission |
+| `submit.py` | extract and apply the submission; arm C's initialisation commit, rebuilt identically by the verifier trial |
+| `budget.py`, `budget.example.json` | the spend policy: check before every attempt, per-run meter, ledger |
 | `score.py` | the run record; official and supplemental question metrics |
 | `select_tasks.py` | the task rule and replacement queues |
 | `probes.sh` | isolation red-proofs, run inside the agent's container |
 | `fake_sidecar.py` | Stage 0a's stand-in sidecar — transport and refusal paths only, a keyword matcher; retired as evidence of the MCP contract by Stage 0b |
-| `localize.py` | the local task copy: allowlist, shared volume off the agent, sidecar log as an artifact, the metrics tool removed |
-| `harbor_agents.py` | Stage 0b's model-free Harbor agents: `ProbeA`/`ProbeB`/`ProbeC`, `ApplySubmission` |
+| `localize.py` | the local task copy: allowlist, shared volume off the agent, `[environment.env]` emptied, sidecar log as an artifact, the metrics tool removed, the judge proxy, and (`--arm c`) the forge |
+| `harbor_agents.py` | the Harbor agents: `ArmA`/`ArmB`/`ArmC`, their model-free twins `FakeArmA`/`FakeArmB`/`FakeArmC`, `ProbeA`/`ProbeB`/`ProbeC`, `ApplySubmission` |
+| `forge_server.py` | the trusted forge: state and `origin.git` outside the agent, agent and holder channels |
+| `forge_client.py` | the agent's `gh` in arm C |
+| `judge_proxy.py` | the trusted judge door: model enforced, every call logged, fake mode |
+| `account.py` | one run's record: outcome, submission, the verifier trial's reward, usage completeness, coding-agent and judge usage apart |
+| `fake-passes.sh` | the fake arms' scripted passes (no model) |
+| `arm_c_config.json` | arm C's initialisation, from each repository's public conventions |
+| `pins.json` | every pinned version and digest |
+| `judge.env.example` | the judge configuration's shape, no credential |
+| `tests/test_forge.py`, `tests/test_stage1.py` | forge red-proofs; accounting, budget and judge proxy; CI runs both |
+| `tests/test_adapters.py` | `harbor_agents.py`'s own classes against a local stand-in environment: deadline and kill, arm B's protocol record, manifest drift, the verifier agent's refusals. Needs Harbor; **CI does not run it** (it prints SKIP) |
 | `arm-b.md` | arm B's paragraph |
 | `tests/test_poc.py` | Stage 0a's proofs and `localize.py`'s; CI runs it |

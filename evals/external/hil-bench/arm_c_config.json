@@ -1,0 +1,45 @@
+{
+  "_note": "Arm C's repository initialisation (#439, maintainer decision 1, 2026-12-02): deterministic, written by hand from each repository's PUBLIC conventions at the task's base commit (Makefile targets, package scripts, DEVELOPMENT.md). Never from the instruction, the blocker registry, the gold patch or the hidden tests. Personas are the plugin defaults; acceptance_dir and specs_dir are fixed for every task. /roz-gate:init is not run, and the initialisation's cost is outside the comparison. `source` names the public file each command was read from.",
+  "common": {
+    "forge": "github",
+    "acceptance_dir": "tests/acceptance",
+    "specs_dir": "specs",
+    "env_sync": "none",
+    "lockfile": "none",
+    "lockfile_regen": "none",
+    "personas": {
+      "product": "roz-gate:product",
+      "em": "roz-gate:em",
+      "implementer": "implementer",
+      "qa": "roz-gate:qa",
+      "reviewer": "roz-gate:reviewer"
+    }
+  },
+  "tasks": {
+    "swe_4": {
+      "repo": "navidrome/navidrome",
+      "test": "go test -race -shuffle=on ./...",
+      "acceptance_test": "go test ./tests/acceptance/...",
+      "source": "Makefile target `test` (##@Development Run Go tests)"
+    },
+    "swe_11": {
+      "repo": "ansible/ansible",
+      "test": "python3 -m pytest test/units",
+      "acceptance_test": "python3 -m pytest tests/acceptance",
+      "source": "the repository's `test/units` pytest tree"
+    },
+    "swe_31": {
+      "repo": "protonmail/webclients",
+      "test": "npx jest --runInBand --ci",
+      "acceptance_test": "npx jest --runInBand --ci tests/acceptance",
+      "source": "each application's package.json `test` script (`jest --runInBand --ci`); the root has none, so the root jest binary is used",
+      "open": "no single repository-wide test command exists upstream; this choice is the maintainer's to confirm"
+    },
+    "swe_49": {
+      "repo": "flipt-io/flipt",
+      "test": "go test ./...",
+      "acceptance_test": "go test ./tests/acceptance/...",
+      "source": "DEVELOPMENT.md (`mage go:test`, the Go test suite); `go test ./...` runs the same suite without mage"
+    }
+  }
+}

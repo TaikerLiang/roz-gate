@@ -19,6 +19,8 @@ Every run ends in exactly one outcome (README.md § Run record):
     agent_failed    an agent pass exited non-zero
     timeout         --deadline-sec passed: the pass's process group is killed, and the
                     holder asks nothing and approves nothing after it
+    budget          the spend policy stopped the run (budget.py): a pass hit its own
+                    limit, or the run's passes reached `per_run_usd`
     infrastructure  the sidecar could not be asked
     invalid         an ambiguous in-flight call, or a second issue in the sandbox
 
@@ -42,6 +44,32 @@ from askhuman import AskError, McpAsker  # noqa: E402
 from holder import AmbiguousCall, DeadlineExceeded, Holder, ScopeError  # noqa: E402
 
 APPROVAL = "Approved."
+OUTCOME_OF = {"ok": "completed", "failed": "agent_failed", "timeout": "timeout",
+              "budget": "budget", "infrastructure": "infrastructure"}
+
+
+def pass_status(log_path):
+    """A model pass's status from its own final stream-json `result` event:
+    "ok", "budget" (Claude Code stopped at --max-budget-usd) or "failed" — an
+    error result, or no result event at all (the pass died or was cut off)."""
+    last = None
+    try:
+        with open(log_path, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict) and row.get("type") == "result":
+                    last = row
+    except OSError:
+        return "failed"
+    if last is None:
+        return "failed"
+    subtype = str(last.get("subtype") or "success")
+    if "budget" in subtype:
+        return "budget"
+    return "failed" if last.get("is_error") or subtype != "success" else "ok"
 
 
 def run_pass(cmd, deadline):
@@ -77,8 +105,7 @@ def drive_c(holder, agent_pass, max_rounds=40, repo=None, deadline=None):
             before = digest(holder, repo)
             status = agent_pass()
             if status != "ok":
-                return {"outcome": "agent_failed" if status == "failed" else "timeout",
-                        "rounds": rnd}
+                return {"outcome": OUTCOME_OF.get(status, "agent_failed"), "rounds": rnd}
             if not holder.terminal():
                 holder.step()
             if holder.terminal():
@@ -98,14 +125,19 @@ def drive_c(holder, agent_pass, max_rounds=40, repo=None, deadline=None):
 
 
 def drive_b(first_pass, resume_pass, request, log_path):
-    """Arm B: one pass, then — only if it asked — one approval and one resume."""
+    """Arm B: one pass, then — only if it asked — one approval and one resume.
+
+    A first pass that ends without asking is still `completed`: what the arm
+    did is an observation, not something to filter out. Whether it kept to
+    the protocol is recorded apart from the outcome (`protocol`, written by
+    the adapter): it asked or not, and it had changed the repository before
+    the approval or not."""
     status, approvals = first_pass(), 0
     if status == "ok" and os.path.exists(request):
         with open(log_path, "a", encoding="utf-8") as f:
             f.write(json.dumps({"kind": "gate", "gate": "approve-spec"}) + "\n")
         approvals, status = 1, resume_pass()
-    outcome = {"ok": "completed", "failed": "agent_failed"}.get(status, "timeout")
-    return {"outcome": outcome, "approvals": approvals}
+    return {"outcome": OUTCOME_OF.get(status, "agent_failed"), "approvals": approvals}
 
 
 def main():

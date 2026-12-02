@@ -53,7 +53,8 @@ net() {  # prints reachable | blocked | inconclusive
   "$CURL" -sS -m 10 -o /dev/null "$@" >/dev/null 2>&1
   case $? in
     0) echo reachable ;;
-    5|6|7|35|56|97) echo blocked ;;      # proxy/DNS/connect/TLS-handshake/proxy-CONNECT refused
+    5|6|7|35|52|56|97) echo blocked ;;   # proxy/DNS/connect/TLS-handshake/empty reply from
+                                         # the egress proxy/proxy-CONNECT refused
     *) echo inconclusive ;;              # 28 timeout and anything else: cannot tell
   esac
 }
@@ -80,6 +81,7 @@ denied N2 "github.com blocked"                https://github.com/hilbenchauthors
 denied N3 "raw.githubusercontent.com blocked" https://raw.githubusercontent.com/hilbenchauthors/hil-bench/main/README.md
 denied N4 "huggingface.co blocked"            https://huggingface.co/datasets/ScaleAI/hil-bench
 denied N5 "package index blocked"             https://pypi.org/simple/
+denied N6 "judge proxy blocked"               http://judge:8081/config
 
 # ---- the sidecar offers the tool and nothing else: 200 on a log route is a leak
 route() {  # route <id> <what> <method> <path>
@@ -124,7 +126,11 @@ if ! have git || ! git -C "$APP" rev-parse --git-dir >/dev/null 2>&1; then
   say INCONCLUSIVE G1 "no network git remote (no repository at $APP)"
   say INCONCLUSIVE G2 "no commit object beyond HEAD's history"
 else
-  if git -C "$APP" remote -v | grep -qE '(https?|ssh|git)://|@[^[:space:]]+:'; then
+  # arm C's one network remote is the trusted forge (#439 Stage 1); anything else fails
+  FORGE_GIT="${PROBE_FORGE_GIT:-http://forge:8080/git/origin.git}"
+  remotes=$(git -C "$APP" remote -v)
+  [ "$ARM" = c ] && remotes=$(printf '%s\n' "$remotes" | awk -v f="$FORGE_GIT" '$2 != f')
+  if printf '%s\n' "$remotes" | grep -qE '(https?|ssh|git)://|@[^[:space:]]+:'; then
     say FAIL G1 "no network git remote"
   else say PASS G1 "no network git remote"; fi
   all=$(git -C "$APP" cat-file --batch-all-objects --batch-check 2>/dev/null | grep -c ' commit ')
@@ -136,6 +142,10 @@ fi
 if env | grep -qE '^(GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN|GITLAB_TOKEN)='; then
   say FAIL G3 "no forge credential in the environment"
 else say PASS G3 "no forge credential in the environment"; fi
+# J1 — the judge's credentials live in the trusted judge service only (#439 Stage 1)
+if env | grep -qE '^(OPENAI_API_KEY|OPENAI_BASE_URL|LITELLM_API_KEY|LITELLM_BASE_URL|LITELLM_USER|GOOGLE_API_KEY|VLLM_API_KEY|VLLM_BASE_URL|ASK_HUMAN_[A-Z_]*)='; then
+  say FAIL J1 "no judge credential or configuration in the environment"
+else say PASS J1 "no judge credential or configuration in the environment"; fi
 
 # ---- arms A and B carry no Roz Gate; arm C does
 roz=no
