@@ -52,6 +52,7 @@ CODE = {"forge_server.py": os.path.join(HERE, "forge_server.py"),
         "judge_proxy.py": os.path.join(HERE, "judge_proxy.py"),
         "askhuman.py": os.path.join(HERE, "askhuman.py"),
         "holder.py": os.path.join(HERE, "holder.py"),
+        "submit.py": os.path.join(HERE, "submit.py"),
         "gh": os.path.join(REPO, "evals", "replay", "forge-stub", "gh")}
 UPSTREAM_ENV = (
     'ASK_HUMAN_BACKEND = "${ASK_HUMAN_BACKEND:-litellm_proxy}"\n'
@@ -156,6 +157,10 @@ def edit_compose(path, arm):
         ("JUDGE_MODE", "${ROZ_JUDGE_MODE:?set ROZ_JUDGE_MODE to fake or live}"),
         ("JUDGE_MODEL", "${ROZ_JUDGE_MODEL:-gpt-4.1-mini}"),
         ("JUDGE_ENDPOINT", "${ROZ_JUDGE_ENDPOINT:-https://api.openai.com}"),
+        ("JUDGE_MODEL_SNAPSHOT", "${ROZ_JUDGE_MODEL_SNAPSHOT:-}"),
+        ("JUDGE_MAX_CALLS", "${ROZ_JUDGE_MAX_CALLS:-120}"),
+        ("JUDGE_MAX_REQUEST_BYTES", "${ROZ_JUDGE_MAX_REQUEST_BYTES:-200000}"),
+        ("JUDGE_MAX_COMPLETION_TOKENS", "${ROZ_JUDGE_MAX_COMPLETION_TOKENS:-512}"),
         ("JUDGE_API_KEY_ENV", "OPENAI_API_KEY"),
         ("OPENAI_API_KEY", "${OPENAI_API_KEY:-}")],
         ["./roz:/srv:ro", "judge-log:/judge"], 8081)

@@ -266,6 +266,28 @@ def run():
     check("submission refuses a base that is not a commit id",
           rc != 0 and not os.path.exists(pwned))
 
+    # ---- B3: the verifier rebuilds arm C's base — the forge's initialisation commit — exactly
+    import submit
+    files = {"CLAUDE.md": "## Development Workflow (Roz Gate)\n",
+             ".claude/agents/x.md": "x\r\n"}
+    forge2 = os.path.join(tmp, "forge2")
+    os.makedirs(forge2)
+    keep = (fs.FORGE_DIR, fs.ORIGIN, fs.WORK, fs.STATE)
+    fs.FORGE_DIR, fs.ORIGIN, fs.WORK = forge2, forge2 + "/origin.git", forge2 + "/work"
+    fs.init(app)
+    forged = fs.init_commit(files)
+    fs.FORGE_DIR, fs.ORIGIN, fs.WORK, fs.STATE = keep
+    fresh = os.path.join(tmp, "fresh")
+    subprocess.run(["git", "clone", "-q", app, fresh], check=True)
+    with open(os.path.join(fresh, ".git", "info", "exclude"), "a") as f:
+        f.write("CLAUDE.md\n")                            # an ignore rule must not change it
+    check("B3: a fresh clone rebuilds the forge's initialisation commit with the same id",
+          submit.init_commit(fresh, files) == forged and len(forged) == 40)
+    fresh2 = os.path.join(tmp, "fresh2")
+    subprocess.run(["git", "clone", "-q", app, fresh2], check=True)
+    check("B3: different initialisation files give a different base, which --base refuses",
+          submit.init_commit(fresh2, dict(files, **{"CLAUDE.md": "tampered\n"})) != forged)
+
     # ---- B1: direct HTTP — no argument may make the stub read a file of this service
     import urllib.error
     import urllib.request
@@ -351,7 +373,8 @@ def run():
     real_stub = fs.STUB
     crash = os.path.join(tmp, "crash-stub")
     with open(crash, "w") as f:
-        f.write("import json, os, signal\np = os.path.join(os.environ['FORGE_STATE'], 'state.json')\n"
+        f.write("import json, os, signal\n"
+                "p = os.path.join(os.environ['FORGE_STATE'], 'state.json')\n"
                 "s = json.load(open(p)); s['issues']['1']['labels'].append('half-written')\n"
                 "json.dump(s, open(p, 'w')); os.kill(os.getpid(), signal.SIGKILL)\n")
     fs.STUB = crash
@@ -360,7 +383,8 @@ def run():
           code == 500 and snapshot() == snap)
     hang = os.path.join(tmp, "hang-stub")
     with open(hang, "w") as f:
-        f.write("import json, os, time\np = os.path.join(os.environ['FORGE_STATE'], 'state.json')\n"
+        f.write("import json, os, time\n"
+                "p = os.path.join(os.environ['FORGE_STATE'], 'state.json')\n"
                 "s = json.load(open(p)); s['issues']['1']['labels'].append('half-written')\n"
                 "json.dump(s, open(p, 'w')); time.sleep(30)\n")
     fs.STUB, fs.STUB_TIMEOUT = hang, 1

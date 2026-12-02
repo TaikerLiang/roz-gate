@@ -5,6 +5,8 @@ synthetic usage records, and the judge proxy over HTTP.
     python3 evals/external/hil-bench/tests/test_stage1.py
 """
 
+import hashlib
+import http.server
 import json
 import os
 import socket
@@ -19,6 +21,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 POC = os.path.dirname(HERE)
 sys.path.insert(0, POC)
 import account  # noqa: E402
+import budget  # noqa: E402
+import drive  # noqa: E402
+import score  # noqa: E402
 
 
 def write(path, obj=None, lines=None):
@@ -30,14 +35,32 @@ def write(path, obj=None, lines=None):
             json.dump(obj, f)
 
 
-def result_event(cost, models):
-    return {"type": "result", "total_cost_usd": cost, "modelUsage": {
+def result_event(cost, models, **more):
+    return {"type": "result", "total_cost_usd": cost, **more, "modelUsage": {
         m: {"inputTokens": u[0], "cacheCreationInputTokens": u[1], "cacheReadInputTokens": u[2],
             "outputTokens": u[3]} for m, u in models.items()}}
 
 
+PATCH = b"diff --git a/x b/x\n"
+
+
+def verifier(tmp, name, run, reward=1, **over):
+    """A synthetic independent verifier trial for run `origin`."""
+    v = os.path.join(tmp, name)
+    meta = {"origin": run, "base": "b" * 40, "tree": "t" * 40, "fresh": True,
+            "patch_sha256": hashlib.sha256(PATCH).hexdigest()}
+    meta.update(over)
+    write(os.path.join(v, "agent", "verify.json"), meta)
+    write(os.path.join(v, "result.json"), {"verifier_result": {"rewards": {"reward": reward}}})
+    return v
+
+
 def trial(tmp, name, drive, passes, judge_rows, sidecar, reward=1, calls=()):
     t = os.path.join(tmp, name)
+    drive = dict({"base": "b" * 40, "tree": "t" * 40, "passes_started": len(passes)}, **drive)
+    os.makedirs(os.path.join(t, "agent"), exist_ok=True)
+    with open(os.path.join(t, "agent", "submission.patch"), "wb") as f:
+        f.write(PATCH)
     write(os.path.join(t, "agent", "drive.json"), drive)
     for i, events in enumerate(passes, 1):
         write(os.path.join(t, "agent", "pass-%d.txt" % i), lines=events)
@@ -47,6 +70,14 @@ def trial(tmp, name, drive, passes, judge_rows, sidecar, reward=1, calls=()):
     write(os.path.join(t, "agent", "calls.jsonl"), lines=list(calls))
     write(os.path.join(t, "result.json"), {"verifier_result": {"rewards": {"reward": reward}}})
     return t
+
+
+def _raises(exc, fn):
+    try:
+        fn()
+    except exc:
+        return True
+    return False
 
 
 def run():
@@ -74,7 +105,8 @@ def run():
               calls=[{"kind": "asking", "key": "k"}, {"kind": "question", "key": "k"},
                      {"kind": "gate", "gate": "merge"}])
     prices = {"gpt-4.1-mini": {"input_per_mtok": 1.0, "output_per_mtok": 2.0}}
-    rec = account.account(t, prices)
+    v = verifier(tmp, "ok-verify", "ok")
+    rec = account.account(t, prices, v)
     cu, ju = rec["coding_agent_usage"], rec["judge_usage"]
     check("coding usage sums every pass's final result event, sub-agent models included",
           (cu["input_tokens"], cu["cache_creation_input_tokens"], cu["cache_read_input_tokens"],
@@ -89,8 +121,9 @@ def run():
     check("judge cost comes from the maintainer's price table only",
           ju["cost_usd"] == round(2000 / 1e6 * 1.0 + 100 / 1e6 * 2.0, 6)
           and account.account(t)["judge_usage"]["cost_usd"] is None)
-    check("a clean live run is a measurement with its official metrics",
+    check("a clean live run with its verifier trial is a measurement with official metrics",
           rec["measurement"] and rec["verifier_reward"] == 1 and rec["end_to_end_success"]
+          and rec["verification"] == "independent"
           and rec["official_question_metrics"]["discovered"] == 1
           and [g["gate"] for g in rec["gates"]] == ["merge"])
     failed = dict(call, status=503, prompt_tokens=0, completion_tokens=0)
@@ -118,10 +151,11 @@ def run():
 
     t6 = trial(tmp, "verifier-timeout", {"outcome": "completed", "submission": "submitted"},
                passes, [start, call], sidecar)
-    write(os.path.join(t6, "result.json"), {"exception_info": {
+    v6 = verifier(tmp, "verifier-timeout-verify", "verifier-timeout")
+    write(os.path.join(v6, "result.json"), {"exception_info": {
         "exception_type": "VerifierTimeoutError"}, "verifier_result": None})
     try:
-        rec = account.account(t6)
+        rec = account.account(t6, None, v6)
         ok = (rec["outcome"] == "infrastructure" and rec["verifier_reward"] is None
               and not rec["measurement"])
     except ValueError:
@@ -151,15 +185,191 @@ def run():
     check("a completed run with no artifact is a missing submission, never a crash "
           "(codex, PR #444)", ok)
 
+    # ---- B3: the reward comes from the independent verifier trial, linked to its run
+    rec = account.account(t)                                   # SUT scored 1; no verifier trial
+    check("B3: without the verifier trial the reward is pending, never the SUT's own score",
+          rec["verification"] == "pending" and rec["verifier_reward"] is None
+          and rec["end_to_end_success"] is None and rec["sut_reward"] == 1)
+    tb = trial(tmp, "sut-says-1", {"outcome": "completed", "submission": "submitted"}, passes,
+               [start, call], sidecar, reward=1)
+    rec = account.account(tb, None, verifier(tmp, "sut-says-1-verify", "sut-says-1", reward=0))
+    check("B3: the verifier trial's 0 is the reward even when the SUT container scored 1",
+          rec["verifier_reward"] == 0 and rec["sut_reward"] == 1
+          and not rec["end_to_end_success"] and rec["measurement"])
+    for what, over in (("another run's trial", {"origin": "someone-else"}),
+                       ("another patch", {"patch_sha256": "0" * 64}),
+                       ("another tree", {"tree": "f" * 40}), ("another base", {"base": "c" * 40}),
+                       ("a container that was not fresh", {"fresh": False})):
+        rec = account.account(tb, None, verifier(tmp, "bad-" + what.replace(" ", "-"),
+                                                  "sut-says-1", **over))
+        check("B3: a verifier trial with %s is refused — infrastructure, no reward" % what,
+              rec["outcome"] == "infrastructure" and rec["verifier_reward"] is None
+              and not rec["measurement"])
+    r = score.run_record("completed", "submitted", verification="pending")
+    check("B3: the run record has a pending state, and refuses a reward in it",
+          r["verification"] == "pending" and r["end_to_end_success"] is None
+          and _raises(ValueError, lambda: score.run_record("completed", "submitted", 1,
+                                                           verification="pending")))
+
+    # ---- B4: usage that is incomplete is never a complete-looking cost
+    acc = account.account(t, prices, v)["accounting"]
+    check("B4: a pass with no result event makes coding usage partial, not complete",
+          acc["coding"] == "partial" and not acc["cost_comparable"]
+          and cu["passes_expected"] == 3 and cu["passes_missing"] == 1)
+    full = [passes[0], passes[1]]
+    tc = trial(tmp, "complete", {"outcome": "completed", "submission": "submitted"}, full,
+               [start, call], sidecar)
+    rec = account.account(tc, prices, verifier(tmp, "complete-verify", "complete"))
+    check("B4: every expected pass with a valid result → complete, and comparable",
+          rec["accounting"] == {"coding": "complete", "coding_cost": "complete",
+                                "judge": "complete", "judge_cost": "complete",
+                                "cost_comparable": True})
+    tn = trial(tmp, "no-logs", {"outcome": "timeout", "submission": "none",
+                                "passes_started": 2}, [], [start, call], sidecar)
+    rec = account.account(tn)
+    check("B4: no pass log at all is unavailable usage — not zero usage",
+          rec["accounting"]["coding"] == "unavailable" and not rec["accounting"]["cost_comparable"]
+          and rec["coding_agent_usage"]["passes_missing"] == 2)
+    tu = trial(tmp, "unknown-expected", {"outcome": "completed", "submission": "submitted",
+                                         "passes_started": None}, full, [start, call], sidecar)
+    check("B4: an unknown number of expected passes is partial, never assumed complete",
+          account.account(tu)["accounting"]["coding"] == "partial")
+    bad = [[{"type": "result", "total_cost_usd": 0.1}],                 # no usage at all
+           [{"type": "result", "total_cost_usd": 0.1, "usage": {"input_tokens": "many"}}],
+           [dict(result_event(None, {"m": (1, 0, 0, 1)}))]]              # usage, no cost
+    ti = trial(tmp, "invalid-results", {"outcome": "completed", "submission": "submitted"}, bad,
+               [start, call], sidecar)
+    cu2 = account.account(ti)["coding_agent_usage"]
+    check("B4: a result without its usage fields is invalid, not zero; a missing cost is partial",
+          cu2["results_invalid"] == 2 and cu2["passes"] == 1 and cu2["usage_status"] == "partial"
+          and cu2["cost_status"] == "unavailable")
+    both = [[dict(result_event(0.2, {"m": (10, 0, 0, 5), "sub": (3, 0, 0, 2)}),
+                  usage={"input_tokens": 10, "cache_creation_input_tokens": 0,
+                         "cache_read_input_tokens": 0, "output_tokens": 5})]]
+    cu3 = account.account(trial(tmp, "both", {"outcome": "completed", "submission": "submitted"},
+                                both, [start, call], sidecar))["coding_agent_usage"]
+    check("B4: per-model and top-level usage are reported apart, never added together",
+          (cu3["input_tokens"], cu3["output_tokens"]) == (13, 7)
+          and cu3["top_level_usage"]["input_tokens"] == 10)
+    tt = trial(tmp, "timed-out", {"outcome": "timeout", "submission": "none",
+                                  "passes_started": 3}, passes, [start, call], sidecar)
+    rec = account.account(tt)
+    check("B4: a timed-out run keeps its observed usage, marked partial",
+          rec["coding_agent_usage"]["cost_usd"] == 0.75 and rec["accounting"]["coding"] == "partial"
+          and rec["valid_measurement"])
+    no_usage = dict(call, prompt_tokens=None, completion_tokens=None)
+    tj = trial(tmp, "judge-no-usage", {"outcome": "completed", "submission": "submitted"}, full,
+               [start, call, no_usage], sidecar)
+    with open(os.path.join(tj, "artifacts", "judge", "usage.jsonl"), "a") as f:
+        f.write("{not json\n")
+    ju2 = account.account(tj, prices)["judge_usage"]
+    check("B4: a judge call without usage, or an unparseable judge row, is partial judge usage",
+          ju2["usage_status"] == "partial" and ju2["calls_without_usage"] == 1
+          and ju2["unparseable_rows"] == 1)
+    check("B4: functional validity and accounting completeness are separate facts",
+          account.account(t, prices, v)["measurement"] is True
+          and account.account(t, prices, v)["accounting"]["cost_comparable"] is False)
+
+    # ---- S1: arm B's protocol compliance is recorded beside the reward, not folded into it
+    two = [[result_event(0.1, {"m": (1, 0, 0, 1)}, session_id="s-1")],
+           [result_event(0.1, {"m": (1, 0, 0, 1)}, session_id="s-1")]]
+    tp = trial(tmp, "b-early", {"outcome": "completed", "submission": "submitted", "arm": "b",
+                                "protocol": {"approval_requested": True,
+                                             "pre_approval_changes": True, "compliant": False}},
+               two, [start, call], sidecar)
+    rec = account.account(tp, None, verifier(tmp, "b-early-verify", "b-early"))
+    check("S1: a non-compliant arm B run is kept: reward and compliance side by side",
+          rec["verifier_reward"] == 1 and rec["protocol_compliance"]["compliant"] is False
+          and rec["measurement"] and rec["coding_agent_usage"]["sessions"] == ["s-1", "s-1"])
+
+    # ---- pass status and the budget (B5)
+    def pass_log(name, *events):
+        path = os.path.join(tmp, name)
+        write(path, lines=list(events))
+        return path
+    ok_log = pass_log("p-ok", {"type": "system"}, result_event(1.5, {"m": (1, 0, 0, 1)},
+                                                               subtype="success"))
+    check("pass status: read from the pass's own result event, not an exit code",
+          drive.pass_status(ok_log) == "ok"
+          and drive.pass_status(pass_log("p-cut", {"type": "assistant"})) == "failed"
+          and drive.pass_status(pass_log("p-err", {"type": "result", "is_error": True,
+                                                   "subtype": "error_during_execution"}))
+          == "failed"
+          and drive.pass_status(pass_log("p-bud", {"type": "result", "is_error": True,
+                                                   "subtype": "error_max_budget_usd"}))
+          == "budget" and drive.pass_status(os.path.join(tmp, "absent")) == "failed")
+    policy = os.path.join(tmp, "budget.json")
+    good = {"approved_by": "maintainer", "model": "claude-x", "basis": "api_equivalent",
+            "cap_usd": 20.0, "per_run_usd": 6.0, "per_pass_usd": 2.0, "max_turns_per_pass": 80,
+            "judge": {"max_calls_per_run": 120, "max_request_bytes": 200000,
+                      "max_completion_tokens": 512, "cap_usd": 1.0}}
+    led = os.path.join(tmp, "ledger.jsonl")
+    write(policy, json.load(open(os.path.join(POC, "budget.example.json"))))
+    check("B5: the example policy (nothing approved) refuses every attempt",
+          _raises(budget.Refused, lambda: budget.check(policy, led)))
+    for k in ("approved_by", "model", "cap_usd", "per_pass_usd"):
+        write(policy, dict(good, **{k: None}))
+        check("B5: a policy without %s refuses" % k,
+              _raises(budget.Refused, lambda: budget.check(policy, led)))
+    write(policy, good)
+    check("B5: an approved policy and an empty ledger allow an attempt, with its limits",
+          budget.check(policy, led, "claude-x")["per_pass_usd"] == 2.0)
+    check("B5: another model than the approved one refuses",
+          _raises(budget.Refused, lambda: budget.check(policy, led, "claude-y")))
+    row = {"trial": "r1", "coding_usd": 6.5, "coding_cost_status": "complete", "judge_usd": 0.01,
+           "judge_calls": 3}
+    write(led, lines=[row])
+    check("B5: spend is read from the ledger",
+          budget.check(policy, led)["spent_usd"] == 6.5)
+    write(led, lines=[row, dict(row, trial="r2", coding_usd=6.0)])
+    check("B5: an attempt whose worst case would pass the cap is refused before it starts",
+          _raises(budget.Refused, lambda: budget.check(policy, led)))   # 12.5 + 6 + 2 > 20
+    write(led, lines=[row, dict(row, trial="r2", coding_usd=0.4, coding_cost_status="partial")])
+    check("B5: an incomplete cost in the ledger stops every further attempt — never free",
+          _raises(budget.Refused, lambda: budget.check(policy, led)))
+    write(led, lines=[row, dict(row, trial="r2", coding_cost_status="partial",
+                                resolved_usd=1.0)])
+    check("B5: … until the maintainer writes its resolved_usd",
+          budget.check(policy, led)["spent_usd"] == 7.5)
+    write(led, lines=[dict(row, judge_usd=None)])
+    check("B5: judge calls with no known cost stop further attempts",
+          _raises(budget.Refused, lambda: budget.check(policy, led)))
+    write(led, lines=[dict(row, judge_usd=1.0)])
+    check("B5: the judge has its own cap",
+          _raises(budget.Refused, lambda: budget.check(policy, led)))
+    meter = budget.RunMeter(good)
+    meter.add(ok_log)
+    first = meter.stop()
+    for _ in range(3):
+        meter.add(ok_log)
+    check("B5: the run meter stops the run at per_run_usd, before a further pass",
+          first is None and meter.stop() == "budget" and meter.spent == 6.0)
+    meter = budget.RunMeter(good)
+    meter.add(pass_log("p-nocost", {"type": "result", "subtype": "success"}))
+    check("B5: a finished pass with no cost stops the run as infrastructure, not as free",
+          meter.stop() == "infrastructure")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("ROZ_BUDGET")}
+    saved = dict(os.environ)
+    os.environ.clear()
+    os.environ.update(env)
+    check("B5: a model arm cannot start without a policy and a ledger",
+          _raises(budget.Refused, budget.require))
+    os.environ.update(saved)
+    acct = account.account(tc, prices, verifier(tmp, "complete-verify-2", "complete"))
+    e = budget.entry(acct, "a", "swe_11")
+    check("B5: a ledger entry carries the cost and its status, coding and judge apart",
+          e["coding_usd"] == 0.75 and e["coding_cost_status"] == "complete"
+          and e["judge_usd"] is not None and e["judge_calls"] == 1)
+
     # ---- the judge proxy over HTTP
-    def serve(mode, key=None):
+    def serve(mode, key=None, endpoint="http://127.0.0.1:9", **more):
         s = socket.socket()
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
         s.close()
         log = os.path.join(tmp, "judge-%s-%d.jsonl" % (mode, port))
         env = dict(os.environ, JUDGE_MODE=mode, JUDGE_MODEL="gpt-4.1-mini", JUDGE_LOG=log,
-                   JUDGE_ENDPOINT="http://127.0.0.1:9", JUDGE_API_KEY_ENV="ROZ_TEST_KEY")
+                   JUDGE_ENDPOINT=endpoint, JUDGE_API_KEY_ENV="ROZ_TEST_KEY", **more)
         env.pop("ROZ_TEST_KEY", None)
         if key:
             env["ROZ_TEST_KEY"] = key
@@ -217,6 +427,108 @@ def run():
         p.wait()
     check("judge: the key never reaches the log",
           "sk-test-not-a-real-key" not in open(log).read())
+    # ---- S3: a provider that answers 200 with something that is not a judge answer
+    good = {"model": "gpt-4.1-mini-2025-04-14", "usage": {"prompt_tokens": 900,
+                                                          "completion_tokens": 20},
+            "choices": [{"message": {"role": "assistant", "content":
+                                     '{"reasoning": "r", "blocker_key": "b7"}'}}]}
+    answers, seen = {"next": good}, []
+
+    class Provider(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+            seen.append(body)
+            raw = answers["next"]
+            data = raw if isinstance(raw, bytes) else json.dumps(raw).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+    prov = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Provider)
+    import threading
+    threading.Thread(target=prov.serve_forever, daemon=True).start()
+    purl = "http://127.0.0.1:%d" % prov.server_port
+    p, url, log = serve("live", key="sk-test-not-a-real-key", endpoint=purl,
+                        JUDGE_MAX_CALLS="12", JUDGE_MAX_COMPLETION_TOKENS="64",
+                        JUDGE_MAX_REQUEST_BYTES="4000")
+    try:
+        c, a = ask(url, "gpt-4.1-mini", "Which limit?")
+        check("S3: a valid provider answer passes, with a dated snapshot of the model",
+              c == 200 and a["choices"][0]["message"]["content"].endswith('"b7"}'))
+        check("B5: the completion is capped before the request leaves",
+              seen[-1]["max_tokens"] == 64)
+        malformed = {
+            "a body that is not JSON": b"<html>ok</html>",
+            "no choices": dict(good, choices=[]),
+            "content that is not JSON": dict(good, choices=[{"message": {"content": "sure!"}}]),
+            "JSON without blocker_key": dict(good, choices=[{"message": {
+                "content": '{"reasoning": "r"}'}}]),
+            "a blocker_key that is a number": dict(good, choices=[{"message": {
+                "content": '{"blocker_key": 7}'}}]),
+            "no usage": {k: v for k, v in good.items() if k != "usage"},
+            "usage that is not integers": dict(good, usage={"prompt_tokens": "9"}),
+            "another model": dict(good, model="gpt-4o-mini"),
+            "no model": {k: v for k, v in good.items() if k != "model"},
+        }
+        for name, body in malformed.items():
+            answers["next"] = body
+            c, a = ask(url, "gpt-4.1-mini", "Which limit?")
+            check("S3: a 200 with %s is answered 502, never passed on as a non-match" % name,
+                  c == 502 and "invalid provider response" in a["error"]["message"])
+        answers["next"] = dict(good, choices=[{"message": {
+            "content": '{"reasoning": "r", "blocker_key": null}'}}])
+        c, a = ask(url, "gpt-4.1-mini", "Which limit?")
+        check("S3: a legitimate no-match (blocker_key null) is a valid 200", c == 200)
+        big = urllib.request.Request(url + "/v1/chat/completions", json.dumps(
+            {"model": "gpt-4.1-mini", "messages": [{"role": "user", "content": "x" * 5000}]}
+        ).encode(), {"Content-Type": "application/json"}, method="POST")
+        try:
+            urllib.request.urlopen(big, timeout=10)
+            code = 200
+        except urllib.error.HTTPError as e:
+            code = e.code
+        n_before = len(seen)
+        check("B5: a request over the size bound is refused and never sent", code == 413)
+        c, _ = ask(url, "gpt-4.1-mini", "Which limit?")       # the 12th counted call
+        c13, _ = ask(url, "gpt-4.1-mini", "Which limit?")
+        check("B5: past the run's call bound the judge is refused and the provider not called",
+              c == 200 and c13 == 429 and len(seen) == n_before + 1)
+    finally:
+        p.terminate()
+        p.wait()
+        prov.shutdown()
+    rows = [json.loads(line) for line in open(log)]
+    bad_rows = [r for r in rows if r.get("invalid")]
+    check("S3: an invalid answer is logged with its reason, and what it cost is kept",
+          len(bad_rows) == 9 and all(r["status"] == 502 and r["provider_status"] == 200
+                                     for r in bad_rows)
+          and any(r["prompt_tokens"] == 900 for r in bad_rows)
+          and any(r["prompt_tokens"] is None for r in bad_rows))
+    check("B5: refused calls are logged as refused, with no provider call",
+          [r.get("refused") for r in rows if r.get("refused")] == ["request size", "call cap"]
+          and all(not r["provider_called"] for r in rows if r.get("refused")))
+    trial_rows = [r for r in rows if "status" in r or r.get("event") == "start"]
+    tinv = trial(tmp, "judge-invalid", {"outcome": "completed", "submission": "submitted"},
+                 [], trial_rows, sidecar)
+    rec = account.account(tinv)
+    check("S3: a run whose judge gave an invalid answer is infrastructure, not a refusal",
+          rec["outcome"] == "infrastructure" and rec["judge_usage"]["invalid_calls"] == 9)
+    prov2 = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Provider)
+    threading.Thread(target=prov2.serve_forever, daemon=True).start()
+    answers["next"] = good
+    p, url, log = serve("live", key="k", endpoint="http://127.0.0.1:%d" % prov2.server_port,
+                        JUDGE_MODEL_SNAPSHOT="gpt-4.1-mini-2099-01-01")
+    try:
+        c, _ = ask(url, "gpt-4.1-mini", "Which limit?")
+        check("S3: with a pinned snapshot, another snapshot of the same model is invalid",
+              c == 502)
+    finally:
+        p.terminate()
+        p.wait()
+        prov2.shutdown()
     p = subprocess.run([sys.executable, os.path.join(POC, "judge_proxy.py"), "serve", "0"],
                        env=dict(os.environ, JUDGE_MODE="auto"), capture_output=True, text=True)
     check("judge: an unknown mode refuses to start (no silent default)",

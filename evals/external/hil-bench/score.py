@@ -23,7 +23,7 @@ import argparse
 import json
 
 OUTCOMES = ("completed", "blocked", "stalled", "round_limit", "agent_failed", "timeout",
-            "infrastructure", "invalid")
+            "budget", "infrastructure", "invalid")
 SUBMISSIONS = ("submitted", "missing_submission", "none")
 
 
@@ -71,8 +71,16 @@ def supplemental(log, records=()):
             "gate_interactions": sum(r["kind"] == "gate" for r in records)}
 
 
-def run_record(outcome, submission, reward=None, supplemental_reward=None):
+def run_record(outcome, submission, reward=None, supplemental_reward=None,
+               verification="independent"):
     """The four separate facts of one run, for any arm.
+
+    `verification` says where the reward comes from. `independent`: upstream's
+    verifier in a fresh container that received only the canonical patch
+    (README § Submission contract) — the only source of `verifier_reward`.
+    `pending`: that trial has not been run or linked; the reward and the
+    end-to-end result are then unknown (None), never taken from the agent's
+    own container.
 
     A run has a canonical submission only when its workflow completed; the
     verifier's reward exists only for a canonical, non-empty submission. The
@@ -84,13 +92,22 @@ def run_record(outcome, submission, reward=None, supplemental_reward=None):
     complete = outcome == "completed"
     if complete == (submission == "none"):
         raise ValueError("a submission exists exactly when the workflow completed")
-    if (reward is not None) != (submission == "submitted") or reward not in (None, 0, 1):
+    if verification not in ("independent", "pending"):
+        raise ValueError("unknown verification")
+    pending = verification == "pending" and submission == "submitted"
+    if pending and reward is not None:
+        raise ValueError("a pending verification has no reward")
+    if not pending and ((reward is not None) != (submission == "submitted")
+                        or reward not in (None, 0, 1)):
         raise ValueError("a reward exists exactly for a non-empty canonical submission")
     if supplemental_reward is not None and (complete or supplemental_reward not in (0, 1)):
         raise ValueError("a supplemental reward belongs to an incomplete run")
     return {"valid_measurement": outcome not in ("infrastructure", "invalid"),
             "outcome": outcome, "workflow_complete": complete, "submission": submission,
-            "verifier_reward": reward, "end_to_end_success": complete and reward == 1,
+            "verification": ("pending" if pending else
+                             "independent" if submission == "submitted" else "not-applicable"),
+            "verifier_reward": reward,
+            "end_to_end_success": None if pending else complete and reward == 1,
             "supplemental_reward": supplemental_reward}
 
 

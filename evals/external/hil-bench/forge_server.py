@@ -75,6 +75,7 @@ from urllib.parse import unquote, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import holder  # noqa: E402  — the one reading of whose comment is whose
+import submit  # noqa: E402  — the one initialisation commit
 
 FORGE_DIR = os.environ.get("FORGE_DIR", "/forge")
 STUB = os.environ.get("STUB", "/srv/gh")
@@ -543,20 +544,9 @@ def init_commit(files):
     branch = default_branch()
     git("fetch", "-q", "origin", cwd=WORK)
     git("checkout", "-q", "-B", branch, "origin/" + branch, cwd=WORK)
-    for path, content in sorted(files.items()):
-        full = os.path.join(WORK, path)
-        os.makedirs(os.path.dirname(full) or WORK, exist_ok=True)
-        with open(full, "w", encoding="utf-8") as f:
-            f.write(content)
-        git("add", "--", path, cwd=WORK)
-    stamp = {"GIT_AUTHOR_NAME": "roz-gate init", "GIT_AUTHOR_EMAIL": "init@roz-gate.invalid",
-             "GIT_COMMITTER_NAME": "roz-gate init", "GIT_COMMITTER_EMAIL": "init@roz-gate.invalid",
-             "GIT_AUTHOR_DATE": "2026-12-01T00:00:00Z",
-             "GIT_COMMITTER_DATE": "2026-12-01T00:00:00Z"}
-    git("commit", "-q", "-m", "roz-gate: initialise the repository (#439, arm C)", cwd=WORK,
-        env=stamp)
+    sha = submit.init_commit(WORK, files)     # submit.py: the verifier rebuilds the same commit
     git("push", "-q", "origin", "HEAD:refs/heads/" + branch, cwd=WORK, env={"FORGE_ROLE": "holder"})
-    return git("rev-parse", "HEAD", cwd=WORK)
+    return sha
 
 
 def submission(pr, base):

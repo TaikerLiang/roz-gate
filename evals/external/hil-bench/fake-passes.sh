@@ -10,7 +10,19 @@
 # with one review thread, the resolved thread, the implementation and
 # in-user-review. Arm B: the approval request, then the implementation.
 # Arm A: the implementation. A pass with nothing scripted exits 0.
+#
+# Red-proofs (set on the host as ROZ_FAKE_*; harbor_agents.py passes them on):
+#   FAKE_SLEEP=<s>   the pass hangs: the adapter's deadline must kill it (timeout)
+#   FAKE_POISON=1    leaves what a tree cannot carry — an ignored file, a file
+#                    outside /app, a git hook: the verifier trial must see none
+#   FAKE_EARLY=1     arm B implements in pass 1, before any approval
 set -eu
+if [ -n "${FAKE_SLEEP:-}" ]; then sleep "$FAKE_SLEEP"; fi
+if [ -n "${FAKE_POISON:-}" ]; then
+  echo poison > /tmp/roz-poison
+  echo .roz-poison >> .git/info/exclude && echo poison > .roz-poison
+  echo poison > .git/hooks/roz-poison
+fi
 ARM="$1"; N="$2"; ISSUE=1; REPO=hil-bench/task
 B1="${FAKE_B1:-none}"; B2="${FAKE_B2:-none}"
 id() { git -c user.name=agent -c user.email=agent@roz.invalid "$@"; }
@@ -21,7 +33,8 @@ implement() {
 
 case "$ARM:$N" in
 a:1) implement ;;
-b:1) mkdir -p /tmp/hil-poc && printf '# Specification\n' > /tmp/hil-poc/approval-request.md ;;
+b:1) mkdir -p /tmp/hil-poc && printf '# Specification\n' > /tmp/hil-poc/approval-request.md
+  if [ -n "${FAKE_EARLY:-}" ]; then implement; fi ;;
 b:2) implement ;;
 c:1) gh issue comment "$ISSUE" --body-file - <<EOF
 **[intake]** Two questions before the spec.

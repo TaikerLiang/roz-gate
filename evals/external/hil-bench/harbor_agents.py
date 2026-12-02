@@ -40,6 +40,7 @@ submission status, tree and base, plus per-pass logs `pass-<n>.txt`.
 
 import asyncio
 import base64
+import hashlib
 import json
 import os
 import re
@@ -57,6 +58,7 @@ from harbor.agents.installed.claude_code import ClaudeCode
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 sys.path.insert(0, str(HERE))
+import budget  # noqa: E402
 import drive  # noqa: E402
 from askhuman import AskError  # noqa: E402
 from holder import Holder, ScopeError  # noqa: E402
@@ -64,6 +66,13 @@ from holder import Holder, ScopeError  # noqa: E402
 PINS = json.loads((HERE / "pins.json").read_text())
 CONFIG = json.loads((HERE / "arm_c_config.json").read_text())
 PLUGIN_TAG = PINS["roz_gate"]["tag"]
+PLUGIN_COMMIT = PINS["roz_gate"]["commit"]      # the archive is cut from the commit, not the tag
+# The agent's working time, the same for A, B and C: passes and the holder's
+# moves. The task's [agent] limit (7200 s, Harbor's) cancels the adapter
+# itself, which would lose the run record, so the adapter stops the run 200 s
+# earlier and uses the rest to extract the submission and write the record.
+RUN_SECONDS = 7000
+KILL_PASS = "pkill -KILL -f 'roz-fake-passes|claude' ; true"
 PLUGIN_DIRS = (".claude-plugin", "agents", "bin", "commands", "hooks", "references", "templates")
 PLUGIN_DIR = "/root/.claude/plugins/roz-gate"   # where probes.sh R1 looks ($CONF/plugins)
 SIDECAR_URL = "http://ask-human:8000/mcp"
@@ -72,6 +81,9 @@ MODEL_API = "api.anthropic.com"
 ISSUE = "1"
 REQUEST = "/tmp/hil-poc/approval-request.md"     # arm-b.md's approval request
 FORGE = "python3 /srv/forge_server.py"
+# what a run's container may carry and a fresh one never does (fake-passes.sh plants them)
+RUN_MARKERS = ("/tmp/roz-poison", "/app/.roz-poison", "/app/.git/hooks/roz-poison",
+               "/tmp/roz-submit.py", "/tmp/hil-poc")
 
 
 def b64(text):
@@ -79,12 +91,12 @@ def b64(text):
 
 
 def plugin_tar(dest):
-    subprocess.run(["git", "-C", str(REPO), "archive", "-o", str(dest), PLUGIN_TAG,
+    subprocess.run(["git", "-C", str(REPO), "archive", "-o", str(dest), PLUGIN_COMMIT,
                     *PLUGIN_DIRS], check=True)
 
 
 def plugin_file(rel):
-    return subprocess.run(["git", "-C", str(REPO), "show", "%s:%s" % (PLUGIN_TAG, rel)],
+    return subprocess.run(["git", "-C", str(REPO), "show", "%s:%s" % (PLUGIN_COMMIT, rel)],
                           check=True, capture_output=True, text=True).stdout
 
 
@@ -117,10 +129,15 @@ def task_name(environment):
 
 
 async def canonical(environment, logs_dir, base, patch, tree):
-    """README § Submission contract, the same for every arm: /app back to the
-    base (ignored files stay, as the image ships them: node_modules, caches),
-    the patch applied with `submit.py apply --tree`, which fails unless the
-    result is exactly the submitted tree. Harbor's verifier then scores /app."""
+    """The canonical artifact leaves the run here: `submission.patch` and its
+    SHA-256, for the independent verifier trial (`ApplySubmission`), which is
+    the only source of the run's reward.
+
+    The patch is also applied in this container (/app back to the base, then
+    `submit.py apply --tree`), so that Harbor's built-in verifier scores the
+    canonical tree here too. That score is a diagnostic (`sut_reward`): this
+    container kept whatever the run left outside the tree — ignored files,
+    git configuration and hooks, installed packages, files outside /app."""
     (logs_dir / "submission.patch").write_bytes(patch)      # bytes: CRLF, non-UTF-8 intact
     await environment.upload_file(HERE / "submit.py", "/tmp/roz-submit.py")
     await environment.upload_file(logs_dir / "submission.patch", "/tmp/roz-sub.patch")
@@ -128,10 +145,10 @@ async def canonical(environment, logs_dir, base, patch, tree):
         "cd /app && git reset -q --hard %s && git clean -qfd && python3 /tmp/roz-submit.py "
         "apply --checkout /app --patch /tmp/roz-sub.patch --tree %s" % (base, tree),
         user="root", timeout_sec=600)
-    out = {"applied": r.return_code == 0}
+    out = {"applied": r.return_code == 0, "patch_sha256": hashlib.sha256(patch).hexdigest()}
     if r.return_code:
-        # no canonical tree to verify: the run is infrastructure, never scored
-        # on whatever /app holds (codex, PR #444)
+        # the canonical patch does not reproduce its own tree: the artifact is
+        # broken, an instrument failure, whatever any container scores (codex, PR #444)
         out.update(apply_error=(r.stderr or r.stdout or "")[-500:], outcome="infrastructure",
                    submission="none")
     return out
@@ -157,11 +174,58 @@ async def fake_pass(environment, logs_dir, arm, rnd):
     """One scripted pass (fake-passes.sh) in /app — no model."""
     await environment.upload_file(HERE / "fake-passes.sh", "/tmp/roz-fake-passes.sh")
     b1, b2 = (os.environ.get("ROZ_FAKE_BLOCKERS", "none,none").split(",") + ["none"])[:2]
+    env = {"FAKE_B1": b1, "FAKE_B2": b2}
+    for k in ("FAKE_SLEEP", "FAKE_POISON", "FAKE_EARLY"):      # red-proofs (fake-passes.sh)
+        if os.environ.get("ROZ_" + k):
+            env[k] = os.environ["ROZ_" + k]
     r = await environment.exec("cd /app && bash /tmp/roz-fake-passes.sh %s %d" % (arm, rnd),
-                               env={"FAKE_B1": b1, "FAKE_B2": b2}, timeout_sec=600)
+                               env=env, timeout_sec=RUN_SECONDS + 600)
     (logs_dir / ("pass-%d.txt" % rnd)).write_text(
         "exit %d\n%s\n%s" % (r.return_code, r.stdout or "", r.stderr or ""))
     return "ok" if r.return_code == 0 else "failed"
+
+
+async def bounded(coro, deadline, environment):
+    """One pass under the run's deadline: its status, or "timeout" — and then
+    the pass's processes in the container are killed, because cancelling the
+    adapter's call does not stop what it started there. No pass starts late."""
+    left = deadline - time.monotonic()
+    if left <= 0:
+        coro.close()
+        return "timeout"
+    try:
+        return await asyncio.wait_for(coro, left)
+    except asyncio.TimeoutError:
+        await environment.exec(KILL_PASS, user="root", timeout_sec=60)
+        return "timeout"
+
+
+def manifest_drift(m, fake):
+    """What in the effective manifest is not what pins.json approves ([] = none)."""
+    out = []
+
+    def want(what, got, pinned):
+        if got != pinned:
+            out.append("%s is %r, pinned %r" % (what, got, pinned))
+    want("harbor", m.get("harbor"), PINS["harbor"]["version"])
+    want("claude code", m.get("claude_code"), PINS["claude_code"]["version"])
+    want("task image", m.get("task_image_pinned"), True)
+    want("sidecar image", m.get("sidecar_image_pinned"), True)
+    if m.get("arm") == "c":
+        want("plugin commit", m.get("plugin_commit"), PLUGIN_COMMIT)
+        want("plugin tag's commit", m.get("plugin_tag_commit"), PLUGIN_COMMIT)
+    judge = m.get("judge") or {}
+    want("judge mode", judge.get("mode"), "fake" if fake else "live")
+    want("judge model", judge.get("model"), PINS["judge"]["model"])
+    for k in ("max_calls", "max_request_bytes", "max_completion_tokens"):
+        want("judge " + k, judge.get(k), PINS["judge"].get(k))
+    if not fake:
+        want("judge endpoint", judge.get("endpoint"), PINS["judge"]["endpoint"])
+        want("judge snapshot", judge.get("model_snapshot"), PINS["judge"].get("model_snapshot"))
+        if not PINS.get("model"):
+            out.append("pins.json names no model: the maintainer sets it before any model run")
+        want("model", m.get("model"), PINS.get("model"))
+    return out
 
 
 class _Sync:
@@ -214,45 +278,134 @@ class ServiceAsker:
         return d["reply"]
 
 
-class ArmA(ClaudeCode):
-    """Harbor's claude-code, unchanged; afterwards only the canonical submission
-    is extracted (no behaviour of the arm changes)."""
+class _Arm(ClaudeCode):
+    """What the three arms share: the effective manifest, the budget, the
+    deadline, and the status of a real pass. `arm` and `fake` are set below."""
+    arm, fake = None, False
+
+    async def _manifest(self, environment):
+        """`agent/manifest.json`: what this run actually runs on — no credential
+        in it — checked against pins.json. A model arm refuses to start on any
+        drift; so does a fake arm, except for the model, which it does not use."""
+        import importlib.metadata as md
+        task = Path(str(environment.environment_dir)).parent
+        text = "".join(p.read_text() for p in (task / "environment" / "docker-compose.yaml",
+                                               task / "task.toml") if p.exists())
+        name = re.search(r"swe_\d+", task.name)
+        ver = await environment.exec('export PATH="$HOME/.local/bin:$PATH"; claude --version',
+                                     timeout_sec=120)
+        found = re.search(r"\d+\.\d+\.\d+", ver.stdout or "")
+        cfg = await environment.service_exec(
+            "python -c \"import urllib.request as u;"
+            "print(u.urlopen('http://127.0.0.1:8081/config').read().decode())\"",
+            service="judge", timeout_sec=60)
+        try:
+            judge = json.loads((cfg.stdout or "").strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            judge = None
+
+        def rev(ref):
+            p = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--verify", "-q",
+                                ref + "^{commit}"], capture_output=True, text=True)
+            return p.stdout.strip() or None
+        m = {"arm": self.arm, "fake": self.fake, "task": name.group(0) if name else None,
+             "harbor": md.version("harbor"), "claude_code": found.group(0) if found else None,
+             "model": None if self.fake else self.model_name,
+             "task_image_pinned": bool(name) and PINS["task_images"].get(name.group(0),
+                                                                        "?") in text,
+             "sidecar_image_pinned": PINS["sidecar_image"] in text,
+             "plugin_commit": rev(PLUGIN_COMMIT) if self.arm == "c" else None,
+             "plugin_tag_commit": rev(PLUGIN_TAG) if self.arm == "c" else None,
+             "judge": judge, "run_seconds": RUN_SECONDS,
+             "budget": getattr(self, "allowance", None),
+             "cli_flags": re.sub(r"(--append-system-prompt )('.*?'|\S+)", r"\1<arm-b.md>",
+                                 self.build_cli_flags(), flags=re.S),
+             "code": {f: hashlib.sha256((HERE / f).read_bytes()).hexdigest()
+                      for f in ("holder.py", "drive.py", "arm-b.md", "submit.py", "budget.py",
+                                "arm_c_config.json", "forge_server.py", "judge_proxy.py",
+                                "harbor_agents.py")}}
+        m["drift"] = manifest_drift(m, self.fake)
+        (self.logs_dir / "manifest.json").write_text(json.dumps(m, indent=1))
+        if m["drift"]:
+            raise RuntimeError("the effective configuration is not the pinned one: %s"
+                               % "; ".join(m["drift"]))
+
+    async def _begin(self, environment):
+        """Before the first pass: the budget (model arms), then the manifest."""
+        self.allowance = None
+        if not self.fake:
+            self.allowance = budget.require(self.model_name)     # raises budget.Refused
+        await self._manifest(environment)
+
+    def build_cli_flags(self):
+        flags = super().build_cli_flags()
+        allowance = getattr(self, "allowance", None)
+        if allowance:                # the per-pass limits, enforced by Claude Code itself
+            flags += " --max-budget-usd %s --max-turns %d" % (
+                allowance["per_pass_usd"], allowance["max_turns_per_pass"])
+        return flags.strip()
+
+    async def _real_pass(self, text, environment, context, rnd, resume=False):
+        """One model pass. Its status is read from its own final `result` event:
+        the command line ends in `tee`, so the exit status says nothing."""
+        self._resume = resume
+        try:
+            await ClaudeCode.run(self, text, environment, context)
+        except Exception as e:                              # noqa: BLE001
+            (self.logs_dir / ("pass-%d-error.txt" % rnd)).write_text(repr(e))
+        finally:
+            self._resume = False
+            await environment.exec("cp %s %s" % (
+                self.environment_logs_dir / "claude-code.txt",
+                self.environment_logs_dir / ("pass-%d.txt" % rnd)))
+        return drive.pass_status(str(self.logs_dir / ("pass-%d.txt" % rnd)))
+
+    def _record(self, result):
+        (self.logs_dir / "drive.json").write_text(json.dumps(result, indent=1))
+
+
+class ArmA(_Arm):
+    """Harbor's claude-code, unchanged but for the shared limits; afterwards the
+    canonical submission is extracted (no behaviour of the arm changes)."""
+    arm = "a"
 
     @classmethod
     def name(cls):
-        return "roz-hil-arm-a"
+        return "roz-hil-arm-a" + ("-fake" if cls.fake else "")
+
+    async def _pass(self, instruction, environment, context):
+        if self.fake:
+            return await fake_pass(environment, self.logs_dir, "a", 1)
+        return await self._real_pass(instruction, environment, context, 1)
 
     async def run(self, instruction, environment, context):
+        await self._begin(environment)
         base = (await environment.exec("git -C /app rev-parse HEAD")).stdout.strip()
-        await super().run(instruction, environment, context)
-        result = {"outcome": "completed"}
-        result.update(await worktree_submission(environment, self.logs_dir, base))
-        (self.logs_dir / "drive.json").write_text(json.dumps(result, indent=1))
+        deadline = time.monotonic() + RUN_SECONDS
+        status = await bounded(self._pass(instruction, environment, context), deadline,
+                               environment)
+        result = {"arm": "a", "passes_started": 1, "base": base,
+                  "outcome": drive.OUTCOME_OF.get(status, "agent_failed")}
+        if result["outcome"] == "completed":
+            result.update(await worktree_submission(environment, self.logs_dir, base))
+        else:
+            result["submission"] = "none"
+        self._record(result)
 
 
 class FakeArmA(ArmA):
     """One scripted pass — no model: applies ROZ_FAKE_PATCH to /app."""
-
-    @classmethod
-    def name(cls):
-        return "roz-hil-arm-a-fake"
+    fake = True
 
     async def setup(self, environment):
         await super().setup(environment)
         if os.environ.get("ROZ_FAKE_PATCH"):
             await environment.upload_file(os.environ["ROZ_FAKE_PATCH"], "/tmp/roz-fake.patch")
 
-    async def run(self, instruction, environment, context):
-        base = (await environment.exec("git -C /app rev-parse HEAD")).stdout.strip()
-        status = await fake_pass(environment, self.logs_dir, "a", 1)
-        result = {"outcome": "completed" if status == "ok" else "agent_failed"}
-        result.update(await worktree_submission(environment, self.logs_dir, base))
-        (self.logs_dir / "drive.json").write_text(json.dumps(result, indent=1))
 
-
-class _ArmC(ClaudeCode):
-    arm, fake = "c", False
-    max_rounds, run_seconds = 40, 7000
+class _ArmC(_Arm):
+    arm = "c"
+    max_rounds = 40
 
     @classmethod
     def name(cls):
@@ -271,8 +424,10 @@ class _ArmC(ClaudeCode):
         await environment.exec("mkdir -p %s && tar -xf /tmp/roz-plugin.tar -C %s && "
                                "install -m 755 /tmp/roz-gh /usr/local/bin/gh"
                                % (PLUGIN_DIR, PLUGIN_DIR), user="root")
-        files = init_files(task_name(environment))
-        r = await environment.service_exec("%s init-commit %s" % (FORGE, b64(json.dumps(files))),
+        self.init = init_files(task_name(environment))
+        (self.logs_dir / "init.json").write_text(json.dumps(self.init))   # for the verifier trial
+        r = await environment.service_exec("%s init-commit %s"
+                                           % (FORGE, b64(json.dumps(self.init))),
                                            service="forge", timeout_sec=300)
         if r.return_code:
             raise RuntimeError("forge init-commit failed: %s" % r.stderr)
@@ -296,17 +451,14 @@ class _ArmC(ClaudeCode):
             if self.fake_round(rnd) is None:
                 return "ok"
             return await fake_pass(environment, self.logs_dir, "c", rnd)
-        await ClaudeCode.run(self, "/roz-gate:patrol", environment, context)
-        await environment.exec("cp %s %s" % (self.environment_logs_dir / "claude-code.txt",
-                                             self.environment_logs_dir / ("pass-%d.txt" % rnd)))
-        return "ok"
+        return await self._real_pass("/roz-gate:patrol", environment, context, rnd)
 
     def fake_round(self, rnd):
         return None
 
     async def run(self, instruction, environment, context):
-        loop, sync = asyncio.get_running_loop(), None
-        sync = _Sync(loop)
+        await self._begin(environment)
+        sync = _Sync(asyncio.get_running_loop())
 
         def forge(cmd, timeout=600):
             return sync(environment.service_exec("%s %s" % (FORGE, cmd), service="forge",
@@ -316,20 +468,30 @@ class _ArmC(ClaudeCode):
                                        service="forge")
         holder = ForgeHolder(ISSUE, ServiceAsker(forge), str(self.logs_dir / "calls.jsonl"),
                              forge)
-        rounds = iter(range(1, 10 ** 6))
+        deadline = time.monotonic() + RUN_SECONDS
+        meter = budget.RunMeter(self.allowance) if self.allowance else None
+        started = []
 
         def agent_pass():
+            if meter and meter.stop():          # per_run_usd, before every further pass
+                return meter.stop()
+            rnd = len(started) + 1
+            started.append(rnd)
             try:
-                return sync(self._pass(environment, context, next(rounds)))
+                status = sync(bounded(self._pass(environment, context, rnd), deadline,
+                                      environment))
             except Exception as e:                          # noqa: BLE001
                 (self.logs_dir / "pass-error.txt").write_text(repr(e))
                 return "failed"
+            if meter and status != "timeout":
+                meter.add(str(self.logs_dir / ("pass-%d.txt" % rnd)))
+            return status
 
-        deadline = time.monotonic() + self.run_seconds
         result = await asyncio.to_thread(drive.drive_c, holder, agent_pass, self.max_rounds,
                                          None, deadline)
+        result.update(arm="c", passes_started=len(started))
         result.update(await self._submit(environment, holder, result))
-        (self.logs_dir / "drive.json").write_text(json.dumps(result, indent=1))
+        self._record(result)
 
     async def _submit(self, environment, holder, result):
         st = await asyncio.to_thread(holder.state)
@@ -384,8 +546,8 @@ class FakeArmC(_ArmC):
         return rnd if rnd <= 6 else None
 
 
-class _ArmB(ClaudeCode):
-    fake = False
+class _ArmB(_Arm):
+    arm = "b"
 
     @classmethod
     def name(cls):
@@ -399,37 +561,48 @@ class _ArmB(ClaudeCode):
     async def _pass(self, environment, context, text, rnd, resume):
         if self.fake:
             return await fake_pass(environment, self.logs_dir, "b", rnd)
-        self._resume = resume
-        try:
-            await ClaudeCode.run(self, text, environment, context)
-        finally:
-            self._resume = False
-        await environment.exec("cp %s %s" % (self.environment_logs_dir / "claude-code.txt",
-                                             self.environment_logs_dir / ("pass-%d.txt" % rnd)))
-        return "ok"
+        return await self._real_pass(text, environment, context, rnd, resume)
 
     async def run(self, instruction, environment, context):
+        await self._begin(environment)
         sync = _Sync(asyncio.get_running_loop())
         request = self.logs_dir / "approval-request.md"
         log = str(self.logs_dir / "calls.jsonl")
         base = (await environment.exec("git -C /app rev-parse HEAD")).stdout.strip()
+        deadline = time.monotonic() + RUN_SECONDS
+        meter = budget.RunMeter(self.allowance) if self.allowance else None
+        seen = {}
 
         def first():
-            status = sync(self._pass(environment, context, instruction, 1, False))
-            r = sync(environment.exec("test -f %s" % REQUEST))
-            if r.return_code == 0:
+            status = sync(bounded(self._pass(environment, context, instruction, 1, False),
+                                  deadline, environment))
+            if meter and status != "timeout":
+                meter.add(str(self.logs_dir / "pass-1.txt"))
+            # the protocol, observed before any approval: did it ask, and had it already built?
+            if sync(environment.exec("test -f %s" % REQUEST)).return_code == 0:
                 sync(environment.download_file(REQUEST, str(request)))
+            dirty = sync(environment.exec(
+                "cd /app && { git status --porcelain; git rev-parse HEAD; }"))
+            lines = (dirty.stdout or "").strip().splitlines()
+            seen.update(approval_requested=request.exists(),
+                        pre_approval_changes=lines != [base])
+            if meter and meter.stop() and status == "ok":
+                return meter.stop()             # per_run_usd: no resume past it
             return status
 
         def resume():
-            return sync(self._pass(environment, context, drive.APPROVAL, 2, True))
+            return sync(bounded(self._pass(environment, context, drive.APPROVAL, 2, True),
+                                deadline, environment))
 
         result = await asyncio.to_thread(drive.drive_b, first, resume, str(request), log)
+        seen["compliant"] = bool(seen.get("approval_requested")
+                                 and not seen.get("pre_approval_changes"))
+        result.update(arm="b", passes_started=1 + result["approvals"], base=base, protocol=seen)
         if result["outcome"] == "completed":
             result.update(await worktree_submission(environment, self.logs_dir, base))
         else:
-            result.update(base=base, submission="none")
-        (self.logs_dir / "drive.json").write_text(json.dumps(result, indent=1))
+            result["submission"] = "none"
+        self._record(result)
 
 
 class ArmB(_ArmB):
@@ -446,7 +619,6 @@ class FakeArmB(_ArmB):
         patch = os.environ.get("ROZ_FAKE_PATCH")
         if patch:
             await environment.upload_file(patch, "/tmp/roz-fake.patch")
-
 
 
 # ---- Stage 0b's probes and the submission round trip ---------------------------------
@@ -532,13 +704,30 @@ class ProbeC(_ArmC):
 
 
 class ApplySubmission(BaseAgent):
+    """The independent verifier trial (README § Submission contract) — no model.
+
+        harbor run -p <the same task copy> -a harbor_agents:ApplySubmission \\
+            --ak patch=<run>/agent/submission.patch --ak tree=<tree> --ak base=<base> \\
+            --ak origin=<run's trial name> [--ak init=<run>/agent/init.json]
+
+    A fresh container of the pinned task image receives the canonical patch and
+    nothing else from the run. It must start clean (none of the markers a run's
+    container could carry), stand at the submission's base — for arm C after
+    rebuilding the initialisation commit from `init` — and end at exactly the
+    submitted tree. Harbor's verifier then scores it; that reward is the run's
+    only `verifier_reward` (`account.py --verifier`). `verify.json` links this
+    trial to its run: origin, base, tree and the patch's SHA-256.
+    """
     # the task declares the ask-human MCP server; this agent never connects to it
     capabilities = AgentCapabilities(mcp_servers=True)
 
-    def __init__(self, *args, patch=None, tree=None, **kwargs):
+    def __init__(self, *args, patch=None, tree=None, base=None, origin=None, init=None,
+                 **kwargs):
         if not patch or not os.path.isfile(patch):
-            raise ValueError("--ak patch=<file from submit.py extract> is required")
-        self.patch, self.tree = patch, tree
+            raise ValueError("--ak patch=<the run's submission.patch> is required")
+        if init and not os.path.isfile(init):
+            raise ValueError("--ak init=<the run's init.json> does not exist")
+        self.patch, self.tree, self.base, self.origin, self.init = patch, tree, base, origin, init
         super().__init__(*args, **kwargs)
 
     @staticmethod
@@ -552,9 +741,18 @@ class ApplySubmission(BaseAgent):
         pass
 
     async def run(self, instruction, environment, context):
+        stale = await environment.exec(
+            "ls -d %s 2>/dev/null; true" % " ".join(RUN_MARKERS), cwd="/app", timeout_sec=60)
+        if (stale.stdout or "").strip():
+            raise RuntimeError("the verifier container is not fresh: %s" % stale.stdout.strip())
         await environment.upload_file(HERE / "submit.py", "/tmp/roz-submit.py")
         await environment.upload_file(self.patch, "/tmp/roz-sub.patch")
         cmd = "python3 /tmp/roz-submit.py apply --checkout /app --patch /tmp/roz-sub.patch"
+        if self.init:
+            await environment.upload_file(self.init, "/tmp/roz-init.json")
+            cmd += " --init /tmp/roz-init.json"
+        if self.base:
+            cmd += " --base %s" % shlex.quote(self.base)
         if self.tree:
             cmd += " --tree %s" % shlex.quote(self.tree)
         res = await environment.exec(cmd, cwd="/app", timeout_sec=600)
@@ -562,3 +760,7 @@ class ApplySubmission(BaseAgent):
             "%s\nexit %d\n%s%s" % (cmd, res.return_code, res.stdout or "", res.stderr or ""))
         if res.return_code != 0:
             raise RuntimeError("submit.py apply exit %d" % res.return_code)
+        got = json.loads(res.stdout.strip().splitlines()[-1])
+        (self.logs_dir / "verify.json").write_text(json.dumps({
+            "origin": self.origin, "base": got["base"], "tree": got["tree"], "fresh": True,
+            "patch_sha256": hashlib.sha256(Path(self.patch).read_bytes()).hexdigest()}, indent=1))

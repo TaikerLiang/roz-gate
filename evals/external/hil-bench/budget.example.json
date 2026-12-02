@@ -1,0 +1,16 @@
+{
+  "_note": "#439 spend policy — an EXAMPLE. Copy it outside the repository, fill every null, and point ROZ_BUDGET_POLICY at the copy. A model arm refuses to start while any field is null (budget.py). Figures here are placeholders, not a proposal.",
+  "approved_by": null,
+  "model": null,
+  "basis": null,
+  "cap_usd": null,
+  "per_run_usd": null,
+  "per_pass_usd": null,
+  "max_turns_per_pass": null,
+  "judge": {
+    "max_calls_per_run": 120,
+    "max_request_bytes": 200000,
+    "max_completion_tokens": 512,
+    "cap_usd": null
+  }
+}
