@@ -247,8 +247,15 @@ def account(trial, prices=None, verifier=None):
         reasons.append("judge log missing")
     if judge["fake"]:
         reasons.append("fake judge (integration only)")
-    outcome = drive.get("outcome") or ("agent_failed" if result.get("exception_info")
-                                       else "completed")
+    outcome = drive.get("outcome")
+    if not outcome:
+        # no driver record: the adapter stopped before a pass (budget refused, the
+        # manifest drifted from the pins, setup failed) or broke afterwards. The arm
+        # was not observed, so this is never its functional failure (codex, PR #444)
+        outcome = "infrastructure"
+        reasons.append("no driver record: the arm did not run or the adapter failed (%s)"
+                       % ((result.get("exception_info") or {}).get("exception_type")
+                          or "no exception recorded"))
     if judge["failed_calls"]:
         outcome = "infrastructure"
         reasons.append("%d judge call(s) failed or were invalid" % judge["failed_calls"])

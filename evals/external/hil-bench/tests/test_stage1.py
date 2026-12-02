@@ -211,6 +211,23 @@ def run():
           and _raises(ValueError, lambda: score.run_record("completed", "submitted", 1,
                                                            verification="pending")))
 
+    # ---- a run stopped before its first pass is not the arm's failure (codex, PR #444)
+    tpre = os.path.join(tmp, "preflight")
+    write(os.path.join(tpre, "artifacts", "judge", "usage.jsonl"), lines=[start])
+    write(os.path.join(tpre, "artifacts", "harbor_shared", "ask_human_metrics.json"), sidecar)
+    write(os.path.join(tpre, "result.json"), {"exception_info": {
+        "exception_type": "RuntimeError"}, "verifier_result": {"rewards": {"reward": 0}}})
+    rec = account.account(tpre)
+    check("preflight: a manifest or budget refusal with no driver record is infrastructure — "
+          "never agent_failed, never a measurement",
+          rec["outcome"] == "infrastructure" and not rec["measurement"]
+          and not rec["valid_measurement"] and rec["verifier_reward"] is None
+          and "RuntimeError" in rec["not_a_measurement_because"][0])
+    os.remove(os.path.join(tpre, "result.json"))
+    rec = account.account(tpre)
+    check("preflight: no driver record and no exception either is still not a completed run",
+          rec["outcome"] == "infrastructure" and not rec["measurement"])
+
     # ---- B4: usage that is incomplete is never a complete-looking cost
     acc = account.account(t, prices, v)["accounting"]
     check("B4: a pass with no result event makes coding usage partial, not complete",
@@ -437,6 +454,9 @@ def run():
     finally:
         p.terminate()
         p.wait()
+    nokey = [json.loads(line) for line in open(log)][-1]
+    check("… and that local refusal is recorded as no provider call",
+          nokey["status"] == 503 and nokey["provider_called"] is False)
     p, url, log = serve("live", key="sk-test-not-a-real-key")
     try:
         c, _ = ask(url, "gpt-4.1-mini", "Which limit?")
@@ -462,7 +482,7 @@ def run():
             seen.append(body)
             raw = answers["next"]
             data = raw if isinstance(raw, bytes) else json.dumps(raw).encode()
-            self.send_response(200)
+            self.send_response(answers.get("status", 200))
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -544,10 +564,28 @@ def run():
         c, _ = ask(url, "gpt-4.1-mini", "Which limit?")
         check("S3: with a pinned snapshot, another snapshot of the same model is invalid",
               c == 502)
+        answers.update(status=503, next={"error": {"message": "overloaded"}})
+        c503, _ = ask(url, "gpt-4.1-mini", "Which limit?")
     finally:
         p.terminate()
         p.wait()
         prov2.shutdown()
+    answers.pop("status")
+    rows = [json.loads(line) for line in open(log)]
+    r503 = [r for r in rows if r.get("status") == 503]
+    check("the provider's own 503 is recorded as a call that was sent (codex, PR #444)",
+          c503 == 503 and len(r503) == 1 and r503[0]["provider_called"] is True
+          and r503[0]["prompt_tokens"] is None)
+    t503 = trial(tmp, "provider-503", {"outcome": "completed", "submission": "submitted"},
+                 [], [r for r in rows if "status" in r or r.get("event") == "start"], sidecar)
+    ju503 = account.account(t503, {"gpt-4.1-mini": {"input_per_mtok": 1, "output_per_mtok": 1}})
+    e503 = budget.entry(ju503, "a", "swe_11")
+    led503 = os.path.join(tmp, "ledger-503.jsonl")
+    write(led503, lines=[dict(e503, coding_usd=0.0, coding_cost_status="complete")])
+    check("… so its unknown usage is partial judge usage, and the ledger stops further attempts",
+          ju503["judge_usage"]["calls_without_usage"] >= 1
+          and ju503["judge_usage"]["usage_status"] == "partial"
+          and _raises(budget.Refused, lambda: budget.check(policy, led503)))
     p = subprocess.run([sys.executable, os.path.join(POC, "judge_proxy.py"), "serve", "0"],
                        env=dict(os.environ, JUDGE_MODE="auto"), capture_output=True, text=True)
     check("judge: an unknown mode refuses to start (no silent default)",

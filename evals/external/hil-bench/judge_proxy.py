@@ -128,7 +128,7 @@ def fake_answer(prompt):
 def live_answer(body):
     key = os.environ.get(KEY_ENV, "")
     if not key:
-        return 503, {"error": {"message": "judge: %s is not set" % KEY_ENV}}
+        return 503, {"error": {"message": "judge: %s is not set" % KEY_ENV}}, False
     req = urllib.request.Request(ENDPOINT + "/v1/chat/completions", json.dumps(body).encode(),
                                  {"Content-Type": "application/json",
                                   "Authorization": "Bearer " + key}, method="POST")
@@ -136,16 +136,17 @@ def live_answer(body):
         with urllib.request.urlopen(req, timeout=120) as resp:
             raw = resp.read()
             try:
-                return resp.status, json.loads(raw)
+                return resp.status, json.loads(raw), True
             except ValueError:
-                return resp.status, None          # a 200 that is not JSON: invalid, below
+                return resp.status, None, True    # a 200 that is not JSON: invalid, below
     except urllib.error.HTTPError as e:
         try:
-            return e.code, json.loads(e.read() or b"{}")
+            return e.code, json.loads(e.read() or b"{}"), True
         except ValueError:
-            return e.code, {"error": {"message": "non-JSON error body"}}
+            return e.code, {"error": {"message": "non-JSON error body"}}, True
     except OSError as e:
-        return 502, {"error": {"message": "judge upstream unreachable: %s" % e}}
+        # the request may have left before the connection failed: treated as sent
+        return 502, {"error": {"message": "judge upstream unreachable: %s" % e}}, True
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -211,8 +212,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                              if isinstance(m, dict) and isinstance(m.get("content"), str))
             code, out = fake_answer(prompt)
         else:
-            code, out = live_answer(body)
-        rec["provider_called"] = MODE == "live" and code != 503
+            # whether a request went to the provider is said by the code that sends
+            # it, never inferred from the status: a provider's own 503 is a call,
+            # and its unknown usage must not read as none (codex, PR #444)
+            code, out, rec["provider_called"] = live_answer(body)
         usage = out.get("usage") if isinstance(out, dict) else None
         if isinstance(usage, dict):      # what was spent is recorded even when the answer is not
             rec["prompt_tokens"] = usage.get("prompt_tokens") if whole(
