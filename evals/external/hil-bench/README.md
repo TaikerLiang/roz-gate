@@ -170,9 +170,11 @@ Reported beside them, never folded in (`account.py`):
   of working time (`RUN_SECONDS`) — passes and the holder's moves. The
   task's own 7,200 s limit cancels the adapter itself and would lose the
   record, so the adapter stops 200 s earlier and uses the rest to extract
-  the submission and write the record. At the limit the pass's processes
-  are killed in the container, no later pass starts, and the holder asks
-  nothing and approves nothing. Transcripts and usage up to that point are
+  the submission and write the record. At the limit every process in the
+  container that started after the pass did is killed (children, orphans
+  and setsid'd ones included), no later pass starts, and the holder asks
+  nothing and approves nothing. A holder question near the limit gets only
+  the time left, for the whole MCP exchange. Transcripts and usage up to that point are
   kept, marked `partial`.
 - `budget` is the spend policy stopping the run (§ Budget and freeze). Like
   `timeout` it is an observation about the arm, with no canonical

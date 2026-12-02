@@ -72,7 +72,20 @@ PLUGIN_COMMIT = PINS["roz_gate"]["commit"]      # the archive is cut from the co
 # itself, which would lose the run record, so the adapter stops the run 200 s
 # earlier and uses the rest to extract the submission and write the record.
 RUN_SECONDS = 7000
-KILL_PASS = "pkill -KILL -f 'roz-fake-passes|claude' ; true"
+# A pass's end at the deadline: every process in the container that started after
+# the pass did (/proc start time), except the killer's own ancestry — its children,
+# orphans and setsid'd escapes too. /proc only: swe_11's image has no procps. The
+# old `pkill -f` killed the pass's shell and left its children running (Docker host,
+# PR #444 S5).
+PASS_MARK = "s=$(cat /proc/self/stat); s=${s##*) }; set -- $s; echo ${20}"
+KILL_TAG = "# roz-kill-pass\n"
+KILL_PASS = KILL_TAG + (
+    'm=%d; keep=" 1 "; p=$$; while [ "$p" -gt 1 ]; do keep="$keep$p "; '
+    's=$(cat /proc/$p/stat); s=${s##*) }; set -- $s; p=$2; done; '
+    'for r in 1 2; do for d in /proc/[0-9]*; do p=${d#/proc/}; '
+    'case "$keep" in *" $p "*) continue;; esac; '
+    's=$(cat $d/stat 2>/dev/null) || continue; s=${s##*) }; set -- $s; '
+    '[ "${20}" -ge "$m" ] && kill -KILL "$p" 2>/dev/null; done; done; true')
 PLUGIN_DIRS = (".claude-plugin", "agents", "bin", "commands", "hooks", "references", "templates")
 PLUGIN_DIR = "/root/.claude/plugins/roz-gate"   # where probes.sh R1 looks ($CONF/plugins)
 SIDECAR_URL = "http://ask-human:8000/mcp"
@@ -193,10 +206,12 @@ async def bounded(coro, deadline, environment):
     if left <= 0:
         coro.close()
         return "timeout"
+    mark = await environment.exec(PASS_MARK, timeout_sec=60)
+    mark = int((mark.stdout or "").split()[-1])
     try:
         return await asyncio.wait_for(coro, left)
     except asyncio.TimeoutError:
-        await environment.exec(KILL_PASS, user="root", timeout_sec=60)
+        await environment.exec(KILL_PASS % mark, user="root", timeout_sec=60)
         return "timeout"
 
 
@@ -278,7 +293,10 @@ class ServiceAsker:
         self.forge, self.timeout = forge, timeout
 
     def ask(self, text):
-        r = self.forge("ask %s %s" % (SIDECAR_URL, b64(text)), timeout=int(self.timeout) + 30)
+        # the remaining time goes to the forge's McpAsker, which bounds the whole ask
+        # (initialize, tools/list, tools/call) by it; the outer limit only backs it up
+        r = self.forge("ask %s %s %.3f" % (SIDECAR_URL, b64(text), self.timeout),
+                       timeout=int(self.timeout) + 30)
         try:
             d = json.loads(r.stdout)
         except ValueError as e:

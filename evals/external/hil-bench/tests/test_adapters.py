@@ -52,7 +52,9 @@ class Env:
                       str(text))
 
     async def exec(self, command, cwd=None, env=None, user=None, timeout_sec=None):
-        if command == ha.KILL_PASS:               # never pkill on this machine: kill our own
+        if command == ha.PASS_MARK:               # no /proc here: any mark will do
+            return types.SimpleNamespace(return_code=0, stdout="0\n", stderr="")
+        if command.startswith(ha.KILL_TAG):       # never the /proc kill here: kill our own
             for p in self.procs:
                 if p.returncode is None:
                     os.killpg(p.pid, signal.SIGKILL)

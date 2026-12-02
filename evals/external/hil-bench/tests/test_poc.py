@@ -159,6 +159,13 @@ def run():
           sse.ask("What timeout?") == A30)
     check("asker: an SSE stream with no response to the request is an error",
           raises(AskError, lambda: McpAsker._message("data: {\"method\": \"x\"}\n\n", True, 1)))
+    slow, slow_asker = sidecar()
+    slow.delay = {"initialize": 0.4, "tools/list": 0.4}
+    slow_asker.timeout = 0.6
+    check("asker: the timeout bounds the whole ask; a slow initialize leaves no tools/call "
+          "after it (codex, PR #444)",
+          raises(AskError, lambda: slow_asker.ask("What timeout?"))
+          and slow.log()["questions"] == [])
 
     # ---- which comments ask the holder, and what one item is
     check("route: an open question item asks", asks_holder(thread("T", 1, Q1)))

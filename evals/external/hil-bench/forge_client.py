@@ -25,6 +25,8 @@ def files_named(argv):
         cands = []
         if a in FILE_FLAGS and i + 1 < len(argv):
             cands.append(argv[i + 1])
+        elif a.startswith("--") and a.split("=", 1)[0] in FILE_FLAGS:     # --body-file=<path>
+            cands.append(a.split("=", 1)[1])
         if "=@" in a:
             cands.append(a.split("=@", 1)[1])
         for path in cands:

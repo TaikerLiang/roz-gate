@@ -115,6 +115,21 @@ def run():
     rc, _o, _e = gh("issue", "comment", "1", "--body-file", body)
     check("agent's --body-file is inlined and posted", rc == 0
           and issue()["comments"][-1]["body"].startswith("✅ [em]"))
+    with open(body, "w") as f:
+        f.write("✅ [em] equals form\n")
+    rc, _o, _e = gh("issue", "comment", "1", "--body-file=" + body)
+    check("agent's --body-file=<path> is inlined and posted (codex, PR #444)", rc == 0
+          and issue()["comments"][-1]["body"].startswith("✅ [em] equals form"))
+    rc, _o, _e = gh("issue", "comment", "1", "--body-file=-", stdin="✅ [em] equals stdin\n")
+    check("agent's --body-file=- sends stdin (codex, PR #444)", rc == 0
+          and issue()["comments"][-1]["body"].startswith("✅ [em] equals stdin"))
+    req_ok = os.path.join(tmp, "req-ok.json")
+    with open(req_ok, "w") as f:
+        json.dump({"body": "✅ [em] equals input"}, f)
+    rc, _o, _e = gh("api", "-X", "POST", "repos/hil-bench/task/issues/1/comments",
+                    "--input=" + req_ok)
+    check("agent's --input=<path> is inlined and posted (codex, PR #444)", rc == 0
+          and issue()["comments"][-1]["body"].startswith("✅ [em] equals input"))
 
     # ---- what only the holder may do
     refused("a gate label (gh issue edit)", "issue", "edit", "1", "--add-label",
@@ -402,6 +417,26 @@ def run():
           code == 200 and "FORGE_SECRET_PROBE" not in o["stdout"]
           and set(o["stdout"].split(",")) <= {"PATH", "FORGE_STATE", "HOME", "LANG", "LC_CTYPE"})
     fs.STUB = real_stub
+
+    # ---- the holder's ask carries the run's remaining time into the trusted network
+    import base64
+
+    import fake_sidecar
+    side = fake_sidecar.Sidecar({"blockers": [{"id": "b", "keyword": "timeout",
+                                               "resolution": "30 s"}]})
+    side.delay = {"initialize": 0.4, "tools/list": 0.4}
+    sport = fake_sidecar.serve(side).server_port
+
+    def ask(*seconds):
+        p = subprocess.run([sys.executable, os.path.join(POC, "forge_server.py"), "ask",
+                            "http://127.0.0.1:%d/mcp" % sport,
+                            base64.b64encode(b"What timeout?").decode(), *seconds],
+                           capture_output=True, text=True, env=dict(os.environ))
+        return json.loads(p.stdout)
+    late = ask("0.6")
+    check("forge ask: the seconds left bound initialize and tools/list too; no tools/call "
+          "after them (codex, PR #444)", "error" in late and side.log()["questions"] == [])
+    check("forge ask: with time enough the reply comes back", ask("5") == {"reply": "30 s"})
 
     # ---- B2: the holder's process and the agent's requests take one lock
     n0 = len(issue()["comments"])

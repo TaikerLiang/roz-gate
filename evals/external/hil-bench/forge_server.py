@@ -13,7 +13,7 @@ remote (`origin.git`) live only here. Two channels, two roles:
 
       forge_server.py holder-gh <gh args…>   # the stub, authored by the holder, no checks
       forge_server.py state                  # {"state": …, "refs": …}
-      forge_server.py ask <url> <base64 text># one ask_human call, inside the trusted network
+      forge_server.py ask <url> <base64 text> [<seconds>]   # one ask_human call, trusted network
       forge_server.py seed <base64 instruction> <issue>
       forge_server.py init-commit <base64 JSON {path: content}>   # arm C's initialisation
       forge_server.py submission <pr> <base sha>                   # arm C's canonical patch
@@ -593,7 +593,9 @@ def main(argv):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from askhuman import AskError, McpAsker
         try:
-            reply = McpAsker(argv[1]).ask(base64.b64decode(argv[2]).decode("utf-8"))
+            seconds = float(argv[3]) if len(argv) > 3 else 120   # the holder's time left
+            text = base64.b64decode(argv[2]).decode("utf-8")
+            reply = McpAsker(argv[1], timeout=seconds).ask(text)
             print(json.dumps({"reply": reply}))
         except AskError as e:
             print(json.dumps({"error": str(e)}))
