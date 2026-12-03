@@ -24,9 +24,10 @@
     },
     "swe_11": {
       "repo": "ansible/ansible",
-      "test": "python3 -m pytest test/units",
+      "test": "PYTHONPATH=lib:test/lib python3 -m pytest test/units --ignore=test/units/config/manager/test_find_ini_config_file.py",
       "acceptance_test": "python3 -m pytest tests/acceptance",
-      "source": "the repository's `test/units` pytest tree"
+      "source": "the repository's `test/units` pytest tree; PYTHONPATH and the one --ignore are the maintainer's ruling (a) of 2026-12-03 on #439 S4: the bare command crashes pytest itself (that file monkeypatches os.stat) and lacks test/lib",
+      "base_failures": "S4, this command on the frozen base dde3620 (4 CPU, 8 GB, no network, amd64 emulation): 66 s; 3480 passed, 282 failed, 71 errors, 7 skipped (pyproject's --reruns=3: 1059 reruns, the same 353 with --reruns 0). These failures and errors are the base's own, not the agent's. Every dependency is already in the image (pytest 8.3.2, pytest-mock, pytest-rerunfailures)"
     },
     "swe_31": {
       "repo": "protonmail/webclients",
