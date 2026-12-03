@@ -375,8 +375,12 @@ class _Arm(ClaudeCode):
 
     async def _real_pass(self, text, environment, context, rnd, resume=False):
         """One model pass. Its status is read from its own final `result` event:
-        the command line ends in `tee`, so the exit status says nothing."""
+        the command line ends in `tee`, so the exit status says nothing. The
+        event is read from the container's copy (`cat`), not through the host
+        mount: Stage 1's first live run read `failed` from the host path while
+        the pass had ended `success` (#439). The host reading is kept beside it."""
         self._resume = resume
+        copy = self.environment_logs_dir / ("pass-%d.txt" % rnd)
         try:
             await ClaudeCode.run(self, text, environment, context)
         except Exception as e:                              # noqa: BLE001
@@ -384,9 +388,15 @@ class _Arm(ClaudeCode):
         finally:
             self._resume = False
             await environment.exec("cp %s %s" % (
-                self.environment_logs_dir / "claude-code.txt",
-                self.environment_logs_dir / ("pass-%d.txt" % rnd)))
-        return drive.pass_status(str(self.logs_dir / ("pass-%d.txt" % rnd)))
+                self.environment_logs_dir / "claude-code.txt", copy))
+        host = drive.pass_status(str(self.logs_dir / ("pass-%d.txt" % rnd)))
+        r = await environment.exec("cat %s" % copy, timeout_sec=300)
+        seen = self.logs_dir / ("pass-%d.container.txt" % rnd)
+        seen.write_text(r.stdout or "")
+        status = drive.pass_status(str(seen))
+        (self.logs_dir / ("pass-%d-status.json" % rnd)).write_text(json.dumps(
+            {"container": status, "host_mount": host, "cat_rc": r.return_code}))
+        return status
 
     def _record(self, result):
         (self.logs_dir / "drive.json").write_text(json.dumps(result, indent=1))

@@ -225,8 +225,10 @@ def run():
               for x in ha.manifest_drift(base, False, tight)))
     check("S2: a model arm with no approved judge limits at all stops",
           sum("budget policy" in x for x in ha.manifest_drift(base, False, None)) == 3)
+    pinned, ha.PINS["model"] = ha.PINS.get("model"), None     # whatever the file pins now
     check("S2: a model arm cannot run while pins.json names no model",
           any("names no model" in x for x in ha.manifest_drift(base, False)))
+    ha.PINS["model"] = pinned
     moved = dict(base, plugin_tag_commit="0" * 40)
     check("S2: a tag that no longer resolves to the pinned commit is drift",
           any("plugin tag" in x for x in ha.manifest_drift(moved, False)))
@@ -274,6 +276,34 @@ def run():
           "(why the reward is not taken from it)",
           d["submission"] == "submitted" and len(left) == 3
           and b"roz-poison" not in (logs / "submission.patch").read_bytes())
+    # ---- a model pass's status comes from the container's copy, not the host mount
+    class LagEnv:
+        """`cp` lands in the container only; the host path never sees it (Stage 1, #439)."""
+        def __init__(self):
+            self.cmds = []
+
+        async def exec(self, command, cwd=None, env=None, user=None, timeout_sec=None):
+            self.cmds.append(command)
+            out = ""
+            if command.startswith("cat "):
+                out = '{"type": "result", "subtype": "success", "is_error": false}\n'
+            return types.SimpleNamespace(return_code=0, stdout=out, stderr="")
+
+    async def no_run(self, *a, **k):
+        return None
+    lag_logs = Path(tempfile.mkdtemp())
+    a = agent(ha.ArmA, lag_logs)
+    a.environment_logs_dir = Path("/logs/agent")
+    real_run, ha.ClaudeCode.run = ha.ClaudeCode.run, no_run
+    try:
+        st = asyncio.run(a._real_pass("x", LagEnv(), None, 1))
+    finally:
+        ha.ClaudeCode.run = real_run
+    rec = json.loads((lag_logs / "pass-1-status.json").read_text())
+    check("a pass that ended `success` in the container is `ok` though the host copy is "
+          "missing; the host reading is recorded beside it (Stage 1 live, #439)",
+          st == "ok" and rec == {"container": "ok", "host_mount": "failed", "cat_rc": 0})
+
     for k, val in saved.items():
         if val is not None:
             os.environ[k] = val
