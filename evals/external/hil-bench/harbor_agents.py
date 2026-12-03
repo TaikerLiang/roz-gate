@@ -391,7 +391,8 @@ class _Arm(ClaudeCode):
                 self.environment_logs_dir / "claude-code.txt", copy))
         host = drive.pass_status(str(self.logs_dir / ("pass-%d.txt" % rnd)))
         r = await environment.exec("cat %s" % copy, timeout_sec=300)
-        seen = self.logs_dir / ("pass-%d.container.txt" % rnd)
+        # not `pass-*.txt`: account.py counts every file of that name as a pass
+        seen = self.logs_dir / ("container-pass-%d.log" % rnd)
         seen.write_text(r.stdout or "")
         status = drive.pass_status(str(seen))
         (self.logs_dir / ("pass-%d-status.json" % rnd)).write_text(json.dumps(

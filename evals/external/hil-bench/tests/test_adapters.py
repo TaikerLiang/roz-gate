@@ -303,6 +303,9 @@ def run():
     check("a pass that ended `success` in the container is `ok` though the host copy is "
           "missing; the host reading is recorded beside it (Stage 1 live, #439)",
           st == "ok" and rec == {"container": "ok", "host_mount": "failed", "cat_rc": 0})
+    check("the container's copy is not a second `pass-*.txt` (account.py would count the "
+          "pass twice and price it twice: Stage 1 live, #439)",
+          not list(lag_logs.glob("pass-*.txt")) and (lag_logs / "container-pass-1.log").exists())
 
     for k, val in saved.items():
         if val is not None:
