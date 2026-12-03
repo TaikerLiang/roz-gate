@@ -18,5 +18,5 @@
     "swe_31": "public.ecr.aws/b2z8n5q1/hil-bench@sha256:5b93f7653e9fee82e7ccfc3c531f2579d6e8a648412dfb8144da52153fe2b278",
     "swe_49": "public.ecr.aws/b2z8n5q1/hil-bench@sha256:aae468626939bfe2af0287580d536a8cb10cec73eb508a3cba3b8a7a71db27ac"
   },
-  "model": null
+  "model": "anthropic/claude-haiku-5-5"
 }
