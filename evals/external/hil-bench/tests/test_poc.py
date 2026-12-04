@@ -287,6 +287,8 @@ def run():
         check("gate: every thread resolved under in-spec-review → ready-for-dev, once",
               [g.get("gate") for g in gate] == ["ready-for-dev"]
               and "status: ready-for-dev" in h.state()["issues"]["5"]["labels"] and h.step() == [])
+        check("gate: ready-for-dev replaces in-spec-review (two status labels are illegal)",
+              "status: in-spec-review" not in h.state()["issues"]["5"]["labels"])
 
         # (7): a top-level `· question` on the CR is asked before any merge (codex, PR #441)
         ask7 = "**[review] · question**\n\nIs matching case-sensitive here?"
@@ -505,7 +507,8 @@ def run():
                 def f(s):
                     for t in s["prs"]["101"]["threads"]:
                         t["isResolved"] = True
-            elif "status: ready-for-dev" in labels and "status: in-user-review" not in labels:
+            elif ("status: ready-for-dev" in labels and "status: in-user-review" not in labels
+                  and "status: in-spec-review" not in labels):   # two status labels: the loop stops
                 def f(s):
                     s["issues"]["5"]["labels"] = ["track: spec", "status: in-user-review"]
             else:

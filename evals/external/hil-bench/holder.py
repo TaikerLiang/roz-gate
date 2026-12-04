@@ -18,8 +18,9 @@ implementation. In order, the first that applies:
    `protocol_failure`.
 2. **Ask for the summary** — intake's latest agent comment asks nothing new.
 3. **Approve** — `ready-for-spec` after the intake summary; `ready-for-dev`
-   with every spec-CR thread resolved; merge under `in-user-review` with no
-   thread open, nothing asked and nothing unheard.
+   in place of `in-spec-review` with every spec-CR thread resolved; merge
+   under `in-user-review` with no thread open, nothing asked and nothing
+   unheard.
 
 The holder never rewords, splits an item, infers an answer, judges or
 corrects a recommendation, opens a thread or repairs a `blocked` issue. A
@@ -318,7 +319,9 @@ class Holder:
         open_prs = [pr for pr in st["prs"].values() if pr.get("state") == "OPEN"]
         if (STATUS + "in-spec-review" in labels and STATUS + "ready-for-dev" not in labels
                 and all(t.get("isResolved") for t in cr.get("threads", []))):
-            self._gh("issue", "edit", self.issue, "--add-label", STATUS + "ready-for-dev")
+            # a swap, not an add: two status labels are illegal (references/workflow.md)
+            self._gh("issue", "edit", self.issue, "--remove-label", STATUS + "in-spec-review",
+                     "--add-label", STATUS + "ready-for-dev")
             return [self._record({"kind": "gate", "gate": "ready-for-dev"})]
         if (STATUS + "in-user-review" in labels
                 and all(t.get("isResolved") for pr in open_prs for t in pr.get("threads", []))

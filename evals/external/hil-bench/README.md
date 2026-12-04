@@ -112,7 +112,7 @@ that has them.
 | B | `Approved.` on resume | the first pass ended and left `/tmp/hil-poc/approval-request.md` |
 | C | the line `summary` | intake's latest agent comment asks nothing new |
 | C | `status: ready-for-spec` | intake's latest agent comment is the summary |
-| C | `status: ready-for-dev` | `in-spec-review`, every spec-CR thread resolved |
+| C | `status: ready-for-dev`, replacing `status: in-spec-review` | `in-spec-review`, every spec-CR thread resolved |
 | C | merge of the spec CR | `in-user-review` (the loop's own attestation of a green run at that head), every thread on the issue's open CRs resolved, nothing asked, nothing unheard |
 
 The holder always takes the spec track. It never repairs a `blocked` issue.
