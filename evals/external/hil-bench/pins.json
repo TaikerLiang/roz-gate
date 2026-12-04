@@ -7,7 +7,7 @@
                "why": "the latest published release; main's runtime directories differ from it only by plugin.json's version (2.24.0, unpublished)"},
   "judge": {"model": "gpt-4.1-mini", "provider": "openai", "endpoint": "https://api.openai.com",
             "transport": "upstream's vllm backend (OpenAI-compatible) to judge_proxy.py",
-            "model_snapshot": null,
+            "model_snapshot": "gpt-4.1-mini-2025-04-14",
             "max_calls": 120, "max_request_bytes": 200000, "max_completion_tokens": 512,
             "temperature": 0.05, "retries_in_sidecar": 3,
             "calibration": "a different judge model is calibrated before any comparative run"},
