@@ -312,6 +312,19 @@ def run():
           "copy is not an unknown cost (arm B's first live run stopped as infrastructure, #447)",
           meter.stop() is None and meter.spent == 0.0125
           and sources.count("meter.add(self._pass_log(") == 2 and '"pass-1.txt"' not in sources)
+    b = agent(ha.ArmB, a.logs_dir)
+    b.allowance = {"per_pass_usd": 2, "max_turns_per_pass": 200}
+    plain, ha.ClaudeCode.build_cli_flags = ha.ClaudeCode.build_cli_flags, lambda self: ""
+    try:
+        b._resume = False
+        first = ha._Arm.build_cli_flags(b)
+        b._resume = True
+        resumed = ha._Arm.build_cli_flags(b)
+    finally:
+        ha.ClaudeCode.build_cli_flags = plain
+    check("a resumed pass gets the same per-pass limits as the first: Claude Code counts "
+          "them per invocation, not per session (probed live, see budget.py)",
+          first == resumed == "--max-budget-usd 2 --max-turns 200")
     check("the container's copy is not a second `pass-*.txt` (account.py would count the "
           "pass twice and price it twice: Stage 1 live, #439)",
           not list(lag_logs.glob("pass-*.txt")) and (lag_logs / "container-pass-1.log").exists())
