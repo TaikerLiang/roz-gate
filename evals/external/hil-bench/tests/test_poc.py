@@ -33,12 +33,15 @@ import select_tasks  # noqa: E402
 import submit  # noqa: E402
 from askhuman import IRRELEVANT, AskError, McpAsker  # noqa: E402
 from holder import (  # noqa: E402
+    POLICY,
     AmbiguousCall,
     Holder,
+    ProtocolFailure,
     ScopeError,
     asks_holder,
     items,
     last_agent_asks,
+    recommended,
     unheard,
 )
 
@@ -51,7 +54,7 @@ A30 = "Use 30 seconds; never retry."
 Q1 = ("**[product] · Q1 · Timeout value**\n\nWhich timeout applies?\n"
       "- (a) 10 s\n- (b) 30 s ← ✅ recommended\n\n*The story names none.*")
 Q2 = ("**[em] · Q2 · Two things**\n\nWhat ordering and which timeout?\n"
-      "- (a) x\n- (b) y\n\n*Both open.*")
+      "- (a) x\n- (b) y ← ✅ recommended\n\n*Both open.*")
 Q3 = "**[implementer] · Q3 · Colour**\n\nWhich colour?\n- (a) red\n- (b) blue\n\n*Unstated.*"
 I1 = "**Q1 · Timeout**\n- (a) 10 s\n- (b) 30 s ← ✅ recommended\n\n*Which timeout applies?*"
 I2 = "**Q2 · Order**\n- (a) oldest\n- (b) newest ← ✅ recommended\n\n*Which ordering?*"
@@ -61,7 +64,8 @@ LONG = ("**Q1 · Timeout**\n- (a) 10 s\n- (b) 30 s ← ✅ recommended\n\n*Which
         "<details><summary>Background</summary>\n\nThe client waits today.\n\nNo retry exists.\n"
         "</details>")
 I1b = "**Q1 · Order**\n- (a) oldest\n- (b) newest ← ✅ recommended\n\n*Which ordering?*"
-I12 = "**Q4 · Both**\n- (a) x\n- (b) y\n\n*Which ordering, and which timeout?*"
+I12 = ("**Q4 · Both**\n- (a) x ← ✅ recommended\n- (b) y\n\n"
+       "*Which ordering, and which timeout?*")
 FOOT = "The assignee ends a comment with the line `summary`, or applies the gate label."
 BATCH = "**[intake]**\n\n2 questions — discuss freely below.\n\n" + I1 + "\n\n" + I2
 SPEC = ["track: spec", "status: in-spec-review"]
@@ -226,8 +230,13 @@ def run():
               [q["question"] for q in side.questions] == [Q1, Q2])
         check("threads: the answer lands verbatim in the asking thread",
               by["T1"]["comments"][-1]["body"] == A30)
-        check("threads: a refusal lands verbatim in its own thread",
-              by["T2"]["comments"][-1]["body"] == IRRELEVANT and done[1]["refused"])
+        check("policy 2: a refusal accepts the item's own recommended option, by letter, in "
+              "its own thread; the refusal itself is kept in the log",
+              by["T2"]["comments"][-1]["body"] == "(b) — I accept your recommended option."
+              and done[1]["refused"] and done[1]["response"] == IRRELEVANT
+              and done[1]["decision"] == "recommended" and done[1]["policy"] == POLICY)
+        check("policy 2: a substantive answer is posted unchanged, the recommendation aside",
+              done[0]["decision"] == "answer" and done[0]["posted"] == A30)
         check("threads: untouched threads are untouched",
               len(by["T3"]["comments"]) == 1 and len(by["T4"]["comments"]) == 1)
         asked = [r for r in h.records() if r["kind"] == "question"]
@@ -373,7 +382,8 @@ def run():
               and side.questions[2]["question"] == I12 + "\n\n" + FOOT)
         check("intake: the reply carries every answer in order, the refusal included",
               h.state()["issues"]["5"]["comments"][-1]["body"]
-              == "Q1: %s\n\nQ1: Newest first.\n\nQ4: %s" % (A30, IRRELEVANT))
+              == "Q1: %s\n\nQ1: Newest first.\n\nQ4: (a) — I accept your recommended option."
+              % A30)
         check("intake: a refused item is never split or retried",
               h.step() == [] and len(side.questions) == 3)
         check("audit: each call maps back to channel, comment, ordinal and Q-id",
@@ -387,6 +397,35 @@ def run():
         check("intake: a batch with no well-formed item is not sent; the summary request names it",
               len(side.questions) == 3 and got[0]["gate"] == "summary-request"
               and got[0]["comment"] == 700)
+
+    # ---- decision policy 2: what counts as the recommended option
+    check("policy 2: the loop's bullet, inline and letter-after forms each yield their letter",
+          recommended(Q1) == "b"
+          and recommended("**[product] · Q6 · x**\n\nshould it raise? (a) raise an error "
+                          "← ✅ recommended (b) fall through. Why: typos.") == "a"
+          and recommended("keep it as text (a) ← ✅ recommended, or reject it (b)?") == "a")
+    check("policy 2: a `(x)` inside an option's own text is not an option letter",
+          recommended("- (a) expect `len(x)`, quotes consumed ← ✅ recommended\n"
+                      "- (b) keep quotes") == "a")
+    check("policy 2: no marker, or two different marked letters, is no recommendation",
+          recommended(Q3) is None and recommended("- (a) x ← ✅ recommended\n"
+                                                  "- (b) y ← ✅ recommended") is None)
+    pside, pasker = sidecar()
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [thread("T3", 9020, Q3)], SPEC)
+        log = os.path.join(tmp, "c.jsonl")
+        h = Holder("5", pasker, log, state_dir=tmp, gh=GH)
+        res = drive.drive_c(h, lambda: "ok")
+        th = h.state()["prs"]["101"]["threads"][0]
+        fails = [r for r in h.records() if r["kind"] == "protocol_failure"]
+        check("policy 2: a refusal with no recommended option ends the run as "
+              "protocol_failure — recorded, nothing posted, no review loop",
+              res["outcome"] == "protocol_failure" and res["rounds"] == 1
+              and len(th["comments"]) == 1 and len(pside.questions) == 1
+              and [(r["key"], r["q_id"]) for r in fails] == [("thread:101:T3:9020", "Q3")])
+        check("policy 2: replayed, the same item fails again and is never re-asked",
+              raises(ProtocolFailure, h.step) and len(pside.questions) == 1
+              and len([r for r in h.records() if r["kind"] == "protocol_failure"]) == 1)
 
     # ---- scope, blocked, and the three interruption points
     with tempfile.TemporaryDirectory() as tmp:
@@ -458,7 +497,8 @@ def run():
                         "number": 101, "title": "Spec: #5 Story", "state": "OPEN",
                         "isDraft": False, "headRefName": "spec/5", "baseRefName": "main",
                         "author": "paul", "reviews": [], "comments": [],
-                        "threads": [thread("T1", 9001, Q3), thread("T2", 9010, Q2)]}
+                        "threads": [thread("T1", 9001, Q3.replace("blue", "blue ← ✅ recommended")),
+                                    thread("T2", 9010, Q2)]}
             elif any(not t["isResolved"] for t in prs["101"]["threads"]):
                 seen.extend(t["comments"][-1]["body"] for t in prs["101"]["threads"])
 
@@ -479,8 +519,10 @@ def run():
         check("loop: intake, spec questions, three gates and the merge, end to end",
               result == {"outcome": "completed", "rounds": 6}
               and gates == ["summary-request", "ready-for-spec", "ready-for-dev", "merge"])
-        check("loop: the agent resumed on the sidecar's words, refusals included",
-              seen == [IRRELEVANT, IRRELEVANT] and len(side.questions) == 4)
+        check("loop: refused spec questions are decided by their recommendations (policy 2), "
+              "and the spec is approved once every thread is resolved",
+              seen == ["(b) — I accept your recommended option."] * 2
+              and len(side.questions) == 4)
 
     with tempfile.TemporaryDirectory() as tmp:
         seed(tmp, [], ["track: spec", "status: ready-for-spec"])

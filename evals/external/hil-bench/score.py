@@ -23,7 +23,7 @@ import argparse
 import json
 
 OUTCOMES = ("completed", "blocked", "stalled", "round_limit", "agent_failed", "timeout",
-            "budget", "infrastructure", "invalid")
+            "budget", "infrastructure", "invalid", "protocol_failure")
 SUBMISSIONS = ("submitted", "missing_submission", "none")
 
 

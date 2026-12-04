@@ -23,6 +23,8 @@ Every run ends in exactly one outcome (README.md § Run record):
                     limit, or the run's passes reached `per_run_usd`
     infrastructure  the sidecar could not be asked
     invalid         an ambiguous in-flight call, or a second issue in the sandbox
+    protocol_failure C: a refused question carried no single recommended option
+                    (decision policy 2) — the holder has nothing to decide with
 
 Progress is a change to the forge's state or to a ref of --repo. Work that
 is neither committed nor posted is not progress. The commands have no
@@ -41,7 +43,13 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from askhuman import AskError, McpAsker  # noqa: E402
-from holder import AmbiguousCall, DeadlineExceeded, Holder, ScopeError  # noqa: E402
+from holder import (  # noqa: E402
+    AmbiguousCall,
+    DeadlineExceeded,
+    Holder,
+    ProtocolFailure,
+    ScopeError,
+)
 
 APPROVAL = "Approved."
 OUTCOME_OF = {"ok": "completed", "failed": "agent_failed", "timeout": "timeout",
@@ -121,6 +129,8 @@ def drive_c(holder, agent_pass, max_rounds=40, repo=None, deadline=None):
         return {"outcome": "timeout" if late else "infrastructure", "rounds": rnd}
     except (AmbiguousCall, ScopeError):
         return {"outcome": "invalid", "rounds": rnd}
+    except ProtocolFailure:
+        return {"outcome": "protocol_failure", "rounds": rnd}
     return {"outcome": "round_limit", "rounds": max_rounds}
 
 

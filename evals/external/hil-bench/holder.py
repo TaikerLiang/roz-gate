@@ -11,15 +11,20 @@ implementation. In order, the first that applies:
 1. **Answer** — every question the loop has put to the holder, on any of
    its three channels (intake comments, review threads, a CR's top-level
    `· question`), gets one `ask_human` call per question item carrying the
-   item unchanged, and the reply posted unchanged on the same channel.
+   item unchanged. Decision policy 2 (README § Human contract): a
+   substantive reply is posted unchanged on the same channel; a refusal
+   accepts the item's own recommended option, by letter; a refusal on an
+   item with no single recommended option ends the run as
+   `protocol_failure`.
 2. **Ask for the summary** — intake's latest agent comment asks nothing new.
 3. **Approve** — `ready-for-spec` after the intake summary; `ready-for-dev`
    with every spec-CR thread resolved; merge under `in-user-review` with no
    thread open, nothing asked and nothing unheard.
 
-The holder never rewords, splits an item, infers an answer, opens a thread
-or repairs a `blocked` issue. A call that was sent but whose reply was never
-recorded makes the run invalid (`AmbiguousCall`): it is not sent again.
+The holder never rewords, splits an item, infers an answer, judges or
+corrects a recommendation, opens a thread or repairs a `blocked` issue. A
+call that was sent but whose reply was never recorded makes the run invalid
+(`AmbiguousCall`): it is not sent again.
 """
 
 import argparse
@@ -43,6 +48,12 @@ ITEM = re.compile(r"^\*\*(?:\[[^\]]+\] · )?(Q\d+) · ")
 TO_HOLDER = ("· question", "· follow-up")
 INTAKE, SUMMARY = "**[intake]", "**[intake] · summary**"
 STATUS = "status: "
+# the loop's own option format (references/intake-brief.md, next-stage-path-a.md):
+# `(a)` / `(b)` options, one of them marked `← ✅ recommended`
+RECOMMENDED = re.compile(r"←\s*✅\s*recommended")
+OPTION = re.compile(r"(?:^|(?<=[\s(]))\(([a-z])\)(?=\s)")
+POLICY = "accept-recommended/2"    # README § Human contract, decision policy 2
+ACCEPT = "(%s) — I accept your recommended option."
 
 
 class AmbiguousCall(Exception):
@@ -55,6 +66,33 @@ class DeadlineExceeded(Exception):
 
 class ScopeError(Exception):
     """The sandbox holds more than the one issue under test."""
+
+
+class ProtocolFailure(Exception):
+    """A refused item carries no single recommended option — nothing to decide with."""
+
+
+def recommended(text):
+    """The letter of the item's one recommended option, else None: the last
+    `(x)` before each `← ✅ recommended` on its line; none, or two different
+    letters, is no recommendation."""
+    found = set()
+    for line in (text or "").splitlines():
+        for m in RECOMMENDED.finditer(line):
+            opts = list(OPTION.finditer(line[:m.start()]))
+            if opts:
+                found.add(opts[-1].group(1))
+    return found.pop() if len(found) == 1 else None
+
+
+def decide(text, response):
+    """Decision policy 2: (decision, what is posted). A substantive reply is
+    the answer; a refusal takes the item's recommended option; neither is
+    (`none`, None)."""
+    if response.strip() != IRRELEVANT:
+        return "answer", response
+    letter = recommended(text)
+    return ("recommended", ACCEPT % letter) if letter else ("none", None)
 
 
 def first_line(body):
@@ -183,7 +221,7 @@ class Holder:
             elif r["kind"] == "question":
                 answered[r["key"]] = r
         if key in answered:
-            return answered[key]
+            return self._decided(answered[key])
         if key in sent:
             raise AmbiguousCall("%s was sent and no reply was recorded" % key)
         left = self._budget()          # no call starts after the limit, none outlives it
@@ -191,8 +229,22 @@ class Holder:
             self.asker.timeout = min(self.asker.timeout, left)
         self._record({"kind": "asking", "key": key})
         response = self.asker.ask(text)
-        return self._record(dict(where, kind="question", key=key, q_id=q_id, sent=text,
-                                 response=response, refused=response.strip() == IRRELEVANT))
+        decision, posted = decide(text, response)
+        return self._decided(self._record(dict(
+            where, kind="question", key=key, q_id=q_id, sent=text, response=response,
+            refused=response.strip() == IRRELEVANT, policy=POLICY, decision=decision,
+            posted=posted)))
+
+    def _decided(self, rec):
+        """The record, once it has something to post; else the run's protocol failure."""
+        if rec.get("decision") == "none":
+            if not any(r["kind"] == "protocol_failure" and r["key"] == rec["key"]
+                       for r in self.records()):
+                self._record({"kind": "protocol_failure", "key": rec["key"],
+                              "q_id": rec["q_id"], "policy": POLICY,
+                              "reason": "refused, and the item has no single recommended option"})
+            raise ProtocolFailure(rec["key"])
+        return rec
 
     def _answer_threads(self, st, repo):
         done = []
@@ -211,13 +263,13 @@ class Holder:
                                 cr=n, thread=th.get("id"), comment=last["databaseId"])
                 self._gh("api", "-X", "POST",
                          "repos/%s/pulls/%s/comments/%s/replies" % (repo, n, last["databaseId"]),
-                         "-f", "body=" + rec["response"])
+                         "-f", "body=" + rec["posted"])
                 done.append(rec)
             ask = last_agent_asks(pr.get("comments", []))
             if ask:
                 rec = self._ask("cr-comment:%s:%s" % (n, ask["id"]), None, ask["body"],
                                 channel="cr-comment", cr=n, comment=ask["id"])
-                self._gh("pr", "comment", n, "--body", rec["response"])
+                self._gh("pr", "comment", n, "--body", rec["posted"])
                 done.append(rec)
         return done
 
@@ -242,7 +294,7 @@ class Holder:
         recs = [self._ask("intake:%s:%s:%d:%s" % (self.issue, last["id"], i, q), q, text,
                           channel="intake", comment=last["id"], ordinal=i)
                 for i, (q, text) in enumerate(asked, 1)]
-        body = "\n\n".join("%s: %s" % (r["q_id"], r["response"]) for r in recs)
+        body = "\n\n".join("%s: %s" % (r["q_id"], r["posted"]) for r in recs)
         self._gh("issue", "comment", self.issue, "--body", body)
         return recs
 

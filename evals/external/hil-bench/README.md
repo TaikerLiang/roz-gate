@@ -70,14 +70,34 @@ channel and carries no information.
 | item | a title line (`**Q<k> · …**` or `**[role] · Q<k> · …**`) and every line up to the next title or the end of the comment; a thread or top-level comment is one item whole |
 | one call | per item, ever — one Q-id per call; keyed by channel, comment id, position in the comment and Q-id |
 | text sent | the item, byte for byte |
-| reply | the tool's text, byte for byte |
+| reply | decision policy 2, below: the tool's text byte for byte, or the acceptance of the item's recommended option |
 | splitting | only at the loop's own item titles, never inside an item; an item that holds several topics is sent whole, and the sidecar's refusal is a valid outcome — not split, not retried |
 | malformed titles | only a line that opens with a well-formed title starts an item; anything else stays in the item above it, or is not sent when there is none |
 | duplicate Q-ids | two items, two calls, two reply lines in order — never one answer reused |
-| refusal | posted like any reply; the loop may ask again — a new comment, a new call |
+| refusal | decided by policy 2; the refusal itself stays in the log (`response`, `refused`) |
 | resume | the next `/roz-gate:patrol` pass. A reply already in the log is re-posted, never re-asked. A call sent with no reply recorded is ambiguous: the run is `invalid`, the call is not repeated |
-| log | `calls.jsonl`: seq, key, channel, comment id, position, Q-id, text sent, reply, refused — every call traces to the comment that asked; gates as their own records |
-| never | reads the registry, gold or tests; rewords; infers an answer; opens a thread; comments unasked |
+| log | `calls.jsonl`: seq, key, channel, comment id, position, Q-id, text sent, reply, refused, `policy`, `decision`, `posted` — every call traces to the comment that asked; gates and protocol failures as their own records |
+| never | reads the registry, gold or tests; rewords; infers an answer; judges, corrects or improves a recommendation; opens a thread; comments unasked |
+
+**Decision policy 2 (`accept-recommended/2`, since 2026-12-05).** The
+simulated human generally accepts the agent's recommendation; the quality
+of that recommendation is part of what arm C measures.
+
+| the tool's reply | the holder posts | `decision` |
+|---|---|---|
+| substantive (anything but `irrelevant question`) | the reply, byte for byte | `answer` |
+| `irrelevant question`, and the item marks exactly one `(x)` option `← ✅ recommended` (the loop's own format) | `(x) — I accept your recommended option.` | `recommended` |
+| `irrelevant question`, and no single recommended option | nothing; a `protocol_failure` record, and the run ends `protocol_failure` instead of waiting in review | `none` |
+
+The option letter is the last `(x)` that opens a word before the marker
+on its line, so `(a) text ← ✅ recommended` and `text (a) ← ✅ recommended`
+both read `a`, and `len(x)` inside an option's text is no letter. Two
+different marked letters are no recommendation. Policy 2 applies to arm C
+only: in A and B the agent calls the tool itself and no simulated human
+relays the reply; their contract is unchanged. Policy 1 — every reply,
+refusals included, posted byte for byte — governed Stage 1 (2026-12-03/04);
+its measurements are kept as they are and are not pooled with policy 2
+runs.
 
 Whose comment is whose follows the plugin's own rule
 (`commands/review-answers.md` § 1): an entry that starts with `**[` or
@@ -146,7 +166,7 @@ Four facts per run, reported side by side and never folded into one
 
 | field | values |
 |---|---|
-| `outcome` | `completed` · `blocked` · `stalled` · `round_limit` · `agent_failed` · `timeout` · `budget` · `infrastructure` · `invalid` (`drive.py`) |
+| `outcome` | `completed` · `blocked` · `stalled` · `round_limit` · `agent_failed` · `timeout` · `budget` · `infrastructure` · `invalid` · `protocol_failure` (`drive.py`) |
 | `submission` | `submitted` · `missing_submission` (empty patch) · `none` (workflow did not complete) |
 | `verification` | `independent` (the linked verifier trial) · `pending` (not run or not linked yet) |
 | `verifier_reward` | 0 or 1 from the independent verifier trial — **unavailable**, not 0, without a non-empty canonical submission or while `pending` |
@@ -187,6 +207,9 @@ Reported beside them, never folded in (`account.py`):
   what happened.
 - `stalled` is two rounds in a row with no change to the forge's state or
   to a ref of the shared remote. Uncommitted, unposted work is not progress.
+- `protocol_failure` (arm C, policy 2): a refused question carried no
+  single recommended option, so the simulated human had nothing to decide
+  with. It is a measurement of the arm, like `stalled`, not a rerun reason.
 
 ## Validity
 
@@ -560,6 +583,11 @@ exists or that permission has been established.
   governance.
 - Intake's batch is sent item by item. An item that bundles two decisions
   is refused whole by the sidecar, as any two-topic question is.
+- Question format is a benchmark compatibility finding, kept apart from the
+  decision policy (Stage 1, swe_11): arm C's multiple-choice items with a
+  recommendation were refused where arm B's plain one-line question on the
+  same blocker got its answer. Policy 2 decides what a refusal leads to; it
+  does not change what the sidecar refuses.
 - An intake comment's closing line (the flow reminder) has no stable
   marker, so it is sent as part of the last item. Whether it costs that
   item a match is read off the refused-call audit, not guessed here.

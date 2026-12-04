@@ -312,6 +312,9 @@ def run():
           "copy is not an unknown cost (arm B's first live run stopped as infrastructure, #447)",
           meter.stop() is None and meter.spent == 0.0125
           and sources.count("meter.add(self._pass_log(") == 2 and '"pass-1.txt"' not in sources)
+    check("arm C's run record names the holder's decision policy",
+          "holder_policy=POLICY" in inspect.getsource(ha._ArmC.run)
+          and ha.POLICY == "accept-recommended/2")
     b = agent(ha.ArmB, a.logs_dir)
     b.allowance = {"per_pass_usd": 2, "max_turns_per_pass": 200}
     plain, ha.ClaudeCode.build_cli_flags = ha.ClaudeCode.build_cli_flags, lambda self: ""

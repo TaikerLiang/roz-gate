@@ -61,7 +61,7 @@ sys.path.insert(0, str(HERE))
 import budget  # noqa: E402
 import drive  # noqa: E402
 from askhuman import AskError  # noqa: E402
-from holder import Holder, ScopeError  # noqa: E402
+from holder import POLICY, Holder, ScopeError  # noqa: E402
 
 PINS = json.loads((HERE / "pins.json").read_text())
 CONFIG = json.loads((HERE / "arm_c_config.json").read_text())
@@ -534,7 +534,7 @@ class _ArmC(_Arm):
 
         result = await asyncio.to_thread(drive.drive_c, holder, agent_pass, self.max_rounds,
                                          None, deadline)
-        result.update(arm="c", passes_started=len(started))
+        result.update(arm="c", passes_started=len(started), holder_policy=POLICY)
         result.update(await self._submit(environment, holder, result))
         self._record(result)
 
