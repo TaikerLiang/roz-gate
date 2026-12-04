@@ -286,7 +286,8 @@ def run():
             self.cmds.append(command)
             out = ""
             if command.startswith("cat "):
-                out = '{"type": "result", "subtype": "success", "is_error": false}\n'
+                out = ('{"type": "result", "subtype": "success", "is_error": false, '
+                       '"total_cost_usd": 0.0125}\n')
             return types.SimpleNamespace(return_code=0, stdout=out, stderr="")
 
     async def no_run(self, *a, **k):
@@ -303,6 +304,14 @@ def run():
     check("a pass that ended `success` in the container is `ok` though the host copy is "
           "missing; the host reading is recorded beside it (Stage 1 live, #439)",
           st == "ok" and rec == {"container": "ok", "host_mount": "failed", "cat_rc": 0})
+    import inspect
+    meter = ha.budget.RunMeter({"per_run_usd": 5})
+    meter.add(a._pass_log(1))
+    sources = inspect.getsource(ha._ArmB.run) + inspect.getsource(ha._ArmC.run)
+    check("the per-run meter reads the pass's cost from the container's copy: a missing host "
+          "copy is not an unknown cost (arm B's first live run stopped as infrastructure, #447)",
+          meter.stop() is None and meter.spent == 0.0125
+          and sources.count("meter.add(self._pass_log(") == 2 and '"pass-1.txt"' not in sources)
     check("the container's copy is not a second `pass-*.txt` (account.py would count the "
           "pass twice and price it twice: Stage 1 live, #439)",
           not list(lag_logs.glob("pass-*.txt")) and (lag_logs / "container-pass-1.log").exists())

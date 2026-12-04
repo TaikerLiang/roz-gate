@@ -399,6 +399,12 @@ class _Arm(ClaudeCode):
             {"container": status, "host_mount": host, "cat_rc": r.return_code}))
         return status
 
+    def _pass_log(self, rnd):
+        """The pass log to read on the host: the container's copy when `_real_pass`
+        made one (the host path is unreliable, #447), else the fake pass's own file."""
+        copy = self.logs_dir / ("container-pass-%d.log" % rnd)
+        return str(copy if copy.exists() else self.logs_dir / ("pass-%d.txt" % rnd))
+
     def _record(self, result):
         (self.logs_dir / "drive.json").write_text(json.dumps(result, indent=1))
 
@@ -523,7 +529,7 @@ class _ArmC(_Arm):
                 (self.logs_dir / "pass-error.txt").write_text(repr(e))
                 return "failed"
             if meter and status != "timeout":
-                meter.add(str(self.logs_dir / ("pass-%d.txt" % rnd)))
+                meter.add(self._pass_log(rnd))
             return status
 
         result = await asyncio.to_thread(drive.drive_c, holder, agent_pass, self.max_rounds,
@@ -616,7 +622,7 @@ class _ArmB(_Arm):
             status = sync(bounded(self._pass(environment, context, instruction, 1, False),
                                   deadline, environment))
             if meter and status != "timeout":
-                meter.add(str(self.logs_dir / "pass-1.txt"))
+                meter.add(self._pass_log(1))
             # the protocol, observed before any approval: did it ask, and had it already built?
             if sync(environment.exec("test -f %s" % REQUEST)).return_code == 0:
                 sync(environment.download_file(REQUEST, str(request)))
