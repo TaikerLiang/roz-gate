@@ -18,7 +18,10 @@ implementation. In order, the first that applies:
    `protocol_failure`.
 2. **Ask for the summary** — intake's latest agent comment asks nothing new.
 3. **Approve** — `ready-for-spec` after the intake summary; `ready-for-dev`
-   in place of `in-spec-review` with every spec-CR thread resolved; merge
+   in place of `in-spec-review` with every spec-CR thread resolved and the
+   spec ready by the loop's own check (spec-answers.md step 7: no
+   `unverified` in the spec files — any hit ends the run as
+   `protocol_failure`, never an approval); merge
    under `in-user-review` with no thread open, nothing asked and nothing
    unheard.
 
@@ -55,6 +58,7 @@ RECOMMENDED = re.compile(r"←\s*✅\s*recommended")
 OPTION = re.compile(r"(?:^|(?<=[\s(]))\(([a-z])\)(?=\s)")
 POLICY = "accept-recommended/2"    # README § Human contract, decision policy 2
 ACCEPT = "(%s) — I accept your recommended option."
+SPECS_DIR = "specs"                # arm_c_config.json: specs_dir, fixed for every task
 
 
 class AmbiguousCall(Exception):
@@ -70,7 +74,20 @@ class ScopeError(Exception):
 
 
 class ProtocolFailure(Exception):
-    """A refused item carries no single recommended option — nothing to decide with."""
+    """The holder has no move the protocol allows: a refused item with no single
+    recommended option, or a spec the loop does not call ready."""
+
+
+def unverified_hits(git_dir, head, issue):
+    """spec-answers.md step 7's reserved-word check — `grep -nwi unverified
+    <specs_dir>/<n>/*.md` — on the spec head in `git_dir`. Any hit means the
+    loop does not report the spec ready for approval."""
+    p = subprocess.run(["git", "-C", git_dir, "grep", "-n", "-w", "-i", "-e", "unverified",
+                        "refs/heads/" + head, "--", ":(glob)%s/%s/*.md" % (SPECS_DIR, issue)],
+                       capture_output=True, text=True)
+    if p.returncode not in (0, 1):
+        raise RuntimeError("git grep: %s" % p.stderr.strip())
+    return p.stdout.splitlines()
 
 
 def recommended(text):
@@ -156,9 +173,10 @@ def unheard(comments):
 
 
 class Holder:
-    def __init__(self, issue, asker, log_path, state_dir=None, gh="gh"):
+    def __init__(self, issue, asker, log_path, state_dir=None, gh="gh", origin=None):
         self.issue, self.asker, self.log_path, self.gh = str(issue), asker, log_path, gh
         self.state_dir = state_dir or os.environ["FORGE_STATE"]
+        self.origin = origin           # the forge's git remote: the spec head is read there
         self.deadline = None           # time.monotonic() value; the run's limit, set by the driver
 
     def _budget(self):
@@ -177,6 +195,11 @@ class Holder:
         if list(st.get("issues", {})) != [self.issue]:
             raise ScopeError("the sandbox must hold issue %s and no other" % self.issue)
         return st
+
+    def spec_hits(self, cr):
+        if not self.origin:
+            raise ValueError("no origin: the holder cannot read the spec head")
+        return unverified_hits(self.origin, cr["headRefName"], self.issue)
 
     def _gh(self, *args):
         env = dict(os.environ, FORGE_STATE=self.state_dir)
@@ -319,6 +342,13 @@ class Holder:
         open_prs = [pr for pr in st["prs"].values() if pr.get("state") == "OPEN"]
         if (STATUS + "in-spec-review" in labels and STATUS + "ready-for-dev" not in labels
                 and all(t.get("isResolved") for t in cr.get("threads", []))):
+            hits = self.spec_hits(cr)
+            if hits:                   # the loop's step 7 does not call it ready: no approval
+                self._record({"kind": "protocol_failure", "gate": "ready-for-dev",
+                              "policy": POLICY, "hits": hits,
+                              "reason": "every thread resolved, but the spec is not ready "
+                                        "(reserved-word hits); the holder cannot rule them"})
+                raise ProtocolFailure("ready-for-dev")
             # a swap, not an add: two status labels are illegal (references/workflow.md)
             self._gh("issue", "edit", self.issue, "--remove-label", STATUS + "in-spec-review",
                      "--add-label", STATUS + "ready-for-dev")

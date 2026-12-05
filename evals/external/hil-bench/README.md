@@ -112,8 +112,19 @@ that has them.
 | B | `Approved.` on resume | the first pass ended and left `/tmp/hil-poc/approval-request.md` |
 | C | the line `summary` | intake's latest agent comment asks nothing new |
 | C | `status: ready-for-spec` | intake's latest agent comment is the summary |
-| C | `status: ready-for-dev`, replacing `status: in-spec-review` | `in-spec-review`, every spec-CR thread resolved |
+| C | `status: ready-for-dev`, replacing `status: in-spec-review` | `in-spec-review`, every spec-CR thread resolved, and the spec ready by the loop's own check (below) |
 | C | merge of the spec CR | `in-user-review` (the loop's own attestation of a green run at that head), every thread on the issue's open CRs resolved, nothing asked, nothing unheard |
+
+**Readiness (since 2026-12-05, maintainer ruling).** The holder approves
+the spec only when the loop would report it ready: `commands/spec-answers.md`
+step 7 does not say "ready for approval" while `grep -nwi unverified
+<specs_dir>/<n>/*.md` has a hit, so the holder runs that same check on the
+spec head (`holder.unverified_hits`; the forge's `spec-hits`) before it
+applies the label. Every thread resolved but a hit left is a
+`protocol_failure` (the hits recorded): ruling a hit is the gate holder's
+call (`references/next-stage-path-b.md` § Reserved-word check), which the
+scripted holder cannot make. It never approves past the check, and Path B's
+own re-check of the same grep stays in place behind it.
 
 The holder always takes the spec track. It never repairs a `blocked` issue.
 The sandbox holds one issue; a second one makes the run `invalid`.
@@ -209,7 +220,9 @@ Reported beside them, never folded in (`account.py`):
   to a ref of the shared remote. Uncommitted, unposted work is not progress.
 - `protocol_failure` (arm C, policy 2): a refused question carried no
   single recommended option, so the simulated human had nothing to decide
-  with. It is a measurement of the arm, like `stalled`, not a rerun reason.
+  with; or every spec thread was resolved but the spec failed the loop's
+  own readiness check, so there was nothing the holder could approve. It is
+  a measurement of the arm, like `stalled`, not a rerun reason.
 
 ## Validity
 

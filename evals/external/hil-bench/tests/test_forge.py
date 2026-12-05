@@ -188,6 +188,15 @@ def run():
     p = subprocess.run(["git", "-C", agent, "push", "-q", "origin", "spec/1"],
                        capture_output=True, text=True)
     check("agent may push its own branch to the forge", p.returncode == 0)
+
+    def spec_hits(*args):
+        return subprocess.run([sys.executable, os.path.join(POC, "forge_server.py"), "spec-hits",
+                               *args], capture_output=True, text=True,
+                              env=dict(os.environ, FORGE_DIR=forge_dir, STUB=fs.STUB))
+    p, bad = spec_hits("spec/1", "1"), spec_hits("no/such", "1")
+    check("spec-hits: the holder's readiness read over the forge's remote, JSON; "
+          "an unknown head fails, never reads as clean",
+          p.returncode == 0 and json.loads(p.stdout) == [] and bad.returncode != 0)
     p = subprocess.run(["git", "-C", agent, "push", "origin", "HEAD:main"],
                        capture_output=True, text=True)
     main_ref = subprocess.run(["git", "-C", fs.ORIGIN, "rev-parse", "main"], capture_output=True,

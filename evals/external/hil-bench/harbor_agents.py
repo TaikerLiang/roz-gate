@@ -279,6 +279,13 @@ class ForgeHolder(Holder):
         st["_refs"] = d["refs"]            # progress includes the shared remote's refs
         return st
 
+    def spec_hits(self, cr):
+        r = self.forge("spec-hits %s %s"
+                       % (shlex.quote(cr["headRefName"]), shlex.quote(self.issue)))
+        if r.return_code:
+            raise RuntimeError("forge spec-hits failed: %s" % r.stderr)
+        return json.loads(r.stdout)
+
     def _gh(self, *args):
         r = self.forge("holder-gh " + " ".join(shlex.quote(a) for a in args))
         if r.return_code:
@@ -517,9 +524,19 @@ class _ArmC(_Arm):
         meter = budget.RunMeter(self.allowance) if self.allowance else None
         started = []
 
+        def snapshot(k):
+            """The forge after k rounds, for the per-round record; read-only, and a
+            failed read is noted, never a change to the run."""
+            path = self.logs_dir / ("round-%02d-state.json" % k)
+            try:
+                path.write_text(forge("state").stdout)
+            except Exception as e:                          # noqa: BLE001
+                path.write_text(json.dumps({"error": repr(e)}))
+
         def agent_pass():
             if meter and meter.stop():          # per_run_usd, before every further pass
                 return meter.stop()
+            snapshot(len(started))
             rnd = len(started) + 1
             started.append(rnd)
             try:
@@ -534,6 +551,13 @@ class _ArmC(_Arm):
 
         result = await asyncio.to_thread(drive.drive_c, holder, agent_pass, self.max_rounds,
                                          None, deadline)
+        await asyncio.to_thread(snapshot, len(started))
+        # every commit the run added over the base, with its diff: the per-round spec changes
+        r = await environment.service_exec(
+            "git -C /forge/origin.git log --all --reverse -p --format='commit %%H %%P%%n%%s' "
+            "--not %s" % shlex.quote(self.base), service="forge", timeout_sec=300)
+        (self.logs_dir / "origin-log.patch").write_text(r.stdout if not r.return_code
+                                                        else "error: %s" % r.stderr)
         result.update(arm="c", passes_started=len(started), holder_policy=POLICY)
         result.update(await self._submit(environment, holder, result))
         self._record(result)

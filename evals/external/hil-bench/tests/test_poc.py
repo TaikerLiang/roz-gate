@@ -43,6 +43,7 @@ from holder import (  # noqa: E402
     last_agent_asks,
     recommended,
     unheard,
+    unverified_hits,
 )
 
 REGISTRY = {"blockers": [
@@ -106,6 +107,25 @@ def edit(tmp, fn):
 
 def sh(cwd, *args):
     return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def origin(tmp, files, head="spec/5"):
+    """A git remote whose `head` holds `files` ({path: text}); returns its path."""
+    work, bare = os.path.join(tmp, "o-work"), os.path.join(tmp, "o.git")
+    shutil.rmtree(work, ignore_errors=True)
+    shutil.rmtree(bare, ignore_errors=True)
+    sh(tmp, "git", "init", "-q", "-b", head, work)
+    for path, text in files.items():
+        os.makedirs(os.path.dirname(os.path.join(work, path)), exist_ok=True)
+        with open(os.path.join(work, path), "w", encoding="utf-8") as f:
+            f.write(text)
+    sh(work, "git", "add", "-A")
+    sh(work, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "spec")
+    sh(tmp, "git", "clone", "-q", "--bare", work, bare)
+    return bare
+
+
+CLEAN = {"specs/5/spec.md": "# Spec\n\nR1 (from Q1, assumed) holds.\n"}
 
 
 def raises(exc, fn):
@@ -220,7 +240,7 @@ def run():
         seed(tmp, [thread("T1", 9001, Q1), thread("T2", 9010, Q2),
                    thread("T3", 9020, Q3, resolved=True),
                    thread("T4", 9030, "Please add a limit.")], SPEC)
-        h = Holder("5", asker, log, state_dir=tmp, gh=GH)
+        h = Holder("5", asker, log, state_dir=tmp, gh=GH, origin=origin(tmp, CLEAN))
         done = h.step()
         by = {t["id"]: t for t in h.state()["prs"]["101"]["threads"]}
         check("threads: one call per asking thread, none for the others",
@@ -473,7 +493,8 @@ def run():
     side, asker = sidecar()
     with tempfile.TemporaryDirectory() as tmp:
         seed(tmp, [], [], cr=False)
-        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH)
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH,
+                   origin=origin(tmp, CLEAN))
         seen = []
 
         def agent():
@@ -526,6 +547,37 @@ def run():
               "and the spec is approved once every thread is resolved",
               seen == ["(b) — I accept your recommended option."] * 2
               and len(side.questions) == 4)
+
+    # ---- readiness: approval waits on the loop's own step-7 check (spec-answers.md)
+    with tempfile.TemporaryDirectory() as tmp:
+        spec = {"specs/5/spec.md": "# Spec\n\nR1 holds.\nQ22: so it would ship unverified.\n",
+                "specs/5/technical-spec.md": "C1 (from Q4, Unverified) holds.\n",
+                "specs/5/sub/notes.md": "unverified\n",          # not specs/5/*.md
+                "specs/5/log.txt": "unverified\n",               # not *.md
+                "specs/6/spec.md": "unverified\n",               # another issue
+                "specs/5/terms.md": "unverified_count and preunverified are not the word\n"}
+        o = origin(tmp, spec)
+        hits = unverified_hits(o, "spec/5", "5")
+        check("readiness: grep -nwi over specs/<n>/*.md only — whole word, any case",
+              [ln.split(":")[1:3] for ln in hits]
+              == [["specs/5/spec.md", "4"], ["specs/5/technical-spec.md", "1"]])
+        check("readiness: a clean spec has no hits", unverified_hits(origin(tmp, CLEAN),
+                                                                     "spec/5", "5") == [])
+        seed(tmp, [thread("T1", 9001, Q1, resolved=True)], SPEC)
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH,
+                   origin=origin(tmp, spec))
+        res = drive.drive_c(h, lambda: "ok")
+        fail = [r for r in h.records() if r["kind"] == "protocol_failure"]
+        check("readiness: every thread resolved but the spec not ready → protocol_failure, "
+              "no approval, labels untouched",
+              res == {"outcome": "protocol_failure", "rounds": 1}
+              and len(fail) == 1 and fail[0]["gate"] == "ready-for-dev"
+              and len(fail[0]["hits"]) == 2 and fail[0]["policy"] == POLICY
+              and not any(r["kind"] == "gate" for r in h.records())
+              and h.state()["issues"]["5"]["labels"] == SPEC)
+        check("readiness: a holder with no origin cannot approve (fails closed)",
+              raises(ValueError, Holder("5", asker, os.path.join(tmp, "n.jsonl"),
+                                        state_dir=tmp, gh=GH).step))
 
     with tempfile.TemporaryDirectory() as tmp:
         seed(tmp, [], ["track: spec", "status: ready-for-spec"])

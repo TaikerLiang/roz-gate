@@ -17,6 +17,7 @@ remote (`origin.git`) live only here. Two channels, two roles:
       forge_server.py seed <base64 instruction> <issue>
       forge_server.py init-commit <base64 JSON {path: content}>   # arm C's initialisation
       forge_server.py submission <pr> <base sha>                   # arm C's canonical patch
+      forge_server.py spec-hits <spec head> <issue>                # holder.unverified_hits, JSON
 
   The agent's container has no route to this channel, so it cannot act as the
   holder whatever it sends over the network.
@@ -609,6 +610,9 @@ def main(argv):
         except (ValueError, subprocess.CalledProcessError) as e:
             print(json.dumps({"error": str(e)}))
             return 1
+    elif cmd == "spec-hits":           # the holder's readiness read: holder.unverified_hits
+        with locked():
+            print(json.dumps(holder.unverified_hits(ORIGIN, argv[1], argv[2])))
     elif cmd == "seed":
         seed(base64.b64decode(argv[1]).decode("utf-8"), argv[2] if len(argv) > 2 else "1")
     else:

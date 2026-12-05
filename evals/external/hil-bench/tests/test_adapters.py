@@ -315,6 +315,26 @@ def run():
     check("arm C's run record names the holder's decision policy",
           "holder_policy=POLICY" in inspect.getsource(ha._ArmC.run)
           and ha.POLICY == "accept-recommended/2")
+    sent = []
+
+    def forge(cmd, timeout=600):
+        sent.append(cmd)
+        rc = 0 if "spec/1" in cmd else 1
+        out = '["refs/heads/spec/1:specs/1/s.md:3:x"]'
+        return types.SimpleNamespace(return_code=rc, stdout=out, stderr="no such head")
+    fh = ha.ForgeHolder("1", None, os.devnull, forge)
+
+    def failed(fn):
+        try:
+            fn()
+        except RuntimeError:
+            return True
+        return False
+    check("ForgeHolder reads readiness over the forge's channel; a failed read raises",
+          fh.spec_hits({"headRefName": "spec/1"}) == ["refs/heads/spec/1:specs/1/s.md:3:x"]
+          and sent == ["spec-hits spec/1 1"]
+          and failed(lambda: fh.spec_hits({"headRefName": "x;y"}))
+          and sent[-1] == "spec-hits 'x;y' 1")
     b = agent(ha.ArmB, a.logs_dir)
     b.allowance = {"per_pass_usd": 2, "max_turns_per_pass": 200}
     plain, ha.ClaudeCode.build_cli_flags = ha.ClaudeCode.build_cli_flags, lambda self: ""

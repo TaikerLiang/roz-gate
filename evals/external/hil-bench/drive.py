@@ -159,6 +159,7 @@ def main():
     c.add_argument("--repo")
     c.add_argument("--max-rounds", type=int, default=40)
     c.add_argument("--gh", default="gh")
+    c.add_argument("--origin", help="the forge's git remote (the holder reads the spec head)")
     b = sub.add_parser("b")
     b.add_argument("--request", required=True)
     b.add_argument("--resume-cmd", required=True)
@@ -169,7 +170,7 @@ def main():
     a = ap.parse_args()
     deadline = time.monotonic() + a.deadline_sec
     if a.arm == "c":
-        holder = Holder(a.issue, McpAsker(a.url), a.log, gh=a.gh)
+        holder = Holder(a.issue, McpAsker(a.url), a.log, gh=a.gh, origin=a.origin)
         result = drive_c(holder, lambda: run_pass(a.agent_cmd, deadline), a.max_rounds, a.repo,
                          deadline)
     else:
