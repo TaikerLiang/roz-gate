@@ -224,9 +224,21 @@ class Holder:
     def state(self):
         with open(os.path.join(self.state_dir, "state.json"), encoding="utf-8") as f:
             st = json.load(f)
-        if list(st.get("issues", {})) != [self.issue]:
-            raise ScopeError("the sandbox must hold issue %s and no other" % self.issue)
+        if self.issue not in st.get("issues", {}):
+            raise ScopeError("the sandbox lost issue %s" % self.issue)
         return st
+
+    def note_scope(self):
+        """Record, once each, an issue other than the seed (README § Scope). No loop
+        route creates one: ISSUE-CREATE is `/roz-gate:to-issues`' alone, and a story
+        split decided in review is an ISSUE-COMMENT the holder acts on
+        (spec-answers.md § 4 step 5). The extra issue is the agent's protocol
+        violation, never infrastructure; the holder gates the seed issue alone and
+        the submission stays the seed's spec CR."""
+        st, seen = self.state(), {r.get("issue") for r in self.records() if r["kind"] == "scope"}
+        return [self._record({"kind": "scope", "class": "protocol_violation", "issue": k,
+                              "title": it.get("title"), "author": it.get("author")})
+                for k, it in sorted(st["issues"].items()) if k != self.issue and k not in seen]
 
     def spec_hits(self, cr):
         if not self.origin:

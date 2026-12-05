@@ -23,9 +23,14 @@ Every run ends in exactly one outcome (README.md § Run record):
                     limit, or the run's passes reached `per_run_usd`
     infrastructure  the sidecar could not be asked, or the forge refused or failed one of
                     the holder's own reads or writes
-    invalid         an ambiguous in-flight call, or a second issue in the sandbox
+    invalid         an ambiguous in-flight call, or the seed issue gone from the sandbox
     protocol_failure C: a refused question carried no single recommended option
                     (decision policy 2) — the holder has nothing to decide with
+
+Arm C's record also carries the scope evidence (README § Scope), never an
+outcome of its own: `scope_events` (an issue besides the seed: the agent's
+protocol violation) and `story_level` (each story-level item asked, and how
+the holder decided it).
 
 Progress is a change to the forge's state or to a ref of --repo. Work that
 is neither committed nor posted is not progress. The commands have no
@@ -50,6 +55,7 @@ from holder import (  # noqa: E402
     Holder,
     ProtocolFailure,
     ScopeError,
+    first_line,
 )
 
 APPROVAL = "Approved."
@@ -107,12 +113,24 @@ def drive_c(holder, agent_pass, max_rounds=40, repo=None, deadline=None):
     """`agent_pass()` returns "ok" / "failed" / "timeout". `deadline` is the
     run's limit (time.monotonic()): it bounds the holder's moves as it bounds
     the agent's passes."""
+    out = _drive_c(holder, agent_pass, max_rounds, repo, deadline)
+    recs = holder.records()
+    out["scope_events"] = [{k: r.get(k) for k in ("issue", "class", "title", "author")}
+                           for r in recs if r["kind"] == "scope"]
+    out["story_level"] = [{"key": r["key"], "q_id": r.get("q_id"), "decision": r.get("decision")}
+                          for r in recs if r["kind"] == "question"
+                          and "(story-level)" in first_line(r.get("sent"))]
+    return out
+
+
+def _drive_c(holder, agent_pass, max_rounds, repo, deadline):
     idle, rnd = 0, 0
     holder.deadline = deadline
     try:
         for rnd in range(1, max_rounds + 1):
             before = digest(holder, repo)
             status = agent_pass()
+            holder.note_scope()
             if status != "ok":
                 return {"outcome": OUTCOME_OF.get(status, "agent_failed"), "rounds": rnd}
             if not holder.terminal():

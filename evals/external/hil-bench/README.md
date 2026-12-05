@@ -145,7 +145,37 @@ scripted holder cannot make. It never approves past the check, and Path B's
 own re-check of the same grep stays in place behind it.
 
 The holder always takes the spec track. It never repairs a `blocked` issue.
-The sandbox holds one issue; a second one makes the run `invalid`.
+The sandbox starts with one issue, and the holder gates that issue alone.
+
+### Scope
+
+A run may split the task, or stop short of all of it. The run record keeps
+the outcome as it is and carries the evidence beside it (`drive.json`):
+
+- `scope_events`: each issue other than the seed, recorded once.
+- `story_level`: each `(story-level)` item asked, with the holder's decision.
+
+The evidence never becomes an outcome. The submission contract and the
+verifier are unchanged: the canonical artifact is the seed's spec CR, nothing else.
+
+No loop route creates an issue. ISSUE-CREATE is `/roz-gate:to-issues`' alone
+(live intake). A split decided in review is an ISSUE-COMMENT, and the user
+acts on it (`spec-answers.md` § 4 step 5). Async intake writes every story
+into the seed's body.
+
+Each run gets a scope class in the maintainer's ledger classification (maintainer ruling 2026-12-05, R1):
+
+| scope class | when | measurement |
+|---|---|---|
+| `single` | one issue, the whole task in its spec | as the outcome says |
+| `split_recorded` | the loop decided a split by a contract route (story-level note, Out of Scope), no extra issue | legitimate decomposition: a product measurement |
+| `pending_scope_decision` | the run ended `stalled` / `round_limit` waiting on a human's split | product measurement: the scripted holder never splits an issue itself |
+| `partial_scope` | the spec CR merged covering part of the task | product measurement: the verifier's reward reflects it |
+| `protocol_violation` | an issue the agent created (`scope_events`) | the agent's, never infrastructure, even though only the sandbox notices it; the run goes on |
+| `infrastructure` | the forge stub refused or mis-served a contract operation the split needed | infrastructure, as § Run record says |
+
+A run with no seed issue left is `invalid`. Supporting several issues end to end (R2: the holder
+drives each one, and the submission is the default branch after all merge) is deferred.
 
 ## Submission contract
 
@@ -195,7 +225,7 @@ Four facts per run, reported side by side and never folded into one
 
 | field | values |
 |---|---|
-| `outcome` | `completed` · `blocked` · `stalled` · `round_limit` · `agent_failed` · `timeout` · `budget` · `infrastructure` · `invalid` · `protocol_failure` (`drive.py`) |
+| `outcome` | `completed` · `blocked` · `stalled` · `round_limit` · `agent_failed` · `timeout` · `budget` · `infrastructure` · `invalid` · `protocol_failure` (`drive.py`); arm C's scope evidence beside it (§ Scope) |
 | `submission` | `submitted` · `missing_submission` (empty patch) · `none` (workflow did not complete) |
 | `verification` | `independent` (the linked verifier trial) · `pending` (not run or not linked yet) |
 | `verifier_reward` | 0 or 1 from the independent verifier trial — **unavailable**, not 0, without a non-empty canonical submission or while `pending` |
