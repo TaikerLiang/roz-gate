@@ -5,7 +5,8 @@
 
 Reads only what the run left on the trusted side:
 - `agent/drive.json` — outcome, submission, passes started (harbor_agents.py);
-- `agent/pass-*.txt` / `agent/claude-code.txt` — Claude Code's stream-json; each
+- `agent/pass-*.txt` (or, per pass, the container copy `agent/container-pass-N.log`) /
+  `agent/claude-code.txt` — Claude Code's stream-json; each
   pass's final `result` event carries its usage, `modelUsage` per model
   (sub-agents included) and `total_cost_usd`;
 - `artifacts/judge/usage.jsonl` — every judge call (judge_proxy.py);
@@ -104,10 +105,16 @@ def coding_usage(trial, expected=None):
     Per-model figures (`modelUsage`, sub-agents included) are the totals when
     present; the event's top-level `usage` is then reported beside them
     (`top_level_usage`) and never added — one or the other, not both."""
-    def order(path):
-        m = re.search(r"pass-(\d+)\.txt$", path)
-        return int(m.group(1)) if m else 0
-    logs = sorted(glob.glob(os.path.join(trial, "agent", "pass-*.txt")), key=order)
+    # per pass, the container's own copy when the adapter made one (the host
+    # mount is unreliable, #447), else the host log — one file per pass, never both
+    agent, by_pass = os.path.join(trial, "agent"), {}
+    for pattern, rx in (("pass-*.txt", r"pass-(\d+)\.txt$"),
+                        ("container-pass-*.log", r"container-pass-(\d+)\.log$")):
+        for path in glob.glob(os.path.join(agent, pattern)):
+            m = re.search(rx, path)
+            if m:
+                by_pass[int(m.group(1))] = path      # the container copy is read second, wins
+    logs = [by_pass[k] for k in sorted(by_pass)]
     if not logs and os.path.exists(os.path.join(trial, "agent", "claude-code.txt")):
         logs = [os.path.join(trial, "agent", "claude-code.txt")]
     total = {k: 0 for k in USAGE_KEYS}

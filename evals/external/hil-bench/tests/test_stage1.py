@@ -320,6 +320,18 @@ def run():
     check("passes in separate sessions are summed",
           cu["cost_usd"] == 0.75 and cu["output_tokens"] == 15)
 
+    stale = os.path.join(tmp, "stale-host-log")
+    write(os.path.join(stale, "agent", "pass-1.txt"), lines=[{"type": "system"}])   # #447
+    write(os.path.join(stale, "agent", "container-pass-1.log"), lines=[result_event(
+        0.5, {"h": (1, 0, 0, 10)}, session_id="s-1")])
+    write(os.path.join(stale, "agent", "container-pass-2.log"), lines=[result_event(
+        0.75, {"h": (2, 0, 0, 15)}, session_id="s-1")])
+    cu = account.coding_usage(stale, 2)
+    check("the container's pass log is read in place of a stale or missing host log, one per "
+          "pass, never both (codex, PR #450)",
+          cu["cost_usd"] == 0.75 and cu["passes"] == 2 and cu["passes_logged"] == 2
+          and cu["passes_without_result"] == 0 and cu["usage_status"] == "complete")
+
     # ---- pass status and the budget (B5)
     def pass_log(name, *events):
         path = os.path.join(tmp, name)
