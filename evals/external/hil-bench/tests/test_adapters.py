@@ -30,6 +30,8 @@ from pathlib import Path
 HERE = os.path.dirname(os.path.abspath(__file__))
 POC = os.path.dirname(HERE)
 sys.path.insert(0, POC)
+import holder  # noqa: E402
+
 try:
     import harbor_agents as ha
 except ImportError as e:
@@ -335,6 +337,25 @@ def run():
           and sent == ["spec-hits spec/1 1"]
           and failed(lambda: fh.spec_hits({"headRefName": "x;y"}))
           and sent[-1] == "spec-hits 'x;y' 1")
+    log = os.path.join(tempfile.mkdtemp(), "c.jsonl")
+
+    def forge_state(issues):
+        st = {"issues": {k: {"title": "t" + k, "author": "roz-agent", "labels": [],
+                             "comments": []} for k in issues}, "prs": {}}
+        return lambda cmd, timeout=600: types.SimpleNamespace(
+            return_code=0, stdout=json.dumps({"state": st, "refs": ""}), stderr="")
+    two = ha.ForgeHolder("1", None, log, forge_state(["1", "2"]))
+    check("ForgeHolder: an extra issue is recorded as the agent's protocol violation, not "
+          "refused (codex, PR #457: the Harbor path overrides state())",
+          [r["issue"] for r in two.note_scope()] == ["2"] and two.note_scope() == []
+          and "_refs" in two.state())
+    gone = ha.ForgeHolder("1", None, log, forge_state(["2"]))
+    try:
+        gone.state()
+        lost = False
+    except holder.ScopeError:
+        lost = True
+    check("ForgeHolder: the seed issue gone is still refused", lost)
     b = agent(ha.ArmB, a.logs_dir)
     b.allowance = {"per_pass_usd": 2, "max_turns_per_pass": 200}
     plain, ha.ClaudeCode.build_cli_flags = ha.ClaudeCode.build_cli_flags, lambda self: ""

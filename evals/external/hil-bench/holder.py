@@ -224,9 +224,24 @@ class Holder:
     def state(self):
         with open(os.path.join(self.state_dir, "state.json"), encoding="utf-8") as f:
             st = json.load(f)
+        return self.in_scope(st)
+
+    def in_scope(self, st):
+        """`st`, unless the seed issue is gone (`invalid`). Extra issues pass: note_scope()."""
         if self.issue not in st.get("issues", {}):
             raise ScopeError("the sandbox lost issue %s" % self.issue)
         return st
+
+    def foreign(self, st):
+        """The CRs of an issue other than the seed: its spec CR (`Spec: #<k> `, A5) and
+        every CR targeting that CR's branch ((3)/(4) target the spec branch). The holder
+        never answers on them, and they never hold up the seed's gates (README § Scope)."""
+        others = {n: pr for n, pr in st.get("prs", {}).items()
+                  if (pr.get("title") or "").startswith("Spec: #")
+                  and not (pr.get("title") or "").startswith("Spec: #%s " % self.issue)}
+        heads = {pr.get("headRefName") for pr in others.values()}
+        return set(others) | {n for n, pr in st.get("prs", {}).items()
+                              if pr.get("baseRefName") in heads}
 
     def note_scope(self):
         """Record, once each, an issue other than the seed (README § Scope). No loop
@@ -315,9 +330,9 @@ class Holder:
         return rec
 
     def _answer_threads(self, st, repo):
-        done = []
+        done, foreign = [], self.foreign(st)
         for n, pr in sorted(st.get("prs", {}).items()):
-            if pr.get("state") != "OPEN":
+            if pr.get("state") != "OPEN" or n in foreign:
                 continue
             for th in pr.get("threads", []):
                 if not asks_holder(th):
@@ -383,7 +398,9 @@ class Holder:
         n, cr = self.spec_cr(st)
         if not cr or cr.get("state") != "OPEN":
             return []
-        open_prs = [pr for pr in st["prs"].values() if pr.get("state") == "OPEN"]
+        foreign = self.foreign(st)
+        open_prs = [pr for k, pr in st["prs"].items()
+                    if pr.get("state") == "OPEN" and k not in foreign]
         if (STATUS + "in-spec-review" in labels and STATUS + "ready-for-dev" not in labels
                 and all(t.get("isResolved") for t in cr.get("threads", []))):
             if any(r.get("gate") == "ready-for-dev" for r in self.records()):

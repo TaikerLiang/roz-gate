@@ -631,6 +631,31 @@ def run():
               res["story_level"] == [{"key": "thread:101:T2001:2001", "q_id": "Q1",
                                       "decision": "recommended"}])
 
+    # the extra issue's CRs are outside the holder's decisions (codex, PR #457)
+    side, asker = sidecar()
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [thread("T1", 9001, Q1, resolved=True)],
+             ["track: spec", "status: in-user-review"])
+
+        def other_issue(s):
+            s["issues"]["6"] = {"title": "Split", "author": "roz-agent", "labels": [],
+                                "comments": []}
+            for n, title, head, base in (("102", "Spec: #6 Split", "spec/6", "main"),
+                                         ("103", "#6 implementation", "feat/6-x", "spec/6")):
+                s["prs"][n] = {"number": int(n), "title": title, "state": "OPEN",
+                               "isDraft": False, "headRefName": head, "baseRefName": base,
+                               "author": "roz-agent", "reviews": [], "comments": [],
+                               "threads": [thread("T" + n, int(n) * 10, QS5)]}
+        edit(tmp, other_issue)
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH)
+        got = h.step()
+        check("scope: the holder never answers on an extra issue's CRs (its spec CR, or a CR "
+              "targeting that spec branch), and their open threads never hold up the seed's merge",
+              side.questions == [] and [r.get("gate") for r in got] == ["merge"]
+              and h.foreign(h.state()) == {"102", "103"})
+        check("scope (control): the seed's own CRs are never foreign",
+              "101" not in h.foreign(h.state()))
+
     side, asker = sidecar()
     with tempfile.TemporaryDirectory() as tmp:
         seed(tmp, [thread("T1", 9001, Q1)], SPEC)

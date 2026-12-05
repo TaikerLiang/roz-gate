@@ -171,7 +171,7 @@ Each run gets a scope class in the maintainer's ledger classification (maintaine
 | `split_recorded` | the loop decided a split by a contract route (story-level note, Out of Scope), no extra issue | legitimate decomposition: a product measurement |
 | `pending_scope_decision` | the run ended `stalled` / `round_limit` waiting on a human's split | product measurement: the scripted holder never splits an issue itself |
 | `partial_scope` | the spec CR merged covering part of the task | product measurement: the verifier's reward reflects it |
-| `protocol_violation` | an issue the agent created (`scope_events`) | the agent's, never infrastructure, even though only the sandbox notices it; the run goes on |
+| `protocol_violation` | an issue the agent created (`scope_events`) | the agent's, never infrastructure, even though only the sandbox notices it; the run goes on. The holder never answers on that issue's CRs (its `Spec: #<k>` CR and every CR targeting that CR's branch), and they never hold up the seed's gates |
 | `infrastructure` | the forge stub refused or mis-served a contract operation the split needed | infrastructure, as § Run record says |
 
 A run with no seed issue left is `invalid`. Supporting several issues end to end (R2: the holder

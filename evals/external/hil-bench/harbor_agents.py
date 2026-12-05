@@ -61,7 +61,7 @@ sys.path.insert(0, str(HERE))
 import budget  # noqa: E402
 import drive  # noqa: E402
 from askhuman import AskError  # noqa: E402
-from holder import POLICY, Holder, ScopeError  # noqa: E402
+from holder import POLICY, Holder  # noqa: E402
 
 PINS = json.loads((HERE / "pins.json").read_text())
 CONFIG = json.loads((HERE / "arm_c_config.json").read_text())
@@ -273,9 +273,7 @@ class ForgeHolder(Holder):
     def state(self):
         r = self.forge("state")
         d = json.loads(r.stdout)
-        st = d["state"]
-        if list(st.get("issues", {})) != [self.issue]:
-            raise ScopeError("the sandbox must hold issue %s and no other" % self.issue)
+        st = self.in_scope(d["state"])
         st["_refs"] = d["refs"]            # progress includes the shared remote's refs
         return st
 
