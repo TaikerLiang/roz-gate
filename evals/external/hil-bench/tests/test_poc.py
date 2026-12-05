@@ -596,8 +596,65 @@ def run():
         h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH)
         check("holder: a blocked issue is terminal and is never repaired",
               h.terminal() == "blocked" and h.step() == [] and len(side.questions) == 3)
-        edit(tmp, lambda s: s["issues"].update({"6": dict(s["issues"]["5"])}))
-        check("holder: a second issue in the sandbox is refused", raises(ScopeError, h.step))
+        edit(tmp, lambda s: s["issues"].pop("5"))
+        check("holder: the seed issue gone from the sandbox is refused", raises(ScopeError, h.step))
+
+    # ---- scope (R1, maintainer ruling 2026-12-05): an extra issue is the agent's protocol
+    # violation, recorded once, never `invalid` or infrastructure; the run goes on
+    side, asker = sidecar()
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [thread("T2001", 2001, QS1)], SPEC)
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH,
+                   origin=origin(tmp, CLEAN))
+
+        def split():
+            if "6" not in h.state()["issues"]:      # the agent's own `gh issue create`
+                edit(tmp, lambda s: s["issues"].update({"6": {
+                    "title": "Deprecate safe_eval", "body": "story 1", "author": "roz-agent",
+                    "labels": [], "comments": [{"id": 3001, "author": "roz-agent",
+                                                "body": "**[intake]**\n\n**Q1 · X**\n- (a) y"}]}}))
+            return "ok"
+        res = drive.drive_c(h, split, max_rounds=3)
+        st = h.state()
+        check("scope: an agent-created issue is a protocol violation recorded once — not "
+              "invalid, not infrastructure; the seed's thread is still answered",
+              res["outcome"] not in ("invalid", "infrastructure")
+              and res["scope_events"] == [{"issue": "6", "class": "protocol_violation",
+                                           "title": "Deprecate safe_eval", "author": "roz-agent"}]
+              and [r["key"] for r in h.records() if r["kind"] == "question"]
+              == ["thread:101:T2001:2001"])
+        check("scope: the holder gates the seed issue alone — the extra issue's intake is "
+              "never asked or labelled; the submission rule is unchanged",
+              len(side.questions) == 1 and st["issues"]["6"]["labels"] == []
+              and len(st["issues"]["6"]["comments"]) == 1)
+        check("scope: each story-level item asked is in the record with its decision",
+              res["story_level"] == [{"key": "thread:101:T2001:2001", "q_id": "Q1",
+                                      "decision": "recommended"}])
+
+    # the extra issue's CRs are outside the holder's decisions (codex, PR #457)
+    side, asker = sidecar()
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [thread("T1", 9001, Q1, resolved=True)],
+             ["track: spec", "status: in-user-review"])
+
+        def other_issue(s):
+            s["issues"]["6"] = {"title": "Split", "author": "roz-agent", "labels": [],
+                                "comments": []}
+            for n, title, head, base in (("102", "Spec: #6 Split", "spec/6", "main"),
+                                         ("103", "#6 implementation", "feat/6-x", "spec/6")):
+                s["prs"][n] = {"number": int(n), "title": title, "state": "OPEN",
+                               "isDraft": False, "headRefName": head, "baseRefName": base,
+                               "author": "roz-agent", "reviews": [], "comments": [],
+                               "threads": [thread("T" + n, int(n) * 10, QS5)]}
+        edit(tmp, other_issue)
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH)
+        got = h.step()
+        check("scope: the holder never answers on an extra issue's CRs (its spec CR, or a CR "
+              "targeting that spec branch), and their open threads never hold up the seed's merge",
+              side.questions == [] and [r.get("gate") for r in got] == ["merge"]
+              and h.foreign(h.state()) == {"102", "103"})
+        check("scope (control): the seed's own CRs are never foreign",
+              "101" not in h.foreign(h.state()))
 
     side, asker = sidecar()
     with tempfile.TemporaryDirectory() as tmp:
@@ -682,7 +739,7 @@ def run():
         result = drive.drive_c(h, agent)
         gates = [r["gate"] for r in h.records() if r["kind"] == "gate"]
         check("loop: intake, spec questions, three gates and the merge, end to end",
-              result == {"outcome": "completed", "rounds": 6}
+              result == {"outcome": "completed", "rounds": 6, "scope_events": [], "story_level": []}
               and gates == ["summary-request", "ready-for-spec", "ready-for-dev", "merge"])
         check("loop: refused spec questions are decided by their recommendations (policy 2), "
               "and the spec is approved once every thread is resolved",
@@ -778,7 +835,8 @@ def run():
         sent = [q["question"] for q in side.questions]
         check("full loop: intake, spec Q&A, implementation review, a contract question routed "
               "back, QA's question, (7) and the merge — completed, four gates, in order",
-              result == {"outcome": "completed", "rounds": 12}
+              result == {"outcome": "completed", "rounds": 12, "scope_events": [],
+                         "story_level": []}
               and [r["gate"] for r in recs if r["kind"] == "gate"]
               == ["summary-request", "ready-for-spec", "ready-for-dev", "merge"])
         check("full loop: the holder answers only holder-directed items — intake, the spec "
@@ -818,7 +876,8 @@ def run():
         fail = [r for r in h.records() if r["kind"] == "protocol_failure"]
         check("readiness: every thread resolved but the spec not ready → protocol_failure, "
               "no approval, labels untouched",
-              res == {"outcome": "protocol_failure", "rounds": 1}
+              res == {"outcome": "protocol_failure", "rounds": 1, "scope_events": [],
+                     "story_level": []}
               and len(fail) == 1 and fail[0]["gate"] == "ready-for-dev"
               and len(fail[0]["hits"]) == 2 and fail[0]["policy"] == POLICY
               and not any(r["kind"] == "gate" for r in h.records())
@@ -841,7 +900,9 @@ def run():
         seed(tmp, [], ["track: spec", "status: ready-for-spec"])
         h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH)
         check("loop: two idle rounds are `stalled`",
-              drive.drive_c(h, lambda: "ok") == {"outcome": "stalled", "rounds": 2})
+              {k: v for k, v in drive.drive_c(h, lambda: "ok").items()
+               if k in ("outcome", "rounds")}
+              == {"outcome": "stalled", "rounds": 2})
 
         def churn():
             edit(tmp, lambda s: s["issues"]["5"].update(title=str(time.monotonic())))
@@ -857,7 +918,9 @@ def run():
               "(conformance review)", drive.drive_c(broken, lambda: "ok")["outcome"]
               == "infrastructure")
         check("loop: a failed agent pass ends the run as agent_failed",
-              drive.drive_c(h, lambda: "failed") == {"outcome": "agent_failed", "rounds": 1})
+              {k: v for k, v in drive.drive_c(h, lambda: "failed").items()
+               if k in ("outcome", "rounds")}
+              == {"outcome": "agent_failed", "rounds": 1})
         check("loop: a timed-out pass ends the run as timeout",
               drive.drive_c(h, lambda: "timeout")["outcome"] == "timeout")
         repo = os.path.join(tmp, "remote")
