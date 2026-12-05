@@ -16,6 +16,10 @@ files beside it are its no-model parts.
 Upstream, pinned: [hil-bench](https://github.com/hilbenchauthors/hil-bench)
 `c5a656e`, [Harbor](https://github.com/laude-institute/harbor) `0.27.0`.
 
+**Measurement Tool v2 is frozen at `ef8b8e1`** (`measurement-tool.md`): every
+change since Stage 1, by kind, and its known limitations. Stage 2 is planned
+in `stage2-protocol.md` (a draft, not approved).
+
 ## The six answers (`../../charter.md § Rules for new eval work`)
 
 1. **Level** — 3.
@@ -44,6 +48,13 @@ isolation of § Trust boundary.
 | A native | nothing — Harbor's `claude-code` agent, the task instruction |
 | B spec-first | `arm-b.md` appended to the system prompt; `drive.py b` gives one explicit approval |
 | C Roz Gate | the plugin at a pinned release, **the whole loop from intake**; `drive.py c` alternates one `/roz-gate:patrol` pass with the simulated gate holder |
+
+**The arms are not matched on decision authorization.** Under decision
+policy 2 (below), arm C's holder turns a refused question into an explicit
+acceptance of the loop's own recommendation. A and B get no such signal: their
+agent decides alone. The acceptance carries no requirement information, but
+it is authorization. So an A/B/C difference is not Roz Gate's effect alone
+(`measurement-tool.md` § Known limitations).
 
 Arm C starts where a field issue starts: an open issue whose body is the
 task instruction, assigned to the holder, with no label. The system under
@@ -163,7 +174,8 @@ No loop route creates an issue. ISSUE-CREATE is `/roz-gate:to-issues`' alone
 acts on it (`spec-answers.md` § 4 step 5). Async intake writes every story
 into the seed's body.
 
-Each run gets a scope class in the maintainer's ledger classification (maintainer ruling 2026-12-05, R1):
+Each run gets a scope class (maintainer ruling 2026-12-05, R1). The deterministic rules, and the
+blind review for the classes that need judgement, are fixed in `stage2-protocol.md` § 5:
 
 | scope class | when | measurement |
 |---|---|---|
@@ -608,6 +620,13 @@ match right or wrong; audited figures are reported beside the official ones.
 (flipt). These four are development tasks from here on — a later study uses
 tasks no arm has been run or tuned on.
 
+**swe_11 is a development and calibration task** (maintainer ruling
+2026-12-05). The measurement tool was adjusted on its runs, so no swe_11
+run is ever presented as held-out evidence of Roz Gate's effectiveness:
+not Stage 1, not the calibration runs, not the #451 replay, and not any
+future run. Stage 2 uses the held-out pool (`stage2-protocol.md` § Tasks;
+`measurement-tool.md` § Task status).
+
 Replacement is for a deterministic instrument failure (image will not pull,
 `oracle` ≠ 1, `nop` ≠ 0), never for what an agent scored: the next index in
 the same repository's queue. Flipt's queue has one entry; if `swe_49`
@@ -696,6 +715,8 @@ exists or that permission has been established.
 
 | file | |
 |---|---|
+| `measurement-tool.md` | tool versions: v1 → v2 changes, the freeze, known limitations, task status |
+| `stage2-protocol.md` | the held-out study's protocol (draft): tasks, conditions, classification, reruns, stopping |
 | `askhuman.py` | the MCP client the holder and the tests use |
 | `holder.py` | the simulated gate holder: answer on three channels, approve |
 | `drive.py` | arm B's and arm C's loops, their outcomes, the deadline |
