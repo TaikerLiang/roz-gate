@@ -18,7 +18,8 @@ Upstream, pinned: [hil-bench](https://github.com/hilbenchauthors/hil-bench)
 
 **Measurement Tool v2 is frozen at `ef8b8e1`** (`measurement-tool.md`): every
 change since Stage 1, by kind, and its known limitations. Stage 2 is planned
-in `stage2-protocol.md` (a draft, not approved).
+in `stage2-protocol.md` (decisions ruled; execution awaits approval of
+`stage2-manifest.md`).
 
 ## The six answers (`../../charter.md § Rules for new eval work`)
 
@@ -716,7 +717,10 @@ exists or that permission has been established.
 | file | |
 |---|---|
 | `measurement-tool.md` | tool versions: v1 → v2 changes, the freeze, known limitations, task status |
-| `stage2-protocol.md` | the held-out study's protocol (draft): tasks, conditions, classification, reruns, stopping |
+| `stage2-protocol.md` | the held-out study's protocol and rulings: tasks, conditions, classification, reruns, stopping |
+| `stage2-manifest.md`, `stage2-schedule.jsonl` | the execution manifest (pins, eligibility, budget, runner, risks) and the frozen 54-run order |
+| `stage2-review-rubric.md` | the blind scope reviewer's rubric, the same for every reviewer |
+| `provenance.py` | the post-run spec-CR provenance check (#458); read-only, no run imports it |
 | `askhuman.py` | the MCP client the holder and the tests use |
 | `holder.py` | the simulated gate holder: answer on three channels, approve |
 | `drive.py` | arm B's and arm C's loops, their outcomes, the deadline |

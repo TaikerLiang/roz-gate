@@ -23,6 +23,7 @@ sys.path.insert(0, POC)
 import account  # noqa: E402
 import budget  # noqa: E402
 import drive  # noqa: E402
+import provenance  # noqa: E402
 import score  # noqa: E402
 
 
@@ -623,6 +624,41 @@ def run():
                        env=dict(os.environ, JUDGE_MODE="auto"), capture_output=True, text=True)
     check("judge: an unknown mode refuses to start (no silent default)",
           p.returncode == 2 and "fake or live" in p.stderr)
+
+    # #458: the spec-CR provenance check reads the forge's records after a run
+    def forge_run(prs, creates):
+        d = tempfile.mkdtemp()
+        write(os.path.join(d, "state.json"), {
+            "issues": {"1": {"author": "holder"}, "2": {"author": "roz-agent"}},
+            "prs": {str(n): {"title": t, "headRefName": h} for n, t, h in prs}})
+        write(os.path.join(d, "forge.jsonl"), lines=[
+            {"role": "agent", "decision": "ran", "rc": 0,
+             "argv": ["pr", "create", "--title", t, "--head", h, "--base", "master"]}
+            for t, h in creates])
+        return provenance.check(d)
+    spec = ("Spec: #1 HiL-Bench task", "spec/1")
+    ok = forge_run([(101,) + spec, (102, "feat: implement #1", "feat/1")],
+                   [spec, ("feat: implement #1", "feat/1")])
+    check("#458: a spec CR opened as `Spec: #1 ` on spec/1 and never retitled passes",
+          ok["ok"] and ok["seed"] == "1" and ok["findings"] == [])
+    bad = forge_run([(101, "Spec for issue 1", "spec/1")], [("Spec for issue 1", "spec/1")])
+    check("#458: a spec CR with the wrong title is a finding, not a stalled run",
+          not bad["ok"] and "has head spec/1" in bad["findings"][0])
+    wrong = ("Spec: #1 HiL-Bench task", "feat/1")
+    bad = forge_run([(101,) + wrong], [wrong])
+    check("#458: a non-spec PR titled `Spec: #<seed> ` is a finding",
+          not bad["ok"] and "titled for #1" in bad["findings"][0])
+    other = ("Spec: #2 HiL-Bench task", "spec/1")
+    bad = forge_run([(101,) + other], [other])
+    check("#458: a seed CR titled for another issue is a finding",
+          len(bad["findings"]) == 2)
+    bad = forge_run([(101,) + spec], [("Spec: #1 draft", "spec/1")])
+    check("#458: a retitle after opening is a finding, whatever route it took",
+          bad["findings"] == ["PR 101 was retitled: opened 'Spec: #1 draft', now "
+                              "'Spec: #1 HiL-Bench task'"])
+    bad = forge_run([(101,) + spec], [])
+    check("#458: a PR with no recorded `pr create` is a finding",
+          bad["findings"] == ["PR 101 (head 'spec/1') has no recorded `pr create`"])
     return out
 
 
