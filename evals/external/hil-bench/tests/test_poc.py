@@ -84,6 +84,17 @@ REC = ("**[reviewer] · code-review** — blocking 0 · should-fix 3 · nit 0 ·
 QA9 = ("**[qa] · Q9 · Port name**\n\nWhich port does S3 drive?\n- (a) the CLI ← ✅ recommended"
        "\n- (b) the module\n\n*The spec names both.*")
 # the same question, routed back by the main agent as a spec-CR question item (workflow.md (5))
+# p4-1's T2001, verbatim: combined roles and the (story-level) suffix (next-stage-path-a.md A3)
+QS1 = ("**[product][em] · Q1 · One issue or two (story-level)**\n\nShould issue #1 stay one spec "
+       "covering both stories, or split into two sibling issues as the intake decision says?\n\n"
+       "- (a) Split into two sibling issues, one per story ← ✅ recommended\n"
+       "- (b) Keep one issue and one spec covering both stories\n\n*The intake decision said two "
+       "siblings, but the issue body still carries both stories, so the choice has to be "
+       "explicit.*\n\n*If your decision changes the user story, I will mirror a note to issue #1.*")
+QS5 = ("**[product][em] · Q5 · Neither-form text**\n\nWhat does `check_type_dict` do with text "
+       "that has neither a leading `{` nor any `=`, such as `hello`?\n\n"
+       "- (a) Raise TypeError ← ✅ recommended\n- (b) Return an empty dict\n\n"
+       "*An empty dict hides a bad input as a valid empty config.*")
 Q8 = ("**[em] · Q8 · G13 vs C4**\n\nDoes G13 bind the UTF-8 and digit-limit causes?\n"
       "- (a) yes — map each to an R-rule ← ✅ recommended\n- (b) no — narrow G13\n\n"
       "*Raised on CR #102 (T2030).*")
@@ -228,6 +239,15 @@ def run():
           and not asks_holder(thread("T", 1, "**[implementer] · reply**\n\nChanged.")))
     check("route: a `[qa]` question item asks (next-stage-path-b2 B2.5)",
           asks_holder(thread("T", 1, QA9)))
+    check("route: combined role tags ask — p4-1's Q1/Q5 verbatim, (story-level) suffix included "
+          "(next-stage-path-a A3: \"combine if more than one\"; maintainer ruling 2026-12-05)",
+          asks_holder(thread("T2001", 2001, QS1)) and asks_holder(thread("T2005", 2005, QS5))
+          and asks_holder(thread("T", 1, "**[product][em][implementer] · Q7 · X**\n\nWhich?")))
+    check("route: a combined-role `· follow-up` asks; a combined-role severity does not",
+          asks_holder(thread("T", 1, QS1, more=["(a)", "**[product][em] · follow-up**\n\nWhich?"]))
+          and not asks_holder(thread("T", 1, "**[reviewer][qa] · question**\n\nWhy?")))
+    check("items: a combined-role title starts an item; its Q-id is read",
+          items("**[intake]**\n\n" + I1 + "\n\n" + QS5) == [("Q1", I1), ("Q5", QS5)])
     check("route: `question` elsewhere in the title or body is no marker",
           not asks_holder(thread("T", 1, "**[em] · question about scope**\n\nWhich?"))
           and not asks_holder(thread("T", 1, "**[reviewer] · nit**\n\n· question: why?")))
@@ -380,6 +400,33 @@ def run():
         s = score.supplemental(side.log(), h.records())
         check("score: gate interactions are counted apart from questions",
               (s["bridge_calls"], s["bridge_refusals"], s["gate_interactions"]) == (5, 1, 2))
+
+    # ---- combined roles on the forge stub: asked, accepted by letter, follow-up keeps the Q-id
+    side, asker = sidecar()
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [thread("T2001", 2001, QS1), thread("T2005", 2005, QS5)], SPEC)
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH,
+                   origin=origin(tmp, CLEAN))
+        got = h.step()
+        ths = h.state()["prs"]["101"]["threads"]
+        check("combined roles: each item is asked once, unchanged, under its Q-id, and its "
+              "recommended option accepted in its own thread (p4-1 regression)",
+              [(r["key"], r["q_id"], r["decision"]) for r in got]
+              == [("thread:101:T2001:2001", "Q1", "recommended"),
+                  ("thread:101:T2005:2005", "Q5", "recommended")]
+              and [q["question"] for q in side.questions] == [QS1, QS5]
+              and [t["comments"][-1]["body"] for t in ths]
+              == ["(a) — I accept your recommended option."] * 2)
+        fup = "**[product][em] · follow-up**\n\nDoes the split keep one spec CR per story?"
+        edit(tmp, lambda s: s["prs"]["101"]["threads"][0]["comments"].append(
+            {"databaseId": 2040, "author": "paul", "body": fup}))
+        failed = raises(ProtocolFailure, h.step)
+        asked = ([r for r in h.records() if r["kind"] == "question"] or [{}])[-1]
+        check("combined roles: a follow-up is asked under the thread's Q-id; refused with no "
+              "recommended option it is policy 2's protocol_failure, as p4-1's Q2 was",
+              failed and (asked.get("key"), asked.get("q_id")) == ("thread:101:T2001:2040", "Q1")
+              and side.questions[-1]["question"] == fup
+              and h.records()[-1]["kind"] == "protocol_failure")
 
     # ---- in flight: review threads are the loop's; a contract question comes back as an item
     side, asker = sidecar()

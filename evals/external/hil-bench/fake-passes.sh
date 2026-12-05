@@ -89,8 +89,9 @@ c:4) gh issue edit "$ISSUE" --remove-label "status: ready-for-spec" --add-label 
   gh pr create --base "$def" --head "spec/$ISSUE" --title "Spec: #$ISSUE fake" \
     --body "Closes #$ISSUE" >/dev/null
   thread "$(cr "spec/$ISSUE")" "specs/$ISSUE/spec.md" \
-    "**[em] · Q3 · Which name should the option take? FAKE-BLOCKER:$B2**" >/dev/null ;;
-c:5) n=$(cr "spec/$ISSUE"); t=$(first "$n" "**[em] · Q3")      # (2a) fold
+    "**[product][em] · Q3 · Which name should the option take? (story-level) FAKE-BLOCKER:$B2**" \
+    >/dev/null ;;                              # combined roles (next-stage-path-a.md A3)
+c:5) n=$(cr "spec/$ISSUE"); t=$(first "$n" "**[product][em] · Q3")      # (2a) fold
   reply "$n" "$t" "✅ [em] resolved — folded into spec.md."; resolve "T$t" ;;
 c:6) git checkout -q "spec/$ISSUE" && git pull -q origin "spec/$ISSUE"   # Path B
   gh issue edit "$ISSUE" --remove-label "status: ready-for-dev"

@@ -48,8 +48,12 @@ from askhuman import IRRELEVANT, McpAsker  # noqa: E402
 # when it starts with `**[` or `✅ [`; the gate-kit comment is the loop's too.
 AGENT = re.compile(r"^(?:\*\*\[|✅ \[)")
 KIT = "Generated from the same artifacts"                 # references/gate-kit.md rule 5
-# an item title: intake's `**Q1 · …**`, a thread's `**[role] · Q1 · …**`
-ITEM = re.compile(r"^\*\*(?:\[[^\]]+\] · )?(Q\d+) · ")
+# the raising role, one tag or several combined (`[product][em]`): next-stage-path-a.md A3,
+# "role = who raised it … combine if more than one"
+ROLES = r"(?:\[[^\]]+\])+"
+# an item title: intake's `**Q1 · …**`, a thread's `**[role] · Q1 · …**` (any suffix after,
+# `(story-level)` included)
+ITEM = re.compile(r"^\*\*(?:%s · )?(Q\d+) · " % ROLES)
 # A marker title: `**[<role>] · <kind>[ · …]**`. Besides a question item (ITEM), the holder
 # is asked by exactly two kinds — never by a shared `question` substring:
 #   `**[<role>] · follow-up**`  more information on the same item (spec-answers.md § 5 step 3)
@@ -60,7 +64,7 @@ ITEM = re.compile(r"^\*\*(?:\[[^\]]+\] · )?(Q\d+) · ")
 # address (workflow.md (5)); a contract question in it reaches the holder only after the main
 # agent routes it to the spec CR as a question item (workflow.md (3)/(5), next-stage-path-b2.md
 # B2.4). The gate kit, `· deferred`, `· answer`, `· addressed` and the records ask nothing.
-TITLE = re.compile(r"^\*\*\[([^\]]+)\] · ([^*·]+?)(?: · [^*]*)?\*\*")
+TITLE = re.compile(r"^\*\*(%s) · ([^*·]+?)(?: · [^*]*)?\*\*" % ROLES)
 INTAKE, SUMMARY = "**[intake]", "**[intake] · summary**"
 STATUS = "status: "
 # the loop's own option format (references/intake-brief.md, next-stage-path-a.md):
@@ -161,9 +165,9 @@ def items(body):
 
 
 def marker(line):
-    """(role, kind) of a marker title, else None."""
+    """(roles, kind) of a marker title, else None; roles joined by `+` when combined."""
     m = TITLE.match(line or "")
-    return (m.group(1), m.group(2).strip()) if m else None
+    return ("+".join(re.findall(r"\[([^\]]+)\]", m.group(1))), m.group(2).strip()) if m else None
 
 
 def decision_ask(line):

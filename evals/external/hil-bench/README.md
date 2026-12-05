@@ -67,7 +67,9 @@ channel and carries no information.
 
 **Holder-directed markers (since 2026-12-05, maintainer ruling on p3-1).**
 A comment asks the holder by its marker title, never by a shared
-`question` substring: a question item (`**[<role>] · Q<k> · …**` —
+`question` substring. The role may be one tag or several combined
+(`**[product][em] · Q<k> · … (story-level)**`, `next-stage-path-a.md` A3;
+p4-1 lost three items to a one-tag parser — fixed 2026-12-05): a question item (`**[<role>] · Q<k> · …**` —
 intake, (2a), `[qa]`, a contract question the main agent routed back to
 the spec CR), a `· follow-up` on the same item (`spec-answers.md` § 5
 step 3), or `**[review] · question**` (`review-answers.md` § 3 rule 1,
