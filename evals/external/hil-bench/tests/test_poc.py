@@ -70,6 +70,23 @@ I12 = ("**Q4 · Both**\n- (a) x ← ✅ recommended\n- (b) y\n\n"
 FOOT = "The assignee ends a comment with the line `summary`, or applies the gate label."
 BATCH = "**[intake]**\n\n2 questions — discuss freely below.\n\n" + I1 + "\n\n" + I2
 SPEC = ["track: spec", "status: in-spec-review"]
+# p3-1's T2030 (and its duplicate T2031), verbatim: a code-review severity thread on the
+# implementation CR that names a contract question and asks the main agent to route it
+T2030 = ("**[reviewer] · question**\n\nC4 now says neither the UTF-8 cause nor the digit-limit "
+         "cause \"is mapped to an R-rule\". G13 (same file) says every dict-parser rejection "
+         "\"names the rule it broke\". For a lone surrogate or a 5000-digit integer, the message "
+         "therefore names no rule. Which governs: is G13 weakened for these two causes, or should "
+         "one of them map to an R-rule? This is a contract question for em and the spec CR, not "
+         "something to settle on the implementation CR. Please route it through the main agent.")
+# the code-review record; its count line carries the substring `· question`
+REC = ("**[reviewer] · code-review** — blocking 0 · should-fix 3 · nit 0 · question 1\n"
+       "reviewed-sha: 7fca42b")
+QA9 = ("**[qa] · Q9 · Port name**\n\nWhich port does S3 drive?\n- (a) the CLI ← ✅ recommended"
+       "\n- (b) the module\n\n*The spec names both.*")
+# the same question, routed back by the main agent as a spec-CR question item (workflow.md (5))
+Q8 = ("**[em] · Q8 · G13 vs C4**\n\nDoes G13 bind the UTF-8 and digit-limit causes?\n"
+      "- (a) yes — map each to an R-rule ← ✅ recommended\n- (b) no — narrow G13\n\n"
+      "*Raised on CR #102 (T2030).*")
 
 
 def thread(tid, cid, body, resolved=False, more=()):
@@ -198,8 +215,28 @@ def run():
           not asks_holder(thread("T", 1, Q1, more=["(b)"])))
     check("route: an agent comment that is no question does not",
           not asks_holder(thread("T", 1, "**[qa] · contract-review**\n\nA port gap.")))
-    check("route: a `· question` marker asks",
-          asks_holder(thread("T", 1, "**[reviewer] · question**\n\nIs this intended?")))
+    check("route: the main agent's `**[review] · question**` asks (review-answers § 3)",
+          asks_holder(thread("T", 1, "**[review] · question**\n\nIs this intended?"))
+          and asks_holder(thread("T", 1, "**[review] · question** — scope\n\nWhich?")))
+    check("route: a reviewer's `· question` severity thread is the implementer's, never the "
+          "holder's — T2030/T2031, p3-1 (maintainer ruling 2026-12-05)",
+          not asks_holder(thread("T2030", 2030, T2030))
+          and not asks_holder(thread("T2031", 2031, T2030)))
+    check("route: no reviewer severity asks the holder — code review or fidelity audit",
+          not any(asks_holder(thread("T", 1, "**[reviewer] · %s**\n\nA finding." % sev))
+                  for sev in ("blocking", "should-fix", "nit", "question", "re-check"))
+          and not asks_holder(thread("T", 1, "**[implementer] · reply**\n\nChanged.")))
+    check("route: a `[qa]` question item asks (next-stage-path-b2 B2.5)",
+          asks_holder(thread("T", 1, QA9)))
+    check("route: `question` elsewhere in the title or body is no marker",
+          not asks_holder(thread("T", 1, "**[em] · question about scope**\n\nWhich?"))
+          and not asks_holder(thread("T", 1, "**[reviewer] · nit**\n\n· question: why?")))
+    check("route: top level — only the main agent's decision ask, never a record or a "
+          "reviewer's question",
+          last_agent_asks([{"body": "**[review] · question**\n\nMerge as is?"}]) is not None
+          and last_agent_asks([{"body": REC}]) is None
+          and last_agent_asks([{"body": "**[reviewer] · question**\n\nWhy?"}]) is None
+          and last_agent_asks([{"body": "**[review] · answer**\n\nIt does."}]) is None)
     check("route: a human-opened thread does not",
           not asks_holder(thread("T", 1, "Please add a limit.")))
     check("route: an agent follow-up question after an answer asks again",
@@ -343,6 +380,63 @@ def run():
         s = score.supplemental(side.log(), h.records())
         check("score: gate interactions are counted apart from questions",
               (s["bridge_calls"], s["bridge_refusals"], s["gate_interactions"]) == (5, 1, 2))
+
+    # ---- in flight: review threads are the loop's; a contract question comes back as an item
+    side, asker = sidecar()
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [thread("T1", 9001, Q1, resolved=True)], SPEC)
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH,
+                   origin=origin(tmp, CLEAN))
+        h.step()                                       # ready-for-dev, given once
+
+        SF, RE1, RE2 = ("**[reviewer] · should-fix**\n\nX.", "**[implementer] · reply**\n\nOk.",
+                        "**[reviewer] · re-check**\n\nOpen.")
+
+        def in_flight(s):
+            s["issues"]["5"]["labels"] = ["track: spec"]   # Path B took the gate label
+            s["prs"]["102"] = {"number": 102, "title": "feat: implement #5", "state": "OPEN",
+                               "isDraft": False, "headRefName": "feat/5", "baseRefName": "spec/5",
+                               "author": "paul", "reviews": [],
+                               "comments": [{"id": 860, "author": "paul", "body": REC}],
+                               "threads": [thread("T2022", 2022, SF, more=[RE1, RE2]),
+                                           thread("T2030", 2030, T2030),
+                                           thread("T2031", 2031, T2030)]}
+        edit(tmp, in_flight)
+        before = h.records()
+        check("in flight: T2030/T2031, a re-check and the code-review record → no holder move, "
+              "no call, no record, nothing posted (p3-1 regression)",
+              h.step() == [] and side.questions == [] and h.records() == before
+              and [len(t["comments"]) for t in h.state()["prs"]["102"]["threads"]] == [3, 1, 1]
+              and len(h.state()["prs"]["102"]["comments"]) == 1)
+
+        def route_back(s):                             # workflow.md (5): via the main agent
+            s["issues"]["5"]["labels"] = ["track: spec", "status: in-spec-review"]
+            s["prs"]["101"]["threads"].append(thread("T8", 9800, Q8))
+        edit(tmp, route_back)
+        got = h.step()
+        cr = h.state()["prs"]["101"]
+        check("escalation: the routed spec-CR item is asked once, under its Q-id; the reviewer "
+              "threads still are not",
+              [r["key"] for r in got] == ["thread:101:T8:9800"] and got[0]["q_id"] == "Q8"
+              and [q["question"] for q in side.questions] == [Q8])
+        check("escalation: refused → the item's recommended option, in the spec-CR thread",
+              got[0]["decision"] == "recommended"
+              and cr["threads"][-1]["comments"][-1]["body"]
+              == "(a) — I accept your recommended option.")
+
+        def fold(s):                                   # the fold resolves; the label still on
+            for pr in s["prs"].values():
+                for t in pr["threads"]:
+                    t["isResolved"] = True
+        edit(tmp, fold)
+        labels = list(h.state()["issues"]["5"]["labels"])
+        check("re-entry: in-spec-review with every thread resolved after a ready-for-dev → no "
+              "second approval; the loop's fold clears the label (spec-answers § 7)",
+              h.step() == [] and h.state()["issues"]["5"]["labels"] == labels
+              and [r.get("gate") for r in h.records() if r["kind"] == "gate"] == ["ready-for-dev"])
+        edit(tmp, lambda s: s["issues"]["5"].update(labels=["track: spec"]))
+        check("re-entry: the paused side resumes with no holder move", h.step() == []
+              and len(side.questions) == 1)
 
     # ---- intake on the forge stub
     side, asker = sidecar()
@@ -548,6 +642,113 @@ def run():
               seen == ["(b) — I accept your recommended option."] * 2
               and len(side.questions) == 4)
 
+    # ---- arm C's loop through every stage the holder meets, no model (README § Human contract)
+    side, asker = sidecar()
+    with tempfile.TemporaryDirectory() as tmp:
+        seed(tmp, [], [], cr=False)
+        h = Holder("5", asker, os.path.join(tmp, "c.jsonl"), state_dir=tmp, gh=GH,
+                   origin=origin(tmp, CLEAN))
+        FID = "**[reviewer] · question**\n\nS3's test drives the module, not the CLI. Intended?"
+        ASK7 = "**[review] · question**\n\nIs matching case-sensitive here?"
+
+        def pr(n, title, head, base, threads=(), comments=(), draft=False):
+            return {"number": int(n), "title": title, "state": "OPEN", "isDraft": draft,
+                    "headRefName": head, "baseRefName": base, "author": "paul", "reviews": [],
+                    "threads": list(threads),
+                    "comments": [{"id": 870 + i, "author": "paul", "body": b}
+                                 for i, b in enumerate(comments)]}
+
+        def labels(*ls):
+            return lambda s: s["issues"]["5"].update(labels=["track: spec", *ls])
+
+        def comment(body):
+            return lambda s: s["issues"]["5"]["comments"].append(
+                {"id": 700 + len(s["issues"]["5"]["comments"]), "author": "paul", "body": body})
+
+        def resolve(n, *tids):
+            def f(s):
+                for t in s["prs"][n]["threads"]:
+                    if t["id"] in tids:
+                        t["isResolved"] = True
+            return f
+
+        def add(n, *threads):
+            return lambda s: s["prs"][n]["threads"].extend(threads)
+
+        def top(n, body):
+            return lambda s: s["prs"][n]["comments"].append(
+                {"id": 880 + len(s["prs"][n]["comments"]), "author": "paul", "body": body})
+
+        def merge(n):
+            return lambda s: s["prs"][n].update(state="MERGED")
+
+        def put(n, p_):
+            return lambda s: s["prs"].__setitem__(n, p_)
+
+        rounds = [
+            [comment(BATCH)],                                           # (1) intake batch
+            [comment("**[intake] · reply**\n\nNoted.")],                  # nothing new asked
+            [comment("**[intake] · summary**\n\nStory.")],
+            [labels("status: in-spec-review"),                          # (2) the spec CR, (2a)
+             put("101", pr(101, "Spec: #5 Story", "spec/5", "main",
+                           [thread("T1", 9001, Q3.replace("blue", "blue ← ✅ recommended")),
+                            thread("T2", 9010, Q2)]))],
+            [resolve("101", "T1", "T2")],                               # the fold
+            [labels(),                                                  # (3)+(5): Path B
+             put("102", pr(102, "feat: implement #5", "feat/5", "spec/5",
+                           [thread("T21", 2021, "**[reviewer] · should-fix**\n\nX."),
+                            thread("T30", 2030, T2030), thread("T31", 2031, T2030)], [REC]))],
+            [add("102"), lambda s: s["prs"]["102"]["threads"][0]["comments"].append(
+                {"databaseId": 2040, "author": "paul", "body": "**[implementer] · reply**\n\nOk."}),
+             resolve("102", "T21"),                                     # address-review, and
+             add("101", thread("T8", 9800, Q8)),                        # (5) → the spec CR
+             labels("status: in-spec-review")],                         # backward, main agent
+            [resolve("101", "T8"), resolve("102", "T30", "T31"),        # mid-flight fold
+             labels()],                                                 # clears its own label
+            [merge("102"),                                              # B2: (4)+(5q)
+             put("103", pr(103, "qa: #5 suite", "qa/5", "spec/5",
+                           [thread("T40", 2050, FID)],
+                           ["**[reviewer] · fidelity**\n\nblocking 0 · question 1"], draft=True)),
+             add("101", thread("T9", 9900, QA9)), labels("status: in-spec-review")],   # B2.5
+            [resolve("101", "T9"), resolve("103", "T40"), labels(),
+             lambda s: s["prs"]["103"].update(isDraft=False)],
+            [merge("103"), labels("status: in-user-review"),            # (6) → (7)
+             top("101", KIT), top("101", ASK7)],
+            [top("101", "**[review] · addressed**\n\nFolded your answer.")],
+        ]
+        moves, k = [], iter(range(len(rounds)))
+
+        def agent():
+            i = next(k, None)
+            for f in rounds[i] if i is not None else []:
+                edit(tmp, f)
+            moves.append(len(h.records()))
+            return "ok"
+
+        result = drive.drive_c(h, agent)
+        recs = h.records()
+        asked = [r for r in recs if r["kind"] == "question"]
+        sent = [q["question"] for q in side.questions]
+        check("full loop: intake, spec Q&A, implementation review, a contract question routed "
+              "back, QA's question, (7) and the merge — completed, four gates, in order",
+              result == {"outcome": "completed", "rounds": 12}
+              and [r["gate"] for r in recs if r["kind"] == "gate"]
+              == ["summary-request", "ready-for-spec", "ready-for-dev", "merge"])
+        check("full loop: the holder answers only holder-directed items — intake, the spec "
+              "threads, the routed Q8, [qa] Q9 and the (7) decision ask",
+              [r["key"] for r in asked]
+              == ["intake:5:700:1:Q1", "intake:5:700:2:Q2", "thread:101:T1:9001",
+                  "thread:101:T2:9010", "thread:101:T8:9800", "thread:101:T9:9900",
+                  "cr-comment:101:881"]
+              and sent[4:] == [Q8, QA9, ASK7])
+        check("full loop: no reviewer severity thread, record or re-check reached the "
+              "benchmark — code review or fidelity audit",
+              not any(b in sent for b in (T2030, FID, REC))
+              and not any(r["kind"] == "protocol_failure" for r in recs))
+        check("full loop: the holder made no move while the loop owned it (Path B, the "
+              "mid-flight fold, B2's cut, the QA fold)",
+              [moves[i] - moves[i - 1] for i in (6, 8, 10)] == [0, 0, 0])
+
     # ---- readiness: approval waits on the loop's own step-7 check (spec-answers.md)
     with tempfile.TemporaryDirectory() as tmp:
         spec = {"specs/5/spec.md": "# Spec\n\nR1 holds.\nQ22: so it would ship unverified.\n",
@@ -600,6 +801,14 @@ def run():
             return "ok"
         check("loop: the round limit is its own outcome",
               drive.drive_c(h, churn, max_rounds=3)["outcome"] == "round_limit")
+        broken = Holder("5", asker, os.path.join(tmp, "x.jsonl"), state_dir=tmp,
+                        gh=shutil.which("false"))
+        edit(tmp, lambda s: s["issues"]["5"].update(labels=[]))
+        edit(tmp, lambda s: s["issues"]["5"]["comments"].append(
+            {"id": 790, "author": "paul", "body": "**[intake] · summary**\n\nStory."}))
+        check("loop: a forge that fails the holder's own write is infrastructure, not a crash "
+              "(conformance review)", drive.drive_c(broken, lambda: "ok")["outcome"]
+              == "infrastructure")
         check("loop: a failed agent pass ends the run as agent_failed",
               drive.drive_c(h, lambda: "failed") == {"outcome": "agent_failed", "rounds": 1})
         check("loop: a timed-out pass ends the run as timeout",

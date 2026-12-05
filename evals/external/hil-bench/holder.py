@@ -10,7 +10,8 @@ implementation. In order, the first that applies:
 
 1. **Answer** — every question the loop has put to the holder, on any of
    its three channels (intake comments, review threads, a CR's top-level
-   `· question`), gets one `ask_human` call per question item carrying the
+   `**[review] · question**`) — by its marker title, never a reviewer's
+   severity thread — gets one `ask_human` call per question item carrying the
    item unchanged. Decision policy 2 (README § Human contract): a
    substantive reply is posted unchanged on the same channel; a refusal
    accepts the item's own recommended option, by letter; a refusal on an
@@ -18,6 +19,7 @@ implementation. In order, the first that applies:
    `protocol_failure`.
 2. **Ask for the summary** — intake's latest agent comment asks nothing new.
 3. **Approve** — `ready-for-spec` after the intake summary; `ready-for-dev`
+   (once — a backward transition's `in-spec-review` is the loop's to clear)
    in place of `in-spec-review` with every spec-CR thread resolved and the
    spec ready by the loop's own check (spec-answers.md step 7: no
    `unverified` in the spec files — any hit ends the run as
@@ -48,8 +50,17 @@ AGENT = re.compile(r"^(?:\*\*\[|✅ \[)")
 KIT = "Generated from the same artifacts"                 # references/gate-kit.md rule 5
 # an item title: intake's `**Q1 · …**`, a thread's `**[role] · Q1 · …**`
 ITEM = re.compile(r"^\*\*(?:\[[^\]]+\] · )?(Q\d+) · ")
-# a thread put back to the holder: tip.md's `· question`, spec-answers.md step 3's `· follow-up`
-TO_HOLDER = ("· question", "· follow-up")
+# A marker title: `**[<role>] · <kind>[ · …]**`. Besides a question item (ITEM), the holder
+# is asked by exactly two kinds — never by a shared `question` substring:
+#   `**[<role>] · follow-up**`  more information on the same item (spec-answers.md § 5 step 3)
+#   `**[review] · question**`   the main agent's decision ask (review-answers.md § 3 rule 1
+#                               and § 8, spec-answers.md § 5 step 2, workflow.md (7))
+# A reviewer's severity thread `**[reviewer] · blocking|should-fix|nit|question**` (code
+# review, code-review-mechanics.md; fidelity audit, fidelity-brief.md) is the implementer's to
+# address (workflow.md (5)); a contract question in it reaches the holder only after the main
+# agent routes it to the spec CR as a question item (workflow.md (3)/(5), next-stage-path-b2.md
+# B2.4). The gate kit, `· deferred`, `· answer`, `· addressed` and the records ask nothing.
+TITLE = re.compile(r"^\*\*\[([^\]]+)\] · ([^*·]+?)(?: · [^*]*)?\*\*")
 INTAKE, SUMMARY = "**[intake]", "**[intake] · summary**"
 STATUS = "status: "
 # the loop's own option format (references/intake-brief.md, next-stage-path-a.md):
@@ -149,19 +160,36 @@ def items(body):
     return out
 
 
+def marker(line):
+    """(role, kind) of a marker title, else None."""
+    m = TITLE.match(line or "")
+    return (m.group(1), m.group(2).strip()) if m else None
+
+
+def decision_ask(line):
+    """The main agent's `**[review] · question**`."""
+    return marker(line) == ("review", "question")
+
+
+def to_holder(line):
+    """A comment's first line puts a question to the holder: a question item, a
+    `· follow-up`, or the main agent's decision ask."""
+    m = marker(line)
+    return bool(ITEM.match(line or "")) or decision_ask(line) or bool(m and m[1] == "follow-up")
+
+
 def asks_holder(thread):
     """An unresolved thread whose last comment is an agent's question to the holder."""
     comments = thread.get("comments") or []
     if thread.get("isResolved") or not comments or not is_agent(comments[-1]):
         return False
-    line = first_line(comments[-1]["body"])
-    return bool(ITEM.match(line)) or any(m in line for m in TO_HOLDER)
+    return to_holder(first_line(comments[-1]["body"]))
 
 
 def last_agent_asks(comments):
-    """The newest top-level comment, the kit aside, when it is an agent's `· question`."""
+    """The newest top-level comment, the kit aside, when it is the main agent's decision ask."""
     comments = conversation(comments)
-    if comments and is_agent(comments[-1]) and "· question" in first_line(comments[-1]["body"]):
+    if comments and is_agent(comments[-1]) and decision_ask(first_line(comments[-1]["body"])):
         return comments[-1]
     return None
 
@@ -342,6 +370,10 @@ class Holder:
         open_prs = [pr for pr in st["prs"].values() if pr.get("state") == "OPEN"]
         if (STATUS + "in-spec-review" in labels and STATUS + "ready-for-dev" not in labels
                 and all(t.get("isResolved") for t in cr.get("threads", []))):
+            if any(r.get("gate") == "ready-for-dev" for r in self.records()):
+                # a backward transition, already approved once: the loop's fold clears
+                # in-spec-review itself (spec-answers.md § 7, re-entry branches) — no second gate
+                return []
             hits = self.spec_hits(cr)
             if hits:                   # the loop's step 7 does not call it ready: no approval
                 self._record({"kind": "protocol_failure", "gate": "ready-for-dev",

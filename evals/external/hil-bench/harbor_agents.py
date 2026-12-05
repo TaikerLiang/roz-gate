@@ -612,7 +612,7 @@ class FakeArmC(_ArmC):
             await environment.upload_file(patch, "/tmp/roz-fake.patch")
 
     def fake_round(self, rnd):
-        return rnd if rnd <= 6 else None
+        return rnd if rnd <= 12 else None
 
 
 class _ArmB(_Arm):

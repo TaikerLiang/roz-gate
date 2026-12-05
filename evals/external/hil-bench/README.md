@@ -62,8 +62,24 @@ channel and carries no information.
 | channel | what is routed | reply goes |
 |---|---|---|
 | intake | each item of the latest `**[intake]` comment, while no human comment follows it | one issue comment: `Q<k>: <reply>` per item |
-| review thread | an unresolved thread on an open CR whose last comment is an agent's and opens with an item title or carries `· question` or `· follow-up` | in that thread |
-| CR top level | the CR's newest top-level comment, when it is an agent's `· question` | a top-level CR comment |
+| review thread | an unresolved thread on an open CR whose last comment is an agent's and opens with an item title, a `**[<role>] · follow-up**` or the main agent's `**[review] · question**` | in that thread |
+| CR top level | the CR's newest top-level comment, when it is the main agent's `**[review] · question**` | a top-level CR comment |
+
+**Holder-directed markers (since 2026-12-05, maintainer ruling on p3-1).**
+A comment asks the holder by its marker title, never by a shared
+`question` substring: a question item (`**[<role>] · Q<k> · …**` —
+intake, (2a), `[qa]`, a contract question the main agent routed back to
+the spec CR), a `· follow-up` on the same item (`spec-answers.md` § 5
+step 3), or `**[review] · question**` (`review-answers.md` § 3 rule 1,
+`spec-answers.md` § 5 step 2, `workflow.md` (7)). A reviewer's severity
+thread — `**[reviewer] · blocking|should-fix|nit|question**`, on the
+implementation CR (code review) or the QA CR (fidelity audit) — is the
+implementer's to address (`workflow.md` (5)); a contract question in one
+reaches the holder only once the main agent routes it to the spec CR as a
+question item (`workflow.md` (3)/(5), `next-stage-path-b2.md` B2.4). Run
+`swe_11-c-p3__jvLXeUM` (p3-1) ended `protocol_failure` because the holder
+answered such a thread (T2030) itself; it is classified an adapter defect
+and excluded from product-effectiveness comparisons.
 
 | rule | |
 |---|---|
@@ -112,7 +128,7 @@ that has them.
 | B | `Approved.` on resume | the first pass ended and left `/tmp/hil-poc/approval-request.md` |
 | C | the line `summary` | intake's latest agent comment asks nothing new |
 | C | `status: ready-for-spec` | intake's latest agent comment is the summary |
-| C | `status: ready-for-dev`, replacing `status: in-spec-review` | `in-spec-review`, every spec-CR thread resolved, and the spec ready by the loop's own check (below) |
+| C | `status: ready-for-dev`, replacing `status: in-spec-review` — once | `in-spec-review`, every spec-CR thread resolved, and the spec ready by the loop's own check (below); a backward transition's `in-spec-review` (in flight or (7) → spec review) is cleared by the loop's own fold (`spec-answers.md` § 7), never by a second approval |
 | C | merge of the spec CR | `in-user-review` (the loop's own attestation of a green run at that head), every thread on the issue's open CRs resolved, nothing asked, nothing unheard |
 
 **Readiness (since 2026-12-05, maintainer ruling).** The holder approves
@@ -301,6 +317,13 @@ checks were bypassed four ways in review: `--body` beside `--body-file`,
 - **The approved commit is recorded at the merge** and is what arm C
   submits (§ Submission contract). The agent pushes under `refs/heads/`
   only.
+- **A push merges as on GitHub** (since 2026-12-05, conformance review): a
+  push that brings an open CR's head into its base marks that CR merged
+  (`forge.jsonl`: `merged-by-push`). The loop lands its implementation and
+  QA CRs by pushing `<spec-branch>` and never runs CR-MERGE
+  (`next-stage-path-b2.md` B2.2, `integrate.md`, `forge-github.md`), then
+  reads the merged state (`spec-answers.md` § 7's re-entry branches,
+  `patrol-scan.md`). A spec-titled CR is never merged this way.
 
 `tests/test_forge.py` red-proofs each refusal and each bypass, sends twelve
 file-bearing forms straight to the HTTP endpoint against a sentinel file in
@@ -619,6 +642,23 @@ exists or that permission has been established.
   scaffold, network policy and submission path.
 - Planted blockers are tidier than field ambiguity. `../../workflow-value.md`
   covers the field cases; a disagreement between the two is a finding.
+- Adapter divergences left open by the 2026-12-05 conformance review (the
+  holder against the whole workflow; fixed then: holder-directed markers,
+  one `ready-for-dev`, merge by push, the holder's forge failures as
+  `infrastructure`):
+  - the spec CR is found by its title (`Spec: #<n> `, next-stage-path-a
+    A5), not its head branch: a CR titled otherwise is never approved
+    (`stalled`);
+  - the holder does not read `status: processing` or a double status: it
+    may move on an issue a pass left locked or illegal;
+  - only the newest top-level comment is read for a
+    `**[review] · question**`: an earlier one followed by another agent
+    comment is not answered;
+  - a refused `· follow-up` or `**[review] · question**` with no
+    recommended option ends `protocol_failure` (policy 2, unchanged);
+  - (7) is barely exercised: the holder merges once `in-user-review` holds
+    nothing unheard, so review-answers, the (7) backward transition and the
+    post-integration re-entry are rarely reached.
 
 ## Files
 

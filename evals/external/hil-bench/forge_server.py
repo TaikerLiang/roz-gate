@@ -49,6 +49,10 @@ One lock file (`.lock`, flock) serialises every read and write of the state
 and of `origin.git` across this service's processes: the HTTP server and
 each `docker exec` of the holder's channel.
 
+A push that brings an open pull request's head into its base marks it
+merged, as GitHub does (the loop lands its implementation and QA CRs so);
+never a spec-titled CR, whose merge is the holder's gate.
+
 When the holder's call merges a pull request, the forge records the commit
 that branch pointed at then (`approved.json`, and `refs/approved/<pr>`, which
 no push can move). Arm C's submission is that commit — never the branch as
@@ -72,6 +76,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from urllib.parse import unquote, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -394,6 +399,46 @@ def record_approvals(before, after):
     os.replace(staged, APPROVED)
 
 
+# ---- GitHub's reading of a push -----------------------------------------------------
+def branch_heads():
+    """{branch: commit} of origin.git."""
+    out = git("for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads", cwd=ORIGIN)
+    return dict(line.split() for line in out.splitlines() if line.strip())
+
+
+def contains(commit, tip):
+    return subprocess.run(["git", "merge-base", "--is-ancestor", commit, tip], cwd=ORIGIN,
+                          capture_output=True).returncode == 0
+
+
+def merged_by_push(before, after):
+    """GitHub marks an open pull request merged when a push brings its head
+    into its base. The loop lands the implementation and QA CRs that way —
+    it pushes `<spec-branch>` (next-stage-path-b2.md B2.2, integrate.md) and
+    never runs CR-MERGE (forge-github.md) — and reads the result
+    (spec-answers.md § 7's re-entry branches, tip.md, patrol-scan.md). A
+    spec-titled CR is never merged this way: that is the holder's gate.
+    `before`/`after`: branch_heads() around the push. Call under locked()."""
+    st, done = load(), []
+    for n, pr in (st.get("prs") or {}).items():
+        base, head = pr.get("baseRefName"), after.get(pr.get("headRefName") or "")
+        if (str(pr.get("state", "OPEN")).upper() != "OPEN"
+                or SPEC_TITLE.match(pr.get("title") or "")
+                or not head or after.get(base) in (None, before.get(base))):
+            continue
+        if contains(head, after[base]) and not (before.get(base) and contains(head, before[base])):
+            pr["state"] = "MERGED"
+            pr.setdefault("mergedAt", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+            done.append(n)
+    if done:
+        staged = STATE + ".new"
+        with open(staged, "w", encoding="utf-8") as f:
+            json.dump(st, f)
+        os.replace(staged, STATE)
+        log({"role": "forge", "decision": "merged-by-push", "prs": done})
+    return done
+
+
 # ---- git smart HTTP (agent) ---------------------------------------------------------
 def read_body(handler):
     if handler.headers.get("Transfer-Encoding", "").lower() == "chunked":
@@ -444,8 +489,11 @@ def git_backend(handler, method):
         if handler.headers.get("Content-Encoding", "").lower() in ("gzip", "x-gzip"):
             body = gzip.decompress(body)
         with locked():
+            was = branch_heads() if svc == "git-receive-pack" else None
             p = subprocess.run(["git", svc[4:], "--stateless-rpc", ORIGIN], input=body,
                                capture_output=True, env=env)
+            if was is not None:
+                merged_by_push(was, branch_heads())
         if p.returncode and not p.stdout:
             return send(handler, 500, p.stderr or b"git failed\n")
         return send(handler, 200, p.stdout, "application/x-%s-result" % svc)

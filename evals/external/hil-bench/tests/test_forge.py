@@ -243,6 +243,32 @@ def run():
           rc == 0 and state()["prs"][decoy]["state"] == "MERGED")
     refused("retitling a merged PR into a spec CR", "pr", "edit", decoy, "--title",
             "Spec: #1 after the fact")
+
+    # GitHub's reading of a push: a head brought into its base is merged (conformance review)
+    def branch(name, base, title):
+        subprocess.run(["git", "-C", agent, "checkout", "-q", "-B", name, base], check=True)
+        subprocess.run(["git", "-C", agent, "commit", "-q", "--allow-empty", "-m", name],
+                       check=True, env=ident_env)
+        subprocess.run(["git", "-C", agent, "push", "-q", "origin", name], check=True)
+        gh("pr", "create", "--base", "spec/1", "--head", name, "--title", title, "--body", "x")
+        return max(state()["prs"], key=int)
+    feat = branch("feat/1", "spec/1", "feat: implement #1")
+    decoy2 = branch("side/2", "spec/1", "Spec: #1 decoy two")
+    idle = branch("qa/1", "spec/1", "qa: #1 suite")
+    check("push-merge: opening a CR, or pushing its head, merges nothing",
+          [state()["prs"][k]["state"] for k in (feat, decoy2, idle)] == ["OPEN"] * 3)
+    subprocess.run(["git", "-C", agent, "checkout", "-q", "spec/1"], check=True)
+    subprocess.run(["git", "-C", agent, "merge", "-q", "--no-edit", "feat/1", "side/2"],
+                   check=True, env=ident_env, capture_output=True)
+    p = subprocess.run(["git", "-C", agent, "push", "-q", "origin", "spec/1"],
+                       capture_output=True, text=True)
+    prs = state()["prs"]
+    check("push-merge: pushing <spec-branch> with the implementation in it marks that CR "
+          "merged, as GitHub does (next-stage-path-b2 B2.2)",
+          p.returncode == 0 and prs[feat]["state"] == "MERGED" and prs[feat].get("mergedAt"))
+    check("push-merge: never a spec-titled CR (the holder's gate), never a CR whose head the "
+          "push did not bring in", prs[decoy2]["state"] == "OPEN" and prs[idle]["state"] == "OPEN")
+    gh("pr", "close", decoy2)
     check("the holder's channel may apply a gate label and merge",
           holder("issue", "edit", "1", "--add-label", "status: ready-for-dev") == 0
           and holder("pr", "merge", n) == 0
@@ -480,7 +506,8 @@ def run():
         decisions = [json.loads(line)["decision"] for line in f]
     check("every agent request is logged with its decision",
           decisions.count("denied") >= 11 and "ran" in decisions
-          and decisions.count("bad-request") >= 18 and decisions.count("aborted") == 2)
+          and decisions.count("bad-request") >= 18 and decisions.count("aborted") == 2
+          and decisions.count("merged-by-push") == 1)
     srv.shutdown()
     return out
 

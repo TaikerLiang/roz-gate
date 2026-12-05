@@ -21,7 +21,8 @@ Every run ends in exactly one outcome (README.md § Run record):
                     holder asks nothing and approves nothing after it
     budget          the spend policy stopped the run (budget.py): a pass hit its own
                     limit, or the run's passes reached `per_run_usd`
-    infrastructure  the sidecar could not be asked
+    infrastructure  the sidecar could not be asked, or the forge refused or failed one of
+                    the holder's own reads or writes
     invalid         an ambiguous in-flight call, or a second issue in the sandbox
     protocol_failure C: a refused question carried no single recommended option
                     (decision policy 2) — the holder has nothing to decide with
@@ -131,6 +132,8 @@ def drive_c(holder, agent_pass, max_rounds=40, repo=None, deadline=None):
         return {"outcome": "invalid", "rounds": rnd}
     except ProtocolFailure:
         return {"outcome": "protocol_failure", "rounds": rnd}
+    except (subprocess.CalledProcessError, RuntimeError) as e:   # the holder's forge channel
+        return {"outcome": "infrastructure", "rounds": rnd, "why": type(e).__name__}
     return {"outcome": "round_limit", "rounds": max_rounds}
 
 
