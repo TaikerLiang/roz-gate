@@ -368,8 +368,9 @@ def main():
     ap.add_argument("--url", required=True, help="the ask_human MCP endpoint")
     ap.add_argument("--log", required=True, help="the call log (JSONL, appended)")
     ap.add_argument("--gh", default="gh")
+    ap.add_argument("--origin", help="the forge's git remote (readiness reads the spec head)")
     a = ap.parse_args()
-    holder = Holder(a.issue, McpAsker(a.url), a.log, gh=a.gh)
+    holder = Holder(a.issue, McpAsker(a.url), a.log, gh=a.gh, origin=a.origin)
     for rec in holder.step():
         print(json.dumps({k: rec[k] for k in ("seq", "kind") if k in rec}))
     print(json.dumps({"terminal": holder.terminal()}))

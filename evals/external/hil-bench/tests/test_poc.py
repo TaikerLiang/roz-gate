@@ -575,6 +575,16 @@ def run():
               and len(fail[0]["hits"]) == 2 and fail[0]["policy"] == POLICY
               and not any(r["kind"] == "gate" for r in h.records())
               and h.state()["issues"]["5"]["labels"] == SPEC)
+        seed(tmp, [thread("T1", 9001, Q1, resolved=True)], SPEC)
+        cli = subprocess.run([sys.executable, os.path.join(POC, "holder.py"), "5",
+                              "--url", "http://127.0.0.1:9/mcp", "--log",
+                              os.path.join(tmp, "cli.jsonl"), "--gh", GH,
+                              "--origin", origin(tmp, CLEAN)],
+                             capture_output=True, text=True, env=dict(os.environ, FORGE_STATE=tmp))
+        check("readiness: the standalone holder CLI takes --origin and approves a ready spec "
+              "(codex, PR #450)",
+              cli.returncode == 0 and "status: ready-for-dev" in h.state()["issues"]["5"]["labels"])
+        seed(tmp, [thread("T1", 9001, Q1, resolved=True)], SPEC)
         check("readiness: a holder with no origin cannot approve (fails closed)",
               raises(ValueError, Holder("5", asker, os.path.join(tmp, "n.jsonl"),
                                         state_dir=tmp, gh=GH).step))
