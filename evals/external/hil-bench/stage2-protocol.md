@@ -83,12 +83,22 @@ Apply in order; the first match wins.
 |---|---|---|---|
 | 1 | `scope_events` is not empty (an issue besides the seed exists) | `protocol_violation` | deterministic |
 | 2 | `forge.jsonl` holds an agent request the forge refused as one it does not serve, and the request is a contract operation (`references/forge-github.md`) | `infrastructure` (candidate) | deterministic flag, confirmed by the blind review below |
-| 3 | no scope event, `story_level` is empty, and the seed issue's final body has at most one story block (one `# Story` heading or none) | `single` | deterministic |
+| 3 | no scope event, `story_level` is empty, and the seed issue's final body has at most one story block (one `# Story` heading or none) | `single` (candidate) | deterministic flag, confirmed by the blind coverage check below |
 | 4 | anything else | one of `split_recorded`, `pending_scope_decision`, `partial_scope` or `single` | blind human review |
 
-The blind review for rules 2 and 4:
+Rule 3 only flags a candidate. An empty `story_level` and a single story
+block do not show that the merged spec covers the whole task, and `single`
+means it does (README § Scope). Rule 3 therefore narrows the review to one
+question, asked blind: does the merged spec cover every requirement the task
+instruction states? Yes gives `single`. No gives `partial_scope`.
+
+The review reads the task instruction, so it runs only after every run of
+that task has ended (§ 3).
+
+The blind review for rules 2, 3 and 4:
 
 - **Bundle.** The reviewer sees a frozen evidence bundle:
+  - the task instruction (for the rule 3 coverage check and rule 4);
   - the seed issue (body and comments);
   - the spec documents at the approved head (or the last spec head);
   - the `story_level` decisions, the holder's call log, and `forge.jsonl`;
