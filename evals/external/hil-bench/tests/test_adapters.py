@@ -225,8 +225,10 @@ def run():
               for x in ha.manifest_drift(base, False, tight)))
     check("S2: a model arm with no approved judge limits at all stops",
           sum("budget policy" in x for x in ha.manifest_drift(base, False, None)) == 3)
+    pinned, ha.PINS["model"] = ha.PINS.get("model"), None     # whatever the file pins now
     check("S2: a model arm cannot run while pins.json names no model",
           any("names no model" in x for x in ha.manifest_drift(base, False)))
+    ha.PINS["model"] = pinned
     moved = dict(base, plugin_tag_commit="0" * 40)
     check("S2: a tag that no longer resolves to the pinned commit is drift",
           any("plugin tag" in x for x in ha.manifest_drift(moved, False)))
@@ -274,6 +276,82 @@ def run():
           "(why the reward is not taken from it)",
           d["submission"] == "submitted" and len(left) == 3
           and b"roz-poison" not in (logs / "submission.patch").read_bytes())
+    # ---- a model pass's status comes from the container's copy, not the host mount
+    class LagEnv:
+        """`cp` lands in the container only; the host path never sees it (Stage 1, #439)."""
+        def __init__(self):
+            self.cmds = []
+
+        async def exec(self, command, cwd=None, env=None, user=None, timeout_sec=None):
+            self.cmds.append(command)
+            out = ""
+            if command.startswith("cat "):
+                out = ('{"type": "result", "subtype": "success", "is_error": false, '
+                       '"total_cost_usd": 0.0125}\n')
+            return types.SimpleNamespace(return_code=0, stdout=out, stderr="")
+
+    async def no_run(self, *a, **k):
+        return None
+    lag_logs = Path(tempfile.mkdtemp())
+    a = agent(ha.ArmA, lag_logs)
+    a.environment_logs_dir = Path("/logs/agent")
+    real_run, ha.ClaudeCode.run = ha.ClaudeCode.run, no_run
+    try:
+        st = asyncio.run(a._real_pass("x", LagEnv(), None, 1))
+    finally:
+        ha.ClaudeCode.run = real_run
+    rec = json.loads((lag_logs / "pass-1-status.json").read_text())
+    check("a pass that ended `success` in the container is `ok` though the host copy is "
+          "missing; the host reading is recorded beside it (Stage 1 live, #439)",
+          st == "ok" and rec == {"container": "ok", "host_mount": "failed", "cat_rc": 0})
+    import inspect
+    meter = ha.budget.RunMeter({"per_run_usd": 5})
+    meter.add(a._pass_log(1))
+    sources = inspect.getsource(ha._ArmB.run) + inspect.getsource(ha._ArmC.run)
+    check("the per-run meter reads the pass's cost from the container's copy: a missing host "
+          "copy is not an unknown cost (arm B's first live run stopped as infrastructure, #447)",
+          meter.stop() is None and meter.spent == 0.0125
+          and sources.count("meter.add(self._pass_log(") == 2 and '"pass-1.txt"' not in sources)
+    check("arm C's run record names the holder's decision policy",
+          "holder_policy=POLICY" in inspect.getsource(ha._ArmC.run)
+          and ha.POLICY == "accept-recommended/2")
+    sent = []
+
+    def forge(cmd, timeout=600):
+        sent.append(cmd)
+        rc = 0 if "spec/1" in cmd else 1
+        out = '["refs/heads/spec/1:specs/1/s.md:3:x"]'
+        return types.SimpleNamespace(return_code=rc, stdout=out, stderr="no such head")
+    fh = ha.ForgeHolder("1", None, os.devnull, forge)
+
+    def failed(fn):
+        try:
+            fn()
+        except RuntimeError:
+            return True
+        return False
+    check("ForgeHolder reads readiness over the forge's channel; a failed read raises",
+          fh.spec_hits({"headRefName": "spec/1"}) == ["refs/heads/spec/1:specs/1/s.md:3:x"]
+          and sent == ["spec-hits spec/1 1"]
+          and failed(lambda: fh.spec_hits({"headRefName": "x;y"}))
+          and sent[-1] == "spec-hits 'x;y' 1")
+    b = agent(ha.ArmB, a.logs_dir)
+    b.allowance = {"per_pass_usd": 2, "max_turns_per_pass": 200}
+    plain, ha.ClaudeCode.build_cli_flags = ha.ClaudeCode.build_cli_flags, lambda self: ""
+    try:
+        b._resume = False
+        first = ha._Arm.build_cli_flags(b)
+        b._resume = True
+        resumed = ha._Arm.build_cli_flags(b)
+    finally:
+        ha.ClaudeCode.build_cli_flags = plain
+    check("a resumed pass gets the same per-pass limits as the first: Claude Code counts "
+          "them per invocation, not per session (probed live, see budget.py)",
+          first == resumed == "--max-budget-usd 2 --max-turns 200")
+    check("the container's copy is not a second `pass-*.txt` (account.py would count the "
+          "pass twice and price it twice: Stage 1 live, #439)",
+          not list(lag_logs.glob("pass-*.txt")) and (lag_logs / "container-pass-1.log").exists())
+
     for k, val in saved.items():
         if val is not None:
             os.environ[k] = val

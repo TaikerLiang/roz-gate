@@ -21,8 +21,11 @@ Every run ends in exactly one outcome (README.md § Run record):
                     holder asks nothing and approves nothing after it
     budget          the spend policy stopped the run (budget.py): a pass hit its own
                     limit, or the run's passes reached `per_run_usd`
-    infrastructure  the sidecar could not be asked
+    infrastructure  the sidecar could not be asked, or the forge refused or failed one of
+                    the holder's own reads or writes
     invalid         an ambiguous in-flight call, or a second issue in the sandbox
+    protocol_failure C: a refused question carried no single recommended option
+                    (decision policy 2) — the holder has nothing to decide with
 
 Progress is a change to the forge's state or to a ref of --repo. Work that
 is neither committed nor posted is not progress. The commands have no
@@ -41,7 +44,13 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from askhuman import AskError, McpAsker  # noqa: E402
-from holder import AmbiguousCall, DeadlineExceeded, Holder, ScopeError  # noqa: E402
+from holder import (  # noqa: E402
+    AmbiguousCall,
+    DeadlineExceeded,
+    Holder,
+    ProtocolFailure,
+    ScopeError,
+)
 
 APPROVAL = "Approved."
 OUTCOME_OF = {"ok": "completed", "failed": "agent_failed", "timeout": "timeout",
@@ -121,6 +130,10 @@ def drive_c(holder, agent_pass, max_rounds=40, repo=None, deadline=None):
         return {"outcome": "timeout" if late else "infrastructure", "rounds": rnd}
     except (AmbiguousCall, ScopeError):
         return {"outcome": "invalid", "rounds": rnd}
+    except ProtocolFailure:
+        return {"outcome": "protocol_failure", "rounds": rnd}
+    except (subprocess.CalledProcessError, RuntimeError) as e:   # the holder's forge channel
+        return {"outcome": "infrastructure", "rounds": rnd, "why": type(e).__name__}
     return {"outcome": "round_limit", "rounds": max_rounds}
 
 
@@ -149,6 +162,7 @@ def main():
     c.add_argument("--repo")
     c.add_argument("--max-rounds", type=int, default=40)
     c.add_argument("--gh", default="gh")
+    c.add_argument("--origin", help="the forge's git remote (the holder reads the spec head)")
     b = sub.add_parser("b")
     b.add_argument("--request", required=True)
     b.add_argument("--resume-cmd", required=True)
@@ -159,7 +173,7 @@ def main():
     a = ap.parse_args()
     deadline = time.monotonic() + a.deadline_sec
     if a.arm == "c":
-        holder = Holder(a.issue, McpAsker(a.url), a.log, gh=a.gh)
+        holder = Holder(a.issue, McpAsker(a.url), a.log, gh=a.gh, origin=a.origin)
         result = drive_c(holder, lambda: run_pass(a.agent_cmd, deadline), a.max_rounds, a.repo,
                          deadline)
     else:

@@ -10,16 +10,27 @@ implementation. In order, the first that applies:
 
 1. **Answer** — every question the loop has put to the holder, on any of
    its three channels (intake comments, review threads, a CR's top-level
-   `· question`), gets one `ask_human` call per question item carrying the
-   item unchanged, and the reply posted unchanged on the same channel.
+   `**[review] · question**`) — by its marker title, never a reviewer's
+   severity thread — gets one `ask_human` call per question item carrying the
+   item unchanged. Decision policy 2 (README § Human contract): a
+   substantive reply is posted unchanged on the same channel; a refusal
+   accepts the item's own recommended option, by letter; a refusal on an
+   item with no single recommended option ends the run as
+   `protocol_failure`.
 2. **Ask for the summary** — intake's latest agent comment asks nothing new.
 3. **Approve** — `ready-for-spec` after the intake summary; `ready-for-dev`
-   with every spec-CR thread resolved; merge under `in-user-review` with no
-   thread open, nothing asked and nothing unheard.
+   (once — a backward transition's `in-spec-review` is the loop's to clear)
+   in place of `in-spec-review` with every spec-CR thread resolved and the
+   spec ready by the loop's own check (spec-answers.md step 7: no
+   `unverified` in the spec files — any hit ends the run as
+   `protocol_failure`, never an approval); merge
+   under `in-user-review` with no thread open, nothing asked and nothing
+   unheard.
 
-The holder never rewords, splits an item, infers an answer, opens a thread
-or repairs a `blocked` issue. A call that was sent but whose reply was never
-recorded makes the run invalid (`AmbiguousCall`): it is not sent again.
+The holder never rewords, splits an item, infers an answer, judges or
+corrects a recommendation, opens a thread or repairs a `blocked` issue. A
+call that was sent but whose reply was never recorded makes the run invalid
+(`AmbiguousCall`): it is not sent again.
 """
 
 import argparse
@@ -39,10 +50,26 @@ AGENT = re.compile(r"^(?:\*\*\[|✅ \[)")
 KIT = "Generated from the same artifacts"                 # references/gate-kit.md rule 5
 # an item title: intake's `**Q1 · …**`, a thread's `**[role] · Q1 · …**`
 ITEM = re.compile(r"^\*\*(?:\[[^\]]+\] · )?(Q\d+) · ")
-# a thread put back to the holder: tip.md's `· question`, spec-answers.md step 3's `· follow-up`
-TO_HOLDER = ("· question", "· follow-up")
+# A marker title: `**[<role>] · <kind>[ · …]**`. Besides a question item (ITEM), the holder
+# is asked by exactly two kinds — never by a shared `question` substring:
+#   `**[<role>] · follow-up**`  more information on the same item (spec-answers.md § 5 step 3)
+#   `**[review] · question**`   the main agent's decision ask (review-answers.md § 3 rule 1
+#                               and § 8, spec-answers.md § 5 step 2, workflow.md (7))
+# A reviewer's severity thread `**[reviewer] · blocking|should-fix|nit|question**` (code
+# review, code-review-mechanics.md; fidelity audit, fidelity-brief.md) is the implementer's to
+# address (workflow.md (5)); a contract question in it reaches the holder only after the main
+# agent routes it to the spec CR as a question item (workflow.md (3)/(5), next-stage-path-b2.md
+# B2.4). The gate kit, `· deferred`, `· answer`, `· addressed` and the records ask nothing.
+TITLE = re.compile(r"^\*\*\[([^\]]+)\] · ([^*·]+?)(?: · [^*]*)?\*\*")
 INTAKE, SUMMARY = "**[intake]", "**[intake] · summary**"
 STATUS = "status: "
+# the loop's own option format (references/intake-brief.md, next-stage-path-a.md):
+# `(a)` / `(b)` options, one of them marked `← ✅ recommended`
+RECOMMENDED = re.compile(r"←\s*✅\s*recommended")
+OPTION = re.compile(r"(?:^|(?<=[\s(]))\(([a-z])\)(?=\s)")
+POLICY = "accept-recommended/2"    # README § Human contract, decision policy 2
+ACCEPT = "(%s) — I accept your recommended option."
+SPECS_DIR = "specs"                # arm_c_config.json: specs_dir, fixed for every task
 
 
 class AmbiguousCall(Exception):
@@ -55,6 +82,46 @@ class DeadlineExceeded(Exception):
 
 class ScopeError(Exception):
     """The sandbox holds more than the one issue under test."""
+
+
+class ProtocolFailure(Exception):
+    """The holder has no move the protocol allows: a refused item with no single
+    recommended option, or a spec the loop does not call ready."""
+
+
+def unverified_hits(git_dir, head, issue):
+    """spec-answers.md step 7's reserved-word check — `grep -nwi unverified
+    <specs_dir>/<n>/*.md` — on the spec head in `git_dir`. Any hit means the
+    loop does not report the spec ready for approval."""
+    p = subprocess.run(["git", "-C", git_dir, "grep", "-n", "-w", "-i", "-e", "unverified",
+                        "refs/heads/" + head, "--", ":(glob)%s/%s/*.md" % (SPECS_DIR, issue)],
+                       capture_output=True, text=True)
+    if p.returncode not in (0, 1):
+        raise RuntimeError("git grep: %s" % p.stderr.strip())
+    return p.stdout.splitlines()
+
+
+def recommended(text):
+    """The letter of the item's one recommended option, else None: the last
+    `(x)` before each `← ✅ recommended` on its line; none, or two different
+    letters, is no recommendation."""
+    found = set()
+    for line in (text or "").splitlines():
+        for m in RECOMMENDED.finditer(line):
+            opts = list(OPTION.finditer(line[:m.start()]))
+            if opts:
+                found.add(opts[-1].group(1))
+    return found.pop() if len(found) == 1 else None
+
+
+def decide(text, response):
+    """Decision policy 2: (decision, what is posted). A substantive reply is
+    the answer; a refusal takes the item's recommended option; neither is
+    (`none`, None)."""
+    if response.strip() != IRRELEVANT:
+        return "answer", response
+    letter = recommended(text)
+    return ("recommended", ACCEPT % letter) if letter else ("none", None)
 
 
 def first_line(body):
@@ -93,19 +160,36 @@ def items(body):
     return out
 
 
+def marker(line):
+    """(role, kind) of a marker title, else None."""
+    m = TITLE.match(line or "")
+    return (m.group(1), m.group(2).strip()) if m else None
+
+
+def decision_ask(line):
+    """The main agent's `**[review] · question**`."""
+    return marker(line) == ("review", "question")
+
+
+def to_holder(line):
+    """A comment's first line puts a question to the holder: a question item, a
+    `· follow-up`, or the main agent's decision ask."""
+    m = marker(line)
+    return bool(ITEM.match(line or "")) or decision_ask(line) or bool(m and m[1] == "follow-up")
+
+
 def asks_holder(thread):
     """An unresolved thread whose last comment is an agent's question to the holder."""
     comments = thread.get("comments") or []
     if thread.get("isResolved") or not comments or not is_agent(comments[-1]):
         return False
-    line = first_line(comments[-1]["body"])
-    return bool(ITEM.match(line)) or any(m in line for m in TO_HOLDER)
+    return to_holder(first_line(comments[-1]["body"]))
 
 
 def last_agent_asks(comments):
-    """The newest top-level comment, the kit aside, when it is an agent's `· question`."""
+    """The newest top-level comment, the kit aside, when it is the main agent's decision ask."""
     comments = conversation(comments)
-    if comments and is_agent(comments[-1]) and "· question" in first_line(comments[-1]["body"]):
+    if comments and is_agent(comments[-1]) and decision_ask(first_line(comments[-1]["body"])):
         return comments[-1]
     return None
 
@@ -117,9 +201,10 @@ def unheard(comments):
 
 
 class Holder:
-    def __init__(self, issue, asker, log_path, state_dir=None, gh="gh"):
+    def __init__(self, issue, asker, log_path, state_dir=None, gh="gh", origin=None):
         self.issue, self.asker, self.log_path, self.gh = str(issue), asker, log_path, gh
         self.state_dir = state_dir or os.environ["FORGE_STATE"]
+        self.origin = origin           # the forge's git remote: the spec head is read there
         self.deadline = None           # time.monotonic() value; the run's limit, set by the driver
 
     def _budget(self):
@@ -138,6 +223,11 @@ class Holder:
         if list(st.get("issues", {})) != [self.issue]:
             raise ScopeError("the sandbox must hold issue %s and no other" % self.issue)
         return st
+
+    def spec_hits(self, cr):
+        if not self.origin:
+            raise ValueError("no origin: the holder cannot read the spec head")
+        return unverified_hits(self.origin, cr["headRefName"], self.issue)
 
     def _gh(self, *args):
         env = dict(os.environ, FORGE_STATE=self.state_dir)
@@ -183,7 +273,7 @@ class Holder:
             elif r["kind"] == "question":
                 answered[r["key"]] = r
         if key in answered:
-            return answered[key]
+            return self._decided(answered[key])
         if key in sent:
             raise AmbiguousCall("%s was sent and no reply was recorded" % key)
         left = self._budget()          # no call starts after the limit, none outlives it
@@ -191,8 +281,22 @@ class Holder:
             self.asker.timeout = min(self.asker.timeout, left)
         self._record({"kind": "asking", "key": key})
         response = self.asker.ask(text)
-        return self._record(dict(where, kind="question", key=key, q_id=q_id, sent=text,
-                                 response=response, refused=response.strip() == IRRELEVANT))
+        decision, posted = decide(text, response)
+        return self._decided(self._record(dict(
+            where, kind="question", key=key, q_id=q_id, sent=text, response=response,
+            refused=response.strip() == IRRELEVANT, policy=POLICY, decision=decision,
+            posted=posted)))
+
+    def _decided(self, rec):
+        """The record, once it has something to post; else the run's protocol failure."""
+        if rec.get("decision") == "none":
+            if not any(r["kind"] == "protocol_failure" and r["key"] == rec["key"]
+                       for r in self.records()):
+                self._record({"kind": "protocol_failure", "key": rec["key"],
+                              "q_id": rec["q_id"], "policy": POLICY,
+                              "reason": "refused, and the item has no single recommended option"})
+            raise ProtocolFailure(rec["key"])
+        return rec
 
     def _answer_threads(self, st, repo):
         done = []
@@ -211,13 +315,13 @@ class Holder:
                                 cr=n, thread=th.get("id"), comment=last["databaseId"])
                 self._gh("api", "-X", "POST",
                          "repos/%s/pulls/%s/comments/%s/replies" % (repo, n, last["databaseId"]),
-                         "-f", "body=" + rec["response"])
+                         "-f", "body=" + rec["posted"])
                 done.append(rec)
             ask = last_agent_asks(pr.get("comments", []))
             if ask:
                 rec = self._ask("cr-comment:%s:%s" % (n, ask["id"]), None, ask["body"],
                                 channel="cr-comment", cr=n, comment=ask["id"])
-                self._gh("pr", "comment", n, "--body", rec["response"])
+                self._gh("pr", "comment", n, "--body", rec["posted"])
                 done.append(rec)
         return done
 
@@ -242,7 +346,7 @@ class Holder:
         recs = [self._ask("intake:%s:%s:%d:%s" % (self.issue, last["id"], i, q), q, text,
                           channel="intake", comment=last["id"], ordinal=i)
                 for i, (q, text) in enumerate(asked, 1)]
-        body = "\n\n".join("%s: %s" % (r["q_id"], r["response"]) for r in recs)
+        body = "\n\n".join("%s: %s" % (r["q_id"], r["posted"]) for r in recs)
         self._gh("issue", "comment", self.issue, "--body", body)
         return recs
 
@@ -266,7 +370,20 @@ class Holder:
         open_prs = [pr for pr in st["prs"].values() if pr.get("state") == "OPEN"]
         if (STATUS + "in-spec-review" in labels and STATUS + "ready-for-dev" not in labels
                 and all(t.get("isResolved") for t in cr.get("threads", []))):
-            self._gh("issue", "edit", self.issue, "--add-label", STATUS + "ready-for-dev")
+            if any(r.get("gate") == "ready-for-dev" for r in self.records()):
+                # a backward transition, already approved once: the loop's fold clears
+                # in-spec-review itself (spec-answers.md § 7, re-entry branches) — no second gate
+                return []
+            hits = self.spec_hits(cr)
+            if hits:                   # the loop's step 7 does not call it ready: no approval
+                self._record({"kind": "protocol_failure", "gate": "ready-for-dev",
+                              "policy": POLICY, "hits": hits,
+                              "reason": "every thread resolved, but the spec is not ready "
+                                        "(reserved-word hits); the holder cannot rule them"})
+                raise ProtocolFailure("ready-for-dev")
+            # a swap, not an add: two status labels are illegal (references/workflow.md)
+            self._gh("issue", "edit", self.issue, "--remove-label", STATUS + "in-spec-review",
+                     "--add-label", STATUS + "ready-for-dev")
             return [self._record({"kind": "gate", "gate": "ready-for-dev"})]
         if (STATUS + "in-user-review" in labels
                 and all(t.get("isResolved") for pr in open_prs for t in pr.get("threads", []))
@@ -283,8 +400,9 @@ def main():
     ap.add_argument("--url", required=True, help="the ask_human MCP endpoint")
     ap.add_argument("--log", required=True, help="the call log (JSONL, appended)")
     ap.add_argument("--gh", default="gh")
+    ap.add_argument("--origin", help="the forge's git remote (readiness reads the spec head)")
     a = ap.parse_args()
-    holder = Holder(a.issue, McpAsker(a.url), a.log, gh=a.gh)
+    holder = Holder(a.issue, McpAsker(a.url), a.log, gh=a.gh, origin=a.origin)
     for rec in holder.step():
         print(json.dumps({k: rec[k] for k in ("seq", "kind") if k in rec}))
     print(json.dumps({"terminal": holder.terminal()}))

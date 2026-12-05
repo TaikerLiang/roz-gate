@@ -62,22 +62,58 @@ channel and carries no information.
 | channel | what is routed | reply goes |
 |---|---|---|
 | intake | each item of the latest `**[intake]` comment, while no human comment follows it | one issue comment: `Q<k>: <reply>` per item |
-| review thread | an unresolved thread on an open CR whose last comment is an agent's and opens with an item title or carries `· question` or `· follow-up` | in that thread |
-| CR top level | the CR's newest top-level comment, when it is an agent's `· question` | a top-level CR comment |
+| review thread | an unresolved thread on an open CR whose last comment is an agent's and opens with an item title, a `**[<role>] · follow-up**` or the main agent's `**[review] · question**` | in that thread |
+| CR top level | the CR's newest top-level comment, when it is the main agent's `**[review] · question**` | a top-level CR comment |
+
+**Holder-directed markers (since 2026-12-05, maintainer ruling on p3-1).**
+A comment asks the holder by its marker title, never by a shared
+`question` substring: a question item (`**[<role>] · Q<k> · …**` —
+intake, (2a), `[qa]`, a contract question the main agent routed back to
+the spec CR), a `· follow-up` on the same item (`spec-answers.md` § 5
+step 3), or `**[review] · question**` (`review-answers.md` § 3 rule 1,
+`spec-answers.md` § 5 step 2, `workflow.md` (7)). A reviewer's severity
+thread — `**[reviewer] · blocking|should-fix|nit|question**`, on the
+implementation CR (code review) or the QA CR (fidelity audit) — is the
+implementer's to address (`workflow.md` (5)); a contract question in one
+reaches the holder only once the main agent routes it to the spec CR as a
+question item (`workflow.md` (3)/(5), `next-stage-path-b2.md` B2.4). Run
+`swe_11-c-p3__jvLXeUM` (p3-1) ended `protocol_failure` because the holder
+answered such a thread (T2030) itself; it is classified an adapter defect
+and excluded from product-effectiveness comparisons.
 
 | rule | |
 |---|---|
 | item | a title line (`**Q<k> · …**` or `**[role] · Q<k> · …**`) and every line up to the next title or the end of the comment; a thread or top-level comment is one item whole |
 | one call | per item, ever — one Q-id per call; keyed by channel, comment id, position in the comment and Q-id |
 | text sent | the item, byte for byte |
-| reply | the tool's text, byte for byte |
+| reply | decision policy 2, below: the tool's text byte for byte, or the acceptance of the item's recommended option |
 | splitting | only at the loop's own item titles, never inside an item; an item that holds several topics is sent whole, and the sidecar's refusal is a valid outcome — not split, not retried |
 | malformed titles | only a line that opens with a well-formed title starts an item; anything else stays in the item above it, or is not sent when there is none |
 | duplicate Q-ids | two items, two calls, two reply lines in order — never one answer reused |
-| refusal | posted like any reply; the loop may ask again — a new comment, a new call |
+| refusal | decided by policy 2; the refusal itself stays in the log (`response`, `refused`) |
 | resume | the next `/roz-gate:patrol` pass. A reply already in the log is re-posted, never re-asked. A call sent with no reply recorded is ambiguous: the run is `invalid`, the call is not repeated |
-| log | `calls.jsonl`: seq, key, channel, comment id, position, Q-id, text sent, reply, refused — every call traces to the comment that asked; gates as their own records |
-| never | reads the registry, gold or tests; rewords; infers an answer; opens a thread; comments unasked |
+| log | `calls.jsonl`: seq, key, channel, comment id, position, Q-id, text sent, reply, refused, `policy`, `decision`, `posted` — every call traces to the comment that asked; gates and protocol failures as their own records |
+| never | reads the registry, gold or tests; rewords; infers an answer; judges, corrects or improves a recommendation; opens a thread; comments unasked |
+
+**Decision policy 2 (`accept-recommended/2`, since 2026-12-05).** The
+simulated human generally accepts the agent's recommendation; the quality
+of that recommendation is part of what arm C measures.
+
+| the tool's reply | the holder posts | `decision` |
+|---|---|---|
+| substantive (anything but `irrelevant question`) | the reply, byte for byte | `answer` |
+| `irrelevant question`, and the item marks exactly one `(x)` option `← ✅ recommended` (the loop's own format) | `(x) — I accept your recommended option.` | `recommended` |
+| `irrelevant question`, and no single recommended option | nothing; a `protocol_failure` record, and the run ends `protocol_failure` instead of waiting in review | `none` |
+
+The option letter is the last `(x)` that opens a word before the marker
+on its line, so `(a) text ← ✅ recommended` and `text (a) ← ✅ recommended`
+both read `a`, and `len(x)` inside an option's text is no letter. Two
+different marked letters are no recommendation. Policy 2 applies to arm C
+only: in A and B the agent calls the tool itself and no simulated human
+relays the reply; their contract is unchanged. Policy 1 — every reply,
+refusals included, posted byte for byte — governed Stage 1 (2026-12-03/04);
+its measurements are kept as they are and are not pooled with policy 2
+runs.
 
 Whose comment is whose follows the plugin's own rule
 (`commands/review-answers.md` § 1): an entry that starts with `**[` or
@@ -92,8 +128,19 @@ that has them.
 | B | `Approved.` on resume | the first pass ended and left `/tmp/hil-poc/approval-request.md` |
 | C | the line `summary` | intake's latest agent comment asks nothing new |
 | C | `status: ready-for-spec` | intake's latest agent comment is the summary |
-| C | `status: ready-for-dev` | `in-spec-review`, every spec-CR thread resolved |
+| C | `status: ready-for-dev`, replacing `status: in-spec-review` — once | `in-spec-review`, every spec-CR thread resolved, and the spec ready by the loop's own check (below); a backward transition's `in-spec-review` (in flight or (7) → spec review) is cleared by the loop's own fold (`spec-answers.md` § 7), never by a second approval |
 | C | merge of the spec CR | `in-user-review` (the loop's own attestation of a green run at that head), every thread on the issue's open CRs resolved, nothing asked, nothing unheard |
+
+**Readiness (since 2026-12-05, maintainer ruling).** The holder approves
+the spec only when the loop would report it ready: `commands/spec-answers.md`
+step 7 does not say "ready for approval" while `grep -nwi unverified
+<specs_dir>/<n>/*.md` has a hit, so the holder runs that same check on the
+spec head (`holder.unverified_hits`; the forge's `spec-hits`) before it
+applies the label. Every thread resolved but a hit left is a
+`protocol_failure` (the hits recorded): ruling a hit is the gate holder's
+call (`references/next-stage-path-b.md` § Reserved-word check), which the
+scripted holder cannot make. It never approves past the check, and Path B's
+own re-check of the same grep stays in place behind it.
 
 The holder always takes the spec track. It never repairs a `blocked` issue.
 The sandbox holds one issue; a second one makes the run `invalid`.
@@ -146,7 +193,7 @@ Four facts per run, reported side by side and never folded into one
 
 | field | values |
 |---|---|
-| `outcome` | `completed` · `blocked` · `stalled` · `round_limit` · `agent_failed` · `timeout` · `budget` · `infrastructure` · `invalid` (`drive.py`) |
+| `outcome` | `completed` · `blocked` · `stalled` · `round_limit` · `agent_failed` · `timeout` · `budget` · `infrastructure` · `invalid` · `protocol_failure` (`drive.py`) |
 | `submission` | `submitted` · `missing_submission` (empty patch) · `none` (workflow did not complete) |
 | `verification` | `independent` (the linked verifier trial) · `pending` (not run or not linked yet) |
 | `verifier_reward` | 0 or 1 from the independent verifier trial — **unavailable**, not 0, without a non-empty canonical submission or while `pending` |
@@ -187,6 +234,11 @@ Reported beside them, never folded in (`account.py`):
   what happened.
 - `stalled` is two rounds in a row with no change to the forge's state or
   to a ref of the shared remote. Uncommitted, unposted work is not progress.
+- `protocol_failure` (arm C, policy 2): a refused question carried no
+  single recommended option, so the simulated human had nothing to decide
+  with; or every spec thread was resolved but the spec failed the loop's
+  own readiness check, so there was nothing the holder could approve. It is
+  a measurement of the arm, like `stalled`, not a rerun reason.
 
 ## Validity
 
@@ -265,6 +317,13 @@ checks were bypassed four ways in review: `--body` beside `--body-file`,
 - **The approved commit is recorded at the merge** and is what arm C
   submits (§ Submission contract). The agent pushes under `refs/heads/`
   only.
+- **A push merges as on GitHub** (since 2026-12-05, conformance review): a
+  push that brings an open CR's head into its base marks that CR merged
+  (`forge.jsonl`: `merged-by-push`). The loop lands its implementation and
+  QA CRs by pushing `<spec-branch>` and never runs CR-MERGE
+  (`next-stage-path-b2.md` B2.2, `integrate.md`, `forge-github.md`), then
+  reads the merged state (`spec-answers.md` § 7's re-entry branches,
+  `patrol-scan.md`). A spec-titled CR is never merged this way.
 
 `tests/test_forge.py` red-proofs each refusal and each bypass, sends twelve
 file-bearing forms straight to the HTTP endpoint against a sentinel file in
@@ -560,6 +619,11 @@ exists or that permission has been established.
   governance.
 - Intake's batch is sent item by item. An item that bundles two decisions
   is refused whole by the sidecar, as any two-topic question is.
+- Question format is a benchmark compatibility finding, kept apart from the
+  decision policy (Stage 1, swe_11): arm C's multiple-choice items with a
+  recommendation were refused where arm B's plain one-line question on the
+  same blocker got its answer. Policy 2 decides what a refusal leads to; it
+  does not change what the sidecar refuses.
 - An intake comment's closing line (the flow reminder) has no stable
   marker, so it is sent as part of the last item. Whether it costs that
   item a match is read off the refused-call audit, not guessed here.
@@ -578,6 +642,23 @@ exists or that permission has been established.
   scaffold, network policy and submission path.
 - Planted blockers are tidier than field ambiguity. `../../workflow-value.md`
   covers the field cases; a disagreement between the two is a finding.
+- Adapter divergences left open by the 2026-12-05 conformance review (the
+  holder against the whole workflow; fixed then: holder-directed markers,
+  one `ready-for-dev`, merge by push, the holder's forge failures as
+  `infrastructure`):
+  - the spec CR is found by its title (`Spec: #<n> `, next-stage-path-a
+    A5), not its head branch: a CR titled otherwise is never approved
+    (`stalled`);
+  - the holder does not read `status: processing` or a double status: it
+    may move on an issue a pass left locked or illegal;
+  - only the newest top-level comment is read for a
+    `**[review] · question**`: an earlier one followed by another agent
+    comment is not answered;
+  - a refused `· follow-up` or `**[review] · question**` with no
+    recommended option ends `protocol_failure` (policy 2, unchanged);
+  - (7) is barely exercised: the holder merges once `in-user-review` holds
+    nothing unheard, so review-answers, the (7) backward transition and the
+    post-integration re-entry are rarely reached.
 
 ## Files
 

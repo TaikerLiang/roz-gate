@@ -299,6 +299,39 @@ def run():
           rec["verifier_reward"] == 1 and rec["protocol_compliance"]["compliant"] is False
           and rec["measurement"] and rec["coding_agent_usage"]["sessions"] == ["s-1", "s-1"])
 
+    # A resumed session's result carries running totals (live, #439 Stage 1 arm B 1r1)
+    res = os.path.join(tmp, "resumed")
+    write(os.path.join(res, "agent", "pass-1.txt"), lines=[result_event(
+        0.0061, {"h": (22, 6808, 251402, 4441)}, session_id="s-1")])
+    write(os.path.join(res, "agent", "pass-2.txt"), lines=[result_event(
+        0.01842, {"h": (48, 22768, 707871, 13571)}, session_id="s-1")])
+    cu = account.coding_usage(res, 2)
+    check("a resumed pass adds only its increase over the session's last pass: cost and "
+          "per-model usage are the session's final totals, not their sum",
+          cu["cost_usd"] == 0.01842 and cu["output_tokens"] == 13571
+          and cu["models"]["h"]["cache_read_input_tokens"] == 707871
+          and cu["usage_status"] == "complete")
+    fresh = os.path.join(tmp, "fresh-sessions")
+    write(os.path.join(fresh, "agent", "pass-1.txt"), lines=[result_event(
+        0.5, {"h": (1, 0, 0, 10)}, session_id="s-1")])
+    write(os.path.join(fresh, "agent", "pass-2.txt"), lines=[result_event(
+        0.25, {"h": (1, 0, 0, 5)}, session_id="s-2")])
+    cu = account.coding_usage(fresh, 2)
+    check("passes in separate sessions are summed",
+          cu["cost_usd"] == 0.75 and cu["output_tokens"] == 15)
+
+    stale = os.path.join(tmp, "stale-host-log")
+    write(os.path.join(stale, "agent", "pass-1.txt"), lines=[{"type": "system"}])   # #447
+    write(os.path.join(stale, "agent", "container-pass-1.log"), lines=[result_event(
+        0.5, {"h": (1, 0, 0, 10)}, session_id="s-1")])
+    write(os.path.join(stale, "agent", "container-pass-2.log"), lines=[result_event(
+        0.75, {"h": (2, 0, 0, 15)}, session_id="s-1")])
+    cu = account.coding_usage(stale, 2)
+    check("the container's pass log is read in place of a stale or missing host log, one per "
+          "pass, never both (codex, PR #450)",
+          cu["cost_usd"] == 0.75 and cu["passes"] == 2 and cu["passes_logged"] == 2
+          and cu["passes_without_result"] == 0 and cu["usage_status"] == "complete")
+
     # ---- pass status and the budget (B5)
     def pass_log(name, *events):
         path = os.path.join(tmp, name)

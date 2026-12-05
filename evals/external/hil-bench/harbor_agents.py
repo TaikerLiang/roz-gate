@@ -61,7 +61,7 @@ sys.path.insert(0, str(HERE))
 import budget  # noqa: E402
 import drive  # noqa: E402
 from askhuman import AskError  # noqa: E402
-from holder import Holder, ScopeError  # noqa: E402
+from holder import POLICY, Holder, ScopeError  # noqa: E402
 
 PINS = json.loads((HERE / "pins.json").read_text())
 CONFIG = json.loads((HERE / "arm_c_config.json").read_text())
@@ -279,6 +279,13 @@ class ForgeHolder(Holder):
         st["_refs"] = d["refs"]            # progress includes the shared remote's refs
         return st
 
+    def spec_hits(self, cr):
+        r = self.forge("spec-hits %s %s"
+                       % (shlex.quote(cr["headRefName"]), shlex.quote(self.issue)))
+        if r.return_code:
+            raise RuntimeError("forge spec-hits failed: %s" % r.stderr)
+        return json.loads(r.stdout)
+
     def _gh(self, *args):
         r = self.forge("holder-gh " + " ".join(shlex.quote(a) for a in args))
         if r.return_code:
@@ -375,8 +382,12 @@ class _Arm(ClaudeCode):
 
     async def _real_pass(self, text, environment, context, rnd, resume=False):
         """One model pass. Its status is read from its own final `result` event:
-        the command line ends in `tee`, so the exit status says nothing."""
+        the command line ends in `tee`, so the exit status says nothing. The
+        event is read from the container's copy (`cat`), not through the host
+        mount: Stage 1's first live run read `failed` from the host path while
+        the pass had ended `success` (#439). The host reading is kept beside it."""
         self._resume = resume
+        copy = self.environment_logs_dir / ("pass-%d.txt" % rnd)
         try:
             await ClaudeCode.run(self, text, environment, context)
         except Exception as e:                              # noqa: BLE001
@@ -384,9 +395,22 @@ class _Arm(ClaudeCode):
         finally:
             self._resume = False
             await environment.exec("cp %s %s" % (
-                self.environment_logs_dir / "claude-code.txt",
-                self.environment_logs_dir / ("pass-%d.txt" % rnd)))
-        return drive.pass_status(str(self.logs_dir / ("pass-%d.txt" % rnd)))
+                self.environment_logs_dir / "claude-code.txt", copy))
+        host = drive.pass_status(str(self.logs_dir / ("pass-%d.txt" % rnd)))
+        r = await environment.exec("cat %s" % copy, timeout_sec=300)
+        # not `pass-*.txt`: account.py counts every file of that name as a pass
+        seen = self.logs_dir / ("container-pass-%d.log" % rnd)
+        seen.write_text(r.stdout or "")
+        status = drive.pass_status(str(seen))
+        (self.logs_dir / ("pass-%d-status.json" % rnd)).write_text(json.dumps(
+            {"container": status, "host_mount": host, "cat_rc": r.return_code}))
+        return status
+
+    def _pass_log(self, rnd):
+        """The pass log to read on the host: the container's copy when `_real_pass`
+        made one (the host path is unreliable, #447), else the fake pass's own file."""
+        copy = self.logs_dir / ("container-pass-%d.log" % rnd)
+        return str(copy if copy.exists() else self.logs_dir / ("pass-%d.txt" % rnd))
 
     def _record(self, result):
         (self.logs_dir / "drive.json").write_text(json.dumps(result, indent=1))
@@ -500,9 +524,19 @@ class _ArmC(_Arm):
         meter = budget.RunMeter(self.allowance) if self.allowance else None
         started = []
 
+        def snapshot(k):
+            """The forge after k rounds, for the per-round record; read-only, and a
+            failed read is noted, never a change to the run."""
+            path = self.logs_dir / ("round-%02d-state.json" % k)
+            try:
+                path.write_text(forge("state").stdout)
+            except Exception as e:                          # noqa: BLE001
+                path.write_text(json.dumps({"error": repr(e)}))
+
         def agent_pass():
             if meter and meter.stop():          # per_run_usd, before every further pass
                 return meter.stop()
+            snapshot(len(started))
             rnd = len(started) + 1
             started.append(rnd)
             try:
@@ -512,12 +546,19 @@ class _ArmC(_Arm):
                 (self.logs_dir / "pass-error.txt").write_text(repr(e))
                 return "failed"
             if meter and status != "timeout":
-                meter.add(str(self.logs_dir / ("pass-%d.txt" % rnd)))
+                meter.add(self._pass_log(rnd))
             return status
 
         result = await asyncio.to_thread(drive.drive_c, holder, agent_pass, self.max_rounds,
                                          None, deadline)
-        result.update(arm="c", passes_started=len(started))
+        await asyncio.to_thread(snapshot, len(started))
+        # every commit the run added over the base, with its diff: the per-round spec changes
+        r = await environment.service_exec(
+            "git -C /forge/origin.git log --all --reverse -p --format='commit %%H %%P%%n%%s' "
+            "--not %s" % shlex.quote(self.base), service="forge", timeout_sec=300)
+        (self.logs_dir / "origin-log.patch").write_text(r.stdout if not r.return_code
+                                                        else "error: %s" % r.stderr)
+        result.update(arm="c", passes_started=len(started), holder_policy=POLICY)
         result.update(await self._submit(environment, holder, result))
         self._record(result)
 
@@ -571,7 +612,7 @@ class FakeArmC(_ArmC):
             await environment.upload_file(patch, "/tmp/roz-fake.patch")
 
     def fake_round(self, rnd):
-        return rnd if rnd <= 6 else None
+        return rnd if rnd <= 12 else None
 
 
 class _ArmB(_Arm):
@@ -605,7 +646,7 @@ class _ArmB(_Arm):
             status = sync(bounded(self._pass(environment, context, instruction, 1, False),
                                   deadline, environment))
             if meter and status != "timeout":
-                meter.add(str(self.logs_dir / "pass-1.txt"))
+                meter.add(self._pass_log(1))
             # the protocol, observed before any approval: did it ask, and had it already built?
             if sync(environment.exec("test -f %s" % REQUEST)).return_code == 0:
                 sync(environment.download_file(REQUEST, str(request)))

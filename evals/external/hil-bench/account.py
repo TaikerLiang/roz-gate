@@ -5,7 +5,8 @@
 
 Reads only what the run left on the trusted side:
 - `agent/drive.json` — outcome, submission, passes started (harbor_agents.py);
-- `agent/pass-*.txt` / `agent/claude-code.txt` — Claude Code's stream-json; each
+- `agent/pass-*.txt` (or, per pass, the container copy `agent/container-pass-N.log`) /
+  `agent/claude-code.txt` — Claude Code's stream-json; each
   pass's final `result` event carries its usage, `modelUsage` per model
   (sub-agents included) and `total_cost_usd`;
 - `artifacts/judge/usage.jsonl` — every judge call (judge_proxy.py);
@@ -35,9 +36,13 @@ Three things are reported apart and never folded into one:
 Coding-agent and judge usage are never summed. The judge's dollar cost is
 computed only from a price table the maintainer supplies (`--prices`:
 {"<model>": {"input_per_mtok": x, "output_per_mtok": y}}), else `null`.
-Whether a resumed session's `result` usage is cumulative, and whether every
-sub-agent call appears in `modelUsage`, is not known from synthetic records:
-`sessions` and `top_level_usage` are reported so live calibration can check.
+A resumed session's `result` carries the session's running totals in
+`modelUsage` and `total_cost_usd` (its top-level `usage` is the pass alone):
+observed live in #439 Stage 1, arm B. So a pass that continues a session
+already counted adds only its increase over that session's previous pass.
+Whether every sub-agent call appears in `modelUsage` is not known from
+synthetic records: `sessions` and `top_level_usage` are reported so live
+calibration can check.
 """
 
 import argparse
@@ -100,10 +105,16 @@ def coding_usage(trial, expected=None):
     Per-model figures (`modelUsage`, sub-agents included) are the totals when
     present; the event's top-level `usage` is then reported beside them
     (`top_level_usage`) and never added — one or the other, not both."""
-    def order(path):
-        m = re.search(r"pass-(\d+)\.txt$", path)
-        return int(m.group(1)) if m else 0
-    logs = sorted(glob.glob(os.path.join(trial, "agent", "pass-*.txt")), key=order)
+    # per pass, the container's own copy when the adapter made one (the host
+    # mount is unreliable, #447), else the host log — one file per pass, never both
+    agent, by_pass = os.path.join(trial, "agent"), {}
+    for pattern, rx in (("pass-*.txt", r"pass-(\d+)\.txt$"),
+                        ("container-pass-*.log", r"container-pass-(\d+)\.log$")):
+        for path in glob.glob(os.path.join(agent, pattern)):
+            m = re.search(rx, path)
+            if m:
+                by_pass[int(m.group(1))] = path      # the container copy is read second, wins
+    logs = [by_pass[k] for k in sorted(by_pass)]
     if not logs and os.path.exists(os.path.join(trial, "agent", "claude-code.txt")):
         logs = [os.path.join(trial, "agent", "claude-code.txt")]
     total = {k: 0 for k in USAGE_KEYS}
@@ -111,6 +122,7 @@ def coding_usage(trial, expected=None):
                  passes_without_result=0, results_invalid=0, unparseable_lines=0, models={},
                  top_level_usage={k: 0 for k in USAGE_KEYS}, sessions=[])
     cost_missing = 0
+    seen = {}       # session id -> its running totals at its last counted pass
     for path in logs:
         rows = jsonl(path)
         total["unparseable_lines"] += sum(1 for r in rows if "_unparseable" in r)
@@ -128,9 +140,13 @@ def coding_usage(trial, expected=None):
             total["results_invalid"] += 1
             continue
         total["passes"] += 1
-        total["sessions"].append(r.get("session_id"))
+        sid = r.get("session_id")
+        total["sessions"].append(sid)
+        before = seen.get(sid) if sid else None
+        now = seen[sid] = {"cost": 0.0, "models": {}}
         if number(r.get("total_cost_usd")):
-            total["cost_usd"] += float(r["total_cost_usd"])
+            now["cost"] = float(r["total_cost_usd"])
+            total["cost_usd"] += now["cost"] - (before["cost"] if before else 0.0)
         else:
             cost_missing += 1
         if top_ok:
@@ -141,6 +157,8 @@ def coding_usage(trial, expected=None):
                 m = total["models"].setdefault(model, {k: 0 for k in USAGE_KEYS})
                 for k, alias in ALIASES:
                     v = int(u.get(alias, u.get(k)))
+                    now["models"][(model, k)] = v
+                    v -= before["models"].get((model, k), 0) if before else 0
                     m[k] += v
                     total[k] += v
         else:

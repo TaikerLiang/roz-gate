@@ -13,7 +13,12 @@ What is enforced, and by what:
 
 - `per_pass_usd`, `max_turns_per_pass` — Claude Code itself
   (`--max-budget-usd`, `--max-turns`), set by the arm driver. Overshoot: one
-  model call in flight.
+  model call in flight. Both count the invocation, not the session: a pass
+  resumed with `--continue` gets the full `per_pass_usd`, although its
+  `total_cost_usd` reports the session's running total (probed live on
+  Claude Code 2.1.333, #439 Stage 1: own cost 0.00100 under a 0.00141 cap
+  with a session total of 0.00188 ended `success`). So the resumed pass's
+  flags are the same as the first pass's.
 - `per_run_usd` — the arm driver, before every further pass, from the
   finished passes' own `total_cost_usd`. Overshoot: one pass, up to
   `per_pass_usd`.
