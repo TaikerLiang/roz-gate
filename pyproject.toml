@@ -37,6 +37,11 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "W", "I"]
 
+[tool.ruff.lint.per-file-ignores]
+# Upstream SWE-Clar's grader, vendored byte for byte but one value (#464);
+# its style is upstream's, and grade.py vendor-check pins its bytes.
+"evals/external/swe-clar/vendor/*" = ["E", "F", "W", "I"]
+
 [tool.ruff.lint.isort]
 # The lint cases import their kit (`lib.lintkit`) and, now and then, a sibling
 # case (`cases.b1`); both are this repo's. Said explicitly so the pre-commit

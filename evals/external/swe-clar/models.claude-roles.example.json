@@ -1,0 +1,67 @@
+{
+  "experiment_version": "swe-clar-464-claude-roles",
+  "candidate": {
+    "profile_id": "candidate",
+    "label": "claude-haiku-5-5",
+    "provider": "custom-provider",
+    "builtin_provider": false,
+    "api": "anthropic-messages",
+    "base_url": "https://api.anthropic.com",
+    "model": "claude-haiku-5-5",
+    "api_key_env": "ANTHROPIC_API_KEY",
+    "reasoning": false,
+    "context_window": 128000,
+    "model_max_output_tokens": 32768
+  },
+  "client": {
+    "api_style": "pi",
+    "model": "claude-sonnet-5-5",
+    "pi_profile": {
+      "profile_id": "client",
+      "label": "claude-sonnet-5-5",
+      "provider": "custom-provider",
+      "builtin_provider": false,
+      "api": "anthropic-messages",
+      "base_url": "https://api.anthropic.com",
+      "model": "claude-sonnet-5-5",
+      "api_key_env": "ANTHROPIC_API_KEY",
+      "reasoning": false,
+      "context_window": 128000,
+      "model_max_output_tokens": 32768
+    }
+  },
+  "supervisor": {
+    "api_style": "pi",
+    "model": "claude-sonnet-5-5",
+    "pi_profile": {
+      "profile_id": "supervisor",
+      "label": "claude-sonnet-5-5",
+      "provider": "custom-provider",
+      "builtin_provider": false,
+      "api": "anthropic-messages",
+      "base_url": "https://api.anthropic.com",
+      "model": "claude-sonnet-5-5",
+      "api_key_env": "ANTHROPIC_API_KEY",
+      "reasoning": false,
+      "context_window": 128000,
+      "model_max_output_tokens": 32768
+    }
+  },
+  "judge": {
+    "api_style": "pi",
+    "model": "claude-sonnet-5-5",
+    "pi_profile": {
+      "profile_id": "judge",
+      "label": "claude-sonnet-5-5",
+      "provider": "custom-provider",
+      "builtin_provider": false,
+      "api": "anthropic-messages",
+      "base_url": "https://api.anthropic.com",
+      "model": "claude-sonnet-5-5",
+      "api_key_env": "ANTHROPIC_API_KEY",
+      "reasoning": false,
+      "context_window": 128000,
+      "model_max_output_tokens": 32768
+    }
+  }
+}
