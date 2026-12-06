@@ -1,0 +1,21 @@
+{
+  "issue": 464,
+  "appendix": {
+    "path": "evals/external/swe-clar/appendix.txt",
+    "sha256": "90d51ddcf9ea908de02f15bac58abd4117436d0c58c8c88bb1defa534f516260",
+    "commit": "6518818d72b9401f1b7cb3be0c412410cc266b44",
+    "frozen_at": "2026-12-06T12:52:42Z",
+    "roz_gate_source": {"version": "2.24.0", "commit": "ba8bd12"}
+  },
+  "upstream": {
+    "repo": "https://github.com/upwork/SWE-Clar",
+    "commit": "6de08a3cf1a2c1e0e8ee4effe75346a92ebef712"
+  },
+  "development_task": "SWECLAR-013",
+  "held_out": {
+    "rule": "the five lowest sha256('roz-464:' + task_id) over the 100 task directory names, SWECLAR-013 excluded; computed from directory names only, no task content opened",
+    "tasks": ["SWECLAR-011", "SWECLAR-005", "SWECLAR-068", "SWECLAR-083", "SWECLAR-020"],
+    "replacement_order": ["SWECLAR-017", "SWECLAR-010", "SWECLAR-029"],
+    "replacement_rule": "only when a task environment fails to build; next by hash"
+  }
+}
