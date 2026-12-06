@@ -14,7 +14,7 @@ not SWE-Clar's implementation stage. Nothing here touches Roz Gate core or
 | `driver.py` | one trial: stages 1 + 3, stop at `coding.agent`; arm `U` or `R`; refuses a held-out task without `--allow-held-out` and limits without `approved_by` |
 | `meter.py` | per-trial proxy every role calls through: cost cap and wall time enforced outside the agent; ledger per call and role |
 | `grade.py` | exports upstream grader requests from the saved audit answers, grades them through the meter, aggregates the clarification score |
-| `limits.smoke.json` | the proposed per-trial limits, identical for both arms |
+| `limits.smoke.json` | the approved per-trial limits (setting A), identical for both arms |
 | `prices.json` | USD per MTok per model, with sources |
 | `models.*.example.json` | role settings A (paper roles: GPT-5.6 Luna) and B (Claude Sonnet 5.5); candidate Claude Haiku 5.5 in both |
 | `probe_isolation.py` | shows the candidate's sandbox cannot reach the oracle; scans an offline run's candidate and audit inputs for oracle text |
