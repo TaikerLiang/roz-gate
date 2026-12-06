@@ -144,9 +144,10 @@ The blind review for rules 2, 3 and 4:
 ### Spec-CR provenance (#458), every arm C run
 
 - The tool finds the spec CR by its title, which the agent writes (#458).
-  `provenance.py` reads the forge's records after the run and checks:
+  `provenance.py` reads the forge stub's per-PR journal after the run and
+  checks:
   - spec titles agree with `spec/<n>` heads;
-  - no PR was retitled after opening;
+  - no PR's title was edited during the run, even if later restored;
   - every PR has a recorded opening;
   - the seed has at most one spec CR.
 - A finding classifies the run `tool_defect` (§ 6): kept, excluded, and the

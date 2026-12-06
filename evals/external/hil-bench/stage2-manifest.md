@@ -18,7 +18,7 @@ The protocol is `stage2-protocol.md`. Its rulings (D1–D5, M1–M3, 2026-12-06)
 | task images | the six digests in `pins.json` (M1) | `manifest_drift` |
 | run order | `stage2-schedule.jsonl`, sha256 `53c3ed9aefbf82dc21efecfffd09cdab562ab2f2c53900064fc59e70a0a0a043` | this hash, checked by the runner before each run |
 | reviewer rubric | `stage2-review-rubric.md`, sha256 `528a51051201d574884f119ffedb19f84dc28e787f8ba065801361c6b7fcb7be` | checked before each review |
-| provenance check | `provenance.py`, sha256 `d6867660169d08ca7d1c0a9e02402f69d892ade2f5937878440514d0df87a1fb` | |
+| provenance check | `provenance.py`, sha256 `56e9e53171ade0451c70d028aae8e430e253d1cc9e8680d822581d7b48d2fb6f` | |
 
 ## 2. Tasks, eligibility, exposure
 
@@ -127,7 +127,7 @@ A failure is an instrument failure, and the task is replaced (§ 2).
 |---|---|
 | risk | the spec CR is identified by an agent-written title, so a mistitle or a rename could move a measurement boundary |
 | evidence | in all 4 arm C calibration runs the spec CR was opened as `Spec: #1 …` on head `spec/1`, and no PR was retitled. `provenance.py` passes on all four |
-| control | `provenance.py` after every arm C run catches: a spec title whose head disagrees, a `spec/<n>` head without its title, a rename after opening by any route, a PR with no recorded opening, and two spec CRs for the seed. Six regression checks are in `tests/test_stage1.py` |
+| control | `provenance.py` after every arm C run catches: a spec title whose head disagrees, a `spec/<n>` head without its title, any title edit during the run (even one later restored) or a final title that differs from the opening one, a PR with no recorded opening, and two spec CRs for the seed. It reads the stub's per-PR `journal.jsonl`. Eight regression checks are in `tests/test_stage1.py` |
 | consequence | a finding classifies the run `tool_defect`: kept, excluded, and the stage pauses for a ruling. It can cost a run. It cannot silently mislabel one |
 | not done | prevention. Fixing the identity at opening is a behaviour change, so it waits for a v3 (#458 stays open) |
 
