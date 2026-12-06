@@ -74,7 +74,7 @@ The v2 tag stays at `ef8b8e1`. This amendment changes no adapter behaviour, prom
 |---|---|---|
 | `pins.json` | six `task_images` entries added, nothing else | `harbor_agents.manifest_drift` refuses a model run whose task image is not pinned. v2 pinned only the four development tasks, so it could not run a held-out task |
 | `provenance.py` (new) | a read-only check over a finished run's forge records | the post-run detection of #458 (`stage2-protocol.md` § 5). No run imports it |
-| `tests/test_stage1.py` | eight checks for `provenance.py` | |
+| `tests/test_stage1.py` | ten checks for `provenance.py` | |
 
 Exact `pins.json` diff against `ef8b8e1`:
 

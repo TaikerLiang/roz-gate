@@ -42,8 +42,13 @@ def title_arg(argv):
 
 
 def history(journal):
-    """({pr: opening title}, {pr: number of title edits}) from the stub's journal."""
+    """({pr: opening title}, {pr: number of title edits}) from the stub's journal.
+
+    The stub creates the journal at its first accepted write, so a run that
+    ended before any `gh` call has none: no write was recorded."""
     opened, edits = {}, {}
+    if not journal.exists():
+        return opened, edits
     for line in journal.read_text().splitlines():
         e = json.loads(line)
         n = str(e.get("pr"))

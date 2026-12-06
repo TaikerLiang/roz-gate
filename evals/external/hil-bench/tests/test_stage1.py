@@ -626,17 +626,18 @@ def run():
           p.returncode == 2 and "fake or live" in p.stderr)
 
     # #458: the spec-CR provenance check reads the forge's records after a run
-    def forge_run(prs, creates, edits=()):
+    def forge_run(prs, creates, edits=(), journal=True):
         d = tempfile.mkdtemp()
         write(os.path.join(d, "state.json"), {
             "issues": {"1": {"author": "holder"}, "2": {"author": "roz-agent"}},
             "prs": {str(n): {"title": t, "headRefName": h} for n, t, h in prs}})
-        write(os.path.join(d, "journal.jsonl"), lines=[
-            {"route": "pr-create", "write": True, "pr": str(n), "head": h,
-             "argv": ["pr", "create", "--title", t, "--head", h, "--base", "master"]}
-            for n, t, h in creates] + [
-            {"route": "pr-edit", "write": True, "pr": str(n), "title_edit": True,
-             "argv": ["pr", "edit", str(n), "--title", t]} for n, t in edits])
+        if journal:
+            write(os.path.join(d, "journal.jsonl"), lines=[
+                {"route": "pr-create", "write": True, "pr": str(n), "head": h,
+                 "argv": ["pr", "create", "--title", t, "--head", h, "--base", "master"]}
+                for n, t, h in creates] + [
+                {"route": "pr-edit", "write": True, "pr": str(n), "title_edit": True,
+                 "argv": ["pr", "edit", str(n), "--title", t]} for n, t in edits])
         return provenance.check(d)
     spec = ("Spec: #1 HiL-Bench task", "spec/1")
     feat = ("feat: implement #1", "feat/1")
@@ -668,6 +669,12 @@ def run():
           ok["findings"] == [])
     bad = forge_run([(101,) + spec], [])
     check("#458: a PR with no recorded `pr create` is a finding",
+          bad["findings"] == ["PR 101 (head 'spec/1') has no recorded `pr create`"])
+    ok = forge_run([], [], journal=False)
+    check("#458: a run that ended before any `gh` write (no journal) passes",
+          ok["ok"] and ok["findings"] == [])
+    bad = forge_run([(101,) + spec], [], journal=False)
+    check("#458: with no journal, a PR in the state is still a finding",
           bad["findings"] == ["PR 101 (head 'spec/1') has no recorded `pr create`"])
     return out
 
