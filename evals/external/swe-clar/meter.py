@@ -23,11 +23,16 @@ Enforced outside the agent, identically for every arm:
   incomplete, and every later call is refused.
 
 Each call appends one ledger row: role, provider, model, status, usage,
-cost_usd, complete. Prices come from `prices.json` (USD per MTok).
+cost_usd, complete. A call still in flight when the meter is stopped (SIGTERM)
+is written as incomplete at its reservation. A meter started on an existing
+ledger (a resumed grading run) carries its spend and any stop forward. Prices
+come from `prices.json` (USD per MTok).
 """
 
 import argparse
 import json
+import os
+import signal
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -54,7 +59,17 @@ class Meter:
         self.spent = 0.0
         self.reserved = 0.0
         self.blocked = None
+        self.inflight = {}
+        self.closing = False
         self.lock = threading.Lock()
+        # A resumed run (grade.py run again) continues the same ledger: what was
+        # spent stays spent, and an earlier unknown-usage stop stays a stop.
+        if ledger.exists():
+            for line in ledger.read_text().splitlines():
+                row = json.loads(line)
+                self.spent += row.get("cost_usd") or 0.0
+                if not row.get("complete", True):
+                    self.blocked = "a previous call's usage could not be read; trial stopped"
 
     def price(self, model):
         if model not in self.prices:
@@ -101,7 +116,7 @@ class Meter:
             + (usage.get("completion_tokens") or 0) * t["output"]
         ) / 1e6
 
-    def admit(self, amount):
+    def admit(self, amount, call):
         with self.lock:
             if self.blocked:
                 return self.blocked
@@ -113,10 +128,14 @@ class Meter:
                     f"+ this call {amount:.4f} > cap {self.cap:.2f} USD"
                 )
             self.reserved += amount
+            self.inflight[id(call)] = (amount, call)
             return None
 
-    def settle(self, amount, row):
+    def settle(self, amount, row, call):
         with self.lock:
+            if self.closing:
+                return  # shutdown already charged this call its reservation
+            self.inflight.pop(id(call), None)
             self.reserved -= amount
             self.spent += row["cost_usd"]
             if not row["complete"]:
@@ -124,6 +143,26 @@ class Meter:
             row["spent_usd"] = round(self.spent, 6)
             with self.ledger.open("a") as f:
                 f.write(json.dumps(row) + "\n")
+
+    def shutdown(self, *_):
+        """On SIGTERM (the driver's wall-time stop, grading's timeout): every call
+        still in flight was forwarded and may be billed, so it is charged its
+        reservation, marked incomplete, and written before the process exits."""
+        with self.lock:
+            self.closing = True
+            with self.ledger.open("a") as f:
+                for amount, call in self.inflight.values():
+                    self.spent += amount
+                    row = {
+                        **call,
+                        "status": None,
+                        "interrupted": "meter stopped before the response finished",
+                        "cost_usd": round(amount, 6),
+                        "complete": False,
+                        "spent_usd": round(self.spent, 6),
+                    }
+                    f.write(json.dumps(row) + "\n")
+        os._exit(0)
 
 
 def merge_usage(text, usage):
@@ -213,14 +252,15 @@ def handler(meter, upstreams, client):
             except (ValueError, KeyError, TypeError) as error:
                 self.refuse(role, provider, None, f"unpriceable request: {error}")
                 return
-            reason = meter.admit(reserve)
+            started = time.time()
+            call = {"ts": started, "role": role, "provider": provider, "model": model}
+            reason = meter.admit(reserve, call)
             if reason:
                 self.refuse(role, provider, model, reason)
                 return
             headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP}
             headers["accept-encoding"] = "identity"
             usage, chunks, status, interrupted = {}, [], 0, False
-            started = time.time()
             try:
                 with client.stream(
                     "POST", upstreams[provider] + "/" + rest, content=raw, headers=headers
@@ -270,6 +310,7 @@ def handler(meter, upstreams, client):
                     "cost_usd": round(cost, 6),
                     "complete": complete,
                 },
+                call,
             )
             self.close_connection = True
 
@@ -288,6 +329,7 @@ def main():
     prices = json.loads(args.prices.read_text())["models"]
     upstreams = dict(item.split("=", 1) for item in args.upstream)
     meter = Meter(prices, args.cap_usd, args.deadline, args.ledger)
+    signal.signal(signal.SIGTERM, meter.shutdown)
     client = httpx.Client(timeout=httpx.Timeout(900.0, connect=30.0))
     server = ThreadingHTTPServer(
         ("127.0.0.1", 0), handler(meter, {k: v.rstrip("/") for k, v in upstreams.items()}, client)
