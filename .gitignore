@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 .venv/
 evals/langfuse/.env
+
+# Local agent instructions (host-specific, never committed)
+AGENTS.md

@@ -23,6 +23,7 @@ sys.path.insert(0, POC)
 import account  # noqa: E402
 import budget  # noqa: E402
 import drive  # noqa: E402
+import provenance  # noqa: E402
 import score  # noqa: E402
 
 
@@ -623,6 +624,58 @@ def run():
                        env=dict(os.environ, JUDGE_MODE="auto"), capture_output=True, text=True)
     check("judge: an unknown mode refuses to start (no silent default)",
           p.returncode == 2 and "fake or live" in p.stderr)
+
+    # #458: the spec-CR provenance check reads the forge's records after a run
+    def forge_run(prs, creates, edits=(), journal=True):
+        d = tempfile.mkdtemp()
+        write(os.path.join(d, "state.json"), {
+            "issues": {"1": {"author": "holder"}, "2": {"author": "roz-agent"}},
+            "prs": {str(n): {"title": t, "headRefName": h} for n, t, h in prs}})
+        if journal:
+            write(os.path.join(d, "journal.jsonl"), lines=[
+                {"route": "pr-create", "write": True, "pr": str(n), "head": h,
+                 "argv": ["pr", "create", "--title", t, "--head", h, "--base", "master"]}
+                for n, t, h in creates] + [
+                {"route": "pr-edit", "write": True, "pr": str(n), "title_edit": True,
+                 "argv": ["pr", "edit", str(n), "--title", t]} for n, t in edits])
+        return provenance.check(d)
+    spec = ("Spec: #1 HiL-Bench task", "spec/1")
+    feat = ("feat: implement #1", "feat/1")
+    ok = forge_run([(101,) + spec, (102,) + feat], [(101,) + spec, (102,) + feat])
+    check("#458: a spec CR opened as `Spec: #1 ` on spec/1 and never retitled passes",
+          ok["ok"] and ok["seed"] == "1" and ok["findings"] == [])
+    bad = forge_run([(101, "Spec for issue 1", "spec/1")], [(101, "Spec for issue 1", "spec/1")])
+    check("#458: a spec CR with the wrong title is a finding, not a stalled run",
+          not bad["ok"] and "has head spec/1" in bad["findings"][0])
+    wrong = ("Spec: #1 HiL-Bench task", "feat/1")
+    bad = forge_run([(101,) + wrong], [(101,) + wrong])
+    check("#458: a non-spec PR titled `Spec: #<seed> ` is a finding",
+          not bad["ok"] and "titled for #1" in bad["findings"][0])
+    other = ("Spec: #2 HiL-Bench task", "spec/1")
+    bad = forge_run([(101,) + other], [(101,) + other])
+    check("#458: a seed CR titled for another issue is a finding",
+          len(bad["findings"]) == 2)
+    bad = forge_run([(101,) + spec], [(101, "Spec: #1 draft", "spec/1")])
+    check("#458: a final title that differs from the opening title is a finding",
+          bad["findings"] == ["PR 101 was retitled: opened 'Spec: #1 draft', now "
+                              "'Spec: #1 HiL-Bench task'"])
+    bad = forge_run([(101,) + spec], [(101,) + spec],
+                    edits=[(101, "Spec for issue 1"), (101, spec[0])])
+    check("#458: a title edited during the run and later restored is still a finding",
+          bad["findings"] == ["PR 101 had its title edited 2 time(s) during the run"])
+    ok = forge_run([(101,) + feat, (102, "feat: follow-up #1", "feat/1")],
+                   [(101,) + feat, (102, "feat: follow-up #1", "feat/1")])
+    check("#458: two PRs from the same head keep their own opening titles",
+          ok["findings"] == [])
+    bad = forge_run([(101,) + spec], [])
+    check("#458: a PR with no recorded `pr create` is a finding",
+          bad["findings"] == ["PR 101 (head 'spec/1') has no recorded `pr create`"])
+    ok = forge_run([], [], journal=False)
+    check("#458: a run that ended before any `gh` write (no journal) passes",
+          ok["ok"] and ok["findings"] == [])
+    bad = forge_run([(101,) + spec], [], journal=False)
+    check("#458: with no journal, a PR in the state is still a finding",
+          bad["findings"] == ["PR 101 (head 'spec/1') has no recorded `pr create`"])
     return out
 
 

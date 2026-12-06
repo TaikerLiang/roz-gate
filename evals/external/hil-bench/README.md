@@ -18,7 +18,8 @@ Upstream, pinned: [hil-bench](https://github.com/hilbenchauthors/hil-bench)
 
 **Measurement Tool v2 is frozen at `ef8b8e1`** (`measurement-tool.md`): every
 change since Stage 1, by kind, and its known limitations. Stage 2 is planned
-in `stage2-protocol.md` (a draft, not approved).
+in `stage2-protocol.md` (decisions ruled; execution awaits approval of
+`stage2-manifest.md`).
 
 ## The six answers (`../../charter.md § Rules for new eval work`)
 
@@ -510,7 +511,7 @@ and recorded before any figure is compared:
 | does arm B's resume continue the first session | `coding_agent_usage.sessions`: one id |
 | what `result.subtype` Claude Code 2.1.333 writes at `--max-budget-usd` and `--max-turns` | a pass stopped by each; `drive.pass_status` reads `budget` from the subtype |
 | the judge's reported snapshot | `judge_usage.models_reported` → pin `ROZ_JUDGE_MODEL_SNAPSHOT` and `pins.json` |
-| arm C's public test commands run on the frozen base (`arm_c_config.json`) | swe_11: **done** (#439 S4, 2026-12-02). The first command crashed pytest itself; the maintainer ruled the fix (a) on 2026-12-03. Its time, dependencies and the base's own failures are in `arm_c_config.json` (`base_failures`). swe_4, swe_31 (its root Jest choice is open) and swe_49: before Stage 2 |
+| arm C's public test commands run on the frozen base (`arm_c_config.json`) | swe_11: **done** (#439 S4, 2026-12-02). The first command crashed pytest itself; the maintainer ruled the fix (a) on 2026-12-03. The six Stage 2 tasks: **done** (2026-12-06, ruling M4; `measurement-tool.md`). Each entry's time and the base's own failures are in `arm_c_config.json` (`base_failures`). swe_4, swe_31 and swe_49 are development tasks with no further runs; their S4 was not run |
 
 The public test commands are fixed from public repository conventions and
 are not tuned on hidden tests or on any arm's outcome. Arms A and B see the
@@ -716,7 +717,10 @@ exists or that permission has been established.
 | file | |
 |---|---|
 | `measurement-tool.md` | tool versions: v1 → v2 changes, the freeze, known limitations, task status |
-| `stage2-protocol.md` | the held-out study's protocol (draft): tasks, conditions, classification, reruns, stopping |
+| `stage2-protocol.md` | the held-out study's protocol and rulings: tasks, conditions, classification, reruns, stopping |
+| `stage2-manifest.md`, `stage2-schedule.jsonl` | the execution manifest (pins, eligibility, budget, runner, risks) and the frozen 54-run order |
+| `stage2-review-rubric.md` | the blind scope reviewer's rubric, the same for every reviewer |
+| `provenance.py` | the post-run spec-CR provenance check (#458); read-only, no run imports it |
 | `askhuman.py` | the MCP client the holder and the tests use |
 | `holder.py` | the simulated gate holder: answer on three channels, approve |
 | `drive.py` | arm B's and arm C's loops, their outcomes, the deadline |
