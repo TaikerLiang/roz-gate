@@ -69,6 +69,7 @@ def metered_config(models, port, auth_path):
 
 def start_meter(out, cap_usd, deadline, upstreams):
     portfile = out / "meter.port"
+    portfile.unlink(missing_ok=True)  # a resumed grading run must not read the old meter's port
     argv = [
         sys.executable,
         str(HERE / "meter.py"),

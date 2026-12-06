@@ -115,24 +115,33 @@ def run(args):
             target = judgments / request.name
             if target.exists():
                 continue
-            done = subprocess.run(
-                [
-                    sys.executable,
-                    str(args.upstream_repo / "audit/grade_saved_answer.py"),
-                    "--input",
-                    str(request),
-                    "--output",
-                    str(target),
-                    "--model",
-                    args.model,
-                    "--base-url",
-                    base,
-                    "--key-env",
-                    args.key_env,
-                ],
-                capture_output=True,
-                text=True,
-            )
+            left = deadline - time.time()
+            if left <= 0:
+                failures.append({"ru": request.stem, "error": "grading wall-time limit reached"})
+                break
+            try:
+                done = subprocess.run(
+                    [
+                        sys.executable,
+                        str(args.upstream_repo / "audit/grade_saved_answer.py"),
+                        "--input",
+                        str(request),
+                        "--output",
+                        str(target),
+                        "--model",
+                        args.model,
+                        "--base-url",
+                        base,
+                        "--key-env",
+                        args.key_env,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=left,
+                )
+            except subprocess.TimeoutExpired:
+                failures.append({"ru": request.stem, "error": "grading wall-time limit reached"})
+                break
             if done.returncode != 0:
                 failures.append({"ru": request.stem, "error": (done.stderr or done.stdout)[-300:]})
     finally:

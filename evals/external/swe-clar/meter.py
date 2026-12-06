@@ -12,14 +12,15 @@ are never read, stored or logged here).
 
 Enforced outside the agent, identically for every arm:
 - cost: before forwarding, the call's worst case (its declared max output at
-  the output price, plus its body size as input tokens, both at the
-  long-context price) is reserved. A call whose reservation does not fit
+  the output price, plus one input token per body byte and a fixed allowance
+  at the dearest input or cache-write price, all at the long-context price)
+  is reserved. A call whose reservation does not fit
   under `--cap-usd` beside what is spent and reserved is refused with 403.
   So the priced spend never passes the cap.
 - wall time: a call starting after `--deadline` is refused with 403.
-- unknown usage is never free: a successful response whose usage cannot be
-  read is charged its reservation, marked incomplete, and every later call is
-  refused.
+- unknown usage is never free: a successful response whose final usage cannot
+  be read, or whose stream broke off, is charged its reservation, marked
+  incomplete, and every later call is refused.
 
 Each call appends one ledger row: role, provider, model, status, usage,
 cost_usd, complete. Prices come from `prices.json` (USD per MTok).
@@ -35,6 +36,7 @@ from pathlib import Path
 import httpx
 
 ROLES = {"candidate", "audit", "client", "supervisor", "judge", "grader"}
+OVERHEAD_TOKENS = 4096
 HOP = {
     "connection",
     "keep-alive",
@@ -67,9 +69,13 @@ class Meter:
         return price
 
     def reservation(self, model, body_bytes, max_out):
+        """An upper bound: no tokenizer makes more tokens than bytes, plus room for
+        the provider's own tool-use prompt; every input token at the dearest input
+        rate (cache write included), all at the long-context tier."""
         p = self.price(model)
         worst = self.tier(p, 10**9)
-        return (body_bytes / 3 * worst["input"] + max_out * worst["output"]) / 1e6
+        rate = max(worst["input"], worst.get("cache_write", 0.0))
+        return ((body_bytes + OVERHEAD_TOKENS) * rate + max_out * worst["output"]) / 1e6
 
     def cost(self, model, usage):
         """Price by usage shape: Messages fields, or Chat Completions fields (OpenAI or
@@ -121,15 +127,22 @@ class Meter:
 
 
 def merge_usage(text, usage):
-    """Read usage from a JSON body or SSE stream; later events refine earlier ones."""
+    """Read usage from a JSON body or SSE stream; later events refine earlier ones.
+    Returns True only if a final usage figure was seen: Messages' message_delta,
+    or a Chat Completions body or chunk carrying usage. message_start's usage is
+    provisional (its output count is not the call's)."""
+    final = False
 
     def take(obj):
+        nonlocal final
         if obj.get("type") == "message_start":
             usage.update(obj.get("message", {}).get("usage") or {})
         elif obj.get("type") == "message_delta":
             usage.update({k: v for k, v in (obj.get("usage") or {}).items() if v is not None})
+            final = final or bool(obj.get("usage"))
         elif isinstance(obj.get("usage"), dict):
             usage.update(obj["usage"])
+            final = True
 
     stripped = text.strip()
     if stripped.startswith("{"):
@@ -137,13 +150,14 @@ def merge_usage(text, usage):
             take(json.loads(stripped))
         except json.JSONDecodeError:
             pass
-        return
+        return final
     for line in text.splitlines():
         if line.startswith("data:"):
             try:
                 take(json.loads(line[5:].strip()))
             except json.JSONDecodeError:
                 continue
+    return final
 
 
 def handler(meter, upstreams, client):
@@ -205,7 +219,7 @@ def handler(meter, upstreams, client):
                 return
             headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP}
             headers["accept-encoding"] = "identity"
-            usage, chunks, status = {}, [], 0
+            usage, chunks, status, interrupted = {}, [], 0, False
             started = time.time()
             try:
                 with client.stream(
@@ -223,15 +237,19 @@ def handler(meter, upstreams, client):
                         self.wfile.write(chunk)
                         self.wfile.flush()
             except (httpx.HTTPError, OSError) as error:
+                interrupted = True
                 status = status or 502
                 if not chunks:
                     try:
                         self.send_error(502, str(error)[:200])
                     except OSError:
                         pass
-            merge_usage(b"".join(chunks).decode("utf-8", "replace"), usage)
-            known = bool(usage) and any(
-                usage.get(k) for k in ("output_tokens", "completion_tokens")
+            final = merge_usage(b"".join(chunks).decode("utf-8", "replace"), usage)
+            # An interrupted 200 or one with no final usage is unknown, never free.
+            known = (
+                final
+                and not interrupted
+                and any(usage.get(k) for k in ("output_tokens", "completion_tokens"))
             )
             if status == 200 and known:
                 cost, complete = meter.cost(model, usage), True
