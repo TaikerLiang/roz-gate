@@ -250,6 +250,8 @@ def main():
     for key in ("cap_usd_per_trial", "grading_cap_usd_per_trial", "wall_seconds_per_trial"):
         if not isinstance(limits.get(key), (int, float)) or limits[key] <= 0:
             raise SystemExit(f"limits.json: {key} must be a positive number")
+    if not limits.get("approved_by"):
+        raise SystemExit("limits.json: approved_by is empty; no trial runs on unapproved limits")
     out = args.out.resolve()
     out.mkdir(parents=True)
     upstreams = {**KNOWN, **dict(item.split("=", 1) for item in args.upstream)}

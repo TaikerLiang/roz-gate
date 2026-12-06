@@ -1,0 +1,7 @@
+{
+  "_note": "#464 Phase 2 proposal, one file for both arms. Values are for role setting A (models.paper-roles.example.json); for setting B use cap 3.50 / grading 1.50. A run refuses while approved_by is null. The meter enforces both caps on priced usage (prices.json), reserving each call's worst case first; wall_seconds_per_trial bounds the trial and, separately, its grading.",
+  "approved_by": null,
+  "cap_usd_per_trial": 2.0,
+  "grading_cap_usd_per_trial": 0.5,
+  "wall_seconds_per_trial": 5400
+}

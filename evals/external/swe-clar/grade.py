@@ -100,6 +100,8 @@ def run(args):
 
     requests = export(args.trial, args.upstream_repo)
     limits = json.loads(args.limits.read_text())
+    if not limits.get("approved_by"):
+        raise SystemExit("limits.json: approved_by is empty; no grading on unapproved limits")
     out = args.trial / "grading"
     judgments = out / "judgments"
     judgments.mkdir(exist_ok=True)
