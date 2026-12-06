@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Per-trial metering proxy: the external cost and wall-time limit (#464).
+
+    python3 meter.py --prices prices.json --cap-usd 5 --deadline <epoch s> \
+        --ledger trial/ledger.jsonl --portfile trial/meter.port \
+        --upstream anthropic=https://api.anthropic.com --upstream openai=https://api.openai.com
+
+Every model call of a trial, from every role, goes through this process. A
+role's base_url is `http://127.0.0.1:<port>/<role>/<provider>`; the rest of
+the path is forwarded to that provider unchanged, credentials included (they
+are never read, stored or logged here).
+
+Enforced outside the agent, identically for every arm:
+- cost: before forwarding, the call's worst case (its declared max output at
+  the output price, plus its body size as input tokens, both at the
+  long-context price) is reserved. A call whose reservation does not fit
+  under `--cap-usd` beside what is spent and reserved is refused with 403.
+  So the priced spend never passes the cap.
+- wall time: a call starting after `--deadline` is refused with 403.
+- unknown usage is never free: a successful response whose usage cannot be
+  read is charged its reservation, marked incomplete, and every later call is
+  refused.
+
+Each call appends one ledger row: role, provider, model, status, usage,
+cost_usd, complete. Prices come from `prices.json` (USD per MTok).
+"""
+
+import argparse
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import httpx
+
+ROLES = {"candidate", "audit", "client", "supervisor", "judge", "grader"}
+HOP = {
+    "connection",
+    "keep-alive",
+    "transfer-encoding",
+    "content-length",
+    "content-encoding",
+    "host",
+    "accept-encoding",
+}
+
+
+class Meter:
+    def __init__(self, prices, cap, deadline, ledger):
+        self.prices, self.cap, self.deadline, self.ledger = prices, cap, deadline, ledger
+        self.spent = 0.0
+        self.reserved = 0.0
+        self.blocked = None
+        self.lock = threading.Lock()
+
+    def price(self, model):
+        if model not in self.prices:
+            raise KeyError(f"no price for model {model!r}")
+        return self.prices[model]
+
+    @staticmethod
+    def tier(price, prompt_tokens):
+        over = price.get("over")
+        if over and prompt_tokens > over["prompt_tokens_above"]:
+            return {**price, **{k: v for k, v in over.items() if k != "prompt_tokens_above"}}
+        return price
+
+    def reservation(self, model, body_bytes, max_out):
+        p = self.price(model)
+        worst = self.tier(p, 10**9)
+        return (body_bytes / 3 * worst["input"] + max_out * worst["output"]) / 1e6
+
+    def cost(self, model, usage):
+        """Price by usage shape: Messages fields, or Chat Completions fields (OpenAI or
+        Anthropic's compatibility route)."""
+        p = self.price(model)
+        if "prompt_tokens" not in usage:
+            cw = usage.get("cache_creation_input_tokens") or 0
+            cr = usage.get("cache_read_input_tokens") or 0
+            fresh = usage.get("input_tokens") or 0
+            t = self.tier(p, fresh + cw + cr)
+            return (
+                fresh * t["input"]
+                + cw * t.get("cache_write", t["input"] * 1.25)
+                + cr * t.get("cache_read", t["input"])
+                + (usage.get("output_tokens") or 0) * t["output"]
+            ) / 1e6
+        prompt = usage.get("prompt_tokens") or 0
+        cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
+        t = self.tier(p, prompt)
+        return (
+            (prompt - cached) * t["input"]
+            + cached * t.get("cache_read", t["input"])
+            + (usage.get("completion_tokens") or 0) * t["output"]
+        ) / 1e6
+
+    def admit(self, amount):
+        with self.lock:
+            if self.blocked:
+                return self.blocked
+            if time.time() > self.deadline:
+                return "trial wall-time limit reached"
+            if self.spent + self.reserved + amount > self.cap:
+                return (
+                    f"trial cost limit: spent {self.spent:.4f} + reserved {self.reserved:.4f} "
+                    f"+ this call {amount:.4f} > cap {self.cap:.2f} USD"
+                )
+            self.reserved += amount
+            return None
+
+    def settle(self, amount, row):
+        with self.lock:
+            self.reserved -= amount
+            self.spent += row["cost_usd"]
+            if not row["complete"]:
+                self.blocked = "a previous call's usage could not be read; trial stopped"
+            row["spent_usd"] = round(self.spent, 6)
+            with self.ledger.open("a") as f:
+                f.write(json.dumps(row) + "\n")
+
+
+def merge_usage(text, usage):
+    """Read usage from a JSON body or SSE stream; later events refine earlier ones."""
+
+    def take(obj):
+        if obj.get("type") == "message_start":
+            usage.update(obj.get("message", {}).get("usage") or {})
+        elif obj.get("type") == "message_delta":
+            usage.update({k: v for k, v in (obj.get("usage") or {}).items() if v is not None})
+        elif isinstance(obj.get("usage"), dict):
+            usage.update(obj["usage"])
+
+    stripped = text.strip()
+    if stripped.startswith("{"):
+        try:
+            take(json.loads(stripped))
+        except json.JSONDecodeError:
+            pass
+        return
+    for line in text.splitlines():
+        if line.startswith("data:"):
+            try:
+                take(json.loads(line[5:].strip()))
+            except json.JSONDecodeError:
+                continue
+
+
+def handler(meter, upstreams, client):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def refuse(self, role, provider, model, reason):
+            body = json.dumps(
+                {
+                    "type": "error",
+                    "error": {"type": "permission_error", "message": "swe-clar meter: " + reason},
+                }
+            ).encode()
+            self.send_response(403)
+            self.send_header("content-type", "application/json")
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            with meter.lock, meter.ledger.open("a") as f:
+                f.write(
+                    json.dumps(
+                        {
+                            "ts": time.time(),
+                            "role": role,
+                            "provider": provider,
+                            "model": model,
+                            "status": 403,
+                            "refused": reason,
+                            "cost_usd": 0.0,
+                            "complete": True,
+                        }
+                    )
+                    + "\n"
+                )
+
+        def do_POST(self):
+            parts = self.path.lstrip("/").split("/", 2)
+            if len(parts) < 3 or parts[0] not in ROLES or parts[1] not in upstreams:
+                self.send_error(404)
+                return
+            role, provider, rest = parts
+            raw = self.rfile.read(int(self.headers.get("content-length") or 0))
+            try:
+                body = json.loads(raw)
+                model = body["model"]
+                max_out = int(
+                    body.get("max_tokens")
+                    or body.get("max_completion_tokens")
+                    or meter.price(model)["max_output"]
+                )
+                reserve = meter.reservation(model, len(raw), max_out)
+            except (ValueError, KeyError, TypeError) as error:
+                self.refuse(role, provider, None, f"unpriceable request: {error}")
+                return
+            reason = meter.admit(reserve)
+            if reason:
+                self.refuse(role, provider, model, reason)
+                return
+            headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP}
+            headers["accept-encoding"] = "identity"
+            usage, chunks, status = {}, [], 0
+            started = time.time()
+            try:
+                with client.stream(
+                    "POST", upstreams[provider] + "/" + rest, content=raw, headers=headers
+                ) as response:
+                    status = response.status_code
+                    self.send_response(status)
+                    for k, v in response.headers.items():
+                        if k.lower() not in HOP:
+                            self.send_header(k, v)
+                    self.send_header("connection", "close")
+                    self.end_headers()
+                    for chunk in response.iter_raw():
+                        chunks.append(chunk)
+                        self.wfile.write(chunk)
+                        self.wfile.flush()
+            except (httpx.HTTPError, OSError) as error:
+                status = status or 502
+                if not chunks:
+                    try:
+                        self.send_error(502, str(error)[:200])
+                    except OSError:
+                        pass
+            merge_usage(b"".join(chunks).decode("utf-8", "replace"), usage)
+            known = bool(usage) and any(
+                usage.get(k) for k in ("output_tokens", "completion_tokens")
+            )
+            if status == 200 and known:
+                cost, complete = meter.cost(model, usage), True
+            elif status == 200:
+                cost, complete = reserve, False
+            else:
+                cost, complete = 0.0, True
+            meter.settle(
+                reserve,
+                {
+                    "ts": started,
+                    "seconds": round(time.time() - started, 2),
+                    "role": role,
+                    "provider": provider,
+                    "model": model,
+                    "status": status,
+                    "usage": usage,
+                    "cost_usd": round(cost, 6),
+                    "complete": complete,
+                },
+            )
+            self.close_connection = True
+
+    return Handler
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--prices", type=Path, required=True)
+    parser.add_argument("--cap-usd", type=float, required=True)
+    parser.add_argument("--deadline", type=float, required=True, help="Unix time")
+    parser.add_argument("--ledger", type=Path, required=True)
+    parser.add_argument("--portfile", type=Path, required=True)
+    parser.add_argument("--upstream", action="append", required=True, help="provider=https://base")
+    args = parser.parse_args()
+    prices = json.loads(args.prices.read_text())["models"]
+    upstreams = dict(item.split("=", 1) for item in args.upstream)
+    meter = Meter(prices, args.cap_usd, args.deadline, args.ledger)
+    client = httpx.Client(timeout=httpx.Timeout(900.0, connect=30.0))
+    server = ThreadingHTTPServer(
+        ("127.0.0.1", 0), handler(meter, {k: v.rstrip("/") for k, v in upstreams.items()}, client)
+    )
+    args.portfile.write_text(str(server.server_address[1]))
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
