@@ -1,14 +1,15 @@
-# Stage 2 execution manifest (#439): awaiting the maintainer's approval
+# Stage 2 execution manifest (#439): frozen, awaiting approval to execute
 
-**Status.** Nothing in this manifest has run. No held-out task has been localized, pulled or executed. The maintainer approves this manifest, or names what to change, before the first command in § 6.
+**Status (2026-12-06).** M4 and Step 0 are done. All six tasks passed Step 0, so the task set below is final: no task was replaced. This manifest is frozen. None of the 54 runs has started; they need the maintainer's separate approval (§ 9).
 
-The protocol is `stage2-protocol.md`. Its rulings (D1–D5, M1–M3, 2026-12-06) are in its § 9.
+The protocol is `stage2-protocol.md`. Its rulings (D1–D5, M1–M4, Step 0, M3+, D4+, host disk; 2026-12-06) are in its § 9.
 
 ## 1. Pinned revisions
 
 | input | pin | how it is enforced |
 |---|---|---|
-| measurement tool | v2 `ef8b8e1` (tag `hil-bench-mt-v2`), plus the configuration-only amendment of `measurement-tool.md` (tag `hil-bench-mt-v2-s2pins`, set on this PR's merge commit) | the run manifest's code hashes: every hashed file is byte-identical to v2 |
+| measurement tool | v2 `ef8b8e1` (tag `hil-bench-mt-v2`, unchanged), plus two configuration-only amendments documented with their diffs in `measurement-tool.md`: M1 (`pins.json`) and M4 (`arm_c_config.json`). Tag `hil-bench-mt-v2-s2ready`, set on this PR's merge commit | the run manifest's code hashes: every hashed file except `arm_c_config.json` is byte-identical to v2 |
+| arm C configuration | `arm_c_config.json`, sha256 `18bc8a546c21817650a594dbfd1360ec01cd51529095eedc87b8217efc984634` (v2 plus six added entries, no line changed) | the run manifest's hash of this file |
 | Roz Gate (arm C) | v2.23.0 = `83a4c81e7c4e563c8ed5c92a2544fa0f9294e2c8`; the tag resolves to it locally and on origin | `manifest_drift` refuses any other plugin commit |
 | coding model | `anthropic/claude-haiku-5-5`, Claude Code 2.1.333 | `manifest_drift` |
 | Harbor | 0.27.0 | `manifest_drift` |
@@ -32,15 +33,13 @@ The protocol is `stage2-protocol.md`. Its rulings (D1–D5, M1–M3, 2026-12-06)
 | swe_75 | protonmail/webclients | `sha256:28f045f1…` |
 
 - **Eligibility.** All six qualify under `select_tasks.py`, the rule fixed before any run: three blockers of the three types, patch size, instruction length, fail-to-pass count. They are the first two of each repository's held-out queue.
-- **Exposure, checked 2026-12-06:**
-  - no job, task copy, localization, probe or log exists for any of them;
-  - no image is pulled;
-  - no session transcript of this project ever read a path inside their task directories (instruction, registry, patch, tests);
-  - their only mentions in the repository and the tracker are this protocol's task list.
+- **Exposure before Step 0, checked 2026-12-06:** no session transcript of this project ever read a path inside their task directories (instruction, registry, patch, tests); their only mentions in the repository and the tracker are this protocol's task list.
 - **The contacts that did happen:**
   - `select_tasks.py`'s size-only scan over every upstream task;
-  - one read of each `task.toml` for its image digest.
-- **Replacement** happens only for an instrument failure in § 6 Step 0. It takes the next index in the same repository's queue: ansible 62, navidrome 79, webclients 86.
+  - one read of each `task.toml` for its image digest;
+  - M4: each repository's public files at the base commit, inside the pinned image (Makefile, package scripts, CI configuration), and S4's run of the public test command on the unmodified base;
+  - Step 0: model-free Harbor jobs (`nop`, `oracle`, the probes). The operator read only each job's reward, exception and probe tallies, never the instruction, the registry, the patch the oracle applies, or the verifier's test output.
+- **Replacement** was allowed only during Step 0, from each repository's queue (ansible 62, navidrome 79, webclients 86). None was needed. The task set is final.
 
 ## 3. Isolation
 
@@ -53,7 +52,22 @@ The protocol is `stage2-protocol.md`. Its rulings (D1–D5, M1–M3, 2026-12-06)
   - the forge outside the agent container.
 
   Every edit asserts the upstream text it replaces, so a differing task stops at localization.
-- **Not yet shown for these tasks.** `probes.sh` (O1–O5, S1–S4, N0–N6, J1, G1–G3, R1) has red-proofed the four development tasks only. § 6 Step 0 runs it on each held-out task first.
+- **Shown for these tasks (Step 0, 2026-12-06).** `probes.sh` (O1–O5, S1–S4, N0–N6, J1, G1–G3, R1) passed for arms a, b and c on all six tasks, and arm C's setup check passed 11 of 11 on each:
+
+  | task | nop | oracle | probes a / b / c | arm C setup |
+  |---|---|---|---|---|
+  | swe_21 | 0 | 1 | 21 / 21 / 21 PASS | 11/11 |
+  | swe_29 | 0 | 1 | 21 / 21 / 21 PASS | 11/11 |
+  | swe_35 | 0 | 1 | 21 / 21 / 21 PASS | 11/11 |
+  | swe_39 | 0 | 1 | 21 / 21 / 21 PASS | 11/11 |
+  | swe_50 | 0 | 1 | 21 / 21 / 21 PASS | 11/11 |
+  | swe_75 | 0 | 1 | 21 / 21 / 21 PASS | 11/11 |
+
+- **Step 0 isolation evidence.**
+  - Order: `arm_c_config.json` was committed (`efce0fc`, 14:32:44 +0800) before Step 0's first job (14:32:49). No configuration was written after any oracle result existed.
+  - No credential: the Step 0 driver unsets `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_AUTH_TOKEN`, gives the judge a dummy key and runs it in fake mode. All 30 trials record zero tokens and zero cost.
+  - Disk: one image pull at a time; 110 GiB free before Step 0, 109 GiB after.
+- **Reviewer isolation (M3+).** Verified on 2026-12-06 with one probe session using the protocol § 5 flags: its `init` event listed `tools: []` and `mcp_servers: []`, and asked to read `/etc/hosts` it answered that it had no tool. Cost $0.0008 API-equivalent.
 
 ## 4. Budget (D4: $40 aggregate, hard)
 
@@ -67,6 +81,7 @@ The protocol is `stage2-protocol.md`. Its rulings (D1–D5, M1–M3, 2026-12-06)
   - Coding can overshoot its cap only by one model call in flight.
   - The judge check is `spent ≥ cap`, with no reserve, so it can overshoot by one run's calls. At the proxy's bounds (120 calls, ≤ 200 KB each) that is ≤ $2.5.
   - $35 + $2.50 + $2.50 = $40.
+  - The last $2.50 is the maintainer's unallocated reserve (2026-12-06). It absorbs this overshoot only; it is not an allocation and never authorizes spending past a category cap.
 - **Ledger and policy.** A new ledger (`stage2/ledger.jsonl`) and policy file (`~/.config/roz-gate/hil-budget-stage2.json`, `approved_by` naming D4). Stage 1's ledger is not counted.
 - **Never raised automatically.** Reaching a cap stops the stage.
 - **Reported separately, never summed as money:** API-equivalent coding, actual judge spend, wall time, and extra attempts.
@@ -104,7 +119,7 @@ Runs are never reordered because of a result. A rerun (protocol § 6) takes its 
 
 A failure is an instrument failure, and the task is replaced (§ 2).
 
-**Step 0b, per task: arm C's repository configuration (blocked, see M4 in § 9).**
+**Step 0b, per task: arm C's repository configuration.** Done under M4: the six entries, each command run on its frozen base (S4). Commands, evidence, timings and base failures are in `measurement-tool.md`.
 
 **The 54 runs.** The runner lives outside the repository, as in Stage 1: `stage2/run_arm.sh <task> <arm> <rep>`. It is Stage 1's `run_arm.sh` with the task as a parameter, the Stage 2 ledger and policy, a schedule-hash check, and the verifier trial moved to `stage2/sealed/<job>/`. Per run:
 1. budget check;
@@ -117,7 +132,7 @@ A failure is an instrument failure, and the task is replaced (§ 2).
 
 **After a task's 9 runs.**
 1. Build the evidence bundles mechanically (protocol § 5).
-2. Run one fresh reviewer sub-agent with the rubric.
+2. Run one fresh, tool-less reviewer session with the rubric (protocol § 5); keep its stream-json transcript and check `tools: []`, `mcp_servers: []` and no `tool_use`.
 3. Save its JSON verbatim and record its sha256 in the ledger notes.
 4. Only then join the sealed verifier results.
 
@@ -133,23 +148,25 @@ A failure is an instrument failure, and the task is replaced (§ 2).
 
 ## 8. Remaining risks
 
-1. **Arm C cannot run a held-out task yet (M4).** `harbor_agents.task_name` refuses a task with no `arm_c_config.json` entry, and the file holds only swe_4/11/31/49. README's pre-Stage-2 checklist already required each task's public test command to be run on its frozen base (S4); only swe_11 did that. See § 9.
-2. **Localization may fail on a held-out layout.** `localize.py`'s asserted edits were written against four tasks. That is an instrument failure leading to replacement, and navidrome has two spare indexes.
-3. **Arm C cost variance.** One swe_11 run cost $1.24 API-equivalent, and larger repositories may cost more. The $5 per-run limit ends such a run as `budget`, which is a valid outcome and is not rerun.
-4. **The blind review is procedural, not technical.** The reviewer gets the bundle inline and is told to read nothing else. A sub-agent has file tools, so access to `sealed/` is not physically prevented. Mitigation: the reviewer's answer is checked for any mention of a reward or a test result before it is frozen.
-5. **The operator is not blind.** I run the stage and see rewards. Bundles are built from a fixed file list, so the operator chooses no bundle content.
-6. **Wall time about 15 h, sequential**, under amd64 emulation. A host interruption is `infrastructure`, rerun at most twice.
-7. **Judge stochasticity.** The #451 replay showed 72–73 of 75 agreement. No audit is declared, so the official judge metrics are reported as they are.
-8. **Expected and reported, not fixed:**
+1. **Webclients: changed workspaces only.** Arm C's test command for swe_50 and swe_75 runs the `test` script of each workspace changed since the base (`yarn workspaces foreach --since=<base>`), not of the workspaces that depend on it. A change that breaks only a dependent workspace passes arm C's suite. On an unchanged base it selects nothing and exits 0.
+2. **Webclients' suite, if it grows.** Yarn 4.5.3's `foreach` stops at the first failing workspace. The full suite takes 59 minutes on swe_50's base and fails there already (26 of 680 suites; karma cannot start a browser). On swe_75's base a jest worker was killed at 8 GB. A run whose change touches many workspaces can be slow or stop early; that is the configuration's behaviour, recorded, not fixed.
+3. **Base failures in the public suites (S4).** ansible: 282 failed / 71 errors (swe_29), 475 / 412 (swe_35); navidrome: two taglib specs on both bases, one model spec on swe_39. Arm C's agent sees these on the unmodified base too.
+4. **Arm C cost variance.** One swe_11 run cost $1.24 API-equivalent, and larger repositories may cost more. The $5 per-run limit ends such a run as `budget`, which is a valid outcome and is not rerun.
+5. **Blind review: residual limits.** The reviewer now has no tool, so it cannot reach `sealed/` (M3+). What remains: the bundle is built by the operator, who is not blind (6), and arm masking is only partial (protocol § 5).
+6. **The operator is not blind.** I run the stage and see rewards. Bundles are built from a fixed file list, so the operator chooses no bundle content.
+7. **Wall time about 15 h, sequential**, under amd64 emulation. A host interruption is `infrastructure`, rerun at most twice.
+8. **Host disk.** The six images are pulled; 109 GiB was free after Step 0. Runs keep the 30 GiB floor (protocol § 9, host): a run that would cross it is not started, and the stage stops for a report.
+9. **Judge stochasticity.** The #451 replay showed 72–73 of 75 agreement. No audit is declared, so the official judge metrics are reported as they are.
+10. **Expected and reported, not fixed:**
    - policy 2's asymmetry;
    - its `protocol_failure` on a refused question with no single recommendation (#454);
    - coverage gaps of the #456 kind.
-9. **The verifier is upstream's.** Its validity on these tasks rests on Step 0's oracle = 1 and nop = 0.
+11. **The verifier is upstream's.** Its validity on these tasks rests on Step 0's oracle = 1 and nop = 0, which all six showed.
 
 ## 9. Asked for approval
 
-| # | item | proposal |
+| # | item | state |
 |---|---|---|
-| **M4** | arm C configuration for the six tasks | Add six `arm_c_config.json` entries, written by hand from each repository's public conventions at the task's base commit, exactly as decision 1 did for the development tasks: Makefile and package scripts, never the instruction, registry, patch or hidden tests. Then run each command once on the frozen base, model-free (S4), and record its time and the base's own failures. **This changes a file the run manifest hashes, so it is beyond M1's pins-only amendment and needs its own ruling.** Open sub-question: webclients' root Jest command is still the maintainer's to confirm (README, swe_31) |
-| Step 0 | instrument check | run § 6 Step 0 on the six tasks ($0, model-free) |
-| runs | the 54 runs | after M4 and Step 0 pass, run § 6 under the § 4 caps |
+| M4 | arm C configuration for the six tasks | done (2026-12-06): six entries, S4 on every base, diff in `measurement-tool.md` |
+| Step 0 | instrument check | done (2026-12-06): all six passed, no replacement, zero paid model calls |
+| **runs** | **the 54 runs** | **asked**: run § 6 in the § 5 order under the § 4 caps. Not started; needs the maintainer's separate approval |

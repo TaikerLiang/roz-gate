@@ -76,6 +76,9 @@ flipt has no held-out task.
   - coding agent: $35 API-equivalent (subscription quota, not billed money);
   - judge: $2.50 actual spend;
   - infrastructure: local, $0 cash.
+  - the remaining $2.50 is an unallocated reserve (maintainer, 2026-12-06).
+    It only absorbs the bounded overshoot of a cap already reached
+    (manifest § 4). It never authorizes spending past a category cap.
   - The runs stop at the cap, not before. The cap is never raised automatically.
 
 ## 5. Classification
@@ -111,6 +114,19 @@ The blind review for rules 2, 3 and 4:
   task's arm C runs. Every reviewer gets the same rubric
   (`stage2-review-rubric.md`, hash in the manifest) and no other reviewer's
   judgement.
+- **Technical isolation (maintainer, 2026-12-06).** The reviewer cannot read
+  any file, so it cannot reach `sealed/`. Each review is one new
+  `claude -p` session, started in an empty temporary directory with
+  `--tools "" --strict-mcp-config --setting-sources "" --no-session-persistence
+  --output-format stream-json`: no built-in tool, no MCP server, and no
+  settings, plugin, hook or skill. The rubric and the bundle are its whole
+  input, on stdin.
+  - Evidence, kept with the classification: the stream-json transcript. Its
+    `init` event must list `tools: []` and `mcp_servers: []`, and it must hold
+    no `tool_use` block. A review that fails either check is not used.
+  - Model `claude-opus-5-5`, `--max-budget-usd 3` per review. Its spend is
+    API-equivalent (the same subscription login), recorded in the Stage 2
+    ledger and counted against the coding cap.
 - **Bundle.** The reviewer sees a frozen evidence bundle, built mechanically
   from a fixed file list and given inline in its prompt:
   - the task instruction (for the rule 3 coverage check and rule 4);
@@ -223,3 +239,8 @@ Stop the stage when any of these happens:
 | M1 | task-image pins | add only the six digests to `pins.json`, as a configuration-only amendment documented with its diff (`measurement-tool.md`); the v2 tag stays at `ef8b8e1` |
 | M2 | run order | block randomization, blocks = task × repetition, seed fixed, the 54-run order frozen before execution, never reordered on results |
 | M3 | blind review | one fresh sub-agent per task, one rubric, verifier results, gold answers and other reviewers hidden, arm masked where practical, classifications frozen before unsealing; disclosed as outcome-blinded, not necessarily arm-blinded |
+| M4 | arm C configuration | six `arm_c_config.json` entries from public conventions at the frozen bases, a configuration-only amendment with its diff (`measurement-tool.md`); S4 on every base; webclients runs each changed workspace's own `test` script (`yarn workspaces foreach --since=<base>`) |
+| Step 0 | instrument check | approved for the six tasks with zero paid model calls; oracle verification kept apart from configuration preparation; replacement only during Step 0, from the predefined queue; task set and schedule frozen before Stage 2; a measurement-tool defect found during Stage 2 pauses the whole stage |
+| M3+ | reviewer isolation | technical, where practical: a reviewer with no tool and no file access (§ 5) |
+| D4+ | budget reserve | the $2.50 left of $40 is an unallocated reserve, never an authorization past a category cap |
+| host | disk | one image pull at a time, free space measured before and after each, a 30 GiB floor before any pull or run, no global Docker prune |

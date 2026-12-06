@@ -511,7 +511,7 @@ and recorded before any figure is compared:
 | does arm B's resume continue the first session | `coding_agent_usage.sessions`: one id |
 | what `result.subtype` Claude Code 2.1.333 writes at `--max-budget-usd` and `--max-turns` | a pass stopped by each; `drive.pass_status` reads `budget` from the subtype |
 | the judge's reported snapshot | `judge_usage.models_reported` → pin `ROZ_JUDGE_MODEL_SNAPSHOT` and `pins.json` |
-| arm C's public test commands run on the frozen base (`arm_c_config.json`) | swe_11: **done** (#439 S4, 2026-12-02). The first command crashed pytest itself; the maintainer ruled the fix (a) on 2026-12-03. Its time, dependencies and the base's own failures are in `arm_c_config.json` (`base_failures`). swe_4, swe_31 (its root Jest choice is open) and swe_49: before Stage 2 |
+| arm C's public test commands run on the frozen base (`arm_c_config.json`) | swe_11: **done** (#439 S4, 2026-12-02). The first command crashed pytest itself; the maintainer ruled the fix (a) on 2026-12-03. The six Stage 2 tasks: **done** (2026-12-06, ruling M4; `measurement-tool.md`). Each entry's time and the base's own failures are in `arm_c_config.json` (`base_failures`). swe_4, swe_31 and swe_49 are development tasks with no further runs; their S4 was not run |
 
 The public test commands are fixed from public repository conventions and
 are not tuned on hidden tests or on any arm's outcome. Arms A and B see the

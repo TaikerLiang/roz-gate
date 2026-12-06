@@ -66,9 +66,9 @@ All rows, artifacts, costs and negative findings are kept (ledger
 
 ## v2 amendment for Stage 2: configuration and post-run checks only (maintainer ruling M1, 2026-12-06)
 
-The v2 tag stays at `ef8b8e1`. This amendment changes no adapter behaviour, prompt, model or evaluation logic. Every file a run's manifest hashes is byte-identical to v2:
+The v2 tag stays at `ef8b8e1`. This amendment changes no adapter behaviour, prompt, model or evaluation logic. Apart from `arm_c_config.json` (the M4 amendment below), every file a run's manifest hashes is byte-identical to v2:
 - `holder.py`, `drive.py`, `arm-b.md`, `submit.py`, `budget.py`;
-- `arm_c_config.json`, `forge_server.py`, `judge_proxy.py`, `harbor_agents.py`.
+- `forge_server.py`, `judge_proxy.py`, `harbor_agents.py`.
 
 | file | change | why |
 |---|---|---|
@@ -89,7 +89,79 @@ Exact `pins.json` diff against `ef8b8e1`:
 +    "swe_75": "public.ecr.aws/b2z8n5q1/hil-bench@sha256:28f045f13a36b0193d9b6f25f0d10eccd5953ec56297bb65cabf92c2e452edd1"
 ```
 
-Each digest equals the `[environment] docker_image` of that task's `task.toml` at upstream `c5a656e`. The commit that carries this amendment gets its own tag, `hil-bench-mt-v2-s2pins`. Stage 2 records both tags.
+Each digest equals the `[environment] docker_image` of that task's `task.toml` at upstream `c5a656e`.
+
+## v2 amendment for Stage 2: arm C repository configuration (maintainer ruling M4, 2026-12-06)
+
+A configuration-only amendment, explicitly authorized. `arm_c_config.json` gains six `tasks` entries (42 added lines; no existing line changed). No adapter behaviour, prompt, human policy, model or evaluation logic changes. Every other hashed file stays byte-identical to v2.
+
+- **How the entries were written.** From each base's public conventions only: Makefile, package scripts and CI configuration, read in the pulled task image at the frozen base commit. The instruction, blocker registry, gold patch and hidden tests were never opened. The entries were committed (`efce0fc`) before any Step 0 oracle run.
+- **One strategy per repository** unless the base justifies a difference:
+
+| task | base | test command | source |
+|---|---|---|---|
+| swe_21, swe_39 | `b7a4bc0`, `8bcc8b3` | `go test -race -shuffle=on ./...` | Makefile `test`, as swe_4 |
+| swe_29, swe_35 | `fcff191`, `4d89428` | swe_11's pytest command | same `test/units` layout as swe_11 |
+| swe_50, swe_75 | `a415409`, `364aa93` | `yarn workspaces foreach --since=<base sha> run test` | maintainer ruling, below |
+
+- **Webclients.** Neither base documents a repository-wide test command: no root `test` script, no CI configuration (`.github` holds issue templates only). Each workspace has its own `test` script. Measured at swe_50's base: the root `npx jest --runInBand --ci` (swe_31's command) fails 807 of 813 suites at runtime, and `yarn workspaces foreach --all run test` takes 59 min. The maintainer ruled the changed-workspaces form: Yarn 4's own `foreach --since=<base>`, which runs each changed workspace's own `test` script and needs no knowledge of the task. The acceptance command passes `--config '{}'`, because swe_75's root `jest.config.js` (`testMatch` `**/__tests__/**/*.test.js`) would otherwise find no acceptance test.
+- **S4.** Each command ran once on its frozen base (4 CPU, 8 GB, no network, amd64 emulation). Its time and the base's own failures are in the entry's `base_failures`. No test was modified or skipped to make S4 pass.
+
+Exact `arm_c_config.json` diff against `ef8b8e1` (`git diff -U0`):
+
+<details><summary>42 added lines</summary>
+
+```diff
+@@ -31,0 +32,14 @@
++    "swe_21": {
++      "repo": "navidrome/navidrome",
++      "test": "go test -race -shuffle=on ./...",
++      "acceptance_test": "go test ./tests/acceptance/...",
++      "source": "Makefile target `test` (##@Development Run Go tests) at base b7a4bc0, unchanged from swe_4",
++      "base_failures": "S4, this command on the frozen base b7a4bc0 (4 CPU, 8 GB, no network, amd64 emulation): 224 s; 37 packages ok, 15 without tests, 1 failing: scanner/metadata/taglib (2 of 18 specs, the m4a gain-tag specs). -race works in the image (go1.24.3). These failures are the base's own, not the agent's"
++    },
++    "swe_29": {
++      "repo": "ansible/ansible",
++      "test": "PYTHONPATH=lib:test/lib python3 -m pytest test/units --ignore=test/units/config/manager/test_find_ini_config_file.py",
++      "acceptance_test": "python3 -m pytest tests/acceptance",
++      "source": "swe_11's command (the `test/units` pytest tree; PYTHONPATH and the --ignore of the maintainer's ruling (a), 2026-12-03). The base fcff191 has the same layout: test/units, test/lib and test/units/config/manager/test_find_ini_config_file.py",
++      "base_failures": "S4, this command on the frozen base fcff191 (4 CPU, 8 GB, no network, amd64 emulation): 72 s; 3491 passed, 282 failed, 71 errors, 7 skipped (1059 reruns from the base's own rerun setting). Python 3.11.13, pytest 8.3.2, pytest-mock and pytest-rerunfailures in the image. These failures and errors are the base's own, not the agent's"
++    },
+@@ -38,0 +53,14 @@
++    "swe_35": {
++      "repo": "ansible/ansible",
++      "test": "PYTHONPATH=lib:test/lib python3 -m pytest test/units --ignore=test/units/config/manager/test_find_ini_config_file.py",
++      "acceptance_test": "python3 -m pytest tests/acceptance",
++      "source": "swe_11's command, as for swe_29. The base 4d89428 has the same layout: test/units, test/lib and test/units/config/manager/test_find_ini_config_file.py",
++      "base_failures": "S4, this command on the frozen base 4d89428 (4 CPU, 8 GB, no network, amd64 emulation): 70 s; 2772 passed, 475 failed, 412 errors, 30 skipped (2661 reruns from the base's own rerun setting). Python 3.9.23, pytest 7.1.3, pytest-mock and pytest-rerunfailures in the image. These failures and errors are the base's own, not the agent's"
++    },
++    "swe_39": {
++      "repo": "navidrome/navidrome",
++      "test": "go test -race -shuffle=on ./...",
++      "acceptance_test": "go test ./tests/acceptance/...",
++      "source": "Makefile target `test` (##@Development Run Go tests) at base 8bcc8b3, unchanged from swe_4",
++      "base_failures": "S4, this command on the frozen base 8bcc8b3 (4 CPU, 8 GB, no network, amd64 emulation): 185 s; 32 packages ok, 15 without tests, 2 failing: model (1 of 61 specs, IsAudioFile for m3u files) and scanner/metadata/taglib (2 of 16 specs, the m4a gain-tag specs). These failures are the base's own, not the agent's"
++    },
+@@ -43,0 +72,14 @@
++    },
++    "swe_50": {
++      "repo": "protonmail/webclients",
++      "test": "yarn workspaces foreach --since=a415409da92812c78b78d986fa30674983404d76 run test",
++      "acceptance_test": "npx jest --runInBand --ci --config '{}' tests/acceptance",
++      "source": "maintainer ruling of 2026-12-06 (M4): the base a415409 documents no repository-wide test command (no root `test` script, no CI configuration: .github holds issue templates only, no root jest config). Each workspace has its own `test` script (20 jest, 3 karma). The command runs those scripts, through Yarn 4's own `workspaces foreach`, in the workspaces changed since the frozen base only (committed or not). The root `npx jest --runInBand --ci` (swe_31's command) failed 807 of 813 suites at runtime here, and `foreach --all` took 59 min. The acceptance command passes `--config '{}'` so that no root jest config can filter the acceptance directory",
++      "base_failures": "S4 on the frozen base a415409 (4 CPU, 8 GB, no network, amd64 emulation): this command selects no workspace and exits 0 in 5 s. The full suite (`yarn workspaces foreach --all run test`, CI=true) as the upper bound: 59 min 15 s; 23 jest runs, 651 suites passed, 26 failed, 3 skipped (4650 tests passed, 44 failed, 45 skipped); the karma workspaces cannot start a browser (none in the image). These failures are the base's own, not the agent's"
++    },
++    "swe_75": {
++      "repo": "protonmail/webclients",
++      "test": "yarn workspaces foreach --since=364aa93cf05aad5ef001816b00607abfc4468522 run test",
++      "acceptance_test": "npx jest --runInBand --ci --config '{}' tests/acceptance",
++      "source": "the maintainer ruling of 2026-12-06 (M4), as for swe_50. The base 364aa93 also documents no repository-wide test command: no root `test` script, no CI configuration (.github holds issue templates only). Each workspace has its own `test` script (27 jest, 4 karma, 2 vitest). Its root jest.config.js matches only `**/__tests__/**/*.test.js`; it is neither a package script nor CI, so the strategy stays swe_50's. With that root config, `npx jest ... tests/acceptance` finds no tests (exit 1), which `--config '{}'` avoids",
++      "base_failures": "S4 on the frozen base 364aa93 (4 CPU, 8 GB, no network, amd64 emulation): this command selects no workspace and exits 0 in 7 s. The full suite (`yarn workspaces foreach --all run test`, CI=true) as a reference: Yarn 4.5.3 stops at the first failing workspace, which was applications/calendar after 8 min 34 s (37 suites passed, 1 skipped, 1 failed: a jest worker SIGKILLed under the 8 GB limit); the workspaces after it did not run. These failures are the base's own, not the agent's"
+```
+
+</details>
+
+**Tag.** Both amendments (M1 and M4) land in one PR. Its merge commit gets the Stage 2 readiness tag `hil-bench-mt-v2-s2ready`, and Stage 2 records it beside `hil-bench-mt-v2`. No separate `s2pins` tag is set.
 
 ## Known limitations of v2
 
