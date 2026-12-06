@@ -19,8 +19,9 @@ Enforced outside the agent, identically for every arm:
   So the priced spend never passes the cap.
 - wall time: a call starting after `--deadline` is refused with 403.
 - unknown usage is never free: a successful response whose final usage cannot
-  be read, or whose stream broke off, is charged its reservation, marked
-  incomplete, and every later call is refused.
+  be read, or a forwarded call whose connection broke off (before or after
+  the response headers), is charged its reservation, marked incomplete, and
+  every later call is refused.
 
 Each call appends one ledger row: role, provider, model, status, usage,
 cost_usd, complete. A call still in flight when the meter is stopped (SIGTERM)
@@ -277,7 +278,9 @@ def handler(meter, upstreams, client):
                         self.wfile.write(chunk)
                         self.wfile.flush()
             except (httpx.HTTPError, OSError) as error:
-                interrupted = True
+                # Not connected: the provider never saw the call. Anything later
+                # (a drop before or during the response) may have been billed.
+                interrupted = not isinstance(error, (httpx.ConnectError, httpx.ConnectTimeout))
                 status = status or 502
                 if not chunks:
                     try:
@@ -293,7 +296,7 @@ def handler(meter, upstreams, client):
             )
             if status == 200 and known:
                 cost, complete = meter.cost(model, usage), True
-            elif status == 200:
+            elif status == 200 or interrupted:
                 cost, complete = reserve, False
             else:
                 cost, complete = 0.0, True

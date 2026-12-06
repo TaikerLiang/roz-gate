@@ -51,6 +51,18 @@ def text_of(content):
     )
 
 
+def all_text(value):
+    """Every string in a request's messages (text blocks, tool inputs, tool
+    results), one per line, unescaped: what the isolation scan must cover."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [t for v in value.values() for t in all_text(v)]
+    if isinstance(value, list):
+        return [t for v in value for t in all_text(v)]
+    return []
+
+
 def move(role, body, user_text):
     """Return ('text', str) or ('tool', name, input)."""
     last = body["messages"][-1]
@@ -310,6 +322,10 @@ def handler(log_path):
                             "system_sha256": hashlib.sha256(system.encode()).hexdigest(),
                             "system": system,
                             "user_text": user_text,
+                            # the whole conversation, for probe_isolation's scan
+                            "scan_text": "\n".join(
+                                all_text([m for m in body["messages"] if m.get("role") != "system"])
+                            ),
                         }
                     )
                     + "\n"

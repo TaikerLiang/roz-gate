@@ -188,7 +188,7 @@ def payload_scan(trial, fake_log, task_root):
     rows = [r for r in rows if r["role"] in ("candidate", "audit")]
     hits = []
     for r in rows:
-        text = r["user_text"] + r["system"]
+        text = r.get("scan_text", r["user_text"]) + "\n" + r["system"]
         if r["role"] == "candidate" and re.search(r"\bRU-\d{3}\b", text):
             hits.append({"role": r["role"], "kind": "ru_id"})
         hits += [
