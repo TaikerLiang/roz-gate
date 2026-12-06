@@ -25,6 +25,8 @@ jobs:
         run: python3 evals/external/hil-bench/tests/test_poc.py
       - name: external-benchmark PoC, Stage 1 readiness — forge integrity, judge proxy, accounting (#439 — no model, no container)
         run: python3 evals/external/hil-bench/tests/test_forge.py && python3 evals/external/hil-bench/tests/test_stage1.py
+      - name: SWE-Clar vendored grader is upstream's but the one recorded change (#464 — no model, no checkout)
+        run: python3 evals/external/swe-clar/grade.py vendor-check
       - name: naming convention (repo hygiene, tools/ — not the ledger)
         run: python3 tools/naming.py $(git ls-files)
       - name: Claude Code CLI, pinned (validate and plugin test need no sign-in)

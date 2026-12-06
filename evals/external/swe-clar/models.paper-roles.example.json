@@ -26,9 +26,9 @@
       "model": "gpt-5.6-luna",
       "api_key_env": "OPENAI_API_KEY",
       "reasoning": true,
-      "thinking": "max",
+      "thinking": "xhigh",
       "thinking_level_map": {
-        "xhigh": "max"
+        "xhigh": "xhigh"
       },
       "context_window": 128000,
       "model_max_output_tokens": 32768,
@@ -52,9 +52,9 @@
       "model": "gpt-5.6-luna",
       "api_key_env": "OPENAI_API_KEY",
       "reasoning": true,
-      "thinking": "max",
+      "thinking": "xhigh",
       "thinking_level_map": {
-        "xhigh": "max"
+        "xhigh": "xhigh"
       },
       "context_window": 128000,
       "model_max_output_tokens": 32768,
@@ -78,9 +78,9 @@
       "model": "gpt-5.6-luna",
       "api_key_env": "OPENAI_API_KEY",
       "reasoning": true,
-      "thinking": "max",
+      "thinking": "xhigh",
       "thinking_level_map": {
-        "xhigh": "max"
+        "xhigh": "xhigh"
       },
       "context_window": 128000,
       "model_max_output_tokens": 32768,

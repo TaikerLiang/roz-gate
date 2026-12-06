@@ -14,6 +14,7 @@ not SWE-Clar's implementation stage. Nothing here touches Roz Gate core or
 | `driver.py` | one trial: stages 1 + 3, stop at `coding.agent`; arm `U` or `R`; refuses a held-out task without `--allow-held-out` and limits without `approved_by` |
 | `meter.py` | per-trial proxy every role calls through: cost cap and wall time enforced outside the agent; ledger per call and role |
 | `grade.py` | exports upstream grader requests from the saved audit answers, grades them through the meter, aggregates the clarification score |
+| `vendor/` | upstream's grader (`audit/grade_saved_answer.py` at the pin) with `reasoning_effort` 'max' changed to 'xhigh', its rubric and licence unchanged; `vendor.json` records the upstream revision, source and vendored sha256; `grade.py vendor-check` verifies them |
 | `limits.smoke.json` | the approved per-trial limits (setting A), identical for both arms |
 | `prices.json` | USD per MTok per model, with sources |
 | `models.*.example.json` | role settings A (paper roles: GPT-5.6 Luna) and B (Claude Sonnet 5.5); candidate Claude Haiku 5.5 in both |
@@ -52,6 +53,13 @@ measurement, per role) and, after grading, `grading/score.json`.
 - Claude profiles set `reasoning: false`. Pi 0.73.1 would otherwise send
   `thinking: {type: "enabled"}`, which every Claude 5.5 model rejects with
   400; with no `thinking` field the model's default adaptive thinking runs.
+- **API compatibility amendment (ruled 2026-12-07).** gpt-5.6-luna rejects
+  `reasoning_effort: "max"` (it accepts none, low, medium, high, xhigh). In
+  setting A the client, supervisor, inline judge (`thinking: "xhigh"` with
+  `thinking_level_map {"xhigh": "xhigh"}`, so Pi sends `xhigh`) and the final
+  grader (vendored, above) run at `xhigh`. This deviates from the paper's
+  `max` setting; `xhigh` is not claimed to behave like `max`. The meter
+  forwards every request unchanged.
 - The grader calls Chat Completions without `max_tokens`, so the meter
   reserves the model's full output limit per call (Sonnet 5.5: about $1.28);
   a grading cap must exceed one such reservation.
