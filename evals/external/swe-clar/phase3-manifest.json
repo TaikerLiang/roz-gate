@@ -101,7 +101,7 @@
     ],
     "cap_crossing": "No trial is ever cut by the aggregate cap mid-run. When the gate refuses, the run stops; every trial not yet run is recorded in records.jsonl as not_started with the reason and the spend at that point, and is reported as budget-limited (not started). There is no budget increase, no retry and no reordering to fit the remainder.",
     "worst_case": "if every trial cost its full $2.50, the gate admits 10 trials (5 complete blocks) and stops at exactly $25.00",
-    "expected": "Phase 2 smoke on SWECLAR-013: Arm U $0.034, Arm R $0.087 per trial, execution and grading; the held-out tasks' private material is 1.2-2.7x the smoke task's by bytes, so a rough expectation is $2-$6 for all 30 trials; this is not a guarantee",
+    "expected": "Phase 2 smoke on SWECLAR-013, corrected accounting: Arm U $0.036, Arm R $0.093 per trial, execution and grading; the held-out tasks' private material is 1.2-2.7x the smoke task's by bytes, so a rough expectation is $2-$6 for all 30 trials; not a guarantee",
     "observed_max_reservation_per_call_usd_phase2": {
       "candidate": 0.145,
       "client_or_supervisor": 0.077,
@@ -156,13 +156,13 @@
     "appendix.txt": "90d51ddcf9ea908de02f15bac58abd4117436d0c58c8c88bb1defa534f516260",
     "freeze.json": "abed790cd6cabc9bd2dde9ce107103c75a6928d9913d405c80b6e4b430726cac",
     "driver.py": "5b00d32be670f62c1c23f263fc045bb70368ae43f3856e150bd5a6205b2f8c42",
-    "meter.py": "e82f3c2e98abeb3f2f03abf7aa971757cc0fe5f87603a06d14ab66859b6fefb9",
+    "meter.py": "8a98ee8991b3c4357ed5857475b565b72e472a6702f1704d3ef3cb4f234e62c9",
     "grade.py": "c0542489c5682d56cb131279d1b1f46e68c1c1f3109e0efc19a44894e3019bae",
     "prices.json": "a84bb1e34a2552a2476d9585d40969e2513cdd010d3b242e51ac3ab99ad7c0d7",
     "models.paper-roles.example.json": "ac00870c29e42938eeb7a3891deafff06ad5116489dc4f6b1d0ce09c65943d4f",
     "probe_isolation.py": "dde7453c239b77579eefecaeb76121233d8b8667503a3dc9c1795541775b9244",
     "scan_session.py": "9322ae1a54e1b7f44903c3f18be39c3ad06c4a82ca85003c68553054ecf05a93",
-    "phase3.py": "a4b18a16e5944ea27834cacc55be5aceeb9929367b3d1b726be7658a4900b7ac",
+    "phase3.py": "de72f286e23f1c487863335f34fc4c94ca2f857a4685af7371e5c3c260395ba6",
     "build_env.py": "fbf7cc5b45d78eaf11ce932683b067e8ecc74572dcd96636f60ea4d2a767cd08",
     "hostshim/docker": "2f60d5f2ac7a1b872454f2e0b716d12fd38c49f863d59887c935a791b8e3fc5e",
     "vendor/grade_saved_answer.py": "6189903caf98f36a6812da28f58a94b60a8149973291385c1b5d0e3eaef801f1",
@@ -255,5 +255,27 @@
     "what": "preflight.json files upstream's runtime writes per sandbox (harness/runtime/task_runtime.py:509), holding the preflight command's output; produced in every formal trial and probe",
     "ruling": "Paul, 2026-12-07: restricted evaluation artifacts. Preserved locally with owner-only access; only metadata recorded (existence, size, sha256, exit code, duration); never inspected or parsed; never exposed to candidate, audit, reviewer or research-agent contexts, reports included; never bundled or committed; the runtime is not modified to suppress them",
     "runner": "phase3.py run: after each trial, restrict() sets every preflight.json under the trial to 0600 (its directory 0700) and writes restricted.json (path, bytes, sha256 only); the credential scan skips them; report reads none of them; no bundling script exists"
+  },
+  "rulings": {
+    "R1": "RESOLVED (Paul, 2026-12-07): SWECLAR-020 readiness evidence is upstream's runtime preflight (rc 0); see environments.readiness",
+    "R2": "RESOLVED (Paul, 2026-12-07): gpt-5.6-luna Chat Completions cache writes priced at the 30-minute write rate inside prompt_tokens; see accounting",
+    "R3": "RESOLVED (Paul, 2026-12-07): no task replaced, freeze.json unchanged; see environments.replacement",
+    "constraint": "no further infrastructure change unless a blocking defect is found, which is reported first",
+    "execution": "the 30 paid held-out trials remain unauthorized until Paul explicitly approves execution"
+  },
+  "accounting": {
+    "sources": [
+      "https://developers.openai.com/api/docs/pricing",
+      "https://developers.openai.com/api/docs/guides/prompt-caching",
+      "https://developers.openai.com/api/docs/models/gpt-5.6-luna"
+    ],
+    "documented": "OpenAI prompt-cache writes are not an additive fee: input tokens are billed at the uncached, cached-read or cache-write rate; the 30-minute write rate is 1.25x uncached input (gpt-5.6-luna $0.25/MTok, $0.50 above 272k), the 12-hour 2.5x; 12-hour writes exist only on the Responses API, 30 minutes is the default and the only Chat Completions TTL",
+    "responses": "cache_write_tokens inside input_tokens (documented); priced per TTL from cache_write_tokens_details; fail closed if the split is missing, does not add up, or names an unpriced TTL",
+    "chat_completions_assumption": "ACCOUNTING ASSUMPTION, not a verified endpoint contract, limited to gpt-5.6-luna on /v1/chat/completions: cache_write_tokens is a subset of prompt_tokens; ordinary input = prompt_tokens - cached_tokens - cache_write_tokens, each category at its own rate (input, cache_read, cache_write_30m). Supported by the observed Phase 2 usage (e.g. 2,374 written of 2,377 prompt tokens)",
+    "fail_closed": "any count that is not a non-negative integer; cached + cache_write > prompt_tokens; Chat writes for another model; no applicable cache-write price; Anthropic 1-hour writes. A failed-closed call is charged its reservation, marked incomplete, stops its meter, and makes the trial usage_unknown (S3)",
+    "long_context": "above 272k prompt tokens every OpenAI category moves to its long-context rate; Anthropic above 100k",
+    "reservation": "(body bytes + 4096) tokens at the dearest of input and every cache-write price at the long-context tier (Luna: the 12-hour $1.00/MTok, which covers any 30-minute write) plus the declared max output at the long-context output price",
+    "unchanged": "Anthropic Messages accounting (5-minute writes priced, reads priced); no request or response is rewritten",
+    "phase2_correction": "measurement accounting defect: the Phase 2 meter charged OpenAI cache writes at the uncached input rate. Re-priced separately (~/.cache/roz-gate-research/464/phase2-correction/correct_phase2.py and correction.json; original ledgers untouched): preflights $0.000964 -> $0.000964 (no writes); smoke U $0.033628 -> $0.035996; smoke R $0.087083 -> $0.093491; Phase 2 total $0.121675 -> $0.130451 of the $5.05 approved. No call's corrected cost exceeds its recorded reservation; every corrected per-trial total is within its cap; accounting only, so no Phase 2 rerun"
   }
 }

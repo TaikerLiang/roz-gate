@@ -108,6 +108,11 @@ measurement, per role) and, after grading, `grading/score.json`.
   prompt-caching guide). The meter prices Responses writes per TTL and fails
   closed (charges the reservation, stops the trial) on any cache-write usage
   it cannot price: a write count without a matching TTL split, a TTL with no
-  price, Chat Completions `cache_write_tokens` (whether they sit inside
-  `prompt_tokens` is not documented) and Anthropic 1-hour writes. The
+  price, a count that is not a non-negative integer, and Anthropic 1-hour
+  writes. **Chat Completions (ruled 2026-12-07):** for gpt-5.6-luna only,
+  `cache_write_tokens` are taken to sit inside `prompt_tokens` (an accounting
+  assumption from the observed usage, not a documented contract) and are priced
+  at the 30-minute write price, the only TTL Chat Completions offers; ordinary
+  input is `prompt_tokens - cached_tokens - cache_write_tokens`; writes for
+  another model, or cached + written above `prompt_tokens`, fail closed. The
   reservation uses the dearest of the input and cache-write prices.

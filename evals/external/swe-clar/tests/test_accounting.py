@@ -63,6 +63,12 @@ PRICES = {
                 "cache_write_12h": 1.00,
             },
         },
+        "chat-no-write-price": {
+            "input": 0.20,
+            "output": 1.20,
+            "cache_read": 0.02,
+            "max_output": 1000,
+        },
         "luna-no-12h": {
             "input": 0.20,
             "output": 1.20,
@@ -216,7 +222,13 @@ class MeterCase(unittest.TestCase):
         )
 
     def priced(self):
-        return [r for r in self.rows() if "refused" not in r]
+        # a 502 reaches the client before the meter writes its row: wait for it
+        for _ in range(100):
+            rows = [r for r in self.rows() if "refused" not in r]
+            if rows:
+                return rows
+            time.sleep(0.05)
+        return rows
 
     def assert_fail_closed(self, row):
         self.assertFalse(row["complete"], row)
@@ -592,25 +604,6 @@ class TestCacheWrite(MeterCase):
         )
         self.assert_fail_closed(self.priced()[0])
 
-    def test_chat_cache_write_fails_closed(self):
-        self.start(cap=1.0)
-        self.up.script[CHAT] = (
-            "json",
-            json.dumps(
-                {
-                    "usage": {
-                        "prompt_tokens": 12000,
-                        "completion_tokens": 100,
-                        "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 7000},
-                    }
-                }
-            ),
-        )
-        self.post(
-            "/judge/openai" + CHAT, {"model": "gpt-5.6-luna", "max_tokens": 1000, "messages": []}
-        )
-        self.assert_fail_closed(self.priced()[0])
-
     def test_messages_1h_write_fails_closed(self):
         self.start(cap=1.0)
         self.up.script[MSG] = (
@@ -649,6 +642,93 @@ class TestCacheWrite(MeterCase):
         status, _ = self.post("/client/openai" + RESP, body)
         self.assertEqual(status, 403)
         self.assertEqual(self.up.hits, [])
+
+
+def chat_usage(prompt, cached, written, completion=100):
+    return {
+        "usage": {
+            "prompt_tokens": prompt,
+            "completion_tokens": completion,
+            "prompt_tokens_details": {"cached_tokens": cached, "cache_write_tokens": written},
+        }
+    }
+
+
+class TestChatCacheWrite(MeterCase):
+    """R2 (Paul, 2026-12-07): gpt-5.6-luna Chat Completions cache writes are inside
+    prompt_tokens (an accounting assumption from observed usage) and priced at the
+    30-minute write price; ordinary = prompt - cached - written; anything
+    inconsistent, unpriced or for another model fails closed."""
+
+    def priced_chat(self, usage, model="gpt-5.6-luna", max_tokens=1000):
+        self.start(cap=1.0)
+        self.up.script[CHAT] = ("json", json.dumps(usage))
+        self.post(
+            "/judge/openai" + CHAT, {"model": model, "max_tokens": max_tokens, "messages": []}
+        )
+        return self.priced()[0]
+
+    def assert_cost(self, row, expected):
+        self.assertTrue(row["complete"], row)
+        self.assertAlmostEqual(row["cost_usd"], round(expected / 1e6, 6), places=9)
+
+    def test_zero_writes_unchanged(self):
+        row = self.priced_chat(chat_usage(10000, 2000, 0))
+        self.assert_cost(row, 8000 * 0.20 + 2000 * 0.02 + 100 * 1.20)
+
+    def test_partial_writes(self):
+        row = self.priced_chat(chat_usage(10000, 0, 3000))
+        self.assert_cost(row, 7000 * 0.20 + 3000 * 0.25 + 100 * 1.20)
+
+    def test_near_full_writes_smoke_shape(self):
+        # the Phase 2 judge's shape: 2,374 of 2,377 prompt tokens written
+        row = self.priced_chat(chat_usage(2377, 0, 2374, 1065))
+        self.assert_cost(row, 3 * 0.20 + 2374 * 0.25 + 1065 * 1.20)
+
+    def test_mixed_reads_and_writes(self):
+        row = self.priced_chat(chat_usage(10000, 2000, 3000))
+        self.assert_cost(row, 5000 * 0.20 + 2000 * 0.02 + 3000 * 0.25 + 100 * 1.20)
+
+    def test_long_context(self):
+        row = self.priced_chat(chat_usage(300000, 50000, 200000))
+        self.assert_cost(row, 50000 * 0.40 + 50000 * 0.04 + 200000 * 0.50 + 100 * 1.80)
+
+    def test_reservation_covers_all_input_written(self):
+        # worst case the bound allows: every body byte (+4096) a token, all written
+        body = {
+            "model": "gpt-5.6-luna",
+            "max_tokens": 1000,
+            "messages": [{"role": "user", "content": "z" * 3000}],
+        }
+        raw = len(json.dumps(body, separators=(",", ":")))
+        self.start(cap=1.0)
+        self.up.script[CHAT] = ("json", json.dumps(chat_usage(raw + 4096, 0, raw + 4096, 1000)))
+        self.post("/judge/openai" + CHAT, body)
+        row = self.priced()[0]
+        self.assertTrue(row["complete"], row)
+        self.assertLessEqual(row["cost_usd"], row["reserved_usd"])
+
+    def test_writes_plus_cached_above_prompt_fail_closed(self):
+        self.assert_fail_closed(self.priced_chat(chat_usage(10000, 4000, 7000)))
+
+    def test_invalid_counts_fail_closed(self):
+        self.assert_fail_closed(self.priced_chat(chat_usage(10000, 0, -5)))
+
+    def test_non_integer_counts_fail_closed(self):
+        self.assert_fail_closed(self.priced_chat(chat_usage(10000, 0, "7000")))
+
+    def test_missing_write_price_fails_closed(self):
+        self.assert_fail_closed(
+            self.priced_chat(
+                chat_usage(10000, 0, 3000), model="chat-no-write-price", max_tokens=100
+            )
+        )
+
+    def test_other_model_writes_fail_closed(self):
+        # has a 30-minute price, but the assumption covers gpt-5.6-luna only
+        self.assert_fail_closed(
+            self.priced_chat(chat_usage(10000, 0, 3000), model="luna-no-12h", max_tokens=100)
+        )
 
 
 if __name__ == "__main__":

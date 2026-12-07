@@ -199,6 +199,22 @@ def classify(trial):
     return COMPLETE
 
 
+def may_grade(trial):
+    """Grading starts only after an audit (the driver wrote its manifest) and only
+    if no execution call ended with unknown usage: that is a stopping class (S3),
+    so no further paid call is made for the trial."""
+    t = Path(trial)
+    if not (t / "manifest.json").exists():
+        return False
+    ledger = t / "ledger.jsonl"
+    rows = (
+        [json.loads(x) for x in ledger.read_text().splitlines() if x.strip()]
+        if ledger.exists()
+        else []
+    )
+    return all(r.get("complete", True) for r in rows)
+
+
 def free_gib():
     return (
         shutil.disk_usage("/System/Volumes/Data" if sys.platform == "darwin" else "/").free / 2**30
@@ -318,7 +334,7 @@ def cmd_run(args):
         )
         t1 = time.time()
         rc_grade = None
-        if (trial / "manifest.json").exists():
+        if may_grade(trial):
             rc_grade = with_keys(
                 args.env_file,
                 [

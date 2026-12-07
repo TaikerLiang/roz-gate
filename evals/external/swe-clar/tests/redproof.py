@@ -32,11 +32,42 @@ PHASE3_AMENDMENTS = {
     "TestStoppingRules.test_stopping_classes_stop": "c4639ca",  # interrupted now stops
     # Codex round 2 (fixed after 8b18ecb)
     "TestCodexRound2.test_range_skips_trials_without_a_score": "8b18ecb",
+    # Codex round 3 (fixed after 31fa547)
+    "TestCodexRound3.test_no_grading_after_unknown_execution_usage": "31fa547",
 }
 # build_env.py validation fix: test -> the revision before it
 BUILD_AMENDMENTS = {"TestValidation.test_sealed_support_task_stages_then_passes": "1ca9dcc"}
 # behaviour unchanged by the fix (no red revision); red-proofed by the mutants below
 BUILD_GUARDS = ["TestValidation.test_not_sealed_task_runs_its_preflight_unchanged"]
+# R2 safeguards, each red-proofed on a mutant of meter.py
+RUNNER_MUTANTS = [
+    (
+        "grading: started after an execution call with unknown usage",
+        'return all(r.get("complete", True) for r in rows)',
+        "return True",
+        "TestCodexRound3.test_no_grading_after_unknown_execution_usage",
+    ),
+]
+METER_MUTANTS = [
+    (
+        "chat writes: cached + written above prompt_tokens accepted",
+        "if cached + written > prompt:",
+        "if False:",
+        "TestChatCacheWrite.test_writes_plus_cached_above_prompt_fail_closed",
+    ),
+    (
+        "counts: negative or non-integer counts accepted",
+        "if all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in values):",
+        "if True:",
+        "TestChatCacheWrite.test_invalid_counts_fail_closed",
+    ),
+    (
+        "chat writes: priced for any model with a 30-minute price",
+        "model not in CHAT_CACHE_WRITE_MODELS or ",
+        "",
+        "TestChatCacheWrite.test_other_model_writes_fail_closed",
+    ),
+]
 RESTRICTED_MUTANTS = [
     (
         "restricted: the key scan reads preflight.json",
@@ -124,12 +155,26 @@ AMENDMENTS = {
     "TestResponses.test_priced_from_terminal_event": "3f59184",  # 29eab33 Responses pricing
     "TestResponses.test_server_side_state_refused": "3f59184",  # 29eab33
     "TestResponses.test_reserves_max_output_tokens": "3f59184",  # 29eab33
-    "TestCacheWrite": "8fe99c7",  # this change: cache-write pricing, fail closed
+    "TestCacheWrite": "8fe99c7",  # cache-write pricing per TTL, fail closed
+    # R2: Chat Completions cache writes priced (fixed after 31fa547)
+    "TestChatCacheWrite.test_partial_writes": "31fa547",
+    "TestChatCacheWrite.test_near_full_writes_smoke_shape": "31fa547",
+    "TestChatCacheWrite.test_mixed_reads_and_writes": "31fa547",
+    "TestChatCacheWrite.test_long_context": "31fa547",
+    "TestChatCacheWrite.test_reservation_covers_all_input_written": "31fa547",
 }
 # kept alongside an amendment, but the behaviour predates it: no red revision
 # (a Responses stream with no terminal usage was already unknown before 29eab33:
 # the older meter read no usage from it at all)
+# R2 safeguards and unchanged behaviour: these already failed closed (or priced
+# zero writes) before the correction, so they have no red revision
 GUARDS = [
+    "TestChatCacheWrite.test_zero_writes_unchanged",
+    "TestChatCacheWrite.test_writes_plus_cached_above_prompt_fail_closed",
+    "TestChatCacheWrite.test_invalid_counts_fail_closed",
+    "TestChatCacheWrite.test_non_integer_counts_fail_closed",
+    "TestChatCacheWrite.test_missing_write_price_fails_closed",
+    "TestChatCacheWrite.test_other_model_writes_fail_closed",
     "TestPreHeaderDrop.test_connection_refused_is_free",
     "TestResponses.test_no_terminal_event_is_unknown",
 ]
@@ -225,6 +270,8 @@ def main():
         mutants = [("phase3.py", PHASE3_TESTS, *m) for m in MUTANTS]
         mutants += [("build_env.py", BUILD_TESTS, *m) for m in BUILD_MUTANTS]
         mutants += [("phase3.py", PHASE3_TESTS, *m) for m in RESTRICTED_MUTANTS]
+        mutants += [("meter.py", TESTS, *m) for m in METER_MUTANTS]
+        mutants += [("phase3.py", PHASE3_TESTS, *m) for m in RUNNER_MUTANTS]
         for n, (target, tests, what, original, mutant, test) in enumerate(mutants):
             code = Path(tmp) / ("mutant-%d" % n)
             shutil.copytree(CODE, code, ignore=shutil.ignore_patterns("tests", "__pycache__"))

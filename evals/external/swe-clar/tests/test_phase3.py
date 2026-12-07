@@ -298,6 +298,15 @@ class TestCodexRound2(unittest.TestCase):
         self.assertEqual(s["per_task"]["SWECLAR-011"]["U"]["range"], 0.0)
 
 
+class TestCodexRound3(unittest.TestCase):
+    def test_no_grading_after_unknown_execution_usage(self):
+        ok = trial_dir([OK_ROW])
+        self.assertTrue(phase3.may_grade(ok))
+        unknown = trial_dir([OK_ROW, {"cost_usd": 0.1, "complete": False}])
+        self.assertFalse(phase3.may_grade(unknown))
+        self.assertFalse(phase3.may_grade(trial_dir([OK_ROW], stop=None)))
+
+
 class TestRestricted(unittest.TestCase):
     """Paul's ruling 2026-12-07: upstream's preflight.json files are restricted."""
 
