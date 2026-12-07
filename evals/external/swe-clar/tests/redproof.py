@@ -24,6 +24,25 @@ HERE = Path(__file__).resolve().parent
 CODE = HERE.parent
 TESTS = HERE / "test_accounting.py"
 PHASE3_TESTS = HERE / "test_phase3.py"
+BUILD_TESTS = HERE / "test_build_env.py"
+# build_env.py validation fix: test -> the revision before it
+BUILD_AMENDMENTS = {"TestValidation.test_sealed_support_task_stages_then_passes": "1ca9dcc"}
+# behaviour unchanged by the fix (no red revision); red-proofed by the mutants below
+BUILD_GUARDS = ["TestValidation.test_not_sealed_task_runs_its_preflight_unchanged"]
+BUILD_MUTANTS = [
+    (
+        "validation: support staged for every task, not only phase_sealed_support ones",
+        'if spec.get("phase_sealed_support"):',
+        "if True:",
+        "TestValidation.test_not_sealed_task_runs_its_preflight_unchanged",
+    ),
+    (
+        "validation: staging gated on a task-ID list instead of the spec",
+        'if spec.get("phase_sealed_support"):',
+        'if args.task in ("SWECLAR-083", "SWECLAR-020"):',
+        "TestValidation.test_sealed_support_task_stages_then_passes",
+    ),
+]
 
 # phase3.py mutants: (what the mutant breaks, original text, mutant text, test that must fail)
 MUTANTS = [
@@ -156,15 +175,19 @@ def main():
     results, bad = [], 0
     with tempfile.TemporaryDirectory(prefix="swe-clar-redproof-") as tmp:
         exported = {}
-        for selector, old in list(AMENDMENTS.items()) + [(g, None) for g in GUARDS]:
-            for test in ids(selector):
-                now_ok, now_why = run(test, CODE)
+        selectors = [(s, o, TESTS) for s, o in AMENDMENTS.items()]
+        selectors += [(g, None, TESTS) for g in GUARDS]
+        selectors += [(s, o, BUILD_TESTS) for s, o in BUILD_AMENDMENTS.items()]
+        selectors += [(g, None, BUILD_TESTS) for g in BUILD_GUARDS]
+        for selector, old, tests in selectors:
+            for test in ids(selector) if tests == TESTS else [selector]:
+                now_ok, now_why = run(test, CODE, tests)
                 row = {"test": test, "current": "pass" if now_ok else "FAIL"}
                 if not now_ok:
                     row["current_reason"] = now_why
                 if old:
                     exported.setdefault(old, export(old, tmp) if old not in exported else None)
-                    old_ok, old_why = run(test, exported[old])
+                    old_ok, old_why = run(test, exported[old], tests)
                     row.update(
                         {"old_rev": old, "old": "pass" if old_ok else "fail", "old_reason": old_why}
                     )
@@ -176,14 +199,16 @@ def main():
                 bad += not red
                 results.append(row)
                 print(("ok  " if red else "BAD ") + json.dumps(row), flush=True)
-        for what, original, mutant, test in MUTANTS:
-            code = Path(tmp) / ("mutant-%d" % MUTANTS.index((what, original, mutant, test)))
+        mutants = [("phase3.py", PHASE3_TESTS, *m) for m in MUTANTS]
+        mutants += [("build_env.py", BUILD_TESTS, *m) for m in BUILD_MUTANTS]
+        for n, (target, tests, what, original, mutant, test) in enumerate(mutants):
+            code = Path(tmp) / ("mutant-%d" % n)
             shutil.copytree(CODE, code, ignore=shutil.ignore_patterns("tests", "__pycache__"))
-            src = (code / "phase3.py").read_text()
+            src = (code / target).read_text()
             assert src.count(original) == 1, original
-            (code / "phase3.py").write_text(src.replace(original, mutant))
-            now_ok, now_why = run(test, CODE, PHASE3_TESTS)
-            mut_ok, mut_why = run(test, code, PHASE3_TESTS)
+            (code / target).write_text(src.replace(original, mutant))
+            now_ok, now_why = run(test, CODE, tests)
+            mut_ok, mut_why = run(test, code, tests)
             row = {
                 "test": test,
                 "current": "pass" if now_ok else "FAIL",

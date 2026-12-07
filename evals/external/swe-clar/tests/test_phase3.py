@@ -75,7 +75,7 @@ class TestAggregateCap(unittest.TestCase):
         self.assertEqual(len(ran) % 2, 0)  # no unpaired half block
 
     def test_cap_never_passed_and_blocks_never_split(self):
-        for cost in (0.06, 0.5, 1.0, 1.3, 2.0, 2.2, 2.4999, 2.5):
+        for cost in (2.5, 2.4999, 2.4, 2.2, 2.0, 1.3, 1.0, 0.5, 0.06):
             spent, ran = simulate(cost)
             self.assertLessEqual(spent, 25.0 + 1e-9, cost)
             self.assertEqual(len(ran) % 2, 0, cost)
