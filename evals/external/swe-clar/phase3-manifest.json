@@ -138,7 +138,7 @@
     "models.paper-roles.example.json": "ac00870c29e42938eeb7a3891deafff06ad5116489dc4f6b1d0ce09c65943d4f",
     "probe_isolation.py": "dde7453c239b77579eefecaeb76121233d8b8667503a3dc9c1795541775b9244",
     "scan_session.py": "9322ae1a54e1b7f44903c3f18be39c3ad06c4a82ca85003c68553054ecf05a93",
-    "phase3.py": "2cd5445c2c2bb3c657b57784e61e3ae4d365b2b1f0c89ac1e080dac0c44f5e1d",
+    "phase3.py": "50a77dc81674a5f2a4565a64a61805071de0499b2b665aa01592e227db83a908",
     "build_env.py": "fbf7cc5b45d78eaf11ce932683b067e8ecc74572dcd96636f60ea4d2a767cd08",
     "hostshim/docker": "2f60d5f2ac7a1b872454f2e0b716d12fd38c49f863d59887c935a791b8e3fc5e",
     "vendor/grade_saved_answer.py": "6189903caf98f36a6812da28f58a94b60a8149973291385c1b5d0e3eaef801f1",
@@ -160,6 +160,7 @@
   },
   "failure_classes": {
     "precedence": [
+      "credential_in_evidence",
       "isolation_breach",
       "usage_unknown",
       "budget_limited",
@@ -175,13 +176,14 @@
     "time_limited": "a meter refused a call on the wall-time limit, or grading stopped on it",
     "harness_error": "the driver ended without the audit for any other reason",
     "grading_failed": "execution complete but grading did not judge every RU, for a reason other than cost or time",
-    "interrupted": "the trial directory existed when the runner resumed after a crash; kept as it is, never re-run",
-    "not_started": "the run stopped before the trial (aggregate cap, a stopping rule or the disk floor)"
+    "interrupted": "the trial directory existed when the runner resumed after a crash; kept as it is, never re-run, and it stops the run (its evidence may require a stop, so a human looks first)",
+    "not_started": "the run stopped before the trial (aggregate cap, a stopping rule or the disk floor)",
+    "credential_in_evidence": "a key from the keys file occurs anywhere in the trial directory or its driver and grader logs (counted with the keys loaded inside a subprocess; the count only is written)"
   },
   "stopping_rules": [
     "S1 aggregate cap: as budget.enforcement; the remaining trials are not_started",
     "S2 isolation: any isolation_breach stops the run at once (G3)",
-    "S3 tool or compatibility failure: any usage_unknown, harness_error or grading_failed trial stops the run; evidence is preserved and reported before any correction; no automatic model or reasoning-level switch",
+    "S3 tool, compatibility or integrity failure: any usage_unknown, harness_error, grading_failed, credential_in_evidence or interrupted trial stops the run; evidence is preserved and reported before any correction; no automatic model or reasoning-level switch",
     "S4 G1 unattainable: a 4th trial that is not complete stops the run (27 of 30 can no longer be met); the verdict falls back to defer",
     "S5 disk: the next trial does not start below 32 GiB free (30 GiB floor plus 2 GiB room)",
     "budget_limited and time_limited trials do not stop the run by themselves; they are kept and count against G1",
@@ -209,7 +211,7 @@
     "verdict": "any gate not met: the verdict is defer; all met: a main study may be proposed, never claimed as shown"
   },
   "reporting": {
-    "script": "phase3.py report (reads records.jsonl, the trials' manifest.json, ledgers, grading/score.json, isolation.json and session counts only)",
+    "script": "phase3.py report (reads records.jsonl, every trial's execution and grading ledgers, manifest.json, grading/score.json, isolation.json and session counts only; spend comes from the ledgers, so a trial cut off before its manifest or score keeps every paid call)",
     "items": [
       "per-task and per-arm clarification scores (n, scores, mean, within-cell range)",
       "paired task-level differences R - U, with counts of tasks R higher / lower / tied",

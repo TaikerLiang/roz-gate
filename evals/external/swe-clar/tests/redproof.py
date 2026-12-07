@@ -25,6 +25,12 @@ CODE = HERE.parent
 TESTS = HERE / "test_accounting.py"
 PHASE3_TESTS = HERE / "test_phase3.py"
 BUILD_TESTS = HERE / "test_build_env.py"
+# Codex round 1 on PR #467 (fixed after c4639ca): test -> the revision before the fix
+PHASE3_AMENDMENTS = {
+    "TestCodexRound1.test_keyscan_reads_files_given_by_path": "c4639ca",
+    "TestCodexRound1.test_report_keeps_spend_of_a_trial_without_manifest_or_score": "c4639ca",
+    "TestStoppingRules.test_stopping_classes_stop": "c4639ca",  # interrupted now stops
+}
 # build_env.py validation fix: test -> the revision before it
 BUILD_AMENDMENTS = {"TestValidation.test_sealed_support_task_stages_then_passes": "1ca9dcc"}
 # behaviour unchanged by the fix (no red revision); red-proofed by the mutants below
@@ -179,6 +185,7 @@ def main():
         selectors += [(g, None, TESTS) for g in GUARDS]
         selectors += [(s, o, BUILD_TESTS) for s, o in BUILD_AMENDMENTS.items()]
         selectors += [(g, None, BUILD_TESTS) for g in BUILD_GUARDS]
+        selectors += [(s, o, PHASE3_TESTS) for s, o in PHASE3_AMENDMENTS.items()]
         for selector, old, tests in selectors:
             for test in ids(selector) if tests == TESTS else [selector]:
                 now_ok, now_why = run(test, CODE, tests)

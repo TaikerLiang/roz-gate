@@ -49,6 +49,7 @@ FROZEN = [
 COMPLETE = "complete"
 # trial classes that stop the schedule for a human ruling (frozen in the manifest)
 STOPPING = {
+    "interrupted",  # a crash mid-trial: its evidence needs a human look first
     "credential_in_evidence",
     "isolation_breach",
     "usage_unknown",
@@ -62,8 +63,8 @@ KEYSCAN = (
     "names = ('OPENAI_API_KEY', 'ANTHROPIC_API_KEY')\n"
     "keys = [os.environ[k].encode() for k in names if os.environ.get(k)]\n"
     "n = 0\n"
-    "for root in sys.argv[1:]:\n"
-    "    for p in pathlib.Path(root).rglob('*'):\n"
+    "for root in map(pathlib.Path, sys.argv[1:]):\n"
+    "    for p in [root] if root.is_file() else root.rglob('*'):\n"
     "        if p.is_file():\n"
     "            b = p.read_bytes()\n"
     "            n += sum(b.count(k) for k in keys)\n"
@@ -435,13 +436,29 @@ def cmd_report(args):
         r = records.get(e["trial_id"], {**e, "class": "not_started", "reason": "no record"})
         t = root / "trials" / e["trial_id"]
         row = {**e, "class": r["class"], "reason": r.get("reason")}
+        # spend from the ledgers themselves, so a trial cut off before its
+        # manifest or score was written keeps every call it paid for
+        spend = {}
+        for ledger, roles in (
+            (t / "ledger.jsonl", None),
+            (t / "grading" / "ledger.jsonl", "grader"),
+        ):
+            if ledger.exists():
+                for x in ledger.read_text().splitlines():
+                    if x.strip():
+                        c = json.loads(x)
+                        key = roles or (
+                            "candidate" if c.get("role") == "candidate" else "measurement"
+                        )
+                        spend[key] = spend.get(key, 0.0) + (c.get("cost_usd") or 0.0)
+        row.update(
+            candidate_usd=round(spend.get("candidate", 0.0), 6),
+            measurement_usd=round(spend.get("measurement", 0.0), 6),
+            grading_usd=round(spend.get("grader", 0.0), 6),
+        )
         if (t / "manifest.json").exists():
             m = json.loads((t / "manifest.json").read_text())
-            row.update(
-                candidate_usd=m["cost_usd"]["candidate_operational"],
-                measurement_usd=m["cost_usd"]["measurement"],
-                execution_seconds=m["wall_seconds"],
-            )
+            row["execution_seconds"] = m["wall_seconds"]
             try:
                 row.update(session_counts(t))
             except (OSError, KeyError, json.JSONDecodeError):
@@ -453,7 +470,6 @@ def cmd_report(args):
                 task_score=s["task_score"],
                 per_ru=s["per_ru"],
                 reference_conflicts=len(s["reference_conflicts"]),
-                grading_usd=s.get("grader_cost", {}).get("cost_usd", 0.0),
             )
         iso = t / "isolation.json"
         if iso.exists():

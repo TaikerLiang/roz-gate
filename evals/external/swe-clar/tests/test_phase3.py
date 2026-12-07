@@ -9,6 +9,7 @@ No model, no network, no container: synthetic ledgers and trial directories.
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -109,6 +110,7 @@ class TestStoppingRules(unittest.TestCase):
     def test_stopping_classes_stop(self):
         plan = phase3.schedule(SEED, TASKS, ["U", "R"], 3)
         for cls in (
+            "interrupted",
             "credential_in_evidence",
             "isolation_breach",
             "usage_unknown",
@@ -223,6 +225,57 @@ class TestReport(unittest.TestCase):
         self.assertLess(
             s["by_arm"][plan[6]["arm"]]["score_mean_over_tasks_incomplete_as_zero"],
             s["by_arm"][plan[6]["arm"]]["score_mean_over_tasks"],
+        )
+
+
+class TestCodexRound1(unittest.TestCase):
+    """Codex review of PR #467, round 1."""
+
+    def test_keyscan_reads_files_given_by_path(self):
+        tmp = Path(tempfile.mkdtemp())
+        env = tmp / "keys.env"
+        env.write_text("OPENAI_API_KEY=sk-test-not-a-key\n")
+        log = tmp / "driver.log"
+        log.write_text("x sk-test-not-a-key y\n")
+        out = tmp / "count.txt"
+        phase3.with_keys(env, [sys.executable, "-c", phase3.KEYSCAN, str(log)], out)
+        self.assertEqual(out.read_text().strip(), "1")
+
+    def test_report_keeps_spend_of_a_trial_without_manifest_or_score(self):
+        root = Path(tempfile.mkdtemp())
+        d = {"seed": SEED, "tasks": ["SWECLAR-011"], "arms": ["U", "R"], "repetitions": 1}
+        plan = phase3.schedule(SEED, d["tasks"], d["arms"], 1)
+        manifest = root / "manifest.json"
+        manifest.write_text(json.dumps({"design": d}))
+        t = root / "trials" / plan[0]["trial_id"]
+        (t / "grading").mkdir(parents=True)
+        (t / "ledger.jsonl").write_text(
+            json.dumps({"role": "candidate", "cost_usd": 0.1, "complete": True})
+            + "\n"
+            + json.dumps({"role": "client", "cost_usd": 0.2, "complete": False})
+            + "\n"
+        )
+        (t / "grading" / "ledger.jsonl").write_text(
+            json.dumps({"role": "grader", "cost_usd": 0.05, "complete": False}) + "\n"
+        )
+        (root / "records.jsonl").write_text(json.dumps({**plan[0], "class": "interrupted"}) + "\n")
+        done = subprocess.run(
+            [
+                sys.executable,
+                str(CODE / "phase3.py"),
+                "report",
+                "--manifest",
+                str(manifest),
+                "--root",
+                str(root),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        row = json.loads(done.stdout)["trials"][0]
+        self.assertEqual(
+            (row["candidate_usd"], row["measurement_usd"], row["grading_usd"]), (0.1, 0.2, 0.05)
         )
 
 
