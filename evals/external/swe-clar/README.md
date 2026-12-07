@@ -60,6 +60,21 @@ measurement, per role) and, after grading, `grading/score.json`.
   grader (vendored, above) run at `xhigh`. This deviates from the paper's
   `max` setting; `xhigh` is not claimed to behave like `max`. The meter
   forwards every request unchanged.
+- **Responses API amendment (ruled 2026-12-07).** gpt-5.6-luna refuses
+  function tools with `reasoning_effort` on Chat Completions, so the client
+  and supervisor (both offer `read`) use Pi's `openai-responses` API
+  (`/v1/responses`, `reasoning.effort: "xhigh"`); the inline judge and the
+  grader stay on Chat Completions. This deviates from the paper's execution
+  configuration and is not claimed equivalent to Chat Completions. What Pi
+  sends differs by endpoint: `store: false`, no `previous_response_id` (the
+  whole conversation is in each request), `include:
+  ["reasoning.encrypted_content"]` (encrypted reasoning is replayed across a
+  turn's tool round trips, which Chat Completions does not do),
+  `reasoning.summary: "auto"`, a per-session `prompt_cache_key` and
+  `session_id` header, non-strict function tools, `max_output_tokens`. The
+  meter prices Responses usage from the terminal event (`input_tokens`
+  includes cached tokens, `output_tokens` includes reasoning tokens) and
+  refuses a request naming server-side state.
 - The grader calls Chat Completions without `max_tokens`, so the meter
   reserves the model's full output limit per call (Sonnet 5.5: about $1.28);
   a grading cap must exceed one such reservation.

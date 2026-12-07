@@ -23,6 +23,11 @@ Enforced outside the agent, identically for every arm:
   the response headers), is charged its reservation, marked incomplete, and
   every later call is refused.
 
+Routes priced: Anthropic Messages, Chat Completions, and OpenAI Responses
+(`/responses`; usage from its terminal event, `max_output_tokens` reserved). A
+Responses call that names server-side state (`previous_response_id`,
+`conversation`) is refused: its input cannot be reserved from the body.
+
 Each call appends one ledger row: role, provider, model, status, usage,
 cost_usd, complete. A call still in flight when the meter is stopped (SIGTERM)
 is written as incomplete at its reservation. A meter started on an existing
@@ -43,6 +48,7 @@ import httpx
 
 ROLES = {"candidate", "audit", "client", "supervisor", "judge", "grader"}
 OVERHEAD_TOKENS = 4096
+RESPONSES_TERMINAL = {"response.completed", "response.incomplete", "response.failed"}
 HOP = {
     "connection",
     "keep-alive",
@@ -93,10 +99,21 @@ class Meter:
         rate = max(worst["input"], worst.get("cache_write", 0.0))
         return ((body_bytes + OVERHEAD_TOKENS) * rate + max_out * worst["output"]) / 1e6
 
-    def cost(self, model, usage):
-        """Price by usage shape: Messages fields, or Chat Completions fields (OpenAI or
-        Anthropic's compatibility route)."""
+    def cost(self, model, usage, responses=False):
+        """Price by usage shape: Messages fields, Chat Completions fields (OpenAI or
+        Anthropic's compatibility route), or OpenAI Responses fields, where
+        input_tokens includes the cached tokens and output_tokens includes the
+        reasoning tokens (output_tokens_details.reasoning_tokens is not added)."""
         p = self.price(model)
+        if responses:
+            prompt = usage.get("input_tokens") or 0
+            cached = (usage.get("input_tokens_details") or {}).get("cached_tokens") or 0
+            t = self.tier(p, prompt)
+            return (
+                (prompt - cached) * t["input"]
+                + cached * t.get("cache_read", t["input"])
+                + (usage.get("output_tokens") or 0) * t["output"]
+            ) / 1e6
         if "prompt_tokens" not in usage:
             cw = usage.get("cache_creation_input_tokens") or 0
             cr = usage.get("cache_read_input_tokens") or 0
@@ -169,8 +186,10 @@ class Meter:
 def merge_usage(text, usage):
     """Read usage from a JSON body or SSE stream; later events refine earlier ones.
     Returns True only if a final usage figure was seen: Messages' message_delta,
-    or a Chat Completions body or chunk carrying usage. message_start's usage is
-    provisional (its output count is not the call's)."""
+    a Chat Completions or Responses body or chunk carrying usage, or a Responses
+    stream's terminal event (response.completed, .incomplete or .failed) with
+    usage. message_start's usage is provisional (its output count is not the
+    call's); a Responses stream that ends without a terminal usage is unknown."""
     final = False
 
     def take(obj):
@@ -180,6 +199,11 @@ def merge_usage(text, usage):
         elif obj.get("type") == "message_delta":
             usage.update({k: v for k, v in (obj.get("usage") or {}).items() if v is not None})
             final = final or bool(obj.get("usage"))
+        elif obj.get("type") in RESPONSES_TERMINAL:
+            terminal = (obj.get("response") or {}).get("usage")
+            if isinstance(terminal, dict):
+                usage.update(terminal)
+                final = True
         elif isinstance(obj.get("usage"), dict):
             usage.update(obj["usage"])
             final = True
@@ -244,9 +268,16 @@ def handler(meter, upstreams, client):
             try:
                 body = json.loads(raw)
                 model = body["model"]
+                responses = rest.rstrip("/").endswith("responses")
+                # Server-side conversation state would add input the body does not
+                # show, so its cost could not be reserved: refused, never rewritten.
+                for field in ("previous_response_id", "conversation"):
+                    if body.get(field):
+                        raise ValueError(f"{field} (server-side state) cannot be reserved")
                 max_out = int(
                     body.get("max_tokens")
                     or body.get("max_completion_tokens")
+                    or body.get("max_output_tokens")
                     or meter.price(model)["max_output"]
                 )
                 reserve = meter.reservation(model, len(raw), max_out)
@@ -295,7 +326,7 @@ def handler(meter, upstreams, client):
                 and any(usage.get(k) for k in ("output_tokens", "completion_tokens"))
             )
             if status == 200 and known:
-                cost, complete = meter.cost(model, usage), True
+                cost, complete = meter.cost(model, usage, responses), True
             elif status == 200 or interrupted:
                 cost, complete = reserve, False
             else:
@@ -311,6 +342,7 @@ def handler(meter, upstreams, client):
                     "status": status,
                     "usage": usage,
                     "cost_usd": round(cost, 6),
+                    "reserved_usd": round(reserve, 6),
                     "complete": complete,
                 },
                 call,

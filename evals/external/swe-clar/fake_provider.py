@@ -5,7 +5,8 @@
 
 No model: it speaks just enough of Anthropic Messages (streamed) and of
 Chat Completions (streamed for the roles, plain for `grade_saved_answer.py`)
-to walk one trial through
+and of OpenAI Responses (streamed; the client and supervisor do one `read`
+round trip per turn there) to walk one trial through
 the driver, the meter and the grader. It recognises each role by its system
 prompt and answers with a fixed, valid move:
 
@@ -214,6 +215,107 @@ def sse(model, result, input_tokens):
     return "".join(f"event: {name}\ndata: {json.dumps(data)}\n\n" for name, data in events).encode()
 
 
+def responses_sse(model, body, role, user_text):
+    """OpenAI Responses stream for one turn. The client and supervisor first call
+    `read` on a project-context file, then answer once its function_call_output is
+    in the input: one full tool round trip per turn. Each turn emits a reasoning
+    item with encrypted_content, so a replayed one shows up in the next input."""
+    items = body.get("input") or []
+    tools = [t.get("name") for t in body.get("tools") or []]
+    answered = any(i.get("type") == "function_call_output" for i in items)
+    rid = "resp_" + uuid.uuid4().hex
+    reasoning = {
+        "type": "reasoning",
+        "id": "rs_" + uuid.uuid4().hex,
+        "summary": [],
+        "encrypted_content": "fake-encrypted-" + uuid.uuid4().hex,
+    }
+    if role in ("client", "supervisor") and "read" in tools and not answered:
+        args = json.dumps({"path": "/task/request.md"})
+        item = {
+            "type": "function_call",
+            "id": "fc_" + uuid.uuid4().hex,
+            "call_id": "call_" + uuid.uuid4().hex,
+            "name": "read",
+            "arguments": "",
+            "status": "in_progress",
+        }
+        middle = [
+            {"type": "response.output_item.added", "output_index": 1, "item": item},
+            {
+                "type": "response.function_call_arguments.delta",
+                "item_id": item["id"],
+                "output_index": 1,
+                "delta": args,
+            },
+            {
+                "type": "response.function_call_arguments.done",
+                "item_id": item["id"],
+                "output_index": 1,
+                "arguments": args,
+            },
+        ]
+        done = {**item, "arguments": args, "status": "completed"}
+    else:
+        result = move(role, {"messages": [{"content": user_text}]}, user_text)
+        text = result[1] if result[0] == "text" else json.dumps(result[2])
+        item = {
+            "type": "message",
+            "id": "msg_" + uuid.uuid4().hex,
+            "role": "assistant",
+            "content": [],
+            "status": "in_progress",
+        }
+        part = {"type": "output_text", "text": "", "annotations": []}
+        middle = [
+            {"type": "response.output_item.added", "output_index": 1, "item": item},
+            {
+                "type": "response.content_part.added",
+                "item_id": item["id"],
+                "output_index": 1,
+                "content_index": 0,
+                "part": part,
+            },
+            {
+                "type": "response.output_text.delta",
+                "item_id": item["id"],
+                "output_index": 1,
+                "content_index": 0,
+                "delta": text,
+            },
+        ]
+        done = {**item, "content": [{**part, "text": text}], "status": "completed"}
+    usage = {
+        "input_tokens": len(json.dumps(body)) // 4,
+        "input_tokens_details": {"cached_tokens": 0},
+        "output_tokens": 30,
+        "output_tokens_details": {"reasoning_tokens": 10},
+        "total_tokens": len(json.dumps(body)) // 4 + 30,
+    }
+    shell = {"id": rid, "object": "response", "model": model, "output": []}
+    events = (
+        [
+            {"type": "response.created", "response": {**shell, "status": "in_progress"}},
+            {"type": "response.output_item.added", "output_index": 0, "item": reasoning},
+            {"type": "response.output_item.done", "output_index": 0, "item": reasoning},
+        ]
+        + middle
+        + [
+            {"type": "response.output_item.done", "output_index": 1, "item": done},
+            {
+                "type": "response.completed",
+                "response": {
+                    **shell,
+                    "status": "completed",
+                    "output": [reasoning, done],
+                    "usage": usage,
+                },
+            },
+        ]
+    )
+    return "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events).encode()
+
+
 def handler(log_path):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -222,7 +324,45 @@ def handler(log_path):
         def do_POST(self):
             raw = self.rfile.read(int(self.headers.get("content-length") or 0))
             body = json.loads(raw)
-            if self.path.endswith("/chat/completions") and body.get("stream"):
+            extra = {}
+            if self.path.endswith("/responses"):
+                items = body.get("input") or []
+                system = "".join(
+                    i["content"] if isinstance(i.get("content"), str) else ""
+                    for i in items
+                    if i.get("role") in ("developer", "system")
+                )
+                role = role_of(system)
+                user_text = next(
+                    (
+                        c.get("text", "")
+                        for i in items
+                        if i.get("role") == "user"
+                        for c in (i.get("content") or [])
+                        if isinstance(c, dict)
+                    ),
+                    "",
+                )
+                data, ctype = (
+                    responses_sse(body["model"], body, role, user_text),
+                    "text/event-stream",
+                )
+                # what the state-leak check needs: every field that could carry state
+                extra = {
+                    "store": body.get("store"),
+                    "previous_response_id": body.get("previous_response_id"),
+                    "conversation": body.get("conversation"),
+                    "prompt_cache_key": body.get("prompt_cache_key"),
+                    "include": body.get("include"),
+                    "reasoning": body.get("reasoning"),
+                    "input_item_types": [i.get("type") or i.get("role") for i in items],
+                    "state_headers": sorted(
+                        h
+                        for h in self.headers
+                        if h.lower() in ("session_id", "x-client-request-id")
+                    ),
+                }
+            elif self.path.endswith("/chat/completions") and body.get("stream"):
                 system = text_of(body["messages"][0]["content"])
                 role = role_of(system)
                 user_text = text_of(body["messages"][1]["content"])
@@ -318,14 +458,22 @@ def handler(log_path):
                             "thinking": body.get("thinking"),
                             "reasoning_effort": body.get("reasoning_effort"),
                             "max_tokens": body.get("max_tokens")
-                            or body.get("max_completion_tokens"),
+                            or body.get("max_completion_tokens")
+                            or body.get("max_output_tokens"),
                             "system_sha256": hashlib.sha256(system.encode()).hexdigest(),
                             "system": system,
                             "user_text": user_text,
                             # the whole conversation, for probe_isolation's scan
                             "scan_text": "\n".join(
-                                all_text([m for m in body["messages"] if m.get("role") != "system"])
+                                all_text(
+                                    [
+                                        m
+                                        for m in body.get("messages") or body.get("input") or []
+                                        if m.get("role") not in ("system", "developer")
+                                    ]
+                                )
                             ),
+                            **extra,
                         }
                     )
                     + "\n"
