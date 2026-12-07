@@ -42,6 +42,10 @@ select = ["E", "F", "W", "I"]
 # its style is upstream's, and grade.py vendor-check pins its bytes.
 "evals/external/swe-clar/vendor/*" = ["E", "F", "W", "I"]
 
+[tool.ruff.format]
+# the same vendored grader: `ruff format` must not rewrite its bytes either
+exclude = ["evals/external/swe-clar/vendor/*"]
+
 [tool.ruff.lint.isort]
 # The lint cases import their kit (`lib.lintkit`) and, now and then, a sibling
 # case (`cases.b1`); both are this repo's. Said explicitly so the pre-commit

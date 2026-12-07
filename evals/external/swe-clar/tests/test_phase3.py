@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Phase 3 schedule, aggregate cap, stopping rules and trial classes (#464).
+
+    python3 tests/test_phase3.py
+
+No model, no network, no container: synthetic ledgers and trial directories.
+"""
+
+import hashlib
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+CODE = Path(os.environ.get("SWECLAR_DIR") or Path(__file__).resolve().parents[1])
+sys.path.insert(0, str(CODE))
+import phase3  # noqa: E402
+
+TASKS = ["SWECLAR-011", "SWECLAR-005", "SWECLAR-068", "SWECLAR-083", "SWECLAR-020"]
+SEED = "roz-464-phase3:2026-12-07"
+
+
+class TestSchedule(unittest.TestCase):
+    def test_blocks_balanced_and_reproducible(self):
+        a = phase3.schedule(SEED, TASKS, ["U", "R"], 3)
+        self.assertEqual(a, phase3.schedule(SEED, TASKS, ["U", "R"], 3))
+        self.assertEqual(len(a), 30)
+        for n in range(1, 16):
+            block = [e for e in a if e["block"] == n]
+            self.assertEqual(sorted(e["arm"] for e in block), ["R", "U"])
+            self.assertEqual(len({(e["task"], e["rep"]) for e in block}), 1)
+            self.assertEqual(abs(block[0]["pos"] - block[1]["pos"]), 1)
+        for t in TASKS:
+            for arm in "UR":
+                self.assertEqual(
+                    sorted(e["rep"] for e in a if e["task"] == t and e["arm"] == arm), [1, 2, 3]
+                )
+        self.assertNotEqual(a, phase3.schedule(SEED + "x", TASKS, ["U", "R"], 3))
+
+    def test_frozen_sha(self):
+        plan = phase3.schedule(SEED, TASKS, ["U", "R"], 3)
+        self.assertEqual(
+            hashlib.sha256(phase3.canonical(plan)).hexdigest(),
+            "6e606a43f3cdd9ef8955e6ed0af0daa50df78419c70e3f0051538238daf8265a",
+        )
+
+
+def simulate(cost_per_trial, cap=25.0, per_trial=2.5):
+    """Run the gate over the frozen schedule with every trial costing the same."""
+    plan = phase3.schedule(SEED, TASKS, ["U", "R"], 3)
+    spent, started, ran = 0.0, set(), []
+    for e in plan:
+        if phase3.gate(
+            e,
+            spent,
+            cap,
+            per_trial,
+            started,
+            [{"trial_id": x["trial_id"], "class": "complete"} for x in ran],
+        ):
+            break
+        started.add(e["block"])
+        spent += cost_per_trial
+        ran.append(e)
+    return spent, ran
+
+
+class TestAggregateCap(unittest.TestCase):
+    def test_worst_case_trials_stop_under_cap_on_a_block_boundary(self):
+        spent, ran = simulate(2.5)
+        self.assertLessEqual(spent, 25.0)
+        self.assertEqual(len(ran), 10)
+        self.assertEqual(len(ran) % 2, 0)  # no unpaired half block
+
+    def test_cap_never_passed_and_blocks_never_split(self):
+        for cost in (0.06, 0.5, 1.0, 1.3, 2.0, 2.2, 2.4999, 2.5):
+            spent, ran = simulate(cost)
+            self.assertLessEqual(spent, 25.0 + 1e-9, cost)
+            self.assertEqual(len(ran) % 2, 0, cost)
+
+    def test_typical_cost_runs_everything(self):
+        spent, ran = simulate(0.25)
+        self.assertEqual(len(ran), 30)
+
+    def test_second_arm_of_a_started_block_needs_one_trial(self):
+        plan = phase3.schedule(SEED, TASKS, ["U", "R"], 3)
+        self.assertIsNone(phase3.gate(plan[1], 22.5, 25.0, 2.5, {1}, []))
+        self.assertIn("aggregate cap", phase3.gate(plan[2], 20.01, 25.0, 2.5, {1}, []))
+
+    def test_ledger_spend_counts_every_ledger(self):
+        root = Path(tempfile.mkdtemp())
+        for rel, costs in {
+            "trials/01/ledger.jsonl": [0.1, 0.2],
+            "trials/01/grading/ledger.jsonl": [0.05],
+            "trials/02/ledger.jsonl": [1.0],
+            "preflight/1/ledger.jsonl": [0.01],
+        }.items():
+            p = root / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(
+                "".join(json.dumps({"cost_usd": c, "complete": c != 1.0}) + "\n" for c in costs)
+            )
+        self.assertAlmostEqual(phase3.ledger_spend(root), 1.36)
+
+
+class TestStoppingRules(unittest.TestCase):
+    def test_stopping_classes_stop(self):
+        plan = phase3.schedule(SEED, TASKS, ["U", "R"], 3)
+        for cls in (
+            "credential_in_evidence",
+            "isolation_breach",
+            "usage_unknown",
+            "harness_error",
+            "grading_failed",
+        ):
+            self.assertIn(
+                "stopping rule",
+                phase3.gate(plan[2], 0.0, 25.0, 2.5, {1}, [{"trial_id": "x", "class": cls}]),
+            )
+        for cls in ("budget_limited", "time_limited"):
+            self.assertIsNone(
+                phase3.gate(plan[2], 0.0, 25.0, 2.5, {1}, [{"trial_id": "x", "class": cls}])
+            )
+
+    def test_g1_unattainable_stops(self):
+        plan = phase3.schedule(SEED, TASKS, ["U", "R"], 3)
+        three = [{"trial_id": str(i), "class": "budget_limited"} for i in range(3)]
+        self.assertIsNone(phase3.gate(plan[4], 0.0, 25.0, 2.5, {1, 2}, three))
+        self.assertIn(
+            "G1",
+            phase3.gate(
+                plan[4],
+                0.0,
+                25.0,
+                2.5,
+                {1, 2},
+                three + [{"trial_id": "4", "class": "time_limited"}],
+            ),
+        )
+
+
+def trial_dir(
+    ledger=(),
+    grading=(),
+    stop="stage_stop: audit complete, coding not started",
+    score=None,
+    breach=False,
+):
+    t = Path(tempfile.mkdtemp())
+    (t / "grading").mkdir()
+    (t / "ledger.jsonl").write_text("".join(json.dumps(r) + "\n" for r in ledger))
+    (t / "grading" / "ledger.jsonl").write_text("".join(json.dumps(r) + "\n" for r in grading))
+    if stop is not None:
+        (t / "manifest.json").write_text(json.dumps({"stop": stop}))
+    if score is not None:
+        (t / "grading" / "score.json").write_text(json.dumps(score))
+    (t / "isolation.json").write_text(json.dumps({"breach": breach}))
+    (t / "keyscan.txt").write_text("0\n")
+    return t
+
+
+OK_ROW = {"cost_usd": 0.01, "complete": True}
+SCORE = {"rus": 2, "scored": 2, "reference_conflicts": [], "failures": [], "task_score": 0.75}
+
+
+class TestClassify(unittest.TestCase):
+    def test_classes(self):
+        c = phase3.classify
+        self.assertEqual(c(trial_dir([OK_ROW], [OK_ROW], score=SCORE)), "complete")
+        leaked = trial_dir([OK_ROW], [OK_ROW], score=SCORE)
+        (leaked / "keyscan.txt").write_text("1\n")
+        self.assertEqual(c(leaked), "credential_in_evidence")
+        (leaked / "keyscan.txt").unlink()
+        self.assertEqual(c(leaked), "credential_in_evidence")
+        self.assertEqual(
+            c(trial_dir([OK_ROW], [OK_ROW], score=SCORE, breach=True)), "isolation_breach"
+        )
+        self.assertEqual(
+            c(trial_dir([{"cost_usd": 0.2, "complete": False}], score=SCORE)), "usage_unknown"
+        )
+        refused = {"cost_usd": 0.0, "complete": True, "refused": "trial cost limit: spent 1.9 ..."}
+        self.assertEqual(c(trial_dir([OK_ROW, refused], stop="error")), "budget_limited")
+        self.assertEqual(
+            c(trial_dir([OK_ROW], [refused], score={**SCORE, "scored": 1})), "budget_limited"
+        )
+        late = {"cost_usd": 0.0, "complete": True, "refused": "trial wall-time limit reached"}
+        self.assertEqual(c(trial_dir([OK_ROW, late], stop="error")), "time_limited")
+        self.assertEqual(c(trial_dir([OK_ROW], stop="driver error: boom")), "harness_error")
+        self.assertEqual(
+            c(trial_dir([OK_ROW], [OK_ROW], score={**SCORE, "scored": 1})), "grading_failed"
+        )
+        conflict = {**SCORE, "scored": 1, "reference_conflicts": [{"ru_id": "RU-2"}]}
+        self.assertEqual(c(trial_dir([OK_ROW], [OK_ROW], score=conflict)), "complete")
+
+
+class TestReport(unittest.TestCase):
+    def test_summary_keeps_every_trial(self):
+        plan = phase3.schedule(SEED, TASKS, ["U", "R"], 3)
+        trials = []
+        for e in plan:
+            cls = "complete" if e["pos"] != 7 else "budget_limited"
+            trials.append(
+                {
+                    **e,
+                    "class": cls,
+                    "task_score": 0.5 if e["arm"] == "U" else 0.7,
+                    "per_ru": [{"ru_id": "RU-1", "score": 0.5 if e["arm"] == "U" else 1.0}],
+                    "candidate_usd": 0.02,
+                    "measurement_usd": 0.05,
+                    "grading_usd": 0.01,
+                    "execution_seconds": 100,
+                    "grading_seconds": 20,
+                }
+            )
+        s = phase3.summarize(trials, {"tasks": TASKS, "arms": ["U", "R"]})
+        self.assertEqual(s["classes"], {"complete": 29, "budget_limited": 1})
+        self.assertEqual(len(s["not_complete"]), 1)
+        self.assertEqual(s["paired_summary"]["R_higher"], 5)
+        self.assertEqual(s["requirement_level"]["improved"], 5)
+        self.assertTrue(s["gates"]["G1_met"])
+        self.assertLess(
+            s["by_arm"][plan[6]["arm"]]["score_mean_over_tasks_incomplete_as_zero"],
+            s["by_arm"][plan[6]["arm"]]["score_mean_over_tasks"],
+        )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

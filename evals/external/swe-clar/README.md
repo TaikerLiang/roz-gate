@@ -21,6 +21,12 @@ not SWE-Clar's implementation stage. Nothing here touches Roz Gate core or
 | `probe_isolation.py` | shows the candidate's sandbox cannot reach the oracle; scans an offline run's candidate and audit inputs for oracle text |
 | `build_env.py`, `hostshim/` | builds one task environment with upstream's scripts; the shim is only for Apple Silicon (Docker Desktop's containerd store) |
 | `fake_provider.py` | scripted stand-in for the APIs: runs everything above offline, no model |
+| `preflight.py` | the Phase 2 live endpoint preflight: one minimal call per role through the meter (`--fake` for offline) |
+| `scan_session.py` | turns a live trial's session JSON into `probe_isolation.py` payload-scan rows (approved client replies cut out) |
+| `phase3.py` | Phase 3: the seeded schedule, the run over it (aggregate cap, stopping rules, trial classes, isolation and key scans per trial) and the report; `freeze` writes the hashes into the manifest, `check` verifies them |
+| `phase3-manifest.json` | Phase 3 frozen execution manifest: design, seed and schedule hash, budget and its enforcement, image digests, frozen file hashes, scoring, missing data, failure classes, stopping rules, G1–G5, reporting plan, deviations from the paper |
+| `limits.phase3.json` | Phase 3 limits, **proposed**: `approved_by` is empty until approval, and is the only field that may change after the freeze |
+| `tests/` | `test_accounting.py` (every meter accounting amendment), `test_phase3.py` (schedule, aggregate cap, stopping rules, classes, report), `redproof.py` (each test fails on the revision before its amendment, or on a seeded mutant) |
 
 ## Use
 
@@ -42,6 +48,16 @@ OPENAI_API_KEY=... .venv/bin/python $H/grade.py run --trial <that dir> --upstrea
   --base-url https://api.openai.com/v1
 .venv/bin/python $H/probe_isolation.py --upstream-repo $U --catalog $B/catalog.json \
   --task SWECLAR-013 --out probe.json
+```
+
+Phase 3 (once approved; one trial at a time, keys loaded only inside the
+driver and grader subprocesses):
+
+```sh
+.venv/bin/python $H/phase3.py check --manifest $H/phase3-manifest.json --catalog $B/catalog.json
+.venv/bin/python $H/phase3.py run --manifest $H/phase3-manifest.json --root <new dir> \
+  --upstream-repo $U --catalog $B/catalog.json --env-file <keys file>
+.venv/bin/python $H/phase3.py report --manifest $H/phase3-manifest.json --root <that dir>
 ```
 
 Each trial directory holds the session JSON, `ledger.jsonl`, `manifest.json`
@@ -80,3 +96,12 @@ measurement, per role) and, after grading, `grading/score.json`.
   a grading cap must exceed one such reservation.
 - A budget stop, wall-time stop or provider refusal fails the trial, as
   upstream counts it.
+- **Cache writes (Phase 3 preparation, 2026-12-07).** OpenAI reports prompt-cache
+  writes as `cache_write_tokens`, part of `input_tokens`, billed per TTL at
+  1.25x (30 min) or 2.5x (12 h) the input price (pricing page and
+  prompt-caching guide). The meter prices Responses writes per TTL and fails
+  closed (charges the reservation, stops the trial) on any cache-write usage
+  it cannot price: a write count without a matching TTL split, a TTL with no
+  price, Chat Completions `cache_write_tokens` (whether they sit inside
+  `prompt_tokens` is not documented) and Anthropic 1-hour writes. The
+  reservation uses the dearest of the input and cache-write prices.

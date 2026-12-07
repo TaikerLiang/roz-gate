@@ -38,6 +38,8 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - name: ruff (code lint, dev dependency — not the ledger)
         run: uv run ruff check .
+      - name: SWE-Clar meter accounting and Phase 3 runner tests (#464 — no model, no network, no container)
+        run: uv run --no-project --with httpx python evals/external/swe-clar/tests/test_accounting.py && python3 evals/external/swe-clar/tests/test_phase3.py
   release-note:
     # A PR that changes a behaviour path carries its release note in the body
     # (docs/releasing.md); the version moves only in the release PR, so no
