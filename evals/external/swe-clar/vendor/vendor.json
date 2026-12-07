@@ -1,0 +1,32 @@
+{
+  "_note": "#464 API compatibility amendment (ruled 2026-12-07): gpt-5.6-luna rejects reasoning_effort 'max' (supported: none, low, medium, high, xhigh). Upstream's grader hard-codes 'max', so it is vendored with that one value changed to 'xhigh'. This is a deviation from the paper's 'max' setting; xhigh is not claimed to behave like max. grade.py vendor-check verifies the diff and the hashes below; grade.py run refuses on any mismatch.",
+  "upstream": {
+    "repo": "https://github.com/upwork/SWE-Clar",
+    "commit": "6de08a3cf1a2c1e0e8ee4effe75346a92ebef712",
+    "licence": "MIT, Copyright (c) 2026 The SWE-Clar Authors (vendor/LICENSE, unchanged)"
+  },
+  "files": {
+    "grade_saved_answer.py": {
+      "source": "audit/grade_saved_answer.py",
+      "source_sha256": "df568b0f7c162782a0923406382c0cdbaa8eee1ad52c1f4ea503b6b65288191c",
+      "sha256": "6189903caf98f36a6812da28f58a94b60a8149973291385c1b5d0e3eaef801f1",
+      "change": {
+        "from": "'reasoning_effort':'max'",
+        "to": "'reasoning_effort':'xhigh'",
+        "occurrences": 1
+      }
+    },
+    "understanding_judge.txt": {
+      "source": "audit/understanding_judge.txt",
+      "source_sha256": "f6deaa587f60928563016fb03adf601b0afac293371f5b99794a4ce09049d734",
+      "sha256": "f6deaa587f60928563016fb03adf601b0afac293371f5b99794a4ce09049d734",
+      "change": null
+    },
+    "LICENSE": {
+      "source": "LICENSE",
+      "source_sha256": "83ba30ef3616c46a16a2994ec8053b22e81249de00500024d22da05352015702",
+      "sha256": "83ba30ef3616c46a16a2994ec8053b22e81249de00500024d22da05352015702",
+      "change": null
+    }
+  }
+}

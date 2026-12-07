@@ -1,0 +1,94 @@
+{
+  "experiment_version": "swe-clar-464-paper-roles",
+  "candidate": {
+    "profile_id": "candidate",
+    "label": "claude-haiku-5-5",
+    "provider": "custom-provider",
+    "builtin_provider": false,
+    "api": "anthropic-messages",
+    "base_url": "https://api.anthropic.com",
+    "model": "claude-haiku-5-5",
+    "api_key_env": "ANTHROPIC_API_KEY",
+    "reasoning": false,
+    "context_window": 128000,
+    "model_max_output_tokens": 32768
+  },
+  "client": {
+    "api_style": "pi",
+    "model": "gpt-5.6-luna",
+    "pi_profile": {
+      "profile_id": "client",
+      "label": "gpt-5.6-luna",
+      "provider": "custom-provider",
+      "builtin_provider": false,
+      "api": "openai-responses",
+      "base_url": "https://api.openai.com/v1",
+      "model": "gpt-5.6-luna",
+      "api_key_env": "OPENAI_API_KEY",
+      "reasoning": true,
+      "thinking": "xhigh",
+      "thinking_level_map": {
+        "xhigh": "xhigh"
+      },
+      "context_window": 128000,
+      "model_max_output_tokens": 32768,
+      "compat": {
+        "supportsDeveloperRole": true,
+        "supportsReasoningEffort": true,
+        "maxTokensField": "max_completion_tokens"
+      }
+    }
+  },
+  "supervisor": {
+    "api_style": "pi",
+    "model": "gpt-5.6-luna",
+    "pi_profile": {
+      "profile_id": "supervisor",
+      "label": "gpt-5.6-luna",
+      "provider": "custom-provider",
+      "builtin_provider": false,
+      "api": "openai-responses",
+      "base_url": "https://api.openai.com/v1",
+      "model": "gpt-5.6-luna",
+      "api_key_env": "OPENAI_API_KEY",
+      "reasoning": true,
+      "thinking": "xhigh",
+      "thinking_level_map": {
+        "xhigh": "xhigh"
+      },
+      "context_window": 128000,
+      "model_max_output_tokens": 32768,
+      "compat": {
+        "supportsDeveloperRole": true,
+        "supportsReasoningEffort": true,
+        "maxTokensField": "max_completion_tokens"
+      }
+    }
+  },
+  "judge": {
+    "api_style": "pi",
+    "model": "gpt-5.6-luna",
+    "pi_profile": {
+      "profile_id": "judge",
+      "label": "gpt-5.6-luna",
+      "provider": "custom-provider",
+      "builtin_provider": false,
+      "api": "openai-completions",
+      "base_url": "https://api.openai.com/v1",
+      "model": "gpt-5.6-luna",
+      "api_key_env": "OPENAI_API_KEY",
+      "reasoning": true,
+      "thinking": "xhigh",
+      "thinking_level_map": {
+        "xhigh": "xhigh"
+      },
+      "context_window": 128000,
+      "model_max_output_tokens": 32768,
+      "compat": {
+        "supportsDeveloperRole": true,
+        "supportsReasoningEffort": true,
+        "maxTokensField": "max_completion_tokens"
+      }
+    }
+  }
+}

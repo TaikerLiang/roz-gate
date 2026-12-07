@@ -1,0 +1,7 @@
+{
+  "_note": "#464 Phase 2 limits for role setting A (models.paper-roles.example.json), one file for both arms. Approved: $2.00 execution cap and $0.50 grading cap per trial, 5,400 s per execution run and per grading run, $5.00 aggregate hard maximum for the two smoke trials (checked by the operator across both trial ledgers). Setting B is not approved. A run refuses while approved_by is empty. The meter enforces both caps on priced usage (prices.json), reserving each call's worst case first; wall_seconds_per_trial bounds the trial and, separately, its grading.",
+  "approved_by": "Paul Liang, 2026-12-06, #464 Phase 2 authorization (setting A)",
+  "cap_usd_per_trial": 2.0,
+  "grading_cap_usd_per_trial": 0.5,
+  "wall_seconds_per_trial": 5400
+}
