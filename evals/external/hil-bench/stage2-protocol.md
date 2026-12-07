@@ -24,7 +24,7 @@ dated ruling recorded here, never after looking at a result.
 
 | input | value |
 |---|---|
-| measurement tool | **v2, `ef8b8e1`** (tag `hil-bench-mt-v2`), unchanged for the whole stage |
+| measurement tool | **v2, `ef8b8e1`** (tag `hil-bench-mt-v2`), unchanged for the whole stage, except for the corrective revision v2.1 (§ 9, V2.1), which applies from run 2's retry on |
 | Roz Gate (arm C) | the pinned release, recorded per run (decision D1) |
 | coding model | `anthropic/claude-haiku-5-5`, Claude Code 2.1.333 (`pins.json`) |
 | judge | `gpt-4.1-mini-2025-04-14` through `judge_proxy.py` (`pins.json`) |
@@ -188,6 +188,9 @@ The blind review for rules 2, 3 and 4:
   - resuming needs the maintainer's ruling: either continue on v2 with the
     defect documented, or end the stage. A fixed tool is v3 and needs
     fresh held-out tasks.
+  - one exception, ruled by the maintainer (§ 9, V2.1): the corrective revision
+    v2.1 after run 2's defect. Run 2's attempt stays `tool_defect`, kept and excluded,
+    and its retry takes the attempt's place in the schedule.
 
 ## 7. Stopping criteria
 
@@ -243,4 +246,5 @@ Stop the stage when any of these happens:
 | Step 0 | instrument check | approved for the six tasks with zero paid model calls; oracle verification kept apart from configuration preparation; replacement only during Step 0, from the predefined queue; task set and schedule frozen before Stage 2; a measurement-tool defect found during Stage 2 pauses the whole stage |
 | M3+ | reviewer isolation | technical, where practical: a reviewer with no tool and no file access (§ 5) |
 | D4+ | budget reserve | the $2.50 left of $40 is an unallocated reserve, never an authorization past a category cap |
+| V2.1 | run 2's measurement-tool defect | option (a): a corrective revision of v2, provisionally v2.1, limited to `harbor_agents.py`'s origin-log write (`r.stdout or ""` on success, the failure branch unchanged), after a read-only audit; regression tests; existing tags kept; run 1 kept under v2; run 2's attempt `tool_defect`, kept and excluded with its evidence and costs (its coding cost recorded as incomplete); run 2 retried in its scheduled place once v2.1 is approved; the budget not reset |
 | host | disk | one image pull at a time, free space measured before and after each, a 30 GiB floor before any pull or run, no global Docker prune |

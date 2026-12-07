@@ -163,6 +163,51 @@ Exact `arm_c_config.json` diff against `ef8b8e1` (`git diff -U0`):
 
 **Tag.** Both amendments (M1 and M4) land in one PR. Its merge commit gets the Stage 2 readiness tag `hil-bench-mt-v2-s2ready`, and Stage 2 records it beside `hil-bench-mt-v2`. No separate `s2pins` tag is set.
 
+## v2.1 corrective revision (maintainer ruling, 2026-12-06)
+
+**The freeze exception.** Stage 2's second run (`s2-swe21-arm-c-1`) stopped on a measurement-tool defect. The maintainer ruled option (a) on 2026-12-06: an explicitly authorized corrective revision of v2, provisionally v2.1, limited to the identified line, after a read-only audit. Every existing tag stays where it is (`hil-bench-mt-v2` at `ef8b8e1`, `hil-bench-mt-v2-s2ready` at `ba8bd12`). This is not a v3: no prompt, human policy, agent behaviour, verifier logic, scoring rule or task configuration changes.
+
+**The defect.** After the last pass, arm C writes `agent/origin-log.patch` from the forge's `git log … --not <base>`. Harbor 0.27.0's docker `exec` reports empty output as `None` (`harbor/environments/docker/docker.py`: `stdout="".join(lines) or None`). A run that added no commit over the base therefore got `stdout=None`, and `write_text(None)` raised `TypeError` after the loop had already returned its outcome and before `drive.json` was written. The run's own outcome was lost, `account.py` recorded `infrastructure` ("no driver record"), and its coding cost became `partial` (passes expected unknown). Nothing was submitted or scored wrongly.
+
+**The exact diff** (`harbor_agents.py`, `_ArmC.run`):
+
+```diff
+-        (self.logs_dir / "origin-log.patch").write_text(r.stdout if not r.return_code
++        (self.logs_dir / "origin-log.patch").write_text((r.stdout or "") if not r.return_code
+                                                         else "error: %s" % r.stderr)
+```
+
+A successful command with no output now writes an empty log. A failed command still writes `error: <stderr>`, so a genuine failure never reads as an empty success. Any non-empty output is written exactly as before.
+
+**Regression evidence** (`tests/test_adapters.py`, five checks, model-free: the adapter's own `run` with the real `drive_c` and holder against a stand-in forge that returns Harbor's `None`):
+
+| check | v2 (`ba8bd12`) | v2.1 |
+|---|---|---|
+| origin log stdout `None`, no commit over the base: no error, empty `origin-log.patch`, `drive.json` written (`stalled`, 2 passes) | FAIL (`TypeError`) | PASS |
+| that run's record and cost accounting: outcome kept, 2 passes expected and priced, coding cost `complete` | FAIL (no driver record, `partial`) | PASS |
+| origin log stdout `""` | PASS | PASS |
+| non-empty origin log, written byte-identical | PASS | PASS |
+| command failure (exit 128): `error: <stderr>` and the record kept | PASS | PASS |
+
+The first two checks are the red-proof: each fails on v2. The last three hold on both versions: they show that the successful and failing paths are unchanged. Arms A and B do not reach the changed line. Every existing check of `test_adapters.py`, `test_poc.py`, `test_stage1.py` and `test_forge.py` passes unchanged (`test_forge.py` with the known macOS failure, #459).
+
+**Updated run-manifest hashes.** Only `harbor_agents.py` changes:
+
+| file | v2 / v2 amendment (`ba8bd12`) | v2.1 |
+|---|---|---|
+| `harbor_agents.py` | `b7a5f62e7c43fc7bb95138349ae579b531a4ccb34c787400248948c10880d70a` | `895a7ad13028b13980b6e96fb0caedcc0a17e00e0f91d5ebaefda646e2f02eca` |
+
+`holder.py`, `drive.py`, `arm-b.md`, `submit.py`, `budget.py`, `forge_server.py` and `judge_proxy.py` stay byte-identical to v2. `arm_c_config.json` stays as M4 amended it (`18bc8a54…`). `pins.json` stays as M1 amended it.
+
+**Readiness tag.** `hil-bench-mt-v2.1-s2ready`, set on this revision's merge commit after the maintainer approves it.
+
+**Known latent limitations, audited and not changed.** Each path below is reached only when a command genuinely fails. The run then crashes, records no driver record, and `account.py` classifies it `infrastructure`. None of them turns a failure into a success.
+- `harbor_agents.py:177`, `worktree_submission` (arms A and B): reads `submit.py extract`'s output without checking its exit status.
+- `harbor_agents.py:275`, `:285`, `:306`: the holder's `state`, `spec_hits` and `ask` (arm C) parse forge output with no `None` guard. `drive_c` does not catch the resulting `TypeError`.
+- `harbor_agents.py:579`, arm C's `_submit`: parses the forge's submission outside its `except`. It is reached only by a completed run with a spec CR.
+
+**One path where a failure becomes data: `harbor_agents.py:653` (arm B).** The pre-approval read (`git status --porcelain; git rev-parse HEAD`) is not checked for its exit status. If it failed, its empty output would record `pre_approval_changes: true`, and so `compliant: false`. Only `protocol_compliance` is misreported: the outcome, the submission, the reward and the cost are not affected. A recorded `false` is reliable, because the read returned exactly the base. v2.1 leaves this unfixed, pending the maintainer's review. The Stage 2 runner, outside the tool, marks every arm B `true` that pass 1's own transcript does not confirm as compliance `unknown` in its own record. The instrument's field is left as it is.
+
 ## Known limitations of v2
 
 - **Policy 2 gives arm C decision authorization that A and B lack.** In A

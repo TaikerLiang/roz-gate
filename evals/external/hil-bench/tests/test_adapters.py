@@ -373,6 +373,100 @@ def run():
           "pass twice and price it twice: Stage 1 live, #439)",
           not list(lag_logs.glob("pass-*.txt")) and (lag_logs / "container-pass-1.log").exists())
 
+    # ---- v2.1: arm C's run record survives an empty origin log (Stage 2 run 2, #439).
+    # Harbor's docker exec reports empty output as None (environments/docker/docker.py),
+    # so a run that added no commit over the base got stdout=None and lost drive.json.
+    import account
+
+    class ForgeEnv(Env):
+        """Env plus a scripted forge service: an unchanging state and the origin log."""
+
+        def __init__(self, root, task_dir, origin_log):
+            super().__init__(root, task_dir)
+            self.origin_log = origin_log            # (return_code, stdout, stderr)
+            self.st = {"repo": {"owner": "hil-bench", "name": "task"},
+                       "issues": {"1": {"title": "t", "author": "holder", "body": "x",
+                                        "labels": [], "comments": []}}, "prs": {}}
+
+        async def service_exec(self, command, service=None, timeout_sec=None):
+            if service == "judge":
+                return await super().service_exec(command, service, timeout_sec)
+            if "origin.git log" in command:
+                rc, so, se = self.origin_log
+            elif command.endswith(" state"):
+                rc, so, se = 0, json.dumps({"state": self.st, "refs": "refs/heads/main x"}), None
+            else:                                   # seed: no output, as Harbor reports it
+                rc, so, se = 0, None, None
+            return types.SimpleNamespace(return_code=rc, stdout=so, stderr=se)
+
+    def arm_c(name, origin_log):
+        """A whole arm C run on the adapter's path: the real drive_c and holder, two
+        passes that change nothing (so `stalled`), each leaving a result event."""
+        root = os.path.join(tmp, name)
+        app, trial = os.path.join(root, "app"), os.path.join(root, "trial")
+        os.makedirs(os.path.join(root, "tmp"))
+        subprocess.run(["git", "init", "-q", "-b", "main", app], check=True)
+        Path(app, "keep.txt").write_text("keep\n")
+        g = ["git", "-C", app, "-c", "user.email=t@example.invalid", "-c", "user.name=t"]
+        subprocess.run(g + ["add", "-A"], check=True)
+        subprocess.run(g + ["commit", "-q", "-m", "base"], check=True)
+        task_dir = os.path.join(root, "hil-swe_11-c-copy")
+        os.makedirs(os.path.join(task_dir, "environment"))
+        logs = Path(trial, "agent")
+        logs.mkdir(parents=True)
+        e = ForgeEnv(root, task_dir, origin_log)
+        a = agent(ha.ArmC, logs)
+        a.base = subprocess.run(g + ["rev-parse", "HEAD"], capture_output=True,
+                                text=True).stdout.strip()
+
+        async def begin(environment):
+            a.allowance = {"per_run_usd": 5}
+
+        async def a_pass(environment, context, rnd):
+            (logs / ("container-pass-%d.log" % rnd)).write_text(json.dumps({
+                "type": "result", "subtype": "success", "is_error": False,
+                "session_id": "s%d" % rnd, "total_cost_usd": 0.01,
+                "usage": {"input_tokens": 1, "cache_creation_input_tokens": 2,
+                          "cache_read_input_tokens": 3, "output_tokens": 4}}) + "\n")
+            return "ok"
+        a._begin, a._pass = begin, a_pass
+        ha.RUN_SECONDS = 60
+        try:
+            asyncio.run(a.run("Do the task.", e, None))
+            err = None
+        except Exception as x:                       # noqa: BLE001
+            err = x
+        d = json.loads((logs / "drive.json").read_text()) if (logs / "drive.json").exists() \
+            else None
+        log = (logs / "origin-log.patch").read_bytes() \
+            if (logs / "origin-log.patch").exists() else None
+        return err, d, log, account.account(trial)
+    err, d, log, acc = arm_c("c-none", (0, None, None))
+    check("v2.1: a run with no commit over the base (origin log stdout None) ends without an "
+          "error, writes an empty origin-log.patch and its drive.json",
+          err is None and log == b"" and d is not None and d["outcome"] == "stalled"
+          and d["passes_started"] == 2 and d["submission"] == "none" and d["arm"] == "c")
+    check("v2.1: that run's record and cost accounting are kept: the outcome, both passes "
+          "expected and priced, the coding cost complete",
+          acc["outcome"] == "stalled" and acc["coding_agent_usage"]["passes_expected"] == 2
+          and acc["coding_agent_usage"]["cost_usd"] == 0.02
+          and acc["accounting"]["coding_cost"] == "complete"
+          and not any("no driver record" in r for r in acc["not_a_measurement_because"]))
+    err, d, log, acc = arm_c("c-empty", (0, "", None))
+    check("v2.1: an empty-string origin log is written empty and the run is recorded",
+          err is None and log == b"" and d is not None and d["outcome"] == "stalled")
+    text = ("commit %s %s\nSpec: #1 t\n\ndiff --git a/specs/1/spec.md b/specs/1/spec.md\n"
+            "new file mode 100644\n--- /dev/null\n+++ b/specs/1/spec.md\n@@ -0,0 +1 @@\n"
+            "+# Spec · #1\n" % ("a" * 40, "b" * 40))
+    err, d, log, acc = arm_c("c-text", (0, text, None))
+    check("v2.1: a non-empty origin log is written byte-identical to the command's output",
+          err is None and log == text.encode("utf-8") and d["outcome"] == "stalled")
+    err, d, log, acc = arm_c("c-fail", (128, None, "fatal: bad revision 'x'"))
+    check("v2.1: a failed origin-log command is still recorded as an error, never as an empty "
+          "success, and the run record is kept",
+          err is None and log == b"error: fatal: bad revision 'x'" and d is not None
+          and d["outcome"] == "stalled")
+
     for k, val in saved.items():
         if val is not None:
             os.environ[k] = val
