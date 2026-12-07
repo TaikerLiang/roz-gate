@@ -125,8 +125,32 @@
       "SWECLAR-083": "sweclar-sweclar-083@sha256:2c9f5ba9c8206a9d31bb7c13c81d74cbec73b574fd3dbaf4315f05eed8445fa8",
       "SWECLAR-020": "sweclar-sweclar-020@sha256:ff61855a662b57cb3089687b9370d0dfcba1f048c27aae5e812e50887e4ea1e4"
     },
-    "replacement": "No task is replaced. freeze.json's build-failure replacement rule did not fire: all five images built.",
-    "upstream_commit": "6de08a3cf1a2c1e0e8ee4effe75346a92ebef712"
+    "replacement": {
+      "tasks_unchanged": "all five frozen held-out tasks stay selected: SWECLAR-011, SWECLAR-005, SWECLAR-068, SWECLAR-083, SWECLAR-020; freeze.json is unchanged",
+      "original_failure": "build_env.py's preflight step for SWECLAR-083 and SWECLAR-020 exited non-zero ('/public_tests/preflight.py' not found) after prepare_task had built both images; evidence ~/.cache/roz-gate-research/464/phase3-prep/builds/ (SWECLAR-083.build.log, SWECLAR-020.build.log, disk.jsonl)",
+      "why_not_a_build_failure": "both images built (prepare_task rc 0, digests above); the failure was in our validation procedure, which ran the task preflight without the sealed-support staging upstream's runtime performs first (harness/runtime/task_runtime.py:491-517 at 6de08a3), so freeze.json's replacement_rule ('only when a task environment fails to build') was not triggered",
+      "ruling": "Paul, 2026-12-07: keep SWECLAR-083 and SWECLAR-020; an application of the existing rule, not an exception or an amendment; do not replace any task and do not modify freeze.json",
+      "validation_fix": "build_env.py stages sealed support before the preflight for phase_sealed_support specs, in its disposable --rm --network none container only (approved by Paul 2026-12-07; tests/test_build_env.py, red-proofed). Revalidation without rebuild: SWECLAR-083 rc 0 (3 s); SWECLAR-020 rc 1 (8 s). Image set, volumes, containers and both digests unchanged before vs after; no validation container left"
+    },
+    "upstream_commit": "6de08a3cf1a2c1e0e8ee4effe75346a92ebef712",
+    "readiness": {
+      "ruling": "Paul, 2026-12-07 (R1, option a): SWECLAR-020's environment readiness evidence is upstream's production runtime preflight (rc 0); the custom validation container is not the formal runtime, and its failure invalidates neither the build nor the upstream preflight. SWECLAR-020 is kept; its original image (digest unchanged) was added to catalog.json; no rebuild, no replacement, no freeze.json change, no further validation-runtime change",
+      "upstream_runtime_preflight_rc": {
+        "SWECLAR-083": 0,
+        "SWECLAR-020": 0
+      },
+      "upstream_runtime_preflight_source": "the runtime's own preflight while building a fresh candidate sandbox (probe_isolation.py runtime probe, after revalidation); only the returncode was read",
+      "custom_validation": {
+        "SWECLAR-011": 0,
+        "SWECLAR-005": 0,
+        "SWECLAR-068": 0,
+        "SWECLAR-083": 0,
+        "SWECLAR-020": 1
+      },
+      "unresolved": "why SWECLAR-020's task preflight exits non-zero in the custom disposable validation container but 0 in upstream's runtime container is NOT diagnosed; the two containers differ (the runtime's has a read-only root, tmpfs mounts, a seeded workspace and runs exec --user 0:0 --workdir /), but which difference matters is unknown, and diagnosing it would mean reading restricted preflight output",
+      "fresh_sandbox_isolation": "all five tasks: positive control readable, 0 oracle paths readable through the candidate tool or with the path policy bypassed, 0 oracle-named files found by a root search, no bind mounts, read-only root",
+      "evidence": "~/.cache/roz-gate-research/464/phase3-prep/builds/ (original failures, unchanged), revalidation/ (rc, durations, Docker snapshots, catalog before the 020 addition), revalidation/isolation/ and isolation/ (probe summaries)"
+    }
   },
   "frozen_files": {
     "appendix.txt": "90d51ddcf9ea908de02f15bac58abd4117436d0c58c8c88bb1defa534f516260",
@@ -138,7 +162,7 @@
     "models.paper-roles.example.json": "ac00870c29e42938eeb7a3891deafff06ad5116489dc4f6b1d0ce09c65943d4f",
     "probe_isolation.py": "dde7453c239b77579eefecaeb76121233d8b8667503a3dc9c1795541775b9244",
     "scan_session.py": "9322ae1a54e1b7f44903c3f18be39c3ad06c4a82ca85003c68553054ecf05a93",
-    "phase3.py": "50a77dc81674a5f2a4565a64a61805071de0499b2b665aa01592e227db83a908",
+    "phase3.py": "a4b18a16e5944ea27834cacc55be5aceeb9929367b3d1b726be7658a4900b7ac",
     "build_env.py": "fbf7cc5b45d78eaf11ce932683b067e8ecc74572dcd96636f60ea4d2a767cd08",
     "hostshim/docker": "2f60d5f2ac7a1b872454f2e0b716d12fd38c49f863d59887c935a791b8e3fc5e",
     "vendor/grade_saved_answer.py": "6189903caf98f36a6812da28f58a94b60a8149973291385c1b5d0e3eaef801f1",
@@ -183,7 +207,7 @@
   "stopping_rules": [
     "S1 aggregate cap: as budget.enforcement; the remaining trials are not_started",
     "S2 isolation: any isolation_breach stops the run at once (G3)",
-    "S3 tool, compatibility or integrity failure: any usage_unknown, harness_error, grading_failed, credential_in_evidence or interrupted trial stops the run; evidence is preserved and reported before any correction; no automatic model or reasoning-level switch",
+    "S3 tool, compatibility or integrity failure: any usage_unknown, harness_error, grading_failed, credential_in_evidence or interrupted trial stops the run; evidence and costs are preserved and reported before any correction; no automatic retry, task replacement or model or reasoning-level switch. A failed upstream runtime preflight during a formal trial ends the trial without an audit, so it is harness_error and stops the run under S3; its restricted output is not inspected; it goes to maintainer review (Paul, 2026-12-07)",
     "S4 G1 unattainable: a 4th trial that is not complete stops the run (27 of 30 can no longer be met); the verdict falls back to defer",
     "S5 disk: the next trial does not start below 32 GiB free (30 GiB floor plus 2 GiB room)",
     "budget_limited and time_limited trials do not stop the run by themselves; they are kept and count against G1",
@@ -226,5 +250,10 @@
       "aggregate spend against the $25.00 cap"
     ],
     "claims": "exact per-task counts and descriptive differences only; no significance or causal claim; Phase 3 speaks to the clarification-policy appendix, not the Roz Gate workflow; every deviation from the paper is listed with the results"
+  },
+  "restricted_artifacts": {
+    "what": "preflight.json files upstream's runtime writes per sandbox (harness/runtime/task_runtime.py:509), holding the preflight command's output; produced in every formal trial and probe",
+    "ruling": "Paul, 2026-12-07: restricted evaluation artifacts. Preserved locally with owner-only access; only metadata recorded (existence, size, sha256, exit code, duration); never inspected or parsed; never exposed to candidate, audit, reviewer or research-agent contexts, reports included; never bundled or committed; the runtime is not modified to suppress them",
+    "runner": "phase3.py run: after each trial, restrict() sets every preflight.json under the trial to 0600 (its directory 0700) and writes restricted.json (path, bytes, sha256 only); the credential scan skips them; report reads none of them; no bundling script exists"
   }
 }

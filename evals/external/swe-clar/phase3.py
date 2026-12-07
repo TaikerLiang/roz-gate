@@ -65,11 +65,27 @@ KEYSCAN = (
     "n = 0\n"
     "for root in map(pathlib.Path, sys.argv[1:]):\n"
     "    for p in [root] if root.is_file() else root.rglob('*'):\n"
-    "        if p.is_file():\n"
+    "        if p.is_file() and p.name != 'preflight.json':  # restricted: never read\n"
     "            b = p.read_bytes()\n"
     "            n += sum(b.count(k) for k in keys)\n"
     "print(n)\n"
 )
+
+
+def restrict(trial):
+    """Upstream's runtime writes each sandbox's preflight result, with its output,
+    as `preflight.json` under the trial's state (task_runtime.py:509). Those are
+    restricted evaluation artifacts (Paul, 2026-12-07): kept, owner-only, never
+    opened, parsed or bundled; only their metadata is recorded."""
+    rows = []
+    for p in sorted(Path(trial).rglob("preflight.json")):
+        p.chmod(0o600)
+        p.parent.chmod(0o700)
+        rows.append(
+            {"path": str(p.relative_to(trial)), "bytes": p.stat().st_size, "sha256": sha256(p)}
+        )
+    (Path(trial) / "restricted.json").write_text(json.dumps(rows, indent=2) + "\n")
+    return rows
 
 
 def sha256(path):
@@ -327,6 +343,7 @@ def cmd_run(args):
             )
         t2 = time.time()
         isolation(trial, entry["task"], args, root)
+        restrict(trial)
         logs = [root / f"{entry['trial_id']}.{x}.log" for x in ("driver", "grade")]
         with_keys(
             args.env_file, [py, "-c", KEYSCAN, str(trial), *map(str, logs)], trial / "keyscan.txt"
@@ -503,7 +520,13 @@ def summarize(trials, d):
                 "scores": [t["task_score"] for t in cell[task, arm]],
                 "range": (
                     round(max(s) - min(s), 4)
-                    if len(s := [t["task_score"] for t in cell[task, arm]]) >= 2
+                    # a complete trial whose RUs are all reference conflicts has no score
+                    if len(
+                        s := [
+                            t["task_score"] for t in cell[task, arm] if t["task_score"] is not None
+                        ]
+                    )
+                    >= 2
                     else None
                 ),
             }

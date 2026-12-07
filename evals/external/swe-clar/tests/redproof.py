@@ -30,11 +30,27 @@ PHASE3_AMENDMENTS = {
     "TestCodexRound1.test_keyscan_reads_files_given_by_path": "c4639ca",
     "TestCodexRound1.test_report_keeps_spend_of_a_trial_without_manifest_or_score": "c4639ca",
     "TestStoppingRules.test_stopping_classes_stop": "c4639ca",  # interrupted now stops
+    # Codex round 2 (fixed after 8b18ecb)
+    "TestCodexRound2.test_range_skips_trials_without_a_score": "8b18ecb",
 }
 # build_env.py validation fix: test -> the revision before it
 BUILD_AMENDMENTS = {"TestValidation.test_sealed_support_task_stages_then_passes": "1ca9dcc"}
 # behaviour unchanged by the fix (no red revision); red-proofed by the mutants below
 BUILD_GUARDS = ["TestValidation.test_not_sealed_task_runs_its_preflight_unchanged"]
+RESTRICTED_MUTANTS = [
+    (
+        "restricted: the key scan reads preflight.json",
+        "if p.is_file() and p.name != 'preflight.json':",
+        "if p.is_file():",
+        "TestRestricted.test_preflight_results_restricted_and_never_scanned",
+    ),
+    (
+        "restricted: preflight.json left world-readable",
+        "        p.chmod(0o600)\n",
+        "",
+        "TestRestricted.test_preflight_results_restricted_and_never_scanned",
+    ),
+]
 BUILD_MUTANTS = [
     (
         "validation: support staged for every task, not only phase_sealed_support ones",
@@ -208,6 +224,7 @@ def main():
                 print(("ok  " if red else "BAD ") + json.dumps(row), flush=True)
         mutants = [("phase3.py", PHASE3_TESTS, *m) for m in MUTANTS]
         mutants += [("build_env.py", BUILD_TESTS, *m) for m in BUILD_MUTANTS]
+        mutants += [("phase3.py", PHASE3_TESTS, *m) for m in RESTRICTED_MUTANTS]
         for n, (target, tests, what, original, mutant, test) in enumerate(mutants):
             code = Path(tmp) / ("mutant-%d" % n)
             shutil.copytree(CODE, code, ignore=shutil.ignore_patterns("tests", "__pycache__"))

@@ -279,5 +279,49 @@ class TestCodexRound1(unittest.TestCase):
         )
 
 
+class TestCodexRound2(unittest.TestCase):
+    def test_range_skips_trials_without_a_score(self):
+        trials = []
+        for e in phase3.schedule(SEED, TASKS, ["U", "R"], 3):
+            score = None if (e["task"], e["arm"], e["rep"]) == ("SWECLAR-011", "U", 1) else 0.5
+            trials.append(
+                {
+                    **e,
+                    "class": "complete",
+                    "task_score": score,
+                    "per_ru": [],
+                    "execution_seconds": 1,
+                    "grading_seconds": 1,
+                }
+            )
+        s = phase3.summarize(trials, {"tasks": TASKS, "arms": ["U", "R"]})
+        self.assertEqual(s["per_task"]["SWECLAR-011"]["U"]["range"], 0.0)
+
+
+class TestRestricted(unittest.TestCase):
+    """Paul's ruling 2026-12-07: upstream's preflight.json files are restricted."""
+
+    def test_preflight_results_restricted_and_never_scanned(self):
+        tmp = Path(tempfile.mkdtemp())
+        trial = tmp / "trial"
+        runtime = trial / "probe" / "probe-state" / "workdirs" / "x"
+        runtime.mkdir(parents=True)
+        secret = runtime / "preflight.json"
+        secret.write_text("sk-test-not-a-key restricted")
+        (trial / "other.txt").write_text("nothing")
+        rows = phase3.restrict(trial)
+        self.assertEqual(secret.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(runtime.stat().st_mode & 0o777, 0o700)
+        self.assertEqual([r["path"] for r in rows], ["probe/probe-state/workdirs/x/preflight.json"])
+        self.assertEqual(rows[0]["bytes"], len("sk-test-not-a-key restricted"))
+        listed = json.loads((trial / "restricted.json").read_text())
+        self.assertNotIn('restricted"', json.dumps(listed).replace('"restricted.json"', ""))
+        env = tmp / "keys.env"
+        env.write_text("OPENAI_API_KEY=sk-test-not-a-key\n")
+        out = tmp / "count.txt"
+        phase3.with_keys(env, [sys.executable, "-c", phase3.KEYSCAN, str(trial)], out)
+        self.assertEqual(out.read_text().strip(), "0")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

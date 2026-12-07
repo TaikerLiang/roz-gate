@@ -96,6 +96,12 @@ measurement, per role) and, after grading, `grading/score.json`.
   a grading cap must exceed one such reservation.
 - A budget stop, wall-time stop or provider refusal fails the trial, as
   upstream counts it.
+- **Restricted preflight artifacts (ruled 2026-12-07).** Upstream's runtime
+  writes each sandbox's preflight result, output included, as `preflight.json`
+  in the trial's state. They are restricted: `phase3.py run` makes them
+  owner-only and records path, size and sha256 in `restricted.json`; the
+  credential scan and the report never open them; they are never bundled or
+  committed.
 - **Cache writes (Phase 3 preparation, 2026-12-07).** OpenAI reports prompt-cache
   writes as `cache_write_tokens`, part of `input_tokens`, billed per TTL at
   1.25x (30 min) or 2.5x (12 h) the input price (pricing page and
