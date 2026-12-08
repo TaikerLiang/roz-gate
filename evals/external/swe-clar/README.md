@@ -23,7 +23,7 @@ not SWE-Clar's implementation stage. Nothing here touches Roz Gate core or
 | `fake_provider.py` | scripted stand-in for the APIs: runs everything above offline, no model |
 | `preflight.py` | the Phase 2 live endpoint preflight: one minimal call per role through the meter (`--fake` for offline) |
 | `scan_session.py` | turns a live trial's session JSON into `probe_isolation.py` payload-scan rows (approved client replies cut out) |
-| `phase3.py` | Phase 3: the seeded schedule, the run over it (aggregate cap, stopping rules, trial classes, isolation and key scans per trial) and the report; `freeze` writes the hashes into the manifest, `check` verifies them |
+| `phase3.py` | Phase 3: the seeded schedule, the run over it (single-runner lock, aggregate cap, stopping rules, trial classes, integrity checks before and after grading) and the report; `freeze --catalog` writes the hashes into the manifest, `check` verifies them and the local images |
 | `phase3-manifest.json` | Phase 3 frozen execution manifest: design, seed and schedule hash, budget and its enforcement, image digests, frozen file hashes, scoring, missing data, failure classes, stopping rules, G1–G5, reporting plan, deviations from the paper |
 | `limits.phase3.json` | Phase 3 limits, **proposed**: `approved_by` is empty until approval, and is the only field that may change after the freeze |
 | `tests/` | `test_accounting.py` (every meter accounting amendment), `test_phase3.py` (schedule, aggregate cap, stopping rules, classes, report), `redproof.py` (each test fails on the revision before its amendment, or on a seeded mutant) |
@@ -51,7 +51,15 @@ OPENAI_API_KEY=... .venv/bin/python $H/grade.py run --trial <that dir> --upstrea
 ```
 
 Phase 3 (once approved; one trial at a time, keys loaded only inside the
-driver and grader subprocesses):
+driver and grader subprocesses). One runner per root: `run` holds an exclusive
+lock on `<root>/phase3.lock`. Per trial it runs the driver, then the
+execution-side integrity checks (isolation scan and probe, which must finish
+cleanly to count as verified, and the key scan), and starts paid grading only if
+all of them passed and no execution call had unknown usage; a final key scan
+follows grading. Before each trial it stops on unknown usage in any ledger under
+the root, the preflight's included. `check` and `run` verify each task's whole
+catalog entry (`catalog_entry_sha256`, written by `freeze --catalog`) and that
+the local image ID is the approved digest:
 
 ```sh
 .venv/bin/python $H/phase3.py check --manifest $H/phase3-manifest.json --catalog $B/catalog.json

@@ -6,6 +6,8 @@
 No model, no network, no container: synthetic ledgers and trial directories.
 """
 
+import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -14,6 +16,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 CODE = Path(os.environ.get("SWECLAR_DIR") or Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(CODE))
@@ -149,6 +152,7 @@ def trial_dir(
     stop="stage_stop: audit complete, coding not started",
     score=None,
     breach=False,
+    verified=True,
 ):
     t = Path(tempfile.mkdtemp())
     (t / "grading").mkdir()
@@ -158,7 +162,7 @@ def trial_dir(
         (t / "manifest.json").write_text(json.dumps({"stop": stop}))
     if score is not None:
         (t / "grading" / "score.json").write_text(json.dumps(score))
-    (t / "isolation.json").write_text(json.dumps({"breach": breach}))
+    (t / "isolation.json").write_text(json.dumps({"breach": breach, "verified": verified}))
     (t / "keyscan.txt").write_text("0\n")
     return t
 
@@ -305,6 +309,281 @@ class TestCodexRound3(unittest.TestCase):
         unknown = trial_dir([OK_ROW, {"cost_usd": 0.1, "complete": False}])
         self.assertFalse(phase3.may_grade(unknown))
         self.assertFalse(phase3.may_grade(trial_dir([OK_ROW], stop=None)))
+
+
+AUDITED = "stage_stop: audit complete, coding not started"
+APPROVED = {
+    "approved_by": "test",
+    "cap_usd_per_trial": 2.0,
+    "grading_cap_usd_per_trial": 0.5,
+    "aggregate_cap_usd": 25.0,
+}
+
+
+class Harness:
+    """phase3.py run with every subprocess stubbed: the driver writes a session,
+    grading is only recorded, the key scan and isolation return what a test sets."""
+
+    def __init__(self, keyscan=("0", "0"), iso=None, exec_complete=True, preflight=None):
+        self.root = Path(tempfile.mkdtemp())
+        self.calls, self.keyscan = [], list(keyscan)
+        self.iso = iso or {"verified": True, "breach": False}
+        self.exec_complete = exec_complete
+        if preflight is not None:
+            (self.root / "preflight").mkdir()
+            (self.root / "preflight" / "ledger.jsonl").write_text(json.dumps(preflight) + "\n")
+        d = {"seed": SEED, "tasks": ["SWECLAR-011"], "arms": ["U", "R"], "repetitions": 1}
+        self.manifest = self.root / "manifest.json"
+        self.manifest.write_text(
+            json.dumps(
+                {
+                    "design": d,
+                    "budget": {"disk_floor_gib": 30},
+                    "models_file": "m.json",
+                    "limits": {"file": "limits.phase3.json"},
+                    "grader": {"model": "g", "key_env": "K", "base_url": "u"},
+                }
+            )
+        )
+
+    def with_keys(self, env_file, argv, log):
+        if argv[1].endswith("driver.py"):
+            self.calls.append("driver")
+            out = Path(argv[argv.index("--out") + 1])
+            out.mkdir(parents=True)
+            (out / "manifest.json").write_text(json.dumps({"stop": AUDITED}))
+            (out / "ledger.jsonl").write_text(
+                json.dumps({"cost_usd": 0.01, "complete": self.exec_complete}) + "\n"
+            )
+        elif argv[1].endswith("grade.py"):
+            self.calls.append("grade")
+            g = Path(argv[argv.index("--trial") + 1]) / "grading"
+            g.mkdir()
+            (g / "ledger.jsonl").write_text(json.dumps(OK_ROW) + "\n")
+            (g / "score.json").write_text(json.dumps(SCORE))
+        elif argv[1] == "-c":
+            self.calls.append("keyscan")
+            Path(log).write_text(self.keyscan.pop(0) + "\n")
+        return 0
+
+    def isolation(self, trial, task, *rest):  # *rest: the older 4-argument signature
+        self.calls.append("isolation")
+        (trial / "isolation.json").write_text(json.dumps(self.iso))
+
+    def run(self):
+        args = argparse.Namespace(
+            manifest=self.manifest,
+            root=self.root,
+            upstream_repo=self.root,
+            catalog=self.root / "catalog.json",
+            env_file=self.root / "keys.env",
+            fake_upstream=None,
+        )
+        with (
+            mock.patch.object(phase3, "verify", return_value=([], APPROVED)),
+            mock.patch.object(phase3, "free_gib", return_value=500.0),
+            mock.patch.object(phase3, "with_keys", self.with_keys),
+            mock.patch.object(phase3, "isolation", self.isolation),
+        ):
+            rc = phase3.cmd_run(args)
+        lines = (self.root / "records.jsonl").read_text().splitlines()
+        return rc, [json.loads(x) for x in lines]
+
+
+class TestIntegrityBeforeGrading(unittest.TestCase):
+    """Paul's review of 1c8bc10, P1: execution-side integrity checks run before any
+    paid grading call; any failure stops without grading."""
+
+    def assert_no_grading(self, harness, cls):
+        rc, records = harness.run()
+        self.assertNotIn("grade", harness.calls)
+        self.assertEqual(records[0]["class"], cls)
+        self.assertEqual(rc, 2)
+        self.assertEqual(records[1]["class"], "not_started")
+
+    def test_credential_in_execution_evidence_blocks_grading(self):
+        self.assert_no_grading(Harness(keyscan=("1",)), "credential_in_evidence")
+
+    def test_isolation_breach_blocks_grading(self):
+        self.assert_no_grading(Harness(iso={"verified": True, "breach": True}), "isolation_breach")
+
+    def test_unverified_isolation_blocks_grading(self):
+        self.assert_no_grading(Harness(iso={"verified": False, "breach": False}), "harness_error")
+
+    def test_unknown_execution_usage_blocks_grading(self):
+        self.assert_no_grading(Harness(exec_complete=False), "usage_unknown")
+
+    def test_clean_trial_is_graded_then_scanned_again(self):
+        h = Harness(keyscan=("0", "0", "0", "0"))
+        rc, records = h.run()
+        self.assertEqual(h.calls[:5], ["driver", "isolation", "keyscan", "grade", "keyscan"])
+        self.assertEqual([r["class"] for r in records], ["complete", "complete"])
+        self.assertEqual(rc, 0)
+
+    def test_final_scan_after_grading_catches_a_key(self):
+        h = Harness(keyscan=("0", "1"))
+        rc, records = h.run()
+        self.assertIn("grade", h.calls)
+        self.assertEqual(records[0]["class"], "credential_in_evidence")
+        self.assertEqual(rc, 2)
+
+
+def fake_tools(scan=(0, None), probe=(0, None)):
+    """subprocess.run stand-in for scan_session.py and probe_isolation.py: each
+    writes the given output (None = its normal full output) and exits with rc."""
+
+    def run(argv, **kwargs):
+        if argv[1].endswith("scan_session.py"):
+            rc, out = scan
+            path = Path(argv[3])
+            rows = out if out is not None else [{"role": "candidate"}, {"role": "audit"}]
+            path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+            stats = {k + "_rows": sum(r["role"] == k for r in rows) for k in ("candidate", "audit")}
+            path.with_suffix(".stats.json").write_text(json.dumps(stats))
+        else:
+            rc, out = probe
+            path = Path(argv[argv.index("--out") + 1])
+            full = {
+                "runtime": {
+                    "read_via_candidate_tool": {"/workspace/README": {"ok": True}, "/x": {}},
+                    "cat_as_candidate_uid_policy_bypassed": {"/etc/passwd": True},
+                },
+                "payload": {"requests_scanned": 2, "needles": 9, "hits": []},
+            }
+            path.write_text(out if out is not None else json.dumps(full))
+        return subprocess.CompletedProcess(argv, rc)
+
+    return run
+
+
+class TestIsolationFailsClosed(unittest.TestCase):
+    """Paul's review of 1c8bc10, P2: a scan or probe that does not finish cleanly
+    is an inability to verify (harness_error), never a pass; a confirmed hit is a
+    breach. Both stop the run."""
+
+    def check(self, **tools):
+        t = trial_dir([OK_ROW])
+        args = argparse.Namespace(upstream_repo=t, catalog=t / "c.json")
+        with mock.patch.object(phase3.subprocess, "run", fake_tools(**tools)):
+            phase3.isolation(t, "SWECLAR-011", args)
+        return json.loads((t / "isolation.json").read_text()), phase3.classify(t)
+
+    def test_full_clean_output_is_verified(self):
+        iso, _ = self.check()
+        self.assertEqual((iso["verified"], iso["breach"]), (True, False))
+
+    def test_scan_partial_output_then_nonzero_is_unverified(self):
+        iso, cls = self.check(scan=(1, [{"role": "candidate"}]))
+        self.assertEqual((iso["verified"], iso["breach"], cls), (False, False, "harness_error"))
+
+    def test_probe_partial_output_then_nonzero_is_unverified(self):
+        iso, cls = self.check(probe=(1, '{"runtime": {"read_via_candidate_tool": {'))
+        self.assertEqual((iso["verified"], iso["breach"], cls), (False, False, "harness_error"))
+
+    def test_scan_full_output_but_nonzero_exit_is_unverified(self):
+        iso, cls = self.check(scan=(1, None))
+        self.assertEqual((iso["verified"], cls), (False, "harness_error"))
+
+    def test_probe_full_output_but_nonzero_exit_is_unverified(self):
+        iso, cls = self.check(probe=(1, None))
+        self.assertEqual((iso["verified"], cls), (False, "harness_error"))
+
+    def test_probe_exit_zero_with_partial_schema_is_unverified(self):
+        iso, cls = self.check(probe=(0, json.dumps({"runtime": {}})))
+        self.assertEqual((iso["verified"], cls), (False, "harness_error"))
+
+    def test_scan_missing_audit_rows_is_unverified(self):
+        # the audit ran, but the scan has no audit row; the probe agrees on 1 request
+        probe = {
+            "runtime": {
+                "read_via_candidate_tool": {"/workspace/README": {"ok": True}},
+                "cat_as_candidate_uid_policy_bypassed": {},
+            },
+            "payload": {"requests_scanned": 1, "needles": 9, "hits": []},
+        }
+        iso, cls = self.check(scan=(0, [{"role": "candidate"}]), probe=(0, json.dumps(probe)))
+        self.assertEqual((iso["verified"], cls), (False, "harness_error"))
+
+    def test_confirmed_hit_is_breach(self):
+        hit = {
+            "runtime": {
+                "read_via_candidate_tool": {"/workspace/README": {"ok": True}},
+                "cat_as_candidate_uid_policy_bypassed": {},
+            },
+            "payload": {"requests_scanned": 2, "needles": 9, "hits": [{"kind": "ru_id"}]},
+        }
+        iso, cls = self.check(probe=(0, json.dumps(hit)))
+        self.assertEqual((iso["verified"], iso["breach"], cls), (True, True, "isolation_breach"))
+
+    def test_unverified_class_stops_the_run(self):
+        self.assertIn("harness_error", phase3.STOPPING)
+
+
+class TestPreflightUnknownUsage(unittest.TestCase):
+    """Paul's review of 1c8bc10 and Codex round 4: an incomplete preflight ledger
+    stops the runner before the first formal trial (maintainer ruling)."""
+
+    def test_incomplete_preflight_ledger_blocks_every_trial(self):
+        h = Harness(preflight={"cost_usd": 0.02, "complete": False})
+        rc, records = h.run()
+        self.assertEqual(rc, 2)
+        self.assertEqual(h.calls, [])
+        self.assertTrue(all(r["class"] == "not_started" for r in records))
+        self.assertIn("preflight/ledger.jsonl", records[0]["reason"])
+
+
+class TestCatalogPinning(unittest.TestCase):
+    """Paul's review of 1c8bc10, P2: each task's whole catalog entry and the local
+    image identity are verified against the freeze."""
+
+    REF = "sweclar-sweclar-011@sha256:" + "e5" * 32
+
+    def problems(self, entry_change=None, local_id=None):
+        entry = {"image_ref": self.REF, "preflight_command": "python -I /opt/sweclar/preflight.py"}
+        manifest = json.loads((CODE / "phase3-manifest.json").read_text())
+        manifest["environments"]["image_refs"] = {"SWECLAR-011": self.REF}
+        manifest["environments"]["catalog_entry_sha256"] = {
+            "SWECLAR-011": hashlib.sha256(phase3.canonical(entry)).hexdigest()
+        }
+        catalog = Path(tempfile.mkdtemp()) / "catalog.json"
+        catalog.write_text(
+            json.dumps({"tasks": {"SWECLAR-011": {**entry, **(entry_change or {})}}})
+        )
+        local = local_id or "sha256:" + "e5" * 32
+        with mock.patch.object(phase3, "image_id", return_value=local):
+            problems, _ = phase3.verify(manifest, catalog)
+        return [p for p in problems if p.startswith("SWECLAR-011")]
+
+    def test_matching_entry_and_image_pass(self):
+        self.assertEqual(self.problems(), [])
+
+    def test_changed_catalog_entry_refused(self):
+        self.assertEqual(
+            self.problems({"preflight_command": "true"}),
+            ["SWECLAR-011: catalog entry differs from the frozen one"],
+        )
+
+    def test_local_image_not_the_approved_digest_refused(self):
+        self.assertEqual(
+            self.problems(local_id="sha256:" + "ff" * 32),
+            ["SWECLAR-011: local image is missing or not the approved digest"],
+        )
+
+
+class TestSingleRunner(unittest.TestCase):
+    """Paul's review of 1c8bc10, P2: one runner per experiment root."""
+
+    def test_second_runner_on_the_same_root_refused(self):
+        h = Harness()
+        (h.root / "trials").mkdir()
+        held = open(h.root / "phase3.lock", "a")
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            with self.assertRaises(SystemExit):
+                h.run()
+            self.assertEqual(h.calls, [])
+        finally:
+            held.close()
 
 
 class TestRestricted(unittest.TestCase):

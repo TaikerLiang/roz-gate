@@ -7,16 +7,20 @@
         --upstream-repo <SWE-Clar> --catalog <build>/catalog.json --env-file <keys file>
     python3 phase3.py report --manifest phase3-manifest.json --root <dir>
 
-`run` executes the frozen schedule one trial at a time (driver, grading, isolation
-checks) and never retries, replaces or reorders a trial. Before each trial it
-re-reads every meter ledger under `--root` (all trials, failed ones included, and
-any extra preflight under `<root>/preflight/`) and applies the frozen stopping
-rules; the aggregate cap is enforced there (see `gate`). Keys are loaded from
-`--env-file` only inside the driver and grader subprocesses, never into argv.
+`run` executes the frozen schedule one trial at a time (driver, execution-side
+integrity checks, then grading only if they all passed, then a final key scan)
+and never retries, replaces or reorders a trial. One runner per root: `run` holds
+an exclusive lock on `<root>/phase3.lock` for its whole duration. Before each
+trial it re-reads every meter ledger under `--root` (all trials, failed ones
+included, and any extra preflight under `<root>/preflight/`), stops on any call of
+unknown usage in any of them, and applies the frozen stopping rules; the aggregate
+cap is enforced there (see `gate`). Keys are loaded from `--env-file` only inside
+the driver and grader subprocesses, never into argv.
 `report` only reads ledgers, manifests, scores and records.
 """
 
 import argparse
+import fcntl
 import hashlib
 import json
 import shutil
@@ -143,6 +147,30 @@ def ledger_spend(root):
     return round(total, 6)
 
 
+def unknown_usage(root):
+    """The ledgers under the root (trials, grading, preflight) holding any call of
+    unknown usage: S3 for all of them, so no formal trial starts until a maintainer
+    rules."""
+    found = []
+    for ledger in sorted(Path(root).rglob("ledger.jsonl")):
+        rows = [json.loads(x) for x in ledger.read_text().splitlines() if x.strip()]
+        if any(not r.get("complete", True) for r in rows):
+            found.append(str(ledger.relative_to(root)))
+    return found
+
+
+def lock_root(root):
+    """Single-runner assumption: an exclusive lock on the root, held (by keeping the
+    returned file open) for the whole run. No distributed coordination."""
+    f = open(Path(root) / "phase3.lock", "a")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        f.close()
+        raise SystemExit(f"refusing to run: another runner holds {Path(root) / 'phase3.lock'}")
+    return f
+
+
 def gate(entry, spent, cap, per_trial, started_blocks, records):
     """Whether the next trial may start. Returns None, or the stop reason.
 
@@ -150,7 +178,9 @@ def gate(entry, spent, cap, per_trial, started_blocks, records):
     grading = `per_trial`), so the aggregate stays under `cap` if a trial starts
     only while `cap - spent >= per_trial`. A block's first trial needs room for
     both of its arms (2 x per_trial), so the cap never leaves an unpaired half
-    block; the second trial of a started block needs one per_trial."""
+    block; the second trial of a started block needs one per_trial. This prevents
+    budget-induced partial blocks only: a stopping rule (S2-S5) can still end the
+    run between the two arms of a block."""
     for r in records:
         if r["class"] in STOPPING:
             return f"stopping rule: trial {r['trial_id']} is {r['class']}"
@@ -173,8 +203,11 @@ def classify(trial):
     if not keyscan.exists() or keyscan.read_text().strip() != "0":
         return "credential_in_evidence"
     probe = t / "isolation.json"
-    if probe.exists() and json.loads(probe.read_text()).get("breach"):
+    iso = json.loads(probe.read_text()) if probe.exists() else {}
+    if iso.get("breach"):
         return "isolation_breach"
+    if not iso.get("verified"):
+        return "harness_error"  # isolation could not be verified: stops the run (S3)
     rows = []
     for ledger in (t / "ledger.jsonl", t / "grading" / "ledger.jsonl"):
         if ledger.exists():
@@ -200,11 +233,20 @@ def classify(trial):
 
 
 def may_grade(trial):
-    """Grading starts only after an audit (the driver wrote its manifest) and only
-    if no execution call ended with unknown usage: that is a stopping class (S3),
-    so no further paid call is made for the trial."""
+    """Paid grading starts only after an audit (the driver wrote its manifest) and
+    only if every execution-side integrity check passed: the key scan counted 0,
+    isolation was verified with no breach, and no execution call ended with unknown
+    usage. Anything else is a stopping class (S2 or S3), so no further paid call is
+    made for the trial."""
     t = Path(trial)
     if not (t / "manifest.json").exists():
+        return False
+    keyscan = t / "keyscan.txt"
+    if not keyscan.exists() or keyscan.read_text().strip() != "0":
+        return False
+    probe = t / "isolation.json"
+    iso = json.loads(probe.read_text()) if probe.exists() else {}
+    if not iso.get("verified") or iso.get("breach"):
         return False
     ledger = t / "ledger.jsonl"
     rows = (
@@ -231,8 +273,23 @@ def with_keys(env_file, argv, log):
         ).returncode
 
 
+def image_id(ref):
+    """The local image's ID for a reference, or None if docker does not have it."""
+    done = subprocess.run(
+        ["docker", "image", "inspect", "--format", "{{.Id}}", ref], capture_output=True, text=True
+    )
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def keyscan(env_file, trial, logs):
+    """Count the keys in the trial's evidence and the given logs into keyscan.txt."""
+    argv = [sys.executable, "-c", KEYSCAN, str(trial), *(str(x) for x in logs if x.exists())]
+    with_keys(env_file, argv, Path(trial) / "keyscan.txt")
+
+
 def verify(manifest, catalog):
-    """Refuse unless every frozen file, the schedule and the task images match."""
+    """Refuse unless every frozen file, the schedule, each task's whole catalog
+    entry and the local task images match the freeze."""
     problems = []
     for name, digest in manifest["frozen_files"].items():
         if sha256(HERE / name) != digest:
@@ -249,9 +306,16 @@ def verify(manifest, catalog):
     ):
         problems.append("schedule does not reproduce from the seed")
     specs = json.loads(Path(catalog).read_text())["tasks"]
-    for task, ref in manifest["environments"]["image_refs"].items():
+    env = manifest["environments"]
+    for task, ref in env["image_refs"].items():
         if specs.get(task, {}).get("image_ref") != ref:
             problems.append(f"{task}: catalog image_ref is not the frozen one")
+        if hashlib.sha256(canonical(specs.get(task))).hexdigest() != env.get(
+            "catalog_entry_sha256", {}
+        ).get(task):
+            problems.append(f"{task}: catalog entry differs from the frozen one")
+        if image_id(ref) != "sha256:" + ref.rsplit("@sha256:", 1)[-1]:
+            problems.append(f"{task}: local image is missing or not the approved digest")
     return problems, limits
 
 
@@ -266,6 +330,7 @@ def cmd_run(args):
     per_trial = limits["cap_usd_per_trial"] + limits["grading_cap_usd_per_trial"]
     root = args.root.resolve()
     (root / "trials").mkdir(parents=True, exist_ok=True)
+    lock = lock_root(root)  # noqa: F841 - held until the run returns
     records_path = root / "records.jsonl"
     records = (
         [json.loads(x) for x in records_path.read_text().splitlines()]
@@ -298,7 +363,12 @@ def cmd_run(args):
             continue
         started_blocks = {e["block"] for e in plan if (root / "trials" / e["trial_id"]).exists()}
         spent = ledger_spend(root)
-        reason = gate(entry, spent, limits["aggregate_cap_usd"], per_trial, started_blocks, records)
+        unknown = unknown_usage(root)
+        reason = (
+            f"stopping rule S3: unknown usage in {', '.join(unknown)}; needs a maintainer ruling"
+            if unknown
+            else gate(entry, spent, limits["aggregate_cap_usd"], per_trial, started_blocks, records)
+        )
         if reason is None and free_gib() < b["disk_floor_gib"] + 2:
             reason = f"disk: {free_gib():.1f} GiB free, floor {b['disk_floor_gib']} GiB"
         if reason:
@@ -333,6 +403,11 @@ def cmd_run(args):
             root / f"{entry['trial_id']}.driver.log",
         )
         t1 = time.time()
+        logs = [root / f"{entry['trial_id']}.{x}.log" for x in ("driver", "grade")]
+        # execution-side integrity before any paid grading call
+        isolation(trial, entry["task"], args)
+        restrict(trial)
+        keyscan(args.env_file, trial, logs[:1])
         rc_grade = None
         if may_grade(trial):
             rc_grade = with_keys(
@@ -357,13 +432,10 @@ def cmd_run(args):
                 ],
                 root / f"{entry['trial_id']}.grade.log",
             )
+            # final integrity check over everything grading added
+            restrict(trial)
+            keyscan(args.env_file, trial, logs)
         t2 = time.time()
-        isolation(trial, entry["task"], args, root)
-        restrict(trial)
-        logs = [root / f"{entry['trial_id']}.{x}.log" for x in ("driver", "grade")]
-        with_keys(
-            args.env_file, [py, "-c", KEYSCAN, str(trial), *map(str, logs)], trial / "keyscan.txt"
-        )
         record(
             {
                 **entry,
@@ -380,20 +452,43 @@ def cmd_run(args):
     return 0
 
 
-def isolation(trial, task, args, root):
+def isolation(trial, task, args):
     """G3 per trial: the payload scan of what the candidate and audit were sent
-    (approved client replies cut out) and the runtime probe; a hit is a breach."""
+    (approved client replies cut out) and the runtime probe. Writes isolation.json:
+    `verified` only if both tools exited 0 and wrote their full schema with full
+    coverage (a row per candidate turn, one per audit turn when the audit ran, all
+    of them scanned); `breach` only on a confirmed hit. An unverified result is
+    harness_error and a breach isolation_breach; both stop the run."""
     py = sys.executable
     scan = trial / "scan.jsonl"
-    if not (trial / "manifest.json").exists():
-        (trial / "isolation.json").write_text(
-            json.dumps({"breach": False, "note": "no session to scan"}) + "\n"
-        )
-        return
-    subprocess.run([py, str(HERE / "scan_session.py"), str(trial), str(scan)], capture_output=True)
     probe = trial / "probe" / "probe.json"
+
+    def result(**fields):
+        fields.setdefault("breach", False)
+        (trial / "isolation.json").write_text(json.dumps(fields) + "\n")
+        return fields
+
+    manifest = trial / "manifest.json"
+    if not manifest.exists():
+        return result(verified=False, note="no session to scan")
+    rc = subprocess.run(
+        [py, str(HERE / "scan_session.py"), str(trial), str(scan)], capture_output=True
+    ).returncode
+    if rc != 0:
+        return result(verified=False, note=f"payload scan exited {rc}")
+    try:
+        rows = [json.loads(x) for x in scan.read_text().splitlines() if x.strip()]
+        stats = json.loads(scan.with_suffix(".stats.json").read_text())
+        audited = str(json.loads(manifest.read_text()).get("stop", "")).startswith(
+            "stage_stop: audit complete"
+        )
+        n_cand, n_audit = int(stats["candidate_rows"]), int(stats["audit_rows"])
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        return result(verified=False, note=f"payload scan output invalid: {type(error).__name__}")
+    if n_cand < 1 or (audited and n_audit < 1) or len(rows) != n_cand + n_audit:
+        return result(verified=False, note="payload scan coverage insufficient")
     probe.parent.mkdir(exist_ok=True)
-    subprocess.run(
+    rc = subprocess.run(
         [
             py,
             str(HERE / "probe_isolation.py"),
@@ -411,29 +506,40 @@ def isolation(trial, task, args, root):
             str(scan),
         ],
         capture_output=True,
-    )
-    if not probe.exists():
-        (trial / "isolation.json").write_text(
-            json.dumps({"breach": True, "note": "probe did not run"}) + "\n"
+    ).returncode
+    if rc != 0:
+        return result(verified=False, note=f"isolation probe exited {rc}")
+    try:
+        report = json.loads(probe.read_text())
+        rt = report["runtime"]
+        tool = list(rt["read_via_candidate_tool"].items())
+        bypassed = rt["cat_as_candidate_uid_policy_bypassed"].items()
+        payload = report["payload"]
+        hits = len(payload["hits"])
+        complete = (
+            bool(tool) and payload["requests_scanned"] == len(rows) and payload["needles"] > 0
         )
-        return
-    report = json.loads(probe.read_text())
-    rt = report["runtime"]
-    tool = list(rt["read_via_candidate_tool"].items())
-    readable = sum(1 for _, v in tool[1:] if v.get("ok")) + sum(
-        1 for p, v in rt["cat_as_candidate_uid_policy_bypassed"].items() if v and p != "/etc/passwd"
-    )
-    hits = len(report.get("payload", {}).get("hits", [None]))
-    (trial / "isolation.json").write_text(
-        json.dumps(
-            {
-                "breach": bool(readable or hits or not tool[0][1].get("ok")),
-                "runtime_oracle_readable": readable,
-                "payload_hits": hits,
-                "positive_control": bool(tool[0][1].get("ok")),
-            }
+        positive = bool(tool[0][1].get("ok")) if tool else False
+        readable = sum(1 for _, v in tool[1:] if v.get("ok")) + sum(
+            1 for p, v in bypassed if v and p != "/etc/passwd"
         )
-        + "\n"
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as error:
+        return result(
+            verified=False, note=f"isolation probe output invalid: {type(error).__name__}"
+        )
+    if not complete or not positive:
+        return result(
+            verified=False,
+            note="isolation probe incomplete" if not complete else "positive control failed",
+            runtime_oracle_readable=readable,
+            payload_hits=hits,
+        )
+    return result(
+        verified=True,
+        breach=bool(readable or hits),
+        runtime_oracle_readable=readable,
+        payload_hits=hits,
+        positive_control=True,
     )
 
 
@@ -701,6 +807,7 @@ def main():
         q.add_argument("--fake-upstream", help="base URL of fake_provider.py (offline tests only)")
     f = sub.add_parser("freeze", help="write the frozen hashes and the schedule into a manifest")
     f.add_argument("--manifest", type=Path, required=True)
+    f.add_argument("--catalog", type=Path, required=True)
     rep = sub.add_parser("report")
     rep.add_argument("--manifest", type=Path, required=True)
     rep.add_argument("--root", type=Path, required=True)
@@ -728,6 +835,11 @@ def main():
         d["schedule_sha256"] = hashlib.sha256(canonical(plan)).hexdigest()
         d["schedule"] = [e["trial_id"] for e in plan]
         m["frozen_files"] = {name: sha256(HERE / name) for name in FROZEN}
+        specs = json.loads(args.catalog.read_text())["tasks"]
+        m["environments"]["catalog_entry_sha256"] = {
+            task: hashlib.sha256(canonical(specs[task])).hexdigest()
+            for task in m["environments"]["image_refs"]
+        }
         limits = json.loads((HERE / m["limits"]["file"]).read_text())
         m["limits"]["sha256_without_approved_by"] = limits_sha256(limits)
         args.manifest.write_text(json.dumps(m, indent=2) + "\n")

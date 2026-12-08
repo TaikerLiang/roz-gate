@@ -34,7 +34,31 @@ PHASE3_AMENDMENTS = {
     "TestCodexRound2.test_range_skips_trials_without_a_score": "8b18ecb",
     # Codex round 3 (fixed after 31fa547)
     "TestCodexRound3.test_no_grading_after_unknown_execution_usage": "31fa547",
+    # Paul's review of 1c8bc10 and Codex round 4 (fixed after 1c8bc10)
+    "TestIntegrityBeforeGrading.test_credential_in_execution_evidence_blocks_grading": "1c8bc10",
+    "TestIntegrityBeforeGrading.test_isolation_breach_blocks_grading": "1c8bc10",
+    "TestIntegrityBeforeGrading.test_unverified_isolation_blocks_grading": "1c8bc10",
+    "TestIntegrityBeforeGrading.test_clean_trial_is_graded_then_scanned_again": "1c8bc10",
+    "TestIntegrityBeforeGrading.test_final_scan_after_grading_catches_a_key": "1c8bc10",
+    "TestIsolationFailsClosed.test_full_clean_output_is_verified": "1c8bc10",
+    "TestIsolationFailsClosed.test_scan_partial_output_then_nonzero_is_unverified": "1c8bc10",
+    "TestIsolationFailsClosed.test_probe_partial_output_then_nonzero_is_unverified": "1c8bc10",
+    "TestIsolationFailsClosed.test_scan_full_output_but_nonzero_exit_is_unverified": "1c8bc10",
+    "TestIsolationFailsClosed.test_probe_full_output_but_nonzero_exit_is_unverified": "1c8bc10",
+    "TestIsolationFailsClosed.test_probe_exit_zero_with_partial_schema_is_unverified": "1c8bc10",
+    "TestIsolationFailsClosed.test_scan_missing_audit_rows_is_unverified": "1c8bc10",
+    "TestIsolationFailsClosed.test_confirmed_hit_is_breach": "1c8bc10",
+    "TestPreflightUnknownUsage.test_incomplete_preflight_ledger_blocks_every_trial": "1c8bc10",
+    "TestCatalogPinning.test_matching_entry_and_image_pass": "1c8bc10",
+    "TestCatalogPinning.test_changed_catalog_entry_refused": "1c8bc10",
+    "TestCatalogPinning.test_local_image_not_the_approved_digest_refused": "1c8bc10",
+    "TestSingleRunner.test_second_runner_on_the_same_root_refused": "1c8bc10",
 }
+# behaviour that predates the review fixes (no red revision); kept as guards
+PHASE3_GUARDS = [
+    "TestIntegrityBeforeGrading.test_unknown_execution_usage_blocks_grading",
+    "TestIsolationFailsClosed.test_unverified_class_stops_the_run",
+]
 # build_env.py validation fix: test -> the revision before it
 BUILD_AMENDMENTS = {"TestValidation.test_sealed_support_task_stages_then_passes": "1ca9dcc"}
 # behaviour unchanged by the fix (no red revision); red-proofed by the mutants below
@@ -46,6 +70,81 @@ RUNNER_MUTANTS = [
         'return all(r.get("complete", True) for r in rows)',
         "return True",
         "TestCodexRound3.test_no_grading_after_unknown_execution_usage",
+    ),
+    # Paul's review of 1c8bc10: each safeguard removed in turn
+    (
+        "P1: grading admitted despite a non-zero key scan",
+        '    if not keyscan.exists() or keyscan.read_text().strip() != "0":\n'
+        "        return False\n"
+        '    probe = t / "isolation.json"\n'
+        "    iso = json.loads(probe.read_text()) if probe.exists() else {}\n"
+        '    if not iso.get("verified") or',
+        '    probe = t / "isolation.json"\n'
+        "    iso = json.loads(probe.read_text()) if probe.exists() else {}\n"
+        '    if not iso.get("verified") or',
+        "TestIntegrityBeforeGrading.test_credential_in_execution_evidence_blocks_grading",
+    ),
+    (
+        "P1: grading admitted despite unverified isolation",
+        'if not iso.get("verified") or iso.get("breach"):',
+        'if iso.get("breach"):',
+        "TestIntegrityBeforeGrading.test_unverified_isolation_blocks_grading",
+    ),
+    (
+        "P1: no key scan after grading",
+        "            restrict(trial)\n            keyscan(args.env_file, trial, logs)\n",
+        "",
+        "TestIntegrityBeforeGrading.test_final_scan_after_grading_catches_a_key",
+    ),
+    (
+        "P2: payload scan exit code ignored",
+        "    if rc != 0:\n"
+        '        return result(verified=False, note=f"payload scan exited {rc}")\n',
+        "",
+        "TestIsolationFailsClosed.test_scan_full_output_but_nonzero_exit_is_unverified",
+    ),
+    (
+        "P2: probe exit code ignored",
+        "    if rc != 0:\n"
+        '        return result(verified=False, note=f"isolation probe exited {rc}")\n',
+        "",
+        "TestIsolationFailsClosed.test_probe_full_output_but_nonzero_exit_is_unverified",
+    ),
+    (
+        "P2: unverified isolation classed as a pass",
+        '    if not iso.get("verified"):\n        return "harness_error"',
+        "    pass",
+        "TestIsolationFailsClosed.test_scan_partial_output_then_nonzero_is_unverified",
+    ),
+    (
+        "P2: audit rows not required",
+        "(audited and n_audit < 1)",
+        "False",
+        "TestIsolationFailsClosed.test_scan_missing_audit_rows_is_unverified",
+    ),
+    (
+        "P2: preflight ledgers not checked for unknown usage",
+        "            if unknown\n",
+        "            if False\n",
+        "TestPreflightUnknownUsage.test_incomplete_preflight_ledger_blocks_every_trial",
+    ),
+    (
+        "P2: catalog entry not compared",
+        'problems.append(f"{task}: catalog entry differs from the frozen one")',
+        "pass",
+        "TestCatalogPinning.test_changed_catalog_entry_refused",
+    ),
+    (
+        "P2: local image identity not compared",
+        'problems.append(f"{task}: local image is missing or not the approved digest")',
+        "pass",
+        "TestCatalogPinning.test_local_image_not_the_approved_digest_refused",
+    ),
+    (
+        "P2: no root lock",
+        "        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)\n",
+        "        pass\n",
+        "TestSingleRunner.test_second_runner_on_the_same_root_refused",
     ),
 ]
 METER_MUTANTS = [
@@ -113,8 +212,8 @@ MUTANTS = [
     ),
     (
         "aggregate ledger: grading and preflight ledgers left out",
-        'Path(root).rglob("ledger.jsonl")',
-        'Path(root).glob("trials/*/ledger.jsonl")',
+        '    total = 0.0\n    for ledger in sorted(Path(root).rglob("ledger.jsonl")):',
+        '    total = 0.0\n    for ledger in sorted(Path(root).glob("trials/*/ledger.jsonl")):',
         "TestAggregateCap.test_ledger_spend_counts_every_ledger",
     ),
     (
@@ -131,8 +230,8 @@ MUTANTS = [
     ),
     (
         "classes: an unknown-usage (fail-closed) trial counted as complete",
-        'if any(not r.get("complete", True) for r in rows):',
-        "if False:",
+        '    if any(not r.get("complete", True) for r in rows):\n        return "usage_unknown"',
+        '    if False:\n        return "usage_unknown"',
         "TestClassify.test_classes",
     ),
     (
@@ -247,6 +346,7 @@ def main():
         selectors += [(s, o, BUILD_TESTS) for s, o in BUILD_AMENDMENTS.items()]
         selectors += [(g, None, BUILD_TESTS) for g in BUILD_GUARDS]
         selectors += [(s, o, PHASE3_TESTS) for s, o in PHASE3_AMENDMENTS.items()]
+        selectors += [(g, None, PHASE3_TESTS) for g in PHASE3_GUARDS]
         for selector, old, tests in selectors:
             for test in ids(selector) if tests == TESTS else [selector]:
                 now_ok, now_why = run(test, CODE, tests)
