@@ -164,10 +164,12 @@ def trial_dir(
         (t / "grading" / "score.json").write_text(json.dumps(score))
     (t / "isolation.json").write_text(json.dumps({"breach": breach, "verified": verified}))
     (t / "keyscan.txt").write_text("0\n")
+    (t / "keyscan.json").write_text(json.dumps({"ok": True, "rc": 0, "count": 0}))
     return t
 
 
 OK_ROW = {"cost_usd": 0.01, "complete": True}
+BOTH_KEYS = "OPENAI_API_KEY=sk-test-not-a-key\nANTHROPIC_API_KEY=sk-ant-test-x\n"
 SCORE = {"rus": 2, "scored": 2, "reference_conflicts": [], "failures": [], "task_score": 0.75}
 
 
@@ -176,10 +178,10 @@ class TestClassify(unittest.TestCase):
         c = phase3.classify
         self.assertEqual(c(trial_dir([OK_ROW], [OK_ROW], score=SCORE)), "complete")
         leaked = trial_dir([OK_ROW], [OK_ROW], score=SCORE)
-        (leaked / "keyscan.txt").write_text("1\n")
+        (leaked / "keyscan.json").write_text(json.dumps({"ok": True, "rc": 0, "count": 1}))
         self.assertEqual(c(leaked), "credential_in_evidence")
-        (leaked / "keyscan.txt").unlink()
-        self.assertEqual(c(leaked), "credential_in_evidence")
+        (leaked / "keyscan.json").unlink()  # no successful scan: unable to verify (S3)
+        self.assertEqual(c(leaked), "harness_error")
         self.assertEqual(
             c(trial_dir([OK_ROW], [OK_ROW], score=SCORE, breach=True)), "isolation_breach"
         )
@@ -238,7 +240,7 @@ class TestCodexRound1(unittest.TestCase):
     def test_keyscan_reads_files_given_by_path(self):
         tmp = Path(tempfile.mkdtemp())
         env = tmp / "keys.env"
-        env.write_text("OPENAI_API_KEY=sk-test-not-a-key\n")
+        env.write_text("OPENAI_API_KEY=sk-test-not-a-key\nANTHROPIC_API_KEY=sk-ant-test-x\n")
         log = tmp / "driver.log"
         log.write_text("x sk-test-not-a-key y\n")
         out = tmp / "count.txt"
@@ -324,8 +326,11 @@ class Harness:
     """phase3.py run with every subprocess stubbed: the driver writes a session,
     grading is only recorded, the key scan and isolation return what a test sets."""
 
-    def __init__(self, keyscan=("0", "0"), iso=None, exec_complete=True, preflight=None):
+    def __init__(
+        self, keyscan=("0", "0"), iso=None, exec_complete=True, preflight=None, keyscan_rc=0
+    ):
         self.root = Path(tempfile.mkdtemp())
+        self.keyscan_rc = keyscan_rc
         self.calls, self.keyscan = [], list(keyscan)
         self.iso = iso or {"verified": True, "breach": False}
         self.exec_complete = exec_complete
@@ -364,6 +369,7 @@ class Harness:
         elif argv[1] == "-c":
             self.calls.append("keyscan")
             Path(log).write_text(self.keyscan.pop(0) + "\n")
+            return self.keyscan_rc
         return 0
 
     def isolation(self, trial, task, *rest):  # *rest: the older 4-argument signature
@@ -439,6 +445,7 @@ def fake_tools(scan=(0, None), probe=(0, None)):
             rows = out if out is not None else [{"role": "candidate"}, {"role": "audit"}]
             path.write_text("".join(json.dumps(r) + "\n" for r in rows))
             stats = {k + "_rows": sum(r["role"] == k for r in rows) for k in ("candidate", "audit")}
+            stats["coverage_complete"] = True
             path.with_suffix(".stats.json").write_text(json.dumps(stats))
         else:
             rc, out = probe
@@ -586,6 +593,262 @@ class TestSingleRunner(unittest.TestCase):
             held.close()
 
 
+def trace(text):
+    return {"request": {"system_prompt": "sys"}, "messages": [{"role": "user", "content": text}]}
+
+
+def session(drop_trace=None, drop_message=None, failed=None):
+    """A synthetic upstream session: 3 asks with client replies, a ready, an audit."""
+    msgs, steps, timeline = [], [], [{"kind": "run.created", "body": {}}]
+    for i in range(1, 4):
+        msgs.append(
+            {
+                "message_id": f"q{i}",
+                "role": "candidate",
+                "action": "message",
+                "model_trace": trace(f"turn {i}"),
+            }
+        )
+        msgs.append({"message_id": f"c{i}", "role": "client", "content": f"reply {i}"})
+        steps += [
+            {
+                "step_id": f"s{i}",
+                "actor": "coding_agent",
+                "action_type": "candidate_action",
+                "status": "succeeded",
+            },
+            {
+                "step_id": f"r{i}",
+                "actor": "client_agent",
+                "action_type": "client_answer",
+                "status": "succeeded",
+            },
+        ]
+        timeline.append({"kind": "dialogue.message.accepted", "body": {}})
+    msgs.append(
+        {
+            "message_id": "ready",
+            "role": "candidate",
+            "action": "ready",
+            "model_trace": trace("ready"),
+        }
+    )
+    steps.append(
+        {
+            "step_id": "s4",
+            "actor": "coding_agent",
+            "action_type": "candidate_action",
+            "status": "succeeded",
+        }
+    )
+    steps.append(
+        {
+            "step_id": "a1",
+            "actor": "audit_agent",
+            "action_type": "audit_answer",
+            "status": "succeeded",
+        }
+    )
+    timeline += [
+        {"kind": "context.frozen", "body": {}},
+        {"kind": "audit.completed", "body": {"model_trace": trace("audit")}},
+    ]
+    if failed is not None:
+        steps.append(
+            {
+                "step_id": "f1",
+                "actor": "coding_agent",
+                "action_type": "candidate_action",
+                "status": "failed_retryable",
+                "output": failed,
+            }
+        )
+    for m in msgs:
+        if m["message_id"] == drop_trace:
+            del m["model_trace"]
+    msgs = [m for m in msgs if m["message_id"] != drop_message]
+    if drop_trace == "audit":
+        del timeline[-1]["body"]["model_trace"]
+    return {"dialogue": {"messages": msgs}, "steps": steps, "timeline": timeline}
+
+
+def session_trial(run):
+    t = trial_dir([OK_ROW])
+    (t / "manifest.json").write_text(json.dumps({"stop": AUDITED, "session_id": "S1"}))
+    (t / "S1.json").write_text(json.dumps(run))
+    return t
+
+
+class TestTraceCoverage(unittest.TestCase):
+    """Paul's decision of 2026-12-09, A: model-trace coverage is checked against the
+    session's own step records; one missing required trace fails closed."""
+
+    def setUp(self):
+        import scan_session
+
+        self.rows_of = scan_session.rows_of
+
+    def test_full_session_covered_and_untraced_events_allowed(self):
+        rows, stats = self.rows_of(session())
+        self.assertEqual((stats["candidate_rows"], stats["audit_rows"]), (4, 1))
+        self.assertIs(stats["coverage_complete"], True)
+
+    def test_one_missing_candidate_trace_fails_closed(self):
+        rows, stats = self.rows_of(session(drop_trace="q2"))
+        self.assertIs(stats["coverage_complete"], False)
+        self.assertEqual(stats["missing_traces"], ["candidate message q2"])
+
+    def test_missing_audit_trace_fails_closed(self):
+        _, stats = self.rows_of(session(drop_trace="audit"))
+        self.assertIs(stats["coverage_complete"], False)
+
+    def test_candidate_message_missing_from_dialogue_fails_closed(self):
+        _, stats = self.rows_of(session(drop_message="q2"))
+        self.assertIs(stats["coverage_complete"], False)
+
+    def test_failed_step_needs_its_trace(self):
+        _, stats = self.rows_of(session(failed={"error": "x"}))
+        self.assertIs(stats["coverage_complete"], False)
+        rows, stats = self.rows_of(session(failed={"model_trace": trace("failed turn")}))
+        self.assertIs(stats["coverage_complete"], True)
+        self.assertEqual(stats["candidate_rows"], 5)
+
+    def test_scan_exits_nonzero_on_a_missing_trace(self):
+        t = session_trial(session(drop_trace="q2"))
+        done = subprocess.run(
+            [sys.executable, str(CODE / "scan_session.py"), str(t), str(t / "scan.jsonl")],
+            capture_output=True,
+        )
+        self.assertEqual(done.returncode, 1)
+
+    def test_isolation_unverified_on_a_missing_trace(self):
+        t = session_trial(session(drop_trace="q2"))
+        real = subprocess.run
+
+        def run(argv, **kwargs):  # the real scan_session.py; a clean probe that agrees
+            if argv[1].endswith("scan_session.py"):
+                return real(argv, **kwargs)
+            scanned = len(Path(argv[argv.index("--fake-log") + 1]).read_text().splitlines())
+            probe = {
+                "runtime": {
+                    "read_via_candidate_tool": {"/workspace/README": {"ok": True}},
+                    "cat_as_candidate_uid_policy_bypassed": {},
+                },
+                "payload": {"requests_scanned": scanned, "needles": 9, "hits": []},
+            }
+            Path(argv[argv.index("--out") + 1]).write_text(json.dumps(probe))
+            return subprocess.CompletedProcess(argv, 0)
+
+        args = argparse.Namespace(upstream_repo=t, catalog=t / "c.json")
+        with mock.patch.object(phase3.subprocess, "run", run):
+            iso = phase3.isolation(t, "SWECLAR-011", args)
+        self.assertEqual((iso["verified"], phase3.classify(t)), (False, "harness_error"))
+
+
+class TestKeyScanFailsClosed(unittest.TestCase):
+    """Paul's decision of 2026-12-09, B: a scan without both keys loaded, or one
+    that exits non-zero, is unsuccessful (harness_error), never a 0-match pass."""
+
+    def scan(self, env_text=None, rc=None):
+        tmp = Path(tempfile.mkdtemp())
+        trial = trial_dir([OK_ROW], [OK_ROW], score=SCORE)
+        env = tmp / "keys.env"
+        if env_text is not None:
+            env.write_text(env_text)
+        if rc is None:
+            result = phase3.keyscan(env, trial, [])
+        else:  # the scanner prints a clean-looking 0 but exits rc
+
+            def fake(env_file, argv, log):
+                Path(log).write_text("0\n")
+                return rc
+
+            with mock.patch.object(phase3, "with_keys", fake):
+                result = phase3.keyscan(env, trial, [])
+        return result, trial
+
+    def test_both_keys_zero_matches_is_a_successful_scan(self):
+        result, trial = self.scan(BOTH_KEYS)
+        self.assertEqual(result, {"ok": True, "rc": 0, "count": 0})
+        self.assertEqual(phase3.classify(trial), "complete")
+
+    def test_missing_key_is_an_unsuccessful_scan(self):
+        result, trial = self.scan("OPENAI_API_KEY=sk-test-not-a-key\n")
+        self.assertEqual((result["ok"], result["rc"]), (False, 3))
+        self.assertNotIn("sk-test", (trial / "keyscan.txt").read_text())
+        self.assertEqual(phase3.classify(trial), "harness_error")
+        self.assertFalse(phase3.may_grade(trial))
+
+    def test_empty_key_is_an_unsuccessful_scan(self):
+        result, trial = self.scan("OPENAI_API_KEY=sk-test-not-a-key\nANTHROPIC_API_KEY=\n")
+        self.assertIs(result["ok"], False)
+        self.assertEqual(phase3.classify(trial), "harness_error")
+
+    def test_missing_keys_file_is_an_unsuccessful_scan(self):
+        result, trial = self.scan(None)
+        self.assertIs(result["ok"], False)
+        self.assertEqual(phase3.classify(trial), "harness_error")
+
+    def test_scanner_failure_is_unsuccessful_even_if_it_printed_0(self):
+        result, trial = self.scan(BOTH_KEYS, rc=1)
+        self.assertEqual((result["ok"], result["count"]), (False, None))
+        self.assertEqual(phase3.classify(trial), "harness_error")
+        self.assertFalse(phase3.may_grade(trial))
+
+    def test_failed_scan_blocks_grading_and_stops_the_run(self):
+        h = Harness(keyscan_rc=1)
+        rc, records = h.run()
+        self.assertNotIn("grade", h.calls)
+        self.assertEqual((records[0]["class"], rc), ("harness_error", 2))
+
+
+NOT_COMPLETE = [
+    {},
+    {"complete": None},
+    {"complete": False},
+    {"complete": "true"},
+    {"complete": 1},
+    {"complete": "yes"},
+]
+
+
+class TestStrictCompleteness(unittest.TestCase):
+    """Paul's decision of 2026-12-09, C: a ledger row is complete only if
+    `complete` is True; missing, null, false or invalid values never are."""
+
+    def test_only_true_is_complete(self):
+        self.assertTrue(phase3.complete({"complete": True}))
+        for extra in NOT_COMPLETE:
+            self.assertFalse(phase3.complete({"cost_usd": 0.01, **extra}), extra)
+
+    def test_classify_treats_every_other_value_as_unknown_usage(self):
+        for extra in NOT_COMPLETE:
+            t = trial_dir([OK_ROW, {"cost_usd": 0.01, **extra}], [OK_ROW], score=SCORE)
+            self.assertEqual(phase3.classify(t), "usage_unknown", extra)
+
+    def test_may_grade_refuses_every_other_value(self):
+        for extra in NOT_COMPLETE:
+            t = trial_dir([{"cost_usd": 0.01, **extra}])
+            self.assertFalse(phase3.may_grade(t), extra)
+
+    def test_unknown_usage_lists_every_other_value(self):
+        for extra in NOT_COMPLETE:
+            root = Path(tempfile.mkdtemp())
+            (root / "preflight").mkdir()
+            (root / "preflight" / "ledger.jsonl").write_text(
+                json.dumps({"cost_usd": 0.01, **extra}) + "\n"
+            )
+            self.assertEqual(phase3.unknown_usage(root), ["preflight/ledger.jsonl"], extra)
+
+    def test_driver_role_totals_strict(self):
+        import driver
+
+        for extra in NOT_COMPLETE:
+            ledger = Path(tempfile.mkdtemp()) / "ledger.jsonl"
+            ledger.write_text(json.dumps({"role": "client", "cost_usd": 0.01, **extra}) + "\n")
+            self.assertIs(driver.cost_by_role(ledger)["client"]["complete"], False, extra)
+
+
 class TestRestricted(unittest.TestCase):
     """Paul's ruling 2026-12-07: upstream's preflight.json files are restricted."""
 
@@ -605,7 +868,7 @@ class TestRestricted(unittest.TestCase):
         listed = json.loads((trial / "restricted.json").read_text())
         self.assertNotIn('restricted"', json.dumps(listed).replace('"restricted.json"', ""))
         env = tmp / "keys.env"
-        env.write_text("OPENAI_API_KEY=sk-test-not-a-key\n")
+        env.write_text("OPENAI_API_KEY=sk-test-not-a-key\nANTHROPIC_API_KEY=sk-ant-test-x\n")
         out = tmp / "count.txt"
         phase3.with_keys(env, [sys.executable, "-c", phase3.KEYSCAN, str(trial)], out)
         self.assertEqual(out.read_text().strip(), "0")

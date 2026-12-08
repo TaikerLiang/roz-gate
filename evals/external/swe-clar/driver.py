@@ -111,7 +111,7 @@ def cost_by_role(ledger):
         role["calls"] += 1
         role["refused"] += 1 if row.get("refused") else 0
         role["cost_usd"] = round(role["cost_usd"] + row["cost_usd"], 6)
-        role["complete"] = role["complete"] and row["complete"]
+        role["complete"] = role["complete"] and row.get("complete") is True
     return totals
 
 

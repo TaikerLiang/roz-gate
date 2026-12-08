@@ -61,11 +61,16 @@ STOPPING = {
     "grading_failed",
 }
 # counts the keys' occurrences in a trial's evidence; run with the keys file
-# sourced, prints a number only, never a value
+# sourced, prints a number only, never a value. Both keys must be loaded and
+# non-empty, or it prints the missing names only and exits 3 (an unsuccessful scan)
 KEYSCAN = (
     "import os, pathlib, sys\n"
     "names = ('OPENAI_API_KEY', 'ANTHROPIC_API_KEY')\n"
-    "keys = [os.environ[k].encode() for k in names if os.environ.get(k)]\n"
+    "missing = [k for k in names if not os.environ.get(k)]\n"
+    "if missing:\n"
+    "    print('keys not loaded: ' + ' '.join(missing))\n"
+    "    sys.exit(3)\n"
+    "keys = [os.environ[k].encode() for k in names]\n"
     "n = 0\n"
     "for root in map(pathlib.Path, sys.argv[1:]):\n"
     "    for p in [root] if root.is_file() else root.rglob('*'):\n"
@@ -154,7 +159,7 @@ def unknown_usage(root):
     found = []
     for ledger in sorted(Path(root).rglob("ledger.jsonl")):
         rows = [json.loads(x) for x in ledger.read_text().splitlines() if x.strip()]
-        if any(not r.get("complete", True) for r in rows):
+        if not all(complete(r) for r in rows):
             found.append(str(ledger.relative_to(root)))
     return found
 
@@ -196,11 +201,27 @@ def gate(entry, spent, cap, per_trial, started_blocks, records):
     return None
 
 
+def complete(row):
+    """A ledger row is complete only if it says so: missing, null, false or any
+    other value is not (unknown usage)."""
+    return row.get("complete") is True
+
+
+def keyscan_result(trial):
+    """The key scan's result if it succeeded (exit 0, one integer count), else None."""
+    try:
+        r = json.loads((Path(trial) / "keyscan.json").read_text())
+    except (OSError, ValueError):
+        return None
+    ok = r.get("ok") is True and type(r.get("count")) is int and r["count"] >= 0
+    return r if ok else None
+
+
 def classify(trial):
     """One frozen class per trial, from what it left on disk."""
     t = Path(trial)
-    keyscan = t / "keyscan.txt"
-    if not keyscan.exists() or keyscan.read_text().strip() != "0":
+    scanned = keyscan_result(t)
+    if scanned and scanned["count"] > 0:
         return "credential_in_evidence"
     probe = t / "isolation.json"
     iso = json.loads(probe.read_text()) if probe.exists() else {}
@@ -208,11 +229,13 @@ def classify(trial):
         return "isolation_breach"
     if not iso.get("verified"):
         return "harness_error"  # isolation could not be verified: stops the run (S3)
+    if scanned is None:
+        return "harness_error"  # the key scan did not succeed: stops the run (S3)
     rows = []
     for ledger in (t / "ledger.jsonl", t / "grading" / "ledger.jsonl"):
         if ledger.exists():
             rows += [json.loads(x) for x in ledger.read_text().splitlines() if x.strip()]
-    if any(not r.get("complete", True) for r in rows):
+    if not all(complete(r) for r in rows):
         return "usage_unknown"
     refused = " ".join(r.get("refused") or "" for r in rows)
     if "cost limit" in refused:
@@ -241,8 +264,8 @@ def may_grade(trial):
     t = Path(trial)
     if not (t / "manifest.json").exists():
         return False
-    keyscan = t / "keyscan.txt"
-    if not keyscan.exists() or keyscan.read_text().strip() != "0":
+    scanned = keyscan_result(t)
+    if scanned is None or scanned["count"] != 0:
         return False
     probe = t / "isolation.json"
     iso = json.loads(probe.read_text()) if probe.exists() else {}
@@ -254,7 +277,7 @@ def may_grade(trial):
         if ledger.exists()
         else []
     )
-    return all(r.get("complete", True) for r in rows)
+    return all(complete(r) for r in rows)
 
 
 def free_gib():
@@ -282,9 +305,18 @@ def image_id(ref):
 
 
 def keyscan(env_file, trial, logs):
-    """Count the keys in the trial's evidence and the given logs into keyscan.txt."""
+    """Count the keys in the trial's evidence and the given logs. keyscan.txt gets
+    the scanner's output (a count, or the names of missing keys; never a value);
+    keyscan.json records success only for exit code 0 with one integer count. An
+    unsuccessful scan is harness_error (S3), never a 0-match pass."""
+    out = Path(trial) / "keyscan.txt"
     argv = [sys.executable, "-c", KEYSCAN, str(trial), *(str(x) for x in logs if x.exists())]
-    with_keys(env_file, argv, Path(trial) / "keyscan.txt")
+    rc = with_keys(env_file, argv, out)
+    text = out.read_text().strip() if out.exists() else ""
+    ok = rc == 0 and text.isdigit()
+    result = {"ok": ok, "rc": rc, "count": int(text) if ok else None}
+    (Path(trial) / "keyscan.json").write_text(json.dumps(result) + "\n")
+    return result
 
 
 def verify(manifest, catalog):
@@ -485,6 +517,8 @@ def isolation(trial, task, args):
         n_cand, n_audit = int(stats["candidate_rows"]), int(stats["audit_rows"])
     except (OSError, ValueError, KeyError, TypeError) as error:
         return result(verified=False, note=f"payload scan output invalid: {type(error).__name__}")
+    if stats.get("coverage_complete") is not True:
+        return result(verified=False, note="model traces missing from the session")
     if n_cand < 1 or (audited and n_audit < 1) or len(rows) != n_cand + n_audit:
         return result(verified=False, note="payload scan coverage insufficient")
     probe.parent.mkdir(exist_ok=True)

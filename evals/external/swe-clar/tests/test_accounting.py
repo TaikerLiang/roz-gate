@@ -431,6 +431,26 @@ class TestResume(MeterCase):
         self.assertEqual(status, 403)
 
 
+class TestResumeStrict(MeterCase):
+    """Paul's decision of 2026-12-09, C: a resumed meter treats a row without
+    `complete: true` (missing, null, false or invalid) as unknown usage: stopped."""
+
+    def test_resumed_meter_stops_on_any_row_not_complete(self):
+        for extra in ({}, {"complete": None}, {"complete": "true"}, {"complete": 1}):
+            self.ledger.write_text(json.dumps({"role": "grader", "cost_usd": 0.01, **extra}) + "\n")
+            self.start(cap=1.0)
+            self.up.script[CHAT] = (
+                "json",
+                json.dumps({"usage": {"prompt_tokens": 10, "completion_tokens": 5}}),
+            )
+            status, _ = self.post(
+                "/grader/openai" + CHAT, {"model": "gpt-5.6-luna", "max_tokens": 10, "messages": []}
+            )
+            self.assertEqual(status, 403, extra)
+            self.proc.terminate()
+            self.proc.wait(timeout=10)
+
+
 class TestSigterm(MeterCase):
     """18a448c: a call in flight when the meter is stopped is written at its
     reservation, incomplete."""

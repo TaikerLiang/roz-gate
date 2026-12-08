@@ -508,7 +508,7 @@ def main():
     for role in results:
         mine = [r for r in rows if r["role"] == role]
         results[role]["checks"]["meter_recorded_usage"] = bool(mine) and all(
-            r.get("complete") and r.get("usage") and r.get("status") == 200 for r in mine
+            r.get("complete") is True and r.get("usage") and r.get("status") == 200 for r in mine
         )
         results[role]["checks"]["cost_within_reservation"] = bool(mine) and all(
             r["cost_usd"] <= r.get("reserved_usd", 0) for r in mine

@@ -88,7 +88,7 @@ class Meter:
             for line in ledger.read_text().splitlines():
                 row = json.loads(line)
                 self.spent += row.get("cost_usd") or 0.0
-                if not row.get("complete", True):
+                if row.get("complete") is not True:
                     self.blocked = "a previous call's usage could not be read; trial stopped"
 
     def price(self, model):

@@ -53,6 +53,25 @@ PHASE3_AMENDMENTS = {
     "TestCatalogPinning.test_changed_catalog_entry_refused": "1c8bc10",
     "TestCatalogPinning.test_local_image_not_the_approved_digest_refused": "1c8bc10",
     "TestSingleRunner.test_second_runner_on_the_same_root_refused": "1c8bc10",
+    # Paul's decision of 2026-12-09, A/B/C (fixed after 0d278d5)
+    "TestTraceCoverage.test_full_session_covered_and_untraced_events_allowed": "0d278d5",
+    "TestTraceCoverage.test_one_missing_candidate_trace_fails_closed": "0d278d5",
+    "TestTraceCoverage.test_missing_audit_trace_fails_closed": "0d278d5",
+    "TestTraceCoverage.test_candidate_message_missing_from_dialogue_fails_closed": "0d278d5",
+    "TestTraceCoverage.test_failed_step_needs_its_trace": "0d278d5",
+    "TestTraceCoverage.test_scan_exits_nonzero_on_a_missing_trace": "0d278d5",
+    "TestTraceCoverage.test_isolation_unverified_on_a_missing_trace": "0d278d5",
+    "TestKeyScanFailsClosed.test_both_keys_zero_matches_is_a_successful_scan": "0d278d5",
+    "TestKeyScanFailsClosed.test_missing_key_is_an_unsuccessful_scan": "0d278d5",
+    "TestKeyScanFailsClosed.test_empty_key_is_an_unsuccessful_scan": "0d278d5",
+    "TestKeyScanFailsClosed.test_missing_keys_file_is_an_unsuccessful_scan": "0d278d5",
+    "TestKeyScanFailsClosed.test_scanner_failure_is_unsuccessful_even_if_it_printed_0": "0d278d5",
+    "TestKeyScanFailsClosed.test_failed_scan_blocks_grading_and_stops_the_run": "0d278d5",
+    "TestStrictCompleteness.test_only_true_is_complete": "0d278d5",
+    "TestStrictCompleteness.test_classify_treats_every_other_value_as_unknown_usage": "0d278d5",
+    "TestStrictCompleteness.test_may_grade_refuses_every_other_value": "0d278d5",
+    "TestStrictCompleteness.test_unknown_usage_lists_every_other_value": "0d278d5",
+    "TestStrictCompleteness.test_driver_role_totals_strict": "0d278d5",
 }
 # behaviour that predates the review fixes (no red revision); kept as guards
 PHASE3_GUARDS = [
@@ -67,21 +86,15 @@ BUILD_GUARDS = ["TestValidation.test_not_sealed_task_runs_its_preflight_unchange
 RUNNER_MUTANTS = [
     (
         "grading: started after an execution call with unknown usage",
-        'return all(r.get("complete", True) for r in rows)',
+        "return all(complete(r) for r in rows)",
         "return True",
         "TestCodexRound3.test_no_grading_after_unknown_execution_usage",
     ),
     # Paul's review of 1c8bc10: each safeguard removed in turn
     (
         "P1: grading admitted despite a non-zero key scan",
-        '    if not keyscan.exists() or keyscan.read_text().strip() != "0":\n'
-        "        return False\n"
-        '    probe = t / "isolation.json"\n'
-        "    iso = json.loads(probe.read_text()) if probe.exists() else {}\n"
-        '    if not iso.get("verified") or',
-        '    probe = t / "isolation.json"\n'
-        "    iso = json.loads(probe.read_text()) if probe.exists() else {}\n"
-        '    if not iso.get("verified") or',
+        'if scanned is None or scanned["count"] != 0:\n        return False\n    probe',
+        "if False:\n        return False\n    probe",
         "TestIntegrityBeforeGrading.test_credential_in_execution_evidence_blocks_grading",
     ),
     (
@@ -230,7 +243,7 @@ MUTANTS = [
     ),
     (
         "classes: an unknown-usage (fail-closed) trial counted as complete",
-        '    if any(not r.get("complete", True) for r in rows):\n        return "usage_unknown"',
+        '    if not all(complete(r) for r in rows):\n        return "usage_unknown"',
         '    if False:\n        return "usage_unknown"',
         "TestClassify.test_classes",
     ),
@@ -243,7 +256,76 @@ MUTANTS = [
 ]
 
 # test -> the revision before its amendment (the amendment's own commit in the comment)
+# Paul's decision of 2026-12-09 (A, B, C): (target file, test file, what, original,
+# mutant, test); each safeguard removed in turn
+ABC_MUTANTS = [
+    (
+        "scan_session.py",
+        PHASE3_TESTS,
+        "A: a missing required trace is skipped silently",
+        "            missing.append(where)\n",
+        "            pass\n",
+        "TestTraceCoverage.test_one_missing_candidate_trace_fails_closed",
+    ),
+    (
+        "scan_session.py",
+        PHASE3_TESTS,
+        "A: candidate records not compared with the step records",
+        'if found != expected[role]["succeeded"]:',
+        "if False:",
+        "TestTraceCoverage.test_candidate_message_missing_from_dialogue_fails_closed",
+    ),
+    (
+        "phase3.py",
+        PHASE3_TESTS,
+        "B: the scan runs without both keys loaded",
+        '    "if missing:\\n"',
+        '    "if False:\\n"',
+        "TestKeyScanFailsClosed.test_missing_key_is_an_unsuccessful_scan",
+    ),
+    (
+        "phase3.py",
+        PHASE3_TESTS,
+        "B: the scanner's exit code is not checked",
+        "ok = rc == 0 and text.isdigit()",
+        "ok = text.isdigit()",
+        "TestKeyScanFailsClosed.test_scanner_failure_is_unsuccessful_even_if_it_printed_0",
+    ),
+    (
+        "phase3.py",
+        PHASE3_TESTS,
+        "B: an unsuccessful scan is not classed harness_error",
+        '        return "harness_error"  # the key scan did not succeed: stops the run (S3)',
+        "        pass",
+        "TestKeyScanFailsClosed.test_missing_keys_file_is_an_unsuccessful_scan",
+    ),
+    (
+        "phase3.py",
+        PHASE3_TESTS,
+        "C: a row without complete counts as complete",
+        'return row.get("complete") is True',
+        'return bool(row.get("complete", True))',
+        "TestStrictCompleteness.test_classify_treats_every_other_value_as_unknown_usage",
+    ),
+    (
+        "meter.py",
+        TESTS,
+        "C: a resumed meter treats a row without complete as complete",
+        'if row.get("complete") is not True:',
+        'if not row.get("complete", True):',
+        "TestResumeStrict.test_resumed_meter_stops_on_any_row_not_complete",
+    ),
+    (
+        "driver.py",
+        PHASE3_TESTS,
+        "C: driver role totals accept a truthy complete",
+        'role["complete"] and row.get("complete") is True',
+        'role["complete"] and bool(row.get("complete", True))',
+        "TestStrictCompleteness.test_driver_role_totals_strict",
+    ),
+]
 AMENDMENTS = {
+    "TestResumeStrict": "0d278d5",  # C: strict completeness on resume
     "TestReservation": "f113026",  # 0f02f99 reservation upper bound
     "TestUnknownUsage": "f113026",  # 0f02f99 cut stream / provisional usage
     "TestStalePort": "f113026",  # 0f02f99 stale port file
@@ -372,6 +454,7 @@ def main():
         mutants += [("phase3.py", PHASE3_TESTS, *m) for m in RESTRICTED_MUTANTS]
         mutants += [("meter.py", TESTS, *m) for m in METER_MUTANTS]
         mutants += [("phase3.py", PHASE3_TESTS, *m) for m in RUNNER_MUTANTS]
+        mutants += ABC_MUTANTS
         for n, (target, tests, what, original, mutant, test) in enumerate(mutants):
             code = Path(tmp) / ("mutant-%d" % n)
             shutil.copytree(CODE, code, ignore=shutil.ignore_patterns("tests", "__pycache__"))
