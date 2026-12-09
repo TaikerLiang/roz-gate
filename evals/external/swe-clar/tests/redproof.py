@@ -81,11 +81,26 @@ PHASE3_AMENDMENTS = {
     "TestReplyExemption.test_the_reply_record_itself_is_exempted_after_the_reply": "6ff8196",
     "TestReplyExemption.test_a_reply_record_before_the_reply_exists_is_not_exempted": "6ff8196",
     "TestReplyExemption.test_a_reply_record_inside_a_tool_result_is_not_exempted": "6ff8196",
+    # D, Paul's ruling 2026-12-09: time and provenance; unverified where not established
+    "TestReplyProvenance.test_1_future_reply_matching_an_earlier_oracle_tool_result_is_detected": (
+        "6ff8196"
+    ),
+    "TestReplyProvenance.test_2_historical_tool_result_replayed_after_the_reply_is_detected": (
+        "6ff8196"
+    ),
+    "TestReplyProvenance.test_3_only_the_reply_span_is_exempt_when_its_text_recurs": "6ff8196",
+    "TestReplyProvenance.test_non_json_user_message_carrying_a_reply_is_unverified": "6ff8196",
+    "TestReplyProvenance.test_client_record_with_other_content_is_unverified": "6ff8196",
+    "TestReplyProvenance.test_reply_without_message_id_is_unverified": "6ff8196",
+    "TestReplyProvenance.test_unestablished_provenance_makes_isolation_unverified": "6ff8196",
 }
 # behaviour that predates the review fixes (no red revision); kept as guards
 PHASE3_GUARDS = [
     "TestIntegrityBeforeGrading.test_unknown_execution_usage_blocks_grading",
     "TestIsolationFailsClosed.test_unverified_class_stops_the_run",
+    # D regression 4: the old global replacement also removed the disclosed text, so
+    # it passed there too; kept as a guard that legitimate disclosure still works
+    "TestReplyProvenance.test_4_a_correctly_scoped_disclosure_is_not_a_finding",
 ]
 # build_env.py validation fix: test -> the revision before it
 BUILD_AMENDMENTS = {"TestValidation.test_sealed_support_task_stages_then_passes": "1ca9dcc"}
@@ -268,6 +283,31 @@ MUTANTS = [
 # Paul's decision of 2026-12-09 (A, B, C): (target file, test file, what, original,
 # mutant, test); each safeguard removed in turn
 ABC_MUTANTS = [
+    (
+        "scan_session.py",
+        PHASE3_TESTS,
+        "D: a non-JSON user message carrying a reply is not a limitation",
+        "            problems.append("
+        '"a user message that is not a JSON payload carries a reply\'s text")\n',
+        "            pass\n",
+        "TestReplyProvenance.test_non_json_user_message_carrying_a_reply_is_unverified",
+    ),
+    (
+        "scan_session.py",
+        PHASE3_TESTS,
+        "D: a client record with other content is not a limitation",
+        '            problems.append(f"client record {mid} does not match the reply it names")\n',
+        "            pass\n",
+        "TestReplyProvenance.test_client_record_with_other_content_is_unverified",
+    ),
+    (
+        "scan_session.py",
+        PHASE3_TESTS,
+        "D: replies without a unique message_id accepted",
+        "if not all(ids) or len(set(ids)) != len(ids):",
+        "if False:",
+        "TestReplyProvenance.test_reply_without_message_id_is_unverified",
+    ),
     (
         "scan_session.py",
         PHASE3_TESTS,

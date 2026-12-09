@@ -445,7 +445,7 @@ def fake_tools(scan=(0, None), probe=(0, None)):
             rows = out if out is not None else [{"role": "candidate"}, {"role": "audit"}]
             path.write_text("".join(json.dumps(r) + "\n" for r in rows))
             stats = {k + "_rows": sum(r["role"] == k for r in rows) for k in ("candidate", "audit")}
-            stats["coverage_complete"] = True
+            stats["coverage_complete"] = stats["provenance_complete"] = True
             path.with_suffix(".stats.json").write_text(json.dumps(stats))
         else:
             rc, out = probe
@@ -944,6 +944,85 @@ class TestReplyExemption(unittest.TestCase):
         run = reply_session(({"messages": []},), ({"messages": []}, result))
         rows, _ = self.rows_of(run)
         self.assertIn('"content": "Blue"', rows[1]["scan_text"])
+
+
+class TestReplyProvenance(unittest.TestCase):
+    """Paul's ruling on the fourth amendment (D), 2026-12-09: the exemption is scoped
+    by time and by message provenance; where provenance cannot be established the
+    isolation result is unverified."""
+
+    def setUp(self):
+        import scan_session
+
+        self.rows_of = scan_session.rows_of
+
+    def test_1_future_reply_matching_an_earlier_oracle_tool_result_is_detected(self):
+        run = reply_session(({"messages": []}, NEEDLE), ({"messages": [C1]},))
+        rows, stats = self.rows_of(run)
+        self.assertIn(NEEDLE, rows[0]["scan_text"])
+        self.assertIs(stats["provenance_complete"], True)
+
+    def test_2_historical_tool_result_replayed_after_the_reply_is_detected(self):
+        # turn 1 read the oracle-bearing file; turn 2 replays it (as a tool result and
+        # inside its payload) after a legitimate reply with the same text
+        replay = {"messages": [C1], "candidate_observations": [{"tool_result": NEEDLE}]}
+        run = reply_session(({"messages": []}, NEEDLE), (replay, NEEDLE))
+        rows, _ = self.rows_of(run)
+        self.assertEqual(rows[1]["scan_text"].count(NEEDLE), 2)
+        self.assertIn('"content": "[approved-client-reply]"', rows[1]["scan_text"])
+
+    def test_3_only_the_reply_span_is_exempt_when_its_text_recurs(self):
+        run = reply_session(({"messages": []},), ({"messages": [C1], "public_task": NEEDLE},))
+        rows, stats = self.rows_of(run)
+        self.assertIn('"content": "[approved-client-reply]"', rows[1]["scan_text"])
+        self.assertIn(NEEDLE, rows[1]["scan_text"])
+        self.assertEqual(stats["approved_spans_cut"], 2)  # turn 2 and the audit
+
+    def test_4_a_correctly_scoped_disclosure_is_not_a_finding(self):
+        disclosed = {"message_id": "c1", "role": "client", "content": NEEDLE}
+        run = reply_session(({"messages": []},), ({"messages": [disclosed]},))
+        run["dialogue"]["messages"][1]["content"] = NEEDLE  # the approved reply
+        run["timeline"][0]["body"]["model_trace"] = payload_trace(
+            {"frozen_context": {"evidence": {"messages": [disclosed]}}}
+        )
+        rows, stats = self.rows_of(run)
+        self.assertFalse(any(NEEDLE in r["scan_text"] for r in rows))
+        self.assertIs(stats["provenance_complete"], True)
+
+    def test_non_json_user_message_carrying_a_reply_is_unverified(self):
+        run = reply_session(({"messages": []},), ({"messages": []},))
+        run["dialogue"]["messages"][2]["model_trace"]["messages"][0]["content"] = "said: Blue"
+        rows, stats = self.rows_of(run)
+        self.assertIs(stats["provenance_complete"], False)
+        self.assertIn("Blue", rows[1]["scan_text"])
+
+    def test_client_record_with_other_content_is_unverified(self):
+        forged = {"message_id": "c1", "role": "client", "content": "Blue, and more"}
+        run = reply_session(({"messages": []},), ({"messages": [forged]},))
+        _, stats = self.rows_of(run)
+        self.assertIs(stats["provenance_complete"], False)
+
+    def test_reply_without_message_id_is_unverified(self):
+        run = reply_session(({"messages": []},), ({"messages": []},))
+        del run["dialogue"]["messages"][1]["message_id"]
+        _, stats = self.rows_of(run)
+        self.assertIs(stats["provenance_complete"], False)
+
+    def test_unestablished_provenance_makes_isolation_unverified(self):
+        run = reply_session(({"messages": []},), ({"messages": []},))
+        run["dialogue"]["messages"][2]["model_trace"]["messages"][0]["content"] = "said: Blue"
+        t = session_trial(run)
+        real = subprocess.run
+
+        def tools(argv, **kwargs):  # the real scan_session.py; the probe is never reached
+            if argv[1].endswith("scan_session.py"):
+                return real(argv, **kwargs)
+            raise AssertionError("probe ran after an unverified scan")
+
+        args = argparse.Namespace(upstream_repo=t, catalog=t / "c.json")
+        with mock.patch.object(phase3.subprocess, "run", tools):
+            iso = phase3.isolation(t, "SWECLAR-011", args)
+        self.assertEqual((iso["verified"], phase3.classify(t)), (False, "harness_error"))
 
 
 class TestRestricted(unittest.TestCase):

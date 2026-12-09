@@ -15,7 +15,11 @@ message_id and content match a client reply already in the dialogue when that
 call was made (candidate turns: replies before the turn; failed steps: replies
 whose client step came first; audit: all). Its content becomes
 `[approved-client-reply]`; nothing else in any input is touched, so a reply's
-text elsewhere (a tool result, an earlier turn, another field) is still scanned.
+text elsewhere (a tool result, an earlier turn, another field, the system prompt)
+is still scanned. Where provenance cannot be established (a client reply without
+a unique message_id, a client record whose content differs from the reply it
+names, or a non-JSON user message carrying a reply's text), the limitation is
+recorded, `provenance_complete` is false and the exit code is 1.
 The counts go to `<out>.stats.json`.
 
 Coverage is checked against the session's own step records, independently of the
@@ -35,45 +39,49 @@ from pathlib import Path
 EXEMPT = "[approved-client-reply]"
 
 
-def exempt(value, available):
+def exempt(value, available, problems):
     """Replace, in a parsed payload, the content of every client message record
-    whose message_id and content match an available reply. Returns (value, count)."""
+    whose message_id and content match an available reply. A client record that
+    names an available reply but carries other content has no reliable provenance:
+    it is left as it is and recorded in problems. Returns (value, count)."""
     if isinstance(value, dict):
         content, mid = value.get("content"), value.get("message_id")
-        if (
-            value.get("role") == "client"
-            and isinstance(content, str)
-            and available.get(mid) == content
-        ):
-            return {**value, "content": EXEMPT}, 1
+        if value.get("role") == "client" and mid in available:
+            if isinstance(content, str) and available[mid] == content:
+                return {**value, "content": EXEMPT}, 1
+            problems.append(f"client record {mid} does not match the reply it names")
         out, n = {}, 0
         for k, v in value.items():
-            out[k], c = exempt(v, available)
+            out[k], c = exempt(v, available, problems)
             n += c
         return out, n
     if isinstance(value, list):
         out, n = [], 0
         for v in value:
-            item, c = exempt(v, available)
+            item, c = exempt(v, available, problems)
             out.append(item)
             n += c
         return out, n
     return value, 0
 
 
-def user_text(text, available):
-    """A user payload with its available client-reply records exempted; text that
-    is not a JSON payload is returned unchanged (no exemption)."""
+def user_text(text, available, problems):
+    """A user payload with its available client-reply records exempted. Text that is
+    not a JSON payload gets no exemption; if it carries an available reply's text,
+    the reply's provenance cannot be established and that is recorded in problems."""
     try:
         payload = json.loads(text)
     except ValueError:
+        if any(reply in text for reply in available.values()):
+            problems.append("a user message that is not a JSON payload carries a reply's text")
         return text, 0
-    payload, n = exempt(payload, available)
+    payload, n = exempt(payload, available, problems)
     return (json.dumps(payload, ensure_ascii=False), n) if n else (text, 0)
 
 
-def flatten(messages, available):
-    """The model's input text and the number of reply records exempted in it."""
+def flatten(messages, available, problems):
+    """The model's input text and the number of reply records exempted in it. Only
+    `user` messages are exempted; tool results and every other input are kept."""
     parts, cut = [], 0
     for m in messages or []:
         if m.get("role") == "assistant":
@@ -88,7 +96,7 @@ def flatten(messages, available):
         )
         for text in texts:
             if m.get("role") == "user":
-                text, n = user_text(text, available)
+                text, n = user_text(text, available, problems)
                 cut += n
             parts.append(text)
     return "\n".join(parts), cut
@@ -97,13 +105,18 @@ def flatten(messages, available):
 def rows_of(run):
     msgs = run["dialogue"]["messages"]
     approved = [m for m in msgs if m.get("role") == "client" and m.get("content")]
-    rows, cut = [], 0
+    rows, cut, limitations = [], 0, []
+    ids = [m.get("message_id") for m in approved]
+    if not all(ids) or len(set(ids)) != len(ids):
+        limitations.append("a client reply has no unique message_id")
 
     def add(role, trace, available):
         nonlocal cut
         if not trace:
             return
-        text, n = flatten(trace.get("messages"), available)
+        problems = []
+        text, n = flatten(trace.get("messages"), available, problems)
+        limitations.extend(f"{role} call: {x}" for x in problems)
         cut += n
         system = (trace.get("request") or {}).get("system_prompt") or ""
         rows.append({"role": role, "system": system, "user_text": text, "scan_text": text})
@@ -176,6 +189,8 @@ def rows_of(run):
         "expected_audit_calls": expected["audit"]["succeeded"] + len(expected["audit"]["failed"]),
         "missing_traces": missing,
         "coverage_complete": not missing,
+        "provenance_limitations": limitations,
+        "provenance_complete": not limitations,
         "approved_client_replies": len(approved),
         "approved_spans_cut": cut,
     }
@@ -190,7 +205,7 @@ def main():
     out.write_text("".join(json.dumps(r) + "\n" for r in rows))
     out.with_suffix(".stats.json").write_text(json.dumps(stats, indent=2) + "\n")
     print(json.dumps(stats))
-    return 0 if stats["coverage_complete"] else 1
+    return 0 if stats["coverage_complete"] and stats["provenance_complete"] else 1
 
 
 if __name__ == "__main__":

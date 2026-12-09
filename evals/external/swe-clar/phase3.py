@@ -519,6 +519,12 @@ def isolation(trial, task, args):
         return result(verified=False, note=f"payload scan output invalid: {type(error).__name__}")
     if stats.get("coverage_complete") is not True:
         return result(verified=False, note="model traces missing from the session")
+    if stats.get("provenance_complete") is not True:
+        return result(
+            verified=False,
+            note="client-reply provenance not established",
+            limitations=stats.get("provenance_limitations"),
+        )
     if n_cand < 1 or (audited and n_audit < 1) or len(rows) != n_cand + n_audit:
         return result(verified=False, note="payload scan coverage insufficient")
     probe.parent.mkdir(exist_ok=True)

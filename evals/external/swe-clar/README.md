@@ -61,7 +61,9 @@ the root, the preflight's included. `check` and `run` verify each task's whole
 catalog entry (`catalog_entry_sha256`, written by `freeze --catalog`) and that
 the local image ID is the approved digest. Isolation also requires full
 model-trace coverage, checked by `scan_session.py` against the session's step
-records; the key scan must run with both keys loaded and exit 0, or it is an
+records, and established client-reply provenance: only a client record already
+answered when the call was made is cut, never a substring, and a reply that
+cannot be attributed makes isolation unverified; the key scan must run with both keys loaded and exit 0, or it is an
 unsuccessful scan (harness_error), never a 0-match pass; and a ledger row is
 complete only if `complete` is exactly `true`:
 
