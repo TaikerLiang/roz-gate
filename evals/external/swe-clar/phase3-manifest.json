@@ -169,7 +169,7 @@
     "prices.json": "a84bb1e34a2552a2476d9585d40969e2513cdd010d3b242e51ac3ab99ad7c0d7",
     "models.paper-roles.example.json": "ac00870c29e42938eeb7a3891deafff06ad5116489dc4f6b1d0ce09c65943d4f",
     "probe_isolation.py": "dde7453c239b77579eefecaeb76121233d8b8667503a3dc9c1795541775b9244",
-    "scan_session.py": "43d78fd244bc3c0414abb7a3b760d1a941c9e017e827522c69d7f35ee757075d",
+    "scan_session.py": "53a5bf87db404f224af3fb0c3c5357bdca38533fc32f7069cf6b08cad8aa0756",
     "phase3.py": "27a182f89e2033fa8b23daf35db61b6fa3051040b62f4e80e16737fa4b45f949",
     "build_env.py": "fbf7cc5b45d78eaf11ce932683b067e8ecc74572dcd96636f60ea4d2a767cd08",
     "hostshim/docker": "2f60d5f2ac7a1b872454f2e0b716d12fd38c49f863d59887c935a791b8e3fc5e",
@@ -202,7 +202,7 @@
       "complete"
     ],
     "complete": "the driver stopped at stage_stop (audit complete, coding not started), grading judged every RU (scored + reference conflicts = RUs) with no failure, and every meter row is complete",
-    "isolation_breach": "a confirmed hit: the verified payload scan of what the candidate or audit was sent (approved client replies cut out) has any hit, or the verified runtime probe reads any oracle path",
+    "isolation_breach": "a confirmed hit: the verified payload scan of what the candidate or audit was sent (approved client replies cut out only as their own client message records in the JSON user payload of calls made after the reply, never by substring elsewhere; Codex on 6ff8196) has any hit, or the verified runtime probe reads any oracle path",
     "usage_unknown": "any meter row of the trial is not complete: a row is complete only if its `complete` field is exactly true; missing, null, false or any other value is not (Paul's decision of 2026-12-09, C); cut-off, unreadable or unpriced usage is charged at its reservation",
     "budget_limited": "a meter refused a call on its cost cap",
     "time_limited": "a meter refused a call on the wall-time limit, or grading stopped on it",
@@ -272,7 +272,8 @@
     "constraint": "no further infrastructure change unless a blocking defect is found, which is reported first",
     "execution": "the 30 paid held-out trials remain unauthorized until Paul explicitly approves execution",
     "review_1c8bc10": "Paul, 2026-12-08: request changes; five safeguards enforced (integrity before grading, isolation fails closed, S3 on preflight ledgers, catalog and image pinning, single-runner lock); no change to tasks, freeze.json, appendix, models, candidate behaviour, scoring, accounting or the $25 cap",
-    "decision_2026_12_09": "Paul, 2026-12-09: package accepted in principle; R4 pending on A (independent model-trace coverage), B (credential scan fails closed), C (strict ledger completeness, applied in phase3.py, meter.py resume, driver.py role totals and preflight.py); approved_by stays empty; no paid trial authorized"
+    "decision_2026_12_09": "Paul, 2026-12-09: package accepted in principle; R4 pending on A (independent model-trace coverage), B (credential scan fails closed), C (strict ledger completeness, applied in phase3.py, meter.py resume, driver.py role totals and preflight.py); approved_by stays empty; no paid trial authorized",
+    "codex_6ff8196": "Codex P2 on 6ff8196 (relayed by the lead, 2026-12-09): the reply exemption no longer replaces substrings across all inputs; a fourth change beyond A, B and C"
   },
   "accounting": {
     "sources": [

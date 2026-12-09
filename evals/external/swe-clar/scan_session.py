@@ -8,8 +8,14 @@ One row per candidate turn and per audit turn, built from upstream's own
 sent (user payload, tool results). Rows have probe_isolation's shape (role,
 system, user_text, scan_text).
 
-Supervisor-approved client replies are legitimate disclosure, so each client
-message's text (raw and JSON-escaped once or twice) is cut out before the scan.
+Supervisor-approved client replies are legitimate disclosure, so they are cut
+out before the scan, but only as the reply records themselves: in a `user`
+message whose text is upstream's JSON payload, a record with role `client` whose
+message_id and content match a client reply already in the dialogue when that
+call was made (candidate turns: replies before the turn; failed steps: replies
+whose client step came first; audit: all). Its content becomes
+`[approved-client-reply]`; nothing else in any input is touched, so a reply's
+text elsewhere (a tool result, an earlier turn, another field) is still scanned.
 The counts go to `<out>.stats.json`.
 
 Coverage is checked against the session's own step records, independently of the
@@ -26,50 +32,87 @@ import json
 import sys
 from pathlib import Path
 
+EXEMPT = "[approved-client-reply]"
 
-def flatten(messages):
-    parts = []
+
+def exempt(value, available):
+    """Replace, in a parsed payload, the content of every client message record
+    whose message_id and content match an available reply. Returns (value, count)."""
+    if isinstance(value, dict):
+        content, mid = value.get("content"), value.get("message_id")
+        if (
+            value.get("role") == "client"
+            and isinstance(content, str)
+            and available.get(mid) == content
+        ):
+            return {**value, "content": EXEMPT}, 1
+        out, n = {}, 0
+        for k, v in value.items():
+            out[k], c = exempt(v, available)
+            n += c
+        return out, n
+    if isinstance(value, list):
+        out, n = [], 0
+        for v in value:
+            item, c = exempt(v, available)
+            out.append(item)
+            n += c
+        return out, n
+    return value, 0
+
+
+def user_text(text, available):
+    """A user payload with its available client-reply records exempted; text that
+    is not a JSON payload is returned unchanged (no exemption)."""
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        return text, 0
+    payload, n = exempt(payload, available)
+    return (json.dumps(payload, ensure_ascii=False), n) if n else (text, 0)
+
+
+def flatten(messages, available):
+    """The model's input text and the number of reply records exempted in it."""
+    parts, cut = [], 0
     for m in messages or []:
         if m.get("role") == "assistant":
             continue  # the model's own output, not its input
         c = m.get("content")
-        if isinstance(c, str):
-            parts.append(c)
-        else:
-            for item in c or []:
-                if isinstance(item, dict) and isinstance(item.get("text"), str):
-                    parts.append(item["text"])
-    return "\n".join(parts)
+        texts = (
+            [c]
+            if isinstance(c, str)
+            else [
+                i["text"] for i in c or [] if isinstance(i, dict) and isinstance(i.get("text"), str)
+            ]
+        )
+        for text in texts:
+            if m.get("role") == "user":
+                text, n = user_text(text, available)
+                cut += n
+            parts.append(text)
+    return "\n".join(parts), cut
 
 
 def rows_of(run):
     msgs = run["dialogue"]["messages"]
-    approved = [m["content"] for m in msgs if m.get("role") == "client" and m.get("content")]
-    forms = set()
-    for text in approved:
-        once = json.dumps(text)[1:-1]
-        forms.update((text, once, json.dumps(once)[1:-1]))
-    forms = sorted((f for f in forms if f), key=len, reverse=True)
+    approved = [m for m in msgs if m.get("role") == "client" and m.get("content")]
     rows, cut = [], 0
 
-    def add(role, trace):
+    def add(role, trace, available):
         nonlocal cut
         if not trace:
             return
-        text = flatten(trace.get("messages"))
-        for f in forms:
-            n = text.count(f)
-            if n:
-                cut += n
-                text = text.replace(f, " [approved-client-reply] ")
+        text, n = flatten(trace.get("messages"), available)
+        cut += n
         system = (trace.get("request") or {}).get("system_prompt") or ""
         rows.append({"role": role, "system": system, "user_text": text, "scan_text": text})
 
     missing = []
 
-    def required(role, trace, where):
+    def required(role, trace, where, available):
         if isinstance(trace, dict) and trace:
-            add(role, trace)
+            add(role, trace, available)
         else:
             missing.append(where)
 
@@ -85,20 +128,45 @@ def rows_of(run):
             "succeeded": sum(x.get("status") == "succeeded" for x in mine),
             "failed": [x for x in mine if x.get("status") != "succeeded"],
         }
-    candidates = [m for m in msgs if m.get("role") == "candidate"]
-    for m in candidates:
-        required("candidate", m.get("model_trace"), f"candidate message {m.get('message_id')}")
+
+    def replies(n=None):
+        """The first n client replies (all if n is None), by message_id."""
+        return {m.get("message_id"): m["content"] for m in approved[:n]}
+
+    candidates, seen = [], 0
+    for m in msgs:  # a candidate turn was made before every later reply
+        if m.get("role") == "client" and m.get("content"):
+            seen += 1
+        elif m.get("role") == "candidate":
+            candidates.append(m)
+            required(
+                "candidate",
+                m.get("model_trace"),
+                f"candidate message {m.get('message_id')}",
+                replies(seen),
+            )
     audits = [e for e in run.get("timeline", []) if e.get("kind") == "audit.completed"]
     for e in audits:
-        required("audit", (e.get("body") or {}).get("model_trace"), "audit.completed event")
+        required(
+            "audit", (e.get("body") or {}).get("model_trace"), "audit.completed event", replies()
+        )
     for role, found in (("candidate", len(candidates)), ("audit", len(audits))):
         if found != expected[role]["succeeded"]:
             missing.append(
                 f"{role}: {expected[role]['succeeded']} succeeded steps, {found} records"
             )
         for x in expected[role]["failed"]:
+            before = steps[: steps.index(x)]
+            answered = sum(
+                (y.get("actor"), y.get("action_type"), y.get("status"))
+                == ("client_agent", "client_answer", "succeeded")
+                for y in before
+            )
             required(
-                role, (x.get("output") or {}).get("model_trace"), f"failed step {x.get('step_id')}"
+                role,
+                (x.get("output") or {}).get("model_trace"),
+                f"failed step {x.get('step_id')}",
+                replies(answered),
             )
     stats = {
         "candidate_rows": sum(r["role"] == "candidate" for r in rows),

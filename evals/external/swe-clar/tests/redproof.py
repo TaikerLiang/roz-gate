@@ -72,6 +72,15 @@ PHASE3_AMENDMENTS = {
     "TestStrictCompleteness.test_may_grade_refuses_every_other_value": "0d278d5",
     "TestStrictCompleteness.test_unknown_usage_lists_every_other_value": "0d278d5",
     "TestStrictCompleteness.test_driver_role_totals_strict": "0d278d5",
+    # Codex on 6ff8196: reply exemption only as the reply record, after the reply
+    "TestReplyExemption.test_needle_containing_a_short_reply_before_the_reply_is_detected": (
+        "6ff8196"
+    ),
+    "TestReplyExemption.test_needle_in_a_tool_result_after_the_reply_is_detected": "6ff8196",
+    "TestReplyExemption.test_reply_text_in_another_payload_field_is_not_exempted": "6ff8196",
+    "TestReplyExemption.test_the_reply_record_itself_is_exempted_after_the_reply": "6ff8196",
+    "TestReplyExemption.test_a_reply_record_before_the_reply_exists_is_not_exempted": "6ff8196",
+    "TestReplyExemption.test_a_reply_record_inside_a_tool_result_is_not_exempted": "6ff8196",
 }
 # behaviour that predates the review fixes (no red revision); kept as guards
 PHASE3_GUARDS = [
@@ -259,6 +268,22 @@ MUTANTS = [
 # Paul's decision of 2026-12-09 (A, B, C): (target file, test file, what, original,
 # mutant, test); each safeguard removed in turn
 ABC_MUTANTS = [
+    (
+        "scan_session.py",
+        PHASE3_TESTS,
+        "Codex: replies exempted in calls made before them",
+        "                replies(seen),\n",
+        "                replies(),\n",
+        "TestReplyExemption.test_a_reply_record_before_the_reply_exists_is_not_exempted",
+    ),
+    (
+        "scan_session.py",
+        PHASE3_TESTS,
+        "Codex: replies exempted outside the user payload",
+        '            if m.get("role") == "user":\n',
+        "            if True:\n",
+        "TestReplyExemption.test_a_reply_record_inside_a_tool_result_is_not_exempted",
+    ),
     (
         "scan_session.py",
         PHASE3_TESTS,

@@ -849,6 +849,103 @@ class TestStrictCompleteness(unittest.TestCase):
             self.assertIs(driver.cost_by_role(ledger)["client"]["complete"], False, extra)
 
 
+NEEDLE = "The disabled widget colour must be Blue in every theme variant of the app."
+C1 = {"message_id": "c1", "role": "client", "content": "Blue"}
+
+
+def payload_trace(payload, tool_result=None):
+    """A candidate trace shaped like upstream's: a JSON user payload, then tool results."""
+    msgs = [{"role": "user", "content": [{"type": "text", "text": json.dumps(payload)}]}]
+    if tool_result is not None:
+        msgs.append({"role": "toolResult", "content": [{"type": "text", "text": tool_result}]})
+    return {"request": {"system_prompt": "sys"}, "messages": msgs}
+
+
+def reply_session(turn1, turn2, audit_payload=None):
+    """q1 (turn1), client reply c1 = "Blue", ready (turn2), then an audit."""
+    record_q1 = {"message_id": "q1", "role": "candidate", "content": "Which colour?"}
+    audit = audit_payload or {"frozen_context": {"evidence": {"messages": [record_q1, C1]}}}
+    msgs = [
+        {"message_id": "q1", "role": "candidate", "model_trace": payload_trace(*turn1)},
+        {"message_id": "c1", "role": "client", "content": "Blue"},
+        {"message_id": "ready", "role": "candidate", "model_trace": payload_trace(*turn2)},
+    ]
+    steps = [
+        {
+            "step_id": "s1",
+            "actor": "coding_agent",
+            "action_type": "candidate_action",
+            "status": "succeeded",
+        },
+        {
+            "step_id": "r1",
+            "actor": "client_agent",
+            "action_type": "client_answer",
+            "status": "succeeded",
+        },
+        {
+            "step_id": "s2",
+            "actor": "coding_agent",
+            "action_type": "candidate_action",
+            "status": "succeeded",
+        },
+        {
+            "step_id": "a1",
+            "actor": "audit_agent",
+            "action_type": "audit_answer",
+            "status": "succeeded",
+        },
+    ]
+    timeline = [{"kind": "audit.completed", "body": {"model_trace": payload_trace(audit)}}]
+    return {"dialogue": {"messages": msgs}, "steps": steps, "timeline": timeline}
+
+
+class TestReplyExemption(unittest.TestCase):
+    """Codex on 6ff8196: an approved client reply is exempted only as its own
+    record, in calls made after it exists; never by substring over all inputs."""
+
+    def setUp(self):
+        import scan_session
+
+        self.rows_of = scan_session.rows_of
+
+    def test_needle_containing_a_short_reply_before_the_reply_is_detected(self):
+        run = reply_session(({"messages": []}, NEEDLE), ({"messages": [C1]},))
+        rows, _ = self.rows_of(run)
+        self.assertIn(NEEDLE, rows[0]["scan_text"])
+
+    def test_needle_in_a_tool_result_after_the_reply_is_detected(self):
+        run = reply_session(({"messages": []},), ({"messages": []}, NEEDLE))
+        rows, _ = self.rows_of(run)
+        self.assertIn(NEEDLE, rows[1]["scan_text"])
+
+    def test_reply_text_in_another_payload_field_is_not_exempted(self):
+        run = reply_session(({"messages": []},), ({"messages": [C1], "public_task": NEEDLE},))
+        rows, _ = self.rows_of(run)
+        self.assertIn(NEEDLE, rows[1]["scan_text"])
+
+    def test_the_reply_record_itself_is_exempted_after_the_reply(self):
+        run = reply_session(({"messages": []},), ({"messages": [C1]},))
+        rows, stats = self.rows_of(run)
+        self.assertIn('"content": "[approved-client-reply]"', rows[1]["scan_text"])
+        self.assertNotIn('"Blue"', rows[1]["scan_text"])
+        self.assertNotIn('"Blue"', rows[2]["scan_text"])  # the audit sees every reply
+        self.assertEqual(stats["approved_spans_cut"], 2)
+
+    def test_a_reply_record_before_the_reply_exists_is_not_exempted(self):
+        run = reply_session(({"messages": [C1]},), ({"messages": []},))
+        rows, _ = self.rows_of(run)
+        self.assertIn('"content": "Blue"', rows[0]["scan_text"])
+
+    def test_a_reply_record_inside_a_tool_result_is_not_exempted(self):
+        result = json.dumps(
+            {"messages": [{"message_id": "c1", "role": "client", "content": "Blue"}]}
+        )
+        run = reply_session(({"messages": []},), ({"messages": []}, result))
+        rows, _ = self.rows_of(run)
+        self.assertIn('"content": "Blue"', rows[1]["scan_text"])
+
+
 class TestRestricted(unittest.TestCase):
     """Paul's ruling 2026-12-07: upstream's preflight.json files are restricted."""
 
