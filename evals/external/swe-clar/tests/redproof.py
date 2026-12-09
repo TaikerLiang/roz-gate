@@ -92,6 +92,11 @@ PHASE3_AMENDMENTS = {
     "TestReplyProvenance.test_non_json_user_message_carrying_a_reply_is_unverified": "6ff8196",
     "TestReplyProvenance.test_client_record_with_other_content_is_unverified": "6ff8196",
     "TestReplyProvenance.test_reply_without_message_id_is_unverified": "6ff8196",
+    "TestReplyProvenance.test_client_record_of_a_later_reply_is_unverified": "6ff8196",
+    "TestReplyProvenance.test_client_record_without_message_id_is_unverified": "6ff8196",
+    "TestReplyProvenance.test_non_json_user_message_carrying_an_escaped_reply_is_unverified": (
+        "6ff8196"
+    ),
     "TestReplyProvenance.test_unestablished_provenance_makes_isolation_unverified": "6ff8196",
 }
 # behaviour that predates the review fixes (no red revision); kept as guards
@@ -295,10 +300,27 @@ ABC_MUTANTS = [
     (
         "scan_session.py",
         PHASE3_TESTS,
-        "D: a client record with other content is not a limitation",
-        '            problems.append(f"client record {mid} does not match the reply it names")\n',
-        "            pass\n",
+        "D: a client record with other content is exempted",
+        "isinstance(content, str) and available[mid] == content:",
+        "isinstance(content, str):",
         "TestReplyProvenance.test_client_record_with_other_content_is_unverified",
+    ),
+    (
+        "scan_session.py",
+        PHASE3_TESTS,
+        "D: an unattributable client record is not a limitation",
+        "            problems.append("
+        'f"client record {mid!r} is not a reply given before this call")\n',
+        "            pass\n",
+        "TestReplyProvenance.test_client_record_of_a_later_reply_is_unverified",
+    ),
+    (
+        "scan_session.py",
+        PHASE3_TESTS,
+        "D: a JSON-escaped reply in a non-JSON message goes unnoticed",
+        "for a in (0, 1)}",
+        "for a in ()}",
+        "TestReplyProvenance.test_non_json_user_message_carrying_an_escaped_reply_is_unverified",
     ),
     (
         "scan_session.py",

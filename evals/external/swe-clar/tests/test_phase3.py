@@ -861,6 +861,9 @@ def payload_trace(payload, tool_result=None):
     return {"request": {"system_prompt": "sys"}, "messages": msgs}
 
 
+NO_RECORDS = {"frozen_context": {"evidence": {"messages": []}}}
+
+
 def reply_session(turn1, turn2, audit_payload=None):
     """q1 (turn1), client reply c1 = "Blue", ready (turn2), then an audit."""
     record_q1 = {"message_id": "q1", "role": "candidate", "content": "Which colour?"}
@@ -1002,8 +1005,29 @@ class TestReplyProvenance(unittest.TestCase):
         _, stats = self.rows_of(run)
         self.assertIs(stats["provenance_complete"], False)
 
+    def test_client_record_of_a_later_reply_is_unverified(self):
+        run = reply_session(({"messages": [C1]},), ({"messages": [C1]},))
+        rows, stats = self.rows_of(run)
+        self.assertIs(stats["provenance_complete"], False)
+        self.assertIn('"content": "Blue"', rows[0]["scan_text"])  # still scanned
+
+    def test_client_record_without_message_id_is_unverified(self):
+        anonymous = {"role": "client", "content": "Blue"}
+        run = reply_session(({"messages": []},), ({"messages": [anonymous]},))
+        _, stats = self.rows_of(run)
+        self.assertIs(stats["provenance_complete"], False)
+
+    def test_non_json_user_message_carrying_an_escaped_reply_is_unverified(self):
+        run = reply_session(({"messages": []},), ({"messages": []},), NO_RECORDS)
+        run["dialogue"]["messages"][1]["content"] = 'Blue "dark"\nonly'
+        run["dialogue"]["messages"][2]["model_trace"]["messages"][0]["content"] = (
+            'not json: Blue \\"dark\\"\\nonly'
+        )
+        _, stats = self.rows_of(run)
+        self.assertIs(stats["provenance_complete"], False)
+
     def test_reply_without_message_id_is_unverified(self):
-        run = reply_session(({"messages": []},), ({"messages": []},))
+        run = reply_session(({"messages": []},), ({"messages": []},), NO_RECORDS)
         del run["dialogue"]["messages"][1]["message_id"]
         _, stats = self.rows_of(run)
         self.assertIs(stats["provenance_complete"], False)

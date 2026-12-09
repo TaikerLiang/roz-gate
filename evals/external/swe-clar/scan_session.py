@@ -17,8 +17,9 @@ whose client step came first; audit: all). Its content becomes
 `[approved-client-reply]`; nothing else in any input is touched, so a reply's
 text elsewhere (a tool result, an earlier turn, another field, the system prompt)
 is still scanned. Where provenance cannot be established (a client reply without
-a unique message_id, a client record whose content differs from the reply it
-names, or a non-JSON user message carrying a reply's text), the limitation is
+a unique message_id, a client record that is not a reply given before the call
+(no or an unknown message_id, a later reply, other content), or a non-JSON user
+message carrying a reply's text, raw or JSON-escaped), the limitation is
 recorded, `provenance_complete` is false and the exit code is 1.
 The counts go to `<out>.stats.json`.
 
@@ -41,15 +42,16 @@ EXEMPT = "[approved-client-reply]"
 
 def exempt(value, available, problems):
     """Replace, in a parsed payload, the content of every client message record
-    whose message_id and content match an available reply. A client record that
-    names an available reply but carries other content has no reliable provenance:
-    it is left as it is and recorded in problems. Returns (value, count)."""
+    whose message_id and content match an available reply. Any other client record
+    (no message_id, an unknown or not yet given reply, or other content) has no
+    reliable provenance: it is left as it is and recorded in problems.
+    Returns (value, count)."""
     if isinstance(value, dict):
         content, mid = value.get("content"), value.get("message_id")
-        if value.get("role") == "client" and mid in available:
-            if isinstance(content, str) and available[mid] == content:
+        if value.get("role") == "client":
+            if mid in available and isinstance(content, str) and available[mid] == content:
                 return {**value, "content": EXEMPT}, 1
-            problems.append(f"client record {mid} does not match the reply it names")
+            problems.append(f"client record {mid!r} is not a reply given before this call")
         out, n = {}, 0
         for k, v in value.items():
             out[k], c = exempt(v, available, problems)
@@ -67,12 +69,15 @@ def exempt(value, available, problems):
 
 def user_text(text, available, problems):
     """A user payload with its available client-reply records exempted. Text that is
-    not a JSON payload gets no exemption; if it carries an available reply's text,
-    the reply's provenance cannot be established and that is recorded in problems."""
+    not a JSON payload gets no exemption; if it carries an available reply's text
+    (raw or JSON-escaped), the reply's provenance cannot be established and that is
+    recorded in problems."""
     try:
         payload = json.loads(text)
     except ValueError:
-        if any(reply in text for reply in available.values()):
+        forms = {r for r in available.values()}
+        forms |= {json.dumps(r, ensure_ascii=a)[1:-1] for r in available.values() for a in (0, 1)}
+        if any(form in text for form in forms):
             problems.append("a user message that is not a JSON payload carries a reply's text")
         return text, 0
     payload, n = exempt(payload, available, problems)
