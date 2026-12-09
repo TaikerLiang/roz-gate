@@ -2,6 +2,8 @@
 
 **Status (2026-12-06).** M4 and Step 0 are done. All six tasks passed Step 0, so the task set below is final: no task was replaced. This manifest is frozen. None of the 54 runs has started; they need the maintainer's separate approval (§ 9).
 
+**v2.1 (2026-12-06).** Run 1 ran under v2 at `ba8bd12`. Run 2 stopped on a measurement-tool defect (an empty origin log lost arm C's run record). The maintainer ruled a corrective revision, v2.1: one line of `harbor_agents.py`, documented in `measurement-tool.md` § v2.1. Run 1 stands under v2. Run 2's attempt is kept as `tool_defect` and excluded from the primary comparison. Its retry, in its scheduled place, and every later run use v2.1. The stage stays paused until the maintainer approves v2.1.
+
 The protocol is `stage2-protocol.md`. Its rulings (D1–D5, M1–M4, Step 0, M3+, D4+, host disk; 2026-12-06) are in its § 9.
 
 ## 1. Pinned revisions
@@ -9,6 +11,7 @@ The protocol is `stage2-protocol.md`. Its rulings (D1–D5, M1–M4, Step 0, M3+
 | input | pin | how it is enforced |
 |---|---|---|
 | measurement tool | v2 `ef8b8e1` (tag `hil-bench-mt-v2`, unchanged), plus two configuration-only amendments documented with their diffs in `measurement-tool.md`: M1 (`pins.json`) and M4 (`arm_c_config.json`). Tag `hil-bench-mt-v2-s2ready`, set on this PR's merge commit | the run manifest's code hashes: every hashed file except `arm_c_config.json` is byte-identical to v2 |
+| measurement tool v2.1 | the corrective revision of `measurement-tool.md` § v2.1: `harbor_agents.py` sha256 `895a7ad13028b13980b6e96fb0caedcc0a17e00e0f91d5ebaefda646e2f02eca` (one changed line); every other hashed file as above. Tag `hil-bench-mt-v2.1-s2ready` on its merge commit, once approved. Run 1 is under `hil-bench-mt-v2-s2ready` (`ba8bd12`); run 2's retry and every later run are under v2.1 | the run manifest's code hashes; the runner refuses a tool tree other than the tagged one |
 | arm C configuration | `arm_c_config.json`, sha256 `18bc8a546c21817650a594dbfd1360ec01cd51529095eedc87b8217efc984634` (v2 plus six added entries, no line changed) | the run manifest's hash of this file |
 | Roz Gate (arm C) | v2.23.0 = `83a4c81e7c4e563c8ed5c92a2544fa0f9294e2c8`; the tag resolves to it locally and on origin | `manifest_drift` refuses any other plugin commit |
 | coding model | `anthropic/claude-haiku-5-5`, Claude Code 2.1.333 | `manifest_drift` |
@@ -162,6 +165,8 @@ A failure is an instrument failure, and the task is replaced (§ 2).
    - its `protocol_failure` on a refused question with no single recommendation (#454);
    - coverage gaps of the #456 kind.
 11. **The verifier is upstream's.** Its validity on these tasks rests on Step 0's oracle = 1 and nop = 0, which all six showed.
+12. **Two instrument revisions in one stage.** Run 1 (arm A) is under v2 and the rest under v2.1. The changed line is reached only by arm C, after its loop, so run 1's path is the same under both revisions. Every run records which revision it ran under.
+13. **Latent failure paths, audited and not changed** (`measurement-tool.md` § v2.1): a genuine failure of `submit.py extract` (arms A and B), of the holder's forge reads, or of arm C's submission read ends the run as `infrastructure` with no driver record. A failed arm B pre-approval check would misreport `protocol_compliance`. None of these turns a failure into a success.
 
 ## 9. Asked for approval
 
@@ -169,4 +174,5 @@ A failure is an instrument failure, and the task is replaced (§ 2).
 |---|---|---|
 | M4 | arm C configuration for the six tasks | done (2026-12-06): six entries, S4 on every base, diff in `measurement-tool.md` |
 | Step 0 | instrument check | done (2026-12-06): all six passed, no replacement, zero paid model calls |
+| v2.1 | corrective revision after run 2's `tool_defect` (maintainer ruling, 2026-12-06) | **asked**: the one-line fix, its regression evidence and the tag `hil-bench-mt-v2.1-s2ready`. Stage 2 stays paused until it is approved |
 | **runs** | **the 54 runs** | **asked**: run § 6 in the § 5 order under the § 4 caps. Not started; needs the maintainer's separate approval |

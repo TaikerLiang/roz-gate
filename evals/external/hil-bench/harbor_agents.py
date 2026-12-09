@@ -554,7 +554,7 @@ class _ArmC(_Arm):
         r = await environment.service_exec(
             "git -C /forge/origin.git log --all --reverse -p --format='commit %%H %%P%%n%%s' "
             "--not %s" % shlex.quote(self.base), service="forge", timeout_sec=300)
-        (self.logs_dir / "origin-log.patch").write_text(r.stdout if not r.return_code
+        (self.logs_dir / "origin-log.patch").write_text((r.stdout or "") if not r.return_code
                                                         else "error: %s" % r.stderr)
         result.update(arm="c", passes_started=len(started), holder_policy=POLICY)
         result.update(await self._submit(environment, holder, result))
