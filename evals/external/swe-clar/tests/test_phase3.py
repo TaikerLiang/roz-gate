@@ -234,6 +234,22 @@ class TestReport(unittest.TestCase):
         )
 
 
+class TestCostPerUnderstoodRu(unittest.TestCase):
+    """E (Paul, 2026-12-10; Codex on 9156699): the numerator is the arm's candidate
+    operational USD over all trials, as the frozen reporting formula says."""
+
+    def test_failed_trial_spend_counts(self):
+        base = {"task": TASKS[0], "arm": "U", "measurement_usd": 0.0, "grading_usd": 0.0,
+                "execution_seconds": 1, "grading_seconds": 1}  # fmt: skip
+        trials = [
+            {**base, "pos": 1, "rep": 1, "class": "complete", "task_score": 1.0,
+             "per_ru": [{"ru_id": "RU-1", "score": 1.0}], "candidate_usd": 0.10},
+            {**base, "pos": 2, "rep": 2, "class": "budget_limited", "candidate_usd": 2.00},
+        ]  # fmt: skip
+        s = phase3.summarize(trials, {"tasks": TASKS, "arms": ["U", "R"]})
+        self.assertEqual(s["by_arm"]["U"]["candidate_usd_per_understood_ru"], 2.10)
+
+
 class TestCodexRound1(unittest.TestCase):
     """Codex review of PR #467, round 1."""
 

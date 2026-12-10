@@ -170,7 +170,7 @@
     "models.paper-roles.example.json": "ac00870c29e42938eeb7a3891deafff06ad5116489dc4f6b1d0ce09c65943d4f",
     "probe_isolation.py": "dde7453c239b77579eefecaeb76121233d8b8667503a3dc9c1795541775b9244",
     "scan_session.py": "d4c00c6c21c4f3e398decc674b1ef6fa6584db9a43c38be5f03a8c393873b693",
-    "phase3.py": "d888f471ba9f2bb4b49fb3c45d306368ecae506c305f057ddad859bdb0e1d128",
+    "phase3.py": "913210b7873cc0887a9dc5ccd7481332738c27a56189291d1d17bc327432fc4a",
     "build_env.py": "fbf7cc5b45d78eaf11ce932683b067e8ecc74572dcd96636f60ea4d2a767cd08",
     "hostshim/docker": "2f60d5f2ac7a1b872454f2e0b716d12fd38c49f863d59887c935a791b8e3fc5e",
     "vendor/grade_saved_answer.py": "6189903caf98f36a6812da28f58a94b60a8149973291385c1b5d0e3eaef801f1",
@@ -273,7 +273,8 @@
     "execution": "the 30 paid held-out trials remain unauthorized until Paul explicitly approves execution",
     "review_1c8bc10": "Paul, 2026-12-08: request changes; five safeguards enforced (integrity before grading, isolation fails closed, S3 on preflight ledgers, catalog and image pinning, single-runner lock); no change to tasks, freeze.json, appendix, models, candidate behaviour, scoring, accounting or the $25 cap",
     "decision_2026_12_09": "Paul, 2026-12-09: package accepted in principle; R4 pending on A (independent model-trace coverage), B (credential scan fails closed), C (strict ledger completeness, applied in phase3.py, meter.py resume, driver.py role totals and preflight.py); approved_by stays empty; no paid trial authorized",
-    "codex_6ff8196": "Codex P2 on 6ff8196 (PR #467, comment 4844489619), ruled by Paul 2026-12-09 as the fourth corrective amendment D: the reply exemption is scoped by time and message provenance; only a client record (message_id and content matching a reply already given when the call was made) in the call's user payload is exempted, never by substring; tool results, historical messages, other fields and system prompts are scanned unchanged; where provenance cannot be established the isolation result is unverified and the limitation recorded"
+    "codex_6ff8196": "Codex P2 on 6ff8196 (PR #467, comment 4844489619), ruled by Paul 2026-12-09 as the fourth corrective amendment D: the reply exemption is scoped by time and message provenance; only a client record (message_id and content matching a reply already given when the call was made) in the call's user payload is exempted, never by substring; tool results, historical messages, other fields and system prompts are scanned unchanged; where provenance cannot be established the isolation result is unverified and the limitation recorded",
+    "codex_9156699": "Codex P2 on 9156699 (PR #467, comment 4849896697), ruled by Paul 2026-12-10 as the fifth corrective amendment E: candidate_usd_per_understood_ru takes the arm's candidate operational USD over all trials, as the frozen reporting formula says; report-only, in the code since 1ca9dcc"
   },
   "accounting": {
     "sources": [

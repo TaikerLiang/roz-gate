@@ -744,7 +744,7 @@ def summarize(trials, d):
     for arm in d["arms"]:
         a = [t for t in ok if t["arm"] == arm]
         points = sum(i["score"] for t in a for i in t.get("per_ru") or [])
-        cand = round(sum(t.get("candidate_usd") or 0.0 for t in a), 6)
+        cand = arm_sum(arm, "candidate_usd")  # every trial: the frozen formula (E)
         by_arm[arm] = {
             "complete_trials": len(a),
             "score_mean_over_tasks": mean(per_task[task][arm]["mean"] for task in d["tasks"]),

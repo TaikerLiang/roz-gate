@@ -98,6 +98,8 @@ PHASE3_AMENDMENTS = {
         "6ff8196"
     ),
     "TestReplyProvenance.test_unestablished_provenance_makes_isolation_unverified": "6ff8196",
+    # E, Paul 2026-12-10: cost per understood RU over all trials (in the code since 1ca9dcc)
+    "TestCostPerUnderstoodRu.test_failed_trial_spend_counts": "8d76ae9",
 }
 # behaviour that predates the review fixes (no red revision); kept as guards
 PHASE3_GUARDS = [
