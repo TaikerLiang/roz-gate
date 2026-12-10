@@ -4,7 +4,9 @@
     python3 build_env.py --upstream <SWE-Clar checkout> --out <build dir> --task SWECLAR-013
 
 Runs upstream's own `prepare_amd64.py` and `prepare_task.py`, then the same
-preflight check `build.py` runs, and writes `<out>/catalog.json` for the
+preflight check `build.py` runs (in a disposable `--rm --network none`
+container; for a `phase_sealed_support` task the evaluator support is staged
+first, as upstream's runtime does), and writes `<out>/catalog.json` for the
 harness. Upstream's `build.py` itself refuses any host but Linux x86-64; on
 Apple Silicon this script puts `hostshim/` first on PATH (see the shim's
 docstring) and Docker Desktop runs the amd64 images under emulation.
@@ -23,6 +25,14 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# Upstream's runtime stages the evaluator support into /public_tests before the
+# preflight and seals it again after (harness/runtime/task_runtime.py:491-517 at
+# the pin); this is its staging command, byte for byte. The validation container
+# below is disposable (--rm, no volume, no commit), so the re-seal has nothing to
+# protect there.
+STAGE_SEALED_SUPPORT = (
+    "cp -a /opt/sweclar/sealed_support/. /public_tests/ && chmod -R a+rX /public_tests"
+)
 VOLUME = "/System/Volumes/Data" if platform.system() == "Darwin" else "/"
 
 
@@ -108,6 +118,9 @@ def main():
             )
         spec = json.loads(catalog_part.read_text())["tasks"][args.task]
         res = spec["resources"]
+        command = spec["preflight_command"]
+        if spec.get("phase_sealed_support"):
+            command = STAGE_SEALED_SUPPORT + " && " + command
         step(
             log,
             f"preflight:{args.task}",
@@ -130,7 +143,7 @@ def main():
                 spec["image_ref"],
                 "sh",
                 "-c",
-                spec["preflight_command"],
+                command,
             ],
             env,
             args.floor_gib,

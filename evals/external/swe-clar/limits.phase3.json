@@ -1,0 +1,8 @@
+{
+  "_note": "#464 Phase 3 limits, PROPOSED, not approved: role setting A (models.paper-roles.example.json), one file for both arms and all 30 trials. Per trial: $2.00 execution cap and $0.50 grading cap, each enforced by its own meter on priced usage (prices.json) with every call's worst case reserved first; 5,400 s per execution run and, separately, per grading run. Aggregate: $25.00 hard cap over every metered call under the Phase 3 root (all trials, failed ones included, and any extra preflight), enforced by phase3.py run before each trial. No automatic retries, task replacements or budget increases. A run refuses while approved_by is empty; approved_by is the only field that may change after the freeze (phase3-manifest.json hashes the rest).",
+  "approved_by": "",
+  "cap_usd_per_trial": 2.0,
+  "grading_cap_usd_per_trial": 0.5,
+  "wall_seconds_per_trial": 5400,
+  "aggregate_cap_usd": 25.0
+}
