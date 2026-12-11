@@ -400,13 +400,11 @@ class CodexRound2(Base):
         w = self.w
         a, b = self.fork_pair()
         w.ingest()
-        conn = sqlite3.connect(str(w.db))
-        conn.execute("UPDATE sessions SET last_ts = '2000-01-01' WHERE session_id = 'orig'")
-        conn.commit()
-        conn.close()
+        cutoff = w.sql("SELECT first_ts FROM sessions WHERE session_id = 'fork'")[0][0]
         with self.subTest("roz-usage: pruning an original keeps the calls a retained fork still "
                           "holds — its residual stays 0"):
-            w.run("prune", "--before", "2001-01-01")
+            w.run("prune", "--before", cutoff)
+            self.assertEqual(w.sql("SELECT session_id FROM sessions"), [("fork",)])
             rep = w.report()
             self.assertEqual(rep["outside_transcript"][OPUS],
                              {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0})
@@ -488,6 +486,33 @@ class CodexRound3(Base):
             self.assertEqual(w.sql(q), want)
             self.assertEqual(w.sql("SELECT session_id FROM calls WHERE message_id='c1'"),
                              [("fork",)])
+
+
+class CodexRound4(Base):
+    """PR #473, Codex round 4."""
+
+    def test_incomplete_output_residual_unknown(self):
+        w = self.w
+        s = w.session("s").command("next-stage", "5").call("m1", final=False)
+        s.cost_state(1.0, {OPUS: (1, 100, 100, 5)})
+        s.write()
+        w.ingest()
+        with self.subTest("roz-usage: an interrupted call's output is a lower bound — the "
+                          "residual's output is unknown, never netted against it"):
+            self.assertEqual(w.report()["outside_transcript"][OPUS],
+                             {"input": 0, "output": None, "cache_read": 0, "cache_write": 0})
+
+    def test_prune_sees_subagent_activity(self):
+        w = self.w
+        w.session("s").command("next-stage", "5").call("m1").write()
+        q = w.session("s", agent="q").call("q1")
+        q.lines = [ln.replace('"2026-12-01T', '"2026-12-02T') for ln in q.lines]
+        q.write(meta("roz-gate:qa"))
+        w.ingest()
+        with self.subTest("roz-usage: prune keeps a session whose sub-agent was active after "
+                          "the cutoff"):
+            w.run("prune", "--before", "2026-12-02")
+            self.assertEqual(sorted(w.sql("SELECT message_id FROM calls")), [("m1",), ("q1",)])
 
 
 class DoubleCount(Base):

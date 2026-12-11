@@ -799,6 +799,8 @@ def session_facts(conn, sids):
                                for k, t, h in
                                zip(("input", "output", "cache_read", "cache_write"),
                                    (i, o, cr, cw), have)}
+            if have[4]:  # an interrupted call's output is a lower bound
+                residual[model]["output"] = None
         req = conn.execute(
             "SELECT SUM(MAX(f.n_requests - (SELECT COUNT(*) FROM file_calls fc WHERE fc.path = "
             "f.path), 0)), SUM(f.n_requests IS NULL) FROM files f WHERE f.session_id = ?",
@@ -981,8 +983,13 @@ def cmd_prune(args):
     file still holds (a fork's copy) moves to that session instead."""
     conn = open_db(args.db, write=False)
     conn.execute("BEGIN IMMEDIATE")
-    sids = [r[0] for r in conn.execute("SELECT session_id FROM sessions WHERE last_ts < ?",
-                                       (args.before,))]
+    # A session ends at its last line in any of its files: a sub-agent can
+    # outlast the main thread.
+    sids = [r[0] for r in conn.execute(
+        "SELECT s.session_id FROM sessions s WHERE s.last_ts < ? AND NOT EXISTS (SELECT 1 "
+        "FROM file_calls fc JOIN files f ON f.path = fc.path JOIN calls c ON c.message_id = "
+        "fc.message_id WHERE f.session_id = s.session_id AND c.ts >= ?)",
+        (args.before, args.before))]
     moved = set()
     for sid in sids:
         paths = [r[0] for r in conn.execute("SELECT path FROM files WHERE session_id = ?",

@@ -113,7 +113,9 @@ goes, or moves to another session whose file still holds it (that session
 is re-attributed). A sub-agent's
 meta.json appearing or changing re-attributes its session. Each file is read inside one write
 transaction, so two ingests at once never read the same lines twice. The
-schema version is SQLite's `user_version`. `prune` removes whole sessions;
+schema version is SQLite's `user_version`. `prune` removes whole sessions
+whose last line in any of their files (a sub-agent can outlast the main
+thread) is before the date;
 a call a retained fork's file still holds moves to that fork, which is
 re-attributed.
 
@@ -124,7 +126,8 @@ re-attributed.
 - **Categories stay apart**: input (uncached), cache write (5m / 1h when the
   transcript has the split), cache read, output.
 - **Unknown is not 0.** A missing field is NULL and prints `unknown`, or `≥ N`
-  when some rows are known; an incomplete call's output prints `≥`.
+  when some rows are known; an incomplete call's output prints `≥`, and its
+  session's residual output is unknown (the call may hold all of it).
 - **Buckets** — every call is in exactly one: `ticket` (with its number),
   `shared:patrol` (a pass over several issues is never split), `shared:intake`
   (before an issue exists), `ambiguous` (the evidence disagrees — both
