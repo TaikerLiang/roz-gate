@@ -109,7 +109,8 @@ Re-ingesting is idempotent: a file is read from its stored offset, complete
 lines only (a line still being written waits for the next run); a replaced
 file (new inode, or shorter) is read again from 0, its derived rows rebuilt;
 calls are upserted by `message.id`; a call a re-read file no longer holds
-goes, or moves to another session whose file still holds it. A sub-agent's
+goes, or moves to another session whose file still holds it (that session
+is re-attributed). A sub-agent's
 meta.json appearing or changing re-attributes its session. Each file is read inside one write
 transaction, so two ingests at once never read the same lines twice. The
 schema version is SQLite's `user_version`. `prune` removes whole sessions;
@@ -135,7 +136,9 @@ re-attributed.
   (the session ended before Claude Code wrote one). A total below the calls
   it should contain — written before the session's last calls, or gone down
   — is **stale**: that session's residual is unknown, never netted against
-  the others.
+  the others. A **fork** whose copies another stored session owns has an
+  unknown residual too (`partial`): its total includes what the parent spent
+  outside its transcript, which would otherwise be counted twice.
 - **Four figures, never merged**: tokens (measured); an **API-equivalent
   estimate** — only with `--prices`, a JSON file of USD per million tokens
   per model (`input`, `output`, `cache_read`, `cache_write_5m`,

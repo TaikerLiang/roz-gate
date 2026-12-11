@@ -224,6 +224,7 @@ class FileIngest:
     def __init__(self, conn, path, session_id, agent_id):
         self.conn, self.path, self.sid, self.aid = conn, path, session_id, agent_id
         self.gaps, self.requests, self.calls = {}, 0, 0
+        self.moved = set()  # sessions a re-read moved a call to
         self.last = None  # (timestamp, version, entrypoint) of the newest main-file line
 
     def gap(self, kind):
@@ -281,7 +282,8 @@ class FileIngest:
         file holds it, else it moves to a session whose file does — a call is
         counted where its line is, once."""
         for mid in linked:
-            rehome(self.conn, mid)
+            self.moved.add(rehome(self.conn, mid))
+        self.moved.discard(None)
 
     def flush(self, st, offset):
         c = self.conn
@@ -482,7 +484,8 @@ def read_meta(path):
 
 def rehome(conn, mid):
     """A call whose owner no longer holds it goes when no file holds it, else
-    it moves to the earliest session whose file does."""
+    it moves to the earliest session whose file does: that session is
+    returned, its attribution now stale."""
     holders = conn.execute(
         "SELECT f.session_id, f.agent_id FROM file_calls fc JOIN files f "
         "ON f.path = fc.path LEFT JOIN sessions s ON s.session_id = f.session_id "
@@ -494,6 +497,8 @@ def rehome(conn, mid):
     elif owner and owner[0] not in {h[0] for h in holders}:
         conn.execute("UPDATE calls SET session_id = ?, agent_id = ? WHERE message_id = ?",
                      (holders[0][0], holders[0][1], mid))
+        return holders[0][0]
+    return None
 
 
 def record_error(conn, path, error_class):
@@ -516,6 +521,7 @@ def ingest_session(conn, main, project, report):
                 changed = True
                 report["files"] += 1
                 report["calls"] += fi.calls
+                report["moved"] |= fi.moved
                 if "unparseable_line" in fi.gaps:
                     report["errors"].append("%s: %d unparseable line(s)"
                                             % (path, fi.gaps["unparseable_line"]))
@@ -541,7 +547,8 @@ def cmd_ingest(args):
         raise Failure("no transcript directory at %s" % root)
     want = os.path.realpath(args.project) if args.project else None
     conn = open_db(args.db, args.wait)
-    report = {"files": 0, "calls": 0, "errors": [], "skipped": 0, "unresolved": 0}
+    report = {"files": 0, "calls": 0, "errors": [], "skipped": 0, "unresolved": 0,
+              "moved": set()}
     cache, touched = {}, set()
     known = dict(conn.execute("SELECT session_id, project FROM sessions").fetchall())
     for slug in sorted(os.listdir(root)):
@@ -567,6 +574,7 @@ def cmd_ingest(args):
             sid, changed = ingest_session(conn, main, project, report)
             if changed:
                 touched.add(sid)
+    touched |= report["moved"]
     stored = conn.execute("SELECT value FROM meta WHERE key = 'attr_version'").fetchone()
     if stored and stored[0] != str(ATTR_VERSION):
         touched |= {r[0] for r in conn.execute("SELECT session_id FROM sessions")}
@@ -805,17 +813,20 @@ def session_facts(conn, sids):
         # ones, or gone down) is stale: its residual is unknown, never netted.
         stale = bool(totals) and (s[1] == "decreased" or bool(set(seen) - set(residual)) or any(
             v is not None and v < 0 for m in residual.values() for v in m.values()))
-        if stale:
+        # A fork's total includes its parent's: what the parent spent outside
+        # its transcript is in both residuals and cannot be told apart.
+        inherited = bool(totals) and bool(forked) and not stale
+        if stale or inherited:
             residual = {}
         if not totals:
             status = "no-session-total"
-        elif stale or incomplete or missing or any(
+        elif stale or inherited or incomplete or missing or any(
                 v is None for m in residual.values() for v in m.values()):
             status = "partial"
         else:
             status = "complete"
         out[sid] = {"cc_total_usd": s[0] if totals else None, "residual": residual,
-                    "stale_total": stale,
+                    "stale_total": stale, "inherited_total": inherited,
                     "requests_without_usage": missing, "files_without_request_records": req[1] or 0,
                     "forked_copies": forked, "usage_status": status}
     return out
@@ -846,10 +857,12 @@ def cmd_report(args):
         "SELECT session_id FROM sessions" + (" WHERE project = ?" if args.project else ""),
         (project_key(args.project),) if args.project else ())} if not call_level else set()))
     facts = {} if call_level else session_facts(conn, sids)
-    residual, unknown_sessions, stale_sessions = {}, 0, 0
+    residual, unknown_sessions, stale_sessions, inherited_sessions = {}, 0, 0, 0
     for f in facts.values():
         if f["stale_total"]:
             stale_sessions += 1
+        elif f["inherited_total"]:
+            inherited_sessions += 1
         elif not f["residual"]:
             unknown_sessions += 1
         for model, cats in f["residual"].items():
@@ -870,6 +883,7 @@ def cmd_report(args):
         out.update({
             "outside_transcript": residual, "sessions_without_total": unknown_sessions,
             "sessions_with_stale_total": stale_sessions,
+            "sessions_with_inherited_total": inherited_sessions,
             "usage_status": status,
             "requests_without_usage": sum(f["requests_without_usage"] for f in facts.values()),
             "cc_estimate_usd": round(sum(cc), 6) if cc else None,
@@ -908,9 +922,10 @@ def cmd_report(args):
         print("outside-transcript (session totals minus transcript calls, not attributable) %s: "
               "%s" % (model, ", ".join("%s %s" % (k, "unknown" if v is None else "{:,}".format(v))
                                        for k, v in cats.items())))
-    if unknown_sessions or stale_sessions:
-        print("outside-transcript unknown for %d session(s) without a session total and %d "
-              "whose total is older than its calls" % (unknown_sessions, stale_sessions))
+    if unknown_sessions or stale_sessions or inherited_sessions:
+        print("outside-transcript unknown for %d session(s) without a session total, %d "
+              "whose total is older than its calls and %d forked session(s) whose total "
+              "includes the parent's" % (unknown_sessions, stale_sessions, inherited_sessions))
     print("usage_status: %s · requests without recorded usage: %d" % (
         " · ".join("%d %s" % (v, k) for k, v in sorted(status.items())) or "none",
         out["requests_without_usage"]))
@@ -977,13 +992,11 @@ def cmd_prune(args):
                 conn.execute("DELETE FROM %s WHERE path = ?" % table, (p,))
         for (mid,) in conn.execute("SELECT message_id FROM calls WHERE session_id = ?",
                                    (sid,)).fetchall():
-            rehome(conn, mid)
-            moved.update(r[0] for r in conn.execute(
-                "SELECT session_id FROM calls WHERE message_id = ?", (mid,)))
+            moved.add(rehome(conn, mid))
         for table in ("session_totals", "sessions"):
             conn.execute("DELETE FROM %s WHERE session_id = ?" % table, (sid,))
     conn.execute("COMMIT")
-    for sid in sorted(moved - set(sids)):
+    for sid in sorted(moved - set(sids) - {None}):
         attribute(conn, sid)
     print("roz-usage prune: %d session(s) that ended before %s removed (the transcripts are "
           "left alone; a file already read is not read again)" % (len(sids), args.before))

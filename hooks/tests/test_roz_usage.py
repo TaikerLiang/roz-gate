@@ -440,6 +440,56 @@ class CodexRound2(Base):
             self.assertEqual(w.sql("SELECT role FROM calls WHERE message_id='q1'")[0][0], "qa")
 
 
+class CodexRound3(Base):
+    """PR #473, Codex round 3."""
+
+    def test_fork_residual_not_summed_twice(self):
+        w = self.w
+        a = w.session("orig").command("next-stage", "5").call("c1")
+        a.cost_state(1.0, {OPUS: (2, 20, 200, 10)})  # c1 + one call's worth outside
+        a.write()
+        b = w.session("fork")
+        b.prompt()
+        b.lines += [ln for ln in a.lines if '"assistant"' in ln]
+        b.call("c2")
+        b.cost_state(2.0, {OPUS: (3, 30, 300, 15)})  # inherits the parent's total
+        b.write()
+        w.ingest()
+        rep = w.report()
+        with self.subTest("roz-usage: a fork's inherited outside-transcript usage is never "
+                          "summed again — its residual is unknown"):
+            self.assertEqual(rep["outside_transcript"][OPUS],
+                             {"input": 1, "output": 10, "cache_read": 100, "cache_write": 5})
+            self.assertEqual(rep["sessions_with_inherited_total"], 1)
+            self.assertEqual(rep["usage_status"], {"complete": 1, "partial": 1})
+
+    def test_rehome_reattributes_destination(self):
+        w = self.w
+        a = w.session("orig").command("next-stage", "5").call("c1")
+        p = a.write()
+        b = w.session("fork").command("next-stage", "7")
+        b.lines += [ln for ln in a.lines if '"assistant"' in ln]
+        b.call("c2")
+        b.write()
+        w.ingest()
+        a2 = w.session("orig").command("next-stage", "5").call("c3")
+        tmp = p.with_suffix(".new")
+        tmp.write_text("".join(x + "\n" for x in a2.lines))
+        os.replace(tmp, p)
+        w.ingest()
+        fresh = w.db.with_name("fresh.sqlite")
+        w.ingest("--db", str(fresh))
+        q = "SELECT message_id, session_id, bucket, ticket, stage, role FROM calls ORDER BY 1"
+        conn = sqlite3.connect(str(fresh))
+        want = conn.execute(q).fetchall()
+        conn.close()
+        with self.subTest("roz-usage: a call moved to another session on a re-read is "
+                          "re-attributed there — the store equals a fresh ingest"):
+            self.assertEqual(w.sql(q), want)
+            self.assertEqual(w.sql("SELECT session_id FROM calls WHERE message_id='c1'"),
+                             [("fork",)])
+
+
 class DoubleCount(Base):
     def test_parent_and_subagent(self):
         w = self.w
