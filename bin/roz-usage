@@ -95,8 +95,8 @@ CREATE TABLE session_totals (session_id TEXT, model TEXT, input INTEGER, output 
   cache_read INTEGER, cache_write INTEGER, cost_usd REAL, PRIMARY KEY (session_id, model));
 CREATE TABLE agents (agent_id TEXT PRIMARY KEY, session_id TEXT, path TEXT, agent_type TEXT,
   tool_use_id TEXT, parent_agent_id TEXT, spawn_depth INTEGER);
-CREATE TABLE spawns (tool_use_id TEXT PRIMARY KEY, path TEXT, session_id TEXT, ts TEXT,
-  subagent_type TEXT);
+CREATE TABLE spawns (tool_use_id TEXT, path TEXT, session_id TEXT, ts TEXT,
+  subagent_type TEXT, PRIMARY KEY (tool_use_id, path));
 CREATE TABLE segments (path TEXT, session_id TEXT, ts TEXT, command TEXT, issue INTEGER,
   source TEXT);
 CREATE TABLE calls (message_id TEXT PRIMARY KEY, request_id TEXT, session_id TEXT,
@@ -280,20 +280,8 @@ class FileIngest:
         """After a re-read: a call the file no longer holds goes when no other
         file holds it, else it moves to a session whose file does — a call is
         counted where its line is, once."""
-        c = self.conn
         for mid in linked:
-            holders = c.execute(
-                "SELECT f.session_id, f.agent_id FROM file_calls fc JOIN files f "
-                "ON f.path = fc.path LEFT JOIN sessions s ON s.session_id = f.session_id "
-                "WHERE fc.message_id = ? ORDER BY COALESCE(s.first_ts, '~'), f.session_id",
-                (mid,)).fetchall()
-            owner = c.execute("SELECT session_id FROM calls WHERE message_id = ?",
-                              (mid,)).fetchone()
-            if not holders:
-                c.execute("DELETE FROM calls WHERE message_id = ?", (mid,))
-            elif owner and owner[0] not in {h[0] for h in holders}:
-                c.execute("UPDATE calls SET session_id = ?, agent_id = ? WHERE message_id = ?",
-                          (holders[0][0], holders[0][1], mid))
+            rehome(self.conn, mid)
 
     def flush(self, st, offset):
         c = self.conn
@@ -492,6 +480,22 @@ def read_meta(path):
     return out
 
 
+def rehome(conn, mid):
+    """A call whose owner no longer holds it goes when no file holds it, else
+    it moves to the earliest session whose file does."""
+    holders = conn.execute(
+        "SELECT f.session_id, f.agent_id FROM file_calls fc JOIN files f "
+        "ON f.path = fc.path LEFT JOIN sessions s ON s.session_id = f.session_id "
+        "WHERE fc.message_id = ? ORDER BY COALESCE(s.first_ts, '~'), f.session_id",
+        (mid,)).fetchall()
+    owner = conn.execute("SELECT session_id FROM calls WHERE message_id = ?", (mid,)).fetchone()
+    if not holders:
+        conn.execute("DELETE FROM calls WHERE message_id = ?", (mid,))
+    elif owner and owner[0] not in {h[0] for h in holders}:
+        conn.execute("UPDATE calls SET session_id = ?, agent_id = ? WHERE message_id = ?",
+                     (holders[0][0], holders[0][1], mid))
+
+
 def record_error(conn, path, error_class):
     conn.execute("INSERT INTO ingest_errors VALUES (?, ?, ?, ?)", (now(), path, None, error_class))
 
@@ -521,9 +525,13 @@ def ingest_session(conn, main, project, report):
             continue
         if aid is not None:
             meta = read_meta(path[:-len(".jsonl")] + ".meta.json")
+            row = (aid, sid, path, meta.get("agentType"), meta.get("toolUseId"),
+                   meta.get("parentAgentId"), meta.get("spawnDepth"))
+            if conn.execute("SELECT * FROM agents WHERE agent_id = ?",
+                            (aid,)).fetchone() != row:
+                changed = True
             conn.execute("INSERT OR REPLACE INTO agents VALUES (?, ?, ?, ?, ?, ?, ?)",
-                         (aid, sid, path, meta.get("agentType"), meta.get("toolUseId"),
-                          meta.get("parentAgentId"), meta.get("spawnDepth")))
+                         row)
     return sid, changed
 
 
@@ -954,20 +962,29 @@ def cmd_export(args):
 
 def cmd_prune(args):
     """Whole sessions that ended before the date, never part of one: a
-    session's residual needs all of its calls."""
+    session's residual needs all of its calls. A call a retained session's
+    file still holds (a fork's copy) moves to that session instead."""
     conn = open_db(args.db, write=False)
     conn.execute("BEGIN IMMEDIATE")
     sids = [r[0] for r in conn.execute("SELECT session_id FROM sessions WHERE last_ts < ?",
                                        (args.before,))]
+    moved = set()
     for sid in sids:
         paths = [r[0] for r in conn.execute("SELECT path FROM files WHERE session_id = ?",
                                             (sid,))]
         for p in paths:
             for table in ("segments", "spawns", "gaps", "ingest_errors", "file_calls", "agents"):
                 conn.execute("DELETE FROM %s WHERE path = ?" % table, (p,))
-        for table in ("calls", "session_totals", "sessions"):
+        for (mid,) in conn.execute("SELECT message_id FROM calls WHERE session_id = ?",
+                                   (sid,)).fetchall():
+            rehome(conn, mid)
+            moved.update(r[0] for r in conn.execute(
+                "SELECT session_id FROM calls WHERE message_id = ?", (mid,)))
+        for table in ("session_totals", "sessions"):
             conn.execute("DELETE FROM %s WHERE session_id = ?" % table, (sid,))
     conn.execute("COMMIT")
+    for sid in sorted(moved - set(sids)):
+        attribute(conn, sid)
     print("roz-usage prune: %d session(s) that ended before %s removed (the transcripts are "
           "left alone; a file already read is not read again)" % (len(sids), args.before))
     return 0

@@ -379,6 +379,67 @@ class CodexRound1(Base):
             self.assertEqual(rep["usage_status"], {"partial": 1})
 
 
+class CodexRound2(Base):
+    """PR #473, Codex round 2."""
+
+    def fork_pair(self, orig="orig", fork="fork", spawn=False):
+        w = self.w
+        a = w.session(orig).command("next-stage", "5")
+        a.call("c1", tools=[a.spawn("tq", "roz-gate:qa")] if spawn else ())
+        a.cost_state(1.0, {OPUS: (1, 10, 100, 5)})
+        a.write()
+        b = w.session(fork)
+        b.prompt()
+        b.lines += [ln for ln in a.lines if '"assistant"' in ln]
+        b.call("c2")
+        b.cost_state(2.0, {OPUS: (2, 20, 200, 10)})
+        b.write()
+        return a, b
+
+    def test_prune_keeps_a_forks_copies(self):
+        w = self.w
+        a, b = self.fork_pair()
+        w.ingest()
+        conn = sqlite3.connect(str(w.db))
+        conn.execute("UPDATE sessions SET last_ts = '2000-01-01' WHERE session_id = 'orig'")
+        conn.commit()
+        conn.close()
+        with self.subTest("roz-usage: pruning an original keeps the calls a retained fork still "
+                          "holds — its residual stays 0"):
+            w.run("prune", "--before", "2001-01-01")
+            rep = w.report()
+            self.assertEqual(rep["outside_transcript"][OPUS],
+                             {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0})
+            self.assertEqual(dict(w.sql("SELECT message_id, session_id FROM calls")),
+                             {"c1": "fork", "c2": "fork"})
+            self.assertEqual(w.sql("SELECT bucket, ticket FROM calls WHERE message_id='c1'"),
+                             w.sql("SELECT bucket, ticket FROM calls WHERE message_id='c2'"))
+
+    def test_spawn_evidence_per_session(self):
+        w = self.w
+        a, b = self.fork_pair(orig="zorig", fork="afork", spawn=True)
+        w.session("zorig", agent="q").call("q1").write(meta(tool_use_id="tq", new_shape=False))
+        w.ingest()
+        with self.subTest("roz-usage: a fork's copied spawn never hides the original session's "
+                          "spawn evidence"):
+            self.assertEqual(w.sql("SELECT role FROM calls WHERE message_id='q1'")[0][0], "qa")
+
+    def test_meta_change_reattributes(self):
+        w = self.w
+        s = w.session("s").command("next-stage", "5")
+        s.call("m1", tools=[s.spawn("tq", "general-purpose")])
+        s.write()
+        q = w.session("s", agent="q")
+        q.call("q1")
+        q.write()
+        w.ingest()
+        with self.subTest("roz-usage: meta.json appearing after the transcript was read "
+                          "re-attributes the session"):
+            q.path().with_suffix(".meta.json").write_text(json.dumps(meta("roz-gate:qa", "tq")))
+            w.ingest()
+            self.assertEqual(w.sql("SELECT role FROM calls WHERE message_id='q1'")[0][0], "qa")
+
+
 class DoubleCount(Base):
     def test_parent_and_subagent(self):
         w = self.w
