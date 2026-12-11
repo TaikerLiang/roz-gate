@@ -2,7 +2,58 @@
 
 Generated from the GitHub releases (`gh release list`, `gh release view <tag>`), newest first, one entry per tag with its title and body verbatim. **The release note is canonical**; this file is a convenience copy — regenerate it, never edit it by hand. It exists because "why does this rule exist" is answered by the release that introduced it better than by any other document here.
 
-## v2.24.0 — eval fixture authoring skill — 2026-12-01
+## v2.25.0 — a halted fidelity audit is no record — 2026-12-11
+
+<https://github.com/TaikerLiang/roz-gate/releases/tag/v2.25.0>
+
+**Behavior:** a fidelity audit's record now carries `reviewed-sha: <QA CR head>`. A record without it counts as no audit, so a halted audit no longer leaves the issue stuck between integrate and patrol. Every QA CR already in flight gets one fresh fidelity audit before it can integrate.
+
+### Behavior
+- **A halted fidelity audit is no record** (#469, PR #470):
+  - The `**[reviewer] · fidelity**` record of a completed audit now carries `reviewed-sha: <QA CR head>`.
+  - An audit that halts early, at step zero's stop or on an abort, posts no record.
+  - A marked comment without `reviewed-sha:` counts as no audit. Patrol's scan routes it to `fidelity-audit`, not `integrate`. Integrate stops on it as it does on a missing record.
+  - When there are several records, the latest one decides.
+  - Before this change, a halted audit's comment left the issue stuck between integrate and patrol.
+- **Adopters: one re-audit per in-flight QA CR** (#469). Records posted before this version carry no `reviewed-sha:`. So every QA CR in flight gets one fresh fidelity audit, a single reviewer dispatch paid on the adopter's side, before it can integrate.
+
+### Evals
+- **Fidelity stamp pinned** (#469):
+  - Lint C16 pins the stamped record and the halted-audit rule in the brief, the scan, integrate, patrol, B2.7, workflow and roz-check.
+  - Replay C17 requires the record to carry `reviewed-sha:`, and red-proofs a halted record.
+  - The fixtures' fidelity records are stamped.
+- **Prose caps** (lint `L21`, PR #470):
+  - the runtime prose total rises from 52,830 to 52,952;
+  - `commands/integrate.md` rises from 2,504 to 2,518.
+- **HiL-Bench harness** (#439), `evals/external/` only. Each part, in merge order, with its PR:
+
+  | part | PR |
+  |---|---|
+  | Stage 0a protocol and no-model parts | #441 |
+  | Stage 0b tooling: `localize.py`, model-free Harbor agents, probe S4, a portable readable check in `probes.sh`, the MCP pin | #443 |
+  | Stage 1 readiness: a trusted forge, a judge proxy, Harbor drivers for the three arms with model-free twins, run accounting, isolation probes J1 and N6 | #444 |
+  | arm C's swe_11 test command | #445 |
+  | Stage 1 calibration: pins, decision policy 2, container pass logs, resumed-session cost | #450 |
+  | combined role tags in the holder | #455 |
+  | an extra issue is scope evidence | #457 |
+  | Measurement Tool v2 frozen, with the Stage 2 protocol | #461 |
+  | Stage 2 preparation: held-out image pins, the frozen run order, the blind-review rubric, the #458 provenance check | #465 |
+  | Measurement Tool v2.1: an empty origin log no longer loses the run record | #468 |
+
+- **SWE-Clar clarification-policy adapter** (#464), `evals/external/` only:
+  - Phase 1 tooling (#466): a stage-stop driver, an external cost and wall-time meter, a grading exporter, the vendored grader at `xhigh` with a diff check, an oracle-isolation probe, and the frozen arm-R appendix.
+  - Phase 3 preparation (#467): accounting tests, a seeded schedule, an aggregate cap, and a frozen manifest.
+
+### Tooling
+- **`bin/roz-check integrate`** (#469): `FIDELITY_AUDIT_RECORDED` fails a fidelity record whose `reviewed_sha` is null.
+
+### Docs
+- **HiL-Bench PoC licence gate** (#439, PR #442): the affirmative-licence requirement is replaced by the maintainer's documented risk acceptance, scoped to HiL-Bench for #439. Upstream artifacts stay outside the repository.
+
+### Checks
+Hook tests 1897/1897 · lint 2171/2171 · red-proofs 60/60 · ruff · judgment `--check` · ledger `--check` current
+
+## v2.24.0 — eval fixture authoring skill — 2026-12-11
 
 <https://github.com/TaikerLiang/roz-gate/releases/tag/v2.24.0>
 
