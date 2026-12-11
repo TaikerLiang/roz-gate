@@ -123,7 +123,8 @@ schema version is SQLite's `user_version`.
 `prune` removes whole sessions whose last line in any of their files (a
 sub-agent can outlast the main thread) is before the date. A call a retained
 fork's file still holds moves to that fork, which is re-attributed. A later
-ingest does not bring a pruned session back unless its files have new lines.
+ingest does not bring a pruned session back unless its files have new lines;
+then it no longer ended before the date, and it is read again whole.
 
 ## 3. Accounting
 

@@ -539,9 +539,12 @@ def read_up_to_end(conn, path):
 def ingest_session(conn, main, project, report):
     sid = os.path.basename(main)[:-len(".jsonl")]
     subs = sorted(glob.glob(os.path.join(main[:-len(".jsonl")], "subagents", "agent-*.jsonl")))
-    if not conn.execute("SELECT 1 FROM sessions WHERE session_id = ?", (sid,)).fetchone() and all(
-            read_up_to_end(conn, p) for p in [main] + subs):
-        return sid, False  # pruned, and nothing new since
+    if not conn.execute("SELECT 1 FROM sessions WHERE session_id = ?", (sid,)).fetchone():
+        if all(read_up_to_end(conn, p) for p in [main] + subs):
+            return sid, False  # pruned, and nothing new since
+        # Pruned, then resumed: it no longer ended before the cutoff, and its
+        # commands and metadata went with it — read it again whole.
+        conn.execute("DELETE FROM files WHERE session_id = ?", (sid,))
     conn.execute("INSERT OR IGNORE INTO sessions (session_id, project) VALUES (?, ?)",
                  (sid, project))
     conn.execute("UPDATE sessions SET project = ? WHERE session_id = ?", (project, sid))

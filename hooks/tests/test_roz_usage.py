@@ -648,6 +648,23 @@ class CodexRound8(Base):
             self.assertEqual((rep["cc_estimate_usd"], rep["cc_estimate_excluded_forks"]), (1.0, 1))
 
 
+class CodexRound9(Base):
+    """PR #473, Codex round 9."""
+
+    def test_pruned_session_resumes_whole(self):
+        w = self.w
+        s = w.session("s").command("next-stage", "5").call("m1")
+        s.write()
+        w.ingest()
+        w.run("prune", "--before", "2027-01-01")
+        s.call("m2").write()
+        w.ingest()
+        with self.subTest("roz-usage: a pruned session that resumes is read again whole — "
+                          "it no longer ended before the cutoff"):
+            self.assertEqual(w.sql("SELECT message_id, ticket FROM calls ORDER BY 1"),
+                             [("m1", 5), ("m2", 5)])
+
+
 class DoubleCount(Base):
     def test_parent_and_subagent(self):
         w = self.w
