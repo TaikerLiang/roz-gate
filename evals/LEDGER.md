@@ -232,6 +232,7 @@ text follows the experiment; the driver's citation was updated to match.
 | L22 | seats resolve through one reader | lint (#198) |
 | L23 | every runtime prohibition is classified | lint (#380) |
 | L24 | bot mode documents only the non-printing credential path | lint (#413) |
+| L25 | usage telemetry stays passive | lint (#428) |
 
 ## The judgment corpus
 
