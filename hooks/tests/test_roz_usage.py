@@ -562,6 +562,44 @@ class CodexRound5(Base):
             self.assertEqual(got, {"m1": 5, "m2": 7, "q1": 5, "e1": 5})
 
 
+class CodexRound6(Base):
+    """PR #473, Codex round 6."""
+
+    def test_personas_change_reattributes(self):
+        w = World(personas={"reviewer": "backend"})
+        try:
+            s = w.session("s").command("next-stage", "5")
+            s.call("m1", tools=[s.spawn("tb", "backend")])
+            s.write()
+            w.session("s", agent="b").call("b1").write(meta("backend", "tb"))
+            w.ingest()
+            self.assertEqual(w.sql("SELECT role FROM calls WHERE message_id='b1'"),
+                             [("reviewer",)])
+            (w.repo / "CLAUDE.md").write_text(BLOCK + "\n### Roz Gate personas\n\n"
+                                                      "- qa: backend\n")
+            w.ingest()
+            with self.subTest("roz-usage: a personas change re-attributes the project's "
+                              "sessions — reports never mix two seat maps"):
+                self.assertEqual(w.sql("SELECT role, stage FROM calls WHERE message_id='b1'"),
+                                 [("qa", "4 QA")])
+        finally:
+            w.close()
+
+    def test_unknown_model_cost_flagged(self):
+        w = self.w
+        s = w.session("s").command("next-stage", "5").call("m1")
+        s.cost_state(0.0, {OPUS: (1, 10, 100, 5)})
+        s.lines[-1] = s.lines[-1].replace('"hasUnknownModelCost": false',
+                                          '"hasUnknownModelCost": true')
+        s.write()
+        w.ingest()
+        with self.subTest("roz-usage: a session Claude Code could not price makes its estimate "
+                          "a lower bound"):
+            rep = w.report()
+            self.assertEqual(rep["cc_estimate_unknown_model_sessions"], 1)
+            self.assertIn("≥$0.0000", w.run("report").stdout)
+
+
 class DoubleCount(Base):
     def test_parent_and_subagent(self):
         w = self.w

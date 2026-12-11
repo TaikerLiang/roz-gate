@@ -593,6 +593,17 @@ def cmd_ingest(args):
     if stored and stored[0] != str(ATTR_VERSION):
         touched |= {r[0] for r in conn.execute("SELECT session_id FROM sessions")}
         conn.execute("UPDATE meta SET value = ? WHERE key = 'attr_version'", (str(ATTR_VERSION),))
+    # Roles come from the personas block: when a project's seat map changes,
+    # its sessions are re-attributed, so a report never mixes two maps.
+    for (project,) in conn.execute("SELECT DISTINCT project FROM sessions").fetchall():
+        if not project or not os.path.isdir(project):
+            continue
+        key, seats = "personas:" + project, json.dumps(seat_map(project), sort_keys=True)
+        old = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        if old is None or old[0] != seats:
+            touched |= {r[0] for r in conn.execute(
+                "SELECT session_id FROM sessions WHERE project = ?", (project,))}
+            conn.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, seats))
     for sid in sorted(touched):
         attribute(conn, sid)
     print("roz-usage ingest: %d file(s) read, %d new call(s), %d session(s) updated; "
@@ -607,6 +618,15 @@ def cmd_ingest(args):
 
 # ---- attribution --------------------------------------------------------------
 
+def seat_map(project):
+    """Each seat's agent type, as bin/roz-persona resolves it for the project."""
+    lines = {}
+    for name, value in persona.LINE.findall(find_block(project, project, title="personas") or ""):
+        if name in persona.SEATS:
+            lines.setdefault(name, value)
+    return {s: persona.resolve(s, lines, [project]).get("agent_type") for s in persona.SEATS}
+
+
 def seats_of(agent_type, project, cache):
     """The seats an agent type sits in, as bin/roz-persona resolves them for
     the project — or, when the project is not on disk, by the `roz-gate:`
@@ -615,13 +635,7 @@ def seats_of(agent_type, project, cache):
     if key not in cache:
         out = []
         if project and os.path.isdir(project):
-            lines = {}
-            for name, value in persona.LINE.findall(
-                    find_block(project, project, title="personas") or ""):
-                if name in persona.SEATS:
-                    lines.setdefault(name, value)
-            out = [s for s in persona.SEATS
-                   if persona.resolve(s, lines, [project]).get("agent_type") == agent_type]
+            out = [s for s, t in seat_map(project).items() if t == agent_type]
         if agent_type.startswith("roz-gate:") and agent_type[len("roz-gate:"):] in persona.SEATS:
             out.append(agent_type[len("roz-gate:"):])
         cache[key] = list(dict.fromkeys(out))
@@ -809,8 +823,8 @@ def session_facts(conn, sids):
     request gap and its usage status."""
     out = {}
     for sid in sids:
-        s = conn.execute("SELECT cc_total_usd, total_status FROM sessions WHERE session_id = ?",
-                         (sid,)).fetchone()
+        s = conn.execute("SELECT cc_total_usd, total_status, cc_unknown_cost FROM sessions "
+                         "WHERE session_id = ?", (sid,)).fetchone()
         totals = conn.execute("SELECT model, input, output, cache_read, cache_write "
                               "FROM session_totals WHERE session_id = ?", (sid,)).fetchall()
         seen = {}
@@ -858,6 +872,7 @@ def session_facts(conn, sids):
         else:
             status = "complete"
         out[sid] = {"cc_total_usd": s[0] if totals else None, "residual": residual,
+                    "cc_unknown_model": bool(totals) and bool(s[2]),
                     "stale_total": stale, "inherited_total": inherited,
                     "requests_without_usage": missing, "files_without_request_records": req[1] or 0,
                     "forked_copies": forked, "usage_status": status}
@@ -906,6 +921,7 @@ def cmd_report(args):
         status[f["usage_status"]] = status.get(f["usage_status"], 0) + 1
     unforked = [f for f in facts.values() if not f["forked_copies"]]
     cc = [f["cc_total_usd"] for f in unforked if f["cc_total_usd"] is not None]
+    cc_unknown = sum(1 for f in unforked if f["cc_total_usd"] is not None and f["cc_unknown_model"])
     out = {"schema_version": SCHEMA_VERSION, "parser_version": PARSER_VERSION,
            "attr_version": ATTR_VERSION, "group_by": dims, "rows": groups,
            "calls": len(rows), "prices": args.prices or None,
@@ -920,6 +936,7 @@ def cmd_report(args):
             "requests_without_usage": sum(f["requests_without_usage"] for f in facts.values()),
             "cc_estimate_usd": round(sum(cc), 6) if cc else None,
             "cc_estimate_sessions": len(cc),
+            "cc_estimate_unknown_model_sessions": cc_unknown,
             "cc_estimate_excluded_forks": len(facts) - len(unforked)})
     if args.json:
         print(json.dumps(out, indent=1, ensure_ascii=False))
@@ -962,7 +979,10 @@ def cmd_report(args):
         " · ".join("%d %s" % (v, k) for k, v in sorted(status.items())) or "none",
         out["requests_without_usage"]))
     print("Claude Code's own list-price estimate (session level, incl. outside-transcript): %s"
-          "%s" % ("$%.4f over %d session(s)" % (sum(cc), len(cc)) if cc else "none recorded",
+          "%s%s" % ("%s$%.4f over %d session(s)" % ("≥" if cc_unknown else "", sum(cc), len(cc))
+                    if cc else "none recorded",
+                    "; %d session(s) used a model Claude Code could not price" % cc_unknown
+                    if cc_unknown else "",
                   "; %d forked session(s) left out — their totals include the parent's"
                   % out["cc_estimate_excluded_forks"] if out["cc_estimate_excluded_forks"] else ""))
     return 0
