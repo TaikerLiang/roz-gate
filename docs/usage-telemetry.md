@@ -206,3 +206,101 @@ issue, mostly `haiku55`), not ticket lifecycles; interactive sessions in an
 adopter project are **early full-lifecycle evidence**, under-counted by the
 outside-transcript residual. Instrumentation working is not a representative
 production baseline; a new representative run is a separate spend ruling.
+
+## 8. Pre-Memory baseline (2026-12-12)
+
+Read-only ingest of transcripts already on disk into a separate store
+(`baseline-2026-12-12.sqlite`, next to the default one) with `roz-usage`
+at this branch: numbers and ids only, no spend, nothing written under
+`evals/`. Two sources, as ruled (D9).
+
+### Replay SUT sessions: a stage-slice baseline
+
+`ingest --match '*-work' --unresolved-as replay-sut` reads the replay
+runner's sandbox sessions. All were headless (`sdk-cli`), between 2026-11-07
+and 2026-11-16, on Claude Code 2.1.319 (381 sessions), 2.1.322 (189) and
+2.1.325 (406).
+
+| | |
+|---|---|
+| sessions | 976 (75 with no API call recorded) |
+| API calls | 32,865: `claude-haiku-5-5` 25,161 · `claude-opus-5-5` 4,586 · `claude-opus-5` 3,111 · `claude-sonnet-5-5` 7 |
+| reconciliation | 880 `complete` · 16 `partial` · 5 `no-session-total`. **The outside-transcript residual is 0 in every category for every session with a current total.** Headless transcripts hold every call Claude Code counted. |
+| gaps | 18 requests without recorded usage · 1 incomplete call · 89 synthetic lines · 1 compaction |
+| buckets (calls) | `ticket` 28,434 (86.5 %) · `shared:patrol` 4,196 · `unattributed` 202 · `ambiguous` 33 |
+| stage (calls) | inferred for 60 %: spec 5,315 · QA 5,479 · review 3,131 · integrate 749 · review conversation 770 · fast track 84 · patrol 4,196 · tip 54; `unknown` 13,087, nearly all `next-stage`'s own orchestrator calls run from the main checkout |
+
+Per command, in `haiku55`-only sessions (756), tokens per session:
+
+| command (first in the session) | sessions | calls (median) | input | cache write | cache read, median (p90) | output, median (p90) | orchestrator's share of tokens (median) |
+|---|---|---|---|---|---|---|---|
+| `next-stage` | 391 | 48 | 98 | 155,028 | 2,261,726 (3,037,139) | 42,281 (63,927) | 81 % |
+| `patrol` | 120 | 17 | 38 | 77,480 | 575,795 (1,339,399) | 13,701 (31,493) | 68 % |
+| `patrol`, then another command | 117 | 25 | 50 | 89,553 | 1,081,155 (3,663,297) | 19,430 (58,134) | 78 % |
+| `spec-answers` | 48 | 27 | 57 | 79,782 | 1,056,819 (1,431,039) | 15,948 (24,511) | 88 % |
+| `integrate` | 36 | 15 | 31 | 47,326 | 786,640 (1,109,612) | 10,881 (15,711) | 100 % |
+| `review-answers` | 18 | 6 | 13 | 41,317 | 237,628 (485,334) | 5,693 (12,397) | 100 % |
+| `tip` | 9 | 6 | 12 | 30,577 | 171,854 (313,685) | 3,820 (5,878) | 100 % |
+| no command tag | 17 | 2 | 4 | 13,663 | 32,112 (39,869) | 145 (332) | 100 % |
+
+Across all 976 sessions, the orchestrator carries 19,691 of the 32,865
+calls and 1.29 B of the 1.60 B cache-read tokens. Of the seats: reviewer
+3,319 calls · qa 3,415 · product 528 · em 469. The implementer's 516 calls
+show as `other:implementer`, because the sandbox's personas block is gone
+(§ 4). Claude Code's own list-price estimate over the 896 sessions with a
+total is $485.26. That is an estimate at list price, not a bill.
+
+**What it establishes**
+- On Claude Code 2.1.319–2.1.325, the deduplicated transcript equals Claude
+  Code's own session totals for headless runs. The instrumentation counts
+  every call.
+- Per-command and per-seat token profiles of the replay cases at the plugin
+  versions they ran.
+- The cache-read share: 92 % of all tokens (1.60 B of 1.74 B) and 93 % of
+  the input side.
+- The orchestrator's share of each command.
+
+**What it does not establish**
+- **A ticket's lifecycle cost.** Each case is one command on a fixture issue.
+- Real-project context sizes, human waits, rework loops.
+- The interactive under-count.
+- **Quality.** Only 120 of the 976 sessions join a `result.json` still on
+  disk: 90 pass, 22 fail, 8 invalid, two models. That is too few to compare
+  tokens by verdict. The rest of the sweeps' run directories are not on this
+  host.
+- **Comparisons across plugin versions or cases.** Sessions are not grouped
+  by `case_fp` here.
+- **Billed cost.**
+
+### Interactive sessions in an adopter project: early lifecycle evidence
+
+One interactive session (`cli`, 2.1.332) remained on disk in an adopter
+project with a Roz Gate config block. Three more directories of the same
+adopter's issue clones carry no config block and were skipped.
+
+- **Calls:** 120, all main-thread.
+- **Commands:** none. It ran no Roz Gate command, so every call is
+  `unattributed`, with stage `unknown`.
+- **Reconciliation:** the session total was current, and the
+  outside-transcript residual was:
+  - 1,899,339 of 30,191,151 main-model cache-read tokens (6.3 %);
+  - 8,609 of 245,540 output tokens (3.5 %);
+  - 3,520 of 3,760 input tokens;
+  - Haiku calls that never appear in the transcript (1,214 input).
+- **Cost:** Claude Code's estimate is $24.60.
+
+**What it establishes:** interactive ingest and reconciliation work. In one
+real interactive session, the transcript misses about 6 % of the cache reads
+and about 3.5 % of the output that Claude Code counted.
+
+**What it does not establish:** anything about the workflow's lifecycle. No
+workflow command ran in it, and one session is not a sample. Transcripts
+older than `cleanupPeriodDays` are gone.
+
+### What a lifecycle baseline still needs
+
+It needs representative tickets carried from intake to merge in a target
+repository, with `roz-usage ingest` run at least every `cleanupPeriodDays`.
+That is a new representative run, which is a separate spend ruling (D12).
+Until then, the replay table above is the reference, and only for stage
+slices.
