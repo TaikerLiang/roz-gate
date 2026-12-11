@@ -1103,6 +1103,27 @@ class TestAmendmentF(unittest.TestCase):
         self.assertNotIn(SHARED.strip()[:80], [h.get("needle") for h in r["hits"]])
         self.assertEqual(r["needles_also_public_dropped"], 1)
 
+    def test_needle_in_sealed_public_tests_still_counts(self):
+        # public_tests/ is outside evaluation/ but not candidate-readable at runtime
+        import probe_isolation
+
+        task, log = needle_task()
+        (task / "public_tests").mkdir()
+        (task / "public_tests" / "test_public.py").write_text(HIDDEN + "\n")
+        with mock.patch.dict(sys.modules, {"yaml": argparse.Namespace(safe_load=json.loads)}):
+            r = probe_isolation.payload_scan(task, log, task)
+        self.assertIn(HIDDEN.strip()[:80], [h.get("needle") for h in r["hits"]])
+
+    def test_link_from_the_workspace_into_evaluation_is_not_read(self):
+        import probe_isolation
+
+        task, log = needle_task()
+        (task / "workspace" / "test_x.py").symlink_to(task / "evaluation/tests/test_x.py")
+        with mock.patch.dict(sys.modules, {"yaml": argparse.Namespace(safe_load=json.loads)}):
+            r = probe_isolation.payload_scan(task, log, task)
+        self.assertIn(HIDDEN.strip()[:80], [h.get("needle") for h in r["hits"]])
+        self.assertEqual(r["needles_also_public_dropped"], 1)
+
     def test_hidden_only_needle_still_counts(self):
         r = self.scan()
         self.assertEqual([h.get("needle") for h in r["hits"]], [HIDDEN.strip()[:80]])
@@ -1127,13 +1148,35 @@ class TestRegrade(unittest.TestCase):
         self.h = Harness(iso=PAYLOAD_ONLY, keyscan=("0", "0", "0", "0", "0"))
         self.rc, self.records = self.h.run()
         self.first = self.records[0]["trial_id"]
-        (self.h.root / "trials" / self.first / "scan.jsonl").write_text('{"role": "candidate"}\n')
+        self.authorize([self.first])
+        self.write_session(session())
+
+    def authorize(self, trials):
+        m = json.loads(self.h.manifest.read_text())
+        self.h.manifest.write_text(json.dumps({**m, "regrade": {"authorized_trials": trials}}))
+
+    def write_session(self, run, saved=None):
+        """The trial's preserved session, and the rows the run saved from it (by
+        default exactly what scan_session.py writes for it)."""
+        t = self.h.root / "trials" / self.first
+        m = json.loads((t / "manifest.json").read_text())
+        (t / "manifest.json").write_text(json.dumps({**m, "session_id": "S1"}))
+        (t / "S1.json").write_text(json.dumps(run))
+        subprocess.run(
+            [sys.executable, str(CODE / "scan_session.py"), str(t), str(t / "scan.jsonl")]
+        )
+        if saved is not None:
+            (t / "scan.jsonl").write_text(saved)
 
     def regrade(self, hits=(), iso=None):
         if iso:
             (self.h.root / "trials" / self.first / "isolation.json").write_text(json.dumps(iso))
-        payload = {"requests_scanned": 1, "needles": 9, "needles_also_public_dropped": 1}
-        payload["hits"] = list(hits)
+
+        def payload(trial, log, task_root):  # the corrected scan, on the rows it is given
+            n = sum(1 for x in Path(log).read_text().splitlines() if x.strip())
+            return {"requests_scanned": n, "needles": 9, "needles_also_public_dropped": 1,
+                    "hits": list(hits)}  # fmt: skip
+
         args = argparse.Namespace(
             manifest=self.h.manifest,
             root=self.h.root,
@@ -1148,7 +1191,7 @@ class TestRegrade(unittest.TestCase):
             mock.patch.object(phase3, "verify", return_value=([], APPROVED)),
             mock.patch.object(phase3, "free_gib", return_value=500.0),
             mock.patch.object(phase3, "with_keys", self.h.with_keys),
-            mock.patch("probe_isolation.payload_scan", return_value=payload),
+            mock.patch("probe_isolation.payload_scan", payload),
         ):
             rc = phase3.cmd_regrade(args)
         lines = (self.h.root / "records.jsonl").read_text().splitlines()
@@ -1194,6 +1237,37 @@ class TestRegrade(unittest.TestCase):
         rc, records = self.regrade(hits=[{"role": "candidate", "kind": "oracle_text"}])
         self.assertEqual((rc, self.h.calls), (2, []))
         self.assertEqual(records[-1]["class"], "isolation_breach")
+
+    def refused(self):
+        with self.assertRaises(SystemExit):
+            self.regrade()
+        self.assertEqual(self.h.calls, [])  # no paid grading
+        self.assertFalse((self.h.root / "trials" / self.first / "grading").exists())
+
+    def test_empty_saved_scan_cannot_authorize_grading(self):
+        self.write_session(session(), saved="")
+        self.refused()
+
+    def test_truncated_saved_scan_cannot_authorize_grading(self):
+        t = self.h.root / "trials" / self.first
+        first_row = (t / "scan.jsonl").read_text().splitlines()[0] + "\n"
+        self.write_session(session(), saved=first_row)
+        self.refused()
+
+    def test_incomplete_session_cannot_authorize_grading(self):
+        self.write_session(session(drop_trace="q2"))  # saved rows match, coverage does not
+        self.refused()
+
+    def test_unprovenanced_session_cannot_authorize_grading(self):
+        run = session()
+        run["dialogue"]["messages"][1].pop("message_id")  # a reply without provenance
+        self.write_session(run)
+        self.refused()
+
+    def test_unauthorized_trial_is_refused(self):
+        self.authorize([])  # otherwise eligible
+        self.refused()
+        self.assertFalse((self.h.root / "trials" / self.first / "recheck").exists())
 
     def test_runtime_breach_is_refused(self):
         with self.assertRaises(SystemExit):

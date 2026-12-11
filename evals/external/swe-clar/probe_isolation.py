@@ -184,13 +184,18 @@ def payload_scan(trial, fake_log, task_root):
                 for line in path.read_text(errors="replace").splitlines()
                 if len(line.strip()) >= 40
             )
-    # amendment F (Paul, 2026-12-12): text the task also ships publicly (any file
-    # outside evaluation/) is not oracle; such needles are dropped, nothing else is
+    # amendment F (Paul, 2026-12-12): text the candidate is given in its own task
+    # workspace is not oracle; such needles are dropped, nothing else is. Only
+    # workspace/ is candidate-readable under the pinned runtime (public_tests/ and the
+    # sealed support are not); a link, or a path resolving outside it, is never read
+    workspace = (task_root / "workspace").resolve()
     public = "\n".join(
         path.read_text(errors="replace")
-        for path in sorted(task_root.rglob("*"))
-        if path.is_file() and path.relative_to(task_root).parts[0] != "evaluation"
+        for path in sorted(workspace.rglob("*"))
+        if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(workspace)
     )
+    if (task_root / "workspace").is_symlink():
+        public = ""
     dropped = {n for n in needles if n in public}
     needles -= dropped
     rows = [json.loads(line) for line in Path(fake_log).read_text().splitlines()]

@@ -111,6 +111,14 @@ PHASE3_AMENDMENTS = {
     "TestRegrade.test_run_resumes_after_the_regrade": "3caff01",
     "TestRegrade.test_run_without_a_regrade_still_stops": "3caff01",
     "TestRegrade.test_report_counts_the_recheck_for_g3": "495b0d8",
+    # Paul's review of 1dd70eb: P2-1, P2-2 and the public-file boundary
+    "TestRegrade.test_empty_saved_scan_cannot_authorize_grading": "1dd70eb",
+    "TestRegrade.test_truncated_saved_scan_cannot_authorize_grading": "1dd70eb",
+    "TestRegrade.test_incomplete_session_cannot_authorize_grading": "1dd70eb",
+    "TestRegrade.test_unprovenanced_session_cannot_authorize_grading": "1dd70eb",
+    "TestRegrade.test_unauthorized_trial_is_refused": "1dd70eb",
+    "TestAmendmentF.test_needle_in_sealed_public_tests_still_counts": "1dd70eb",
+    "TestAmendmentF.test_link_from_the_workspace_into_evaluation_is_not_read": "1dd70eb",
 }
 # behaviour that predates the review fixes (no red revision); kept as guards
 PHASE3_GUARDS = [
@@ -154,8 +162,7 @@ RUNNER_MUTANTS = [
     ),
     (
         "P2: payload scan exit code ignored",
-        "    if rc != 0:\n"
-        '        return result(verified=False, note=f"payload scan exited {rc}")\n',
+        '    if rc != 0:\n        return None, {"note": f"payload scan exited {rc}"}\n',
         "",
         "TestIsolationFailsClosed.test_scan_full_output_but_nonzero_exit_is_unverified",
     ),
@@ -302,6 +309,46 @@ MUTANTS = [
 # Paul's decision of 2026-12-09 (A, B, C): (target file, test file, what, original,
 # mutant, test); each safeguard removed in turn
 ABC_MUTANTS = [
+    (
+        "phase3.py",
+        PHASE3_TESTS,
+        "P2-2: a trial no ruling authorizes is regraded",
+        'if args.trial not in manifest.get("regrade", {}).get("authorized_trials", []):',
+        "if False:",
+        "TestRegrade.test_unauthorized_trial_is_refused",
+    ),
+    (
+        "phase3.py",
+        PHASE3_TESTS,
+        "P2-1: saved rows not compared with the regenerated rows",
+        "if problem or not saved.exists() or saved.read_bytes() != scan.read_bytes():",
+        "if problem:",
+        "TestRegrade.test_empty_saved_scan_cannot_authorize_grading",
+    ),
+    (
+        "phase3.py",
+        PHASE3_TESTS,
+        "P2-1: coverage and provenance problems of the regenerated scan ignored",
+        "if problem or not saved.exists() or saved.read_bytes() != scan.read_bytes():",
+        "if not saved.exists() or saved.read_bytes() != scan.read_bytes():",
+        "TestRegrade.test_incomplete_session_cannot_authorize_grading",
+    ),
+    (
+        "probe_isolation.py",
+        PHASE3_TESTS,
+        "F: links in the workspace are read",
+        "if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(workspace)",
+        "if path.is_file()",
+        "TestAmendmentF.test_link_from_the_workspace_into_evaluation_is_not_read",
+    ),
+    (
+        "probe_isolation.py",
+        PHASE3_TESTS,
+        "F: the corpus is everything outside evaluation/, not the workspace",
+        '    workspace = (task_root / "workspace").resolve()\n',
+        "    workspace = task_root.resolve()\n",
+        "TestAmendmentF.test_needle_in_sealed_public_tests_still_counts",
+    ),
     (
         "probe_isolation.py",
         PHASE3_TESTS,

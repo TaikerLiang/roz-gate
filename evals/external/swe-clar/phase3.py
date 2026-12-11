@@ -19,14 +19,20 @@ cap is enforced there (see `gate`). Keys are loaded from `--env-file` only insid
 the driver and grader subprocesses, never into argv.
 `report` only reads ledgers, manifests, scores and records.
 
-`regrade` is a declared deviation (Paul, 2026-12-12): it grades, after the fact,
-a trial classed isolation_breach only because a payload-scan needle was text the
-task also ships publicly (amendment F). It re-runs the corrected payload scan on
-the trial's saved rows (model-free; execution is never re-run), writes
+`regrade` is a declared deviation (Paul, 2026-12-12): it grades, after the fact
+and once, only a trial the manifest's `regrade.authorized_trials` lists, classed
+isolation_breach only because a payload-scan needle was text the candidate's
+workspace also holds (amendment F). It regenerates the trial's scan rows from its
+preserved session with the run's own checks (coverage, provenance) into
+`recheck/`, requires them to equal the rows the run saved, re-checks them with the
+corrected scan (model-free; execution is never re-run), writes
 `isolation.recheck.json` next to the original `isolation.json`, and grades through
 the same path as `run` only if the re-check is clean. Records are appended, never
-edited; the last record of a trial is the one that counts, and `not_started`
-placeholders do not stop a later `run` from resuming.
+edited.
+
+Resume (its own correction, 2026-12-12): the last record of a trial is the one
+that counts, and `not_started` placeholders do not stop a later `run` from
+resuming; an unresolved stopping class still stops it.
 """
 
 import argparse
@@ -545,6 +551,8 @@ def cmd_regrade(args):
     iso = json.loads((trial / "isolation.json").read_text()) if trial.exists() else {}
     if entry is None:
         raise SystemExit(f"refusing to regrade {args.trial}: not a trial of the schedule")
+    if args.trial not in manifest.get("regrade", {}).get("authorized_trials", []):
+        raise SystemExit(f"refusing to regrade {args.trial}: no ruling authorizes it")
     if not last or last["class"] != "isolation_breach":
         raise SystemExit(
             f"refusing to regrade {args.trial}: its last record is not isolation_breach"
@@ -568,9 +576,17 @@ def cmd_regrade(args):
         raise SystemExit(f"refusing to regrade {args.trial}: {next(x for x in stops if x)}")
     import probe_isolation
 
-    rows = [json.loads(x) for x in (trial / "scan.jsonl").read_text().splitlines() if x.strip()]
+    # the rows are regenerated from the preserved session with the run's own checks
+    # (coverage A, provenance D) and must equal the rows the run saved and scanned
+    (trial / "recheck").mkdir(exist_ok=True)
+    scan = trial / "recheck" / "scan.jsonl"
+    rows, problem = scan_rows(trial, scan)
+    saved = trial / "scan.jsonl"
+    if problem or not saved.exists() or saved.read_bytes() != scan.read_bytes():
+        why = problem["note"] if problem else "regenerated rows differ from the saved rows"
+        raise SystemExit(f"refusing to grade {args.trial}: scan evidence unverified: {why}")
     payload = probe_isolation.payload_scan(
-        trial, trial / "scan.jsonl", args.upstream_repo / "SWE-Clar/tasks" / entry["task"]
+        trial, scan, args.upstream_repo / "SWE-Clar/tasks" / entry["task"]
     )
     verified = payload["requests_scanned"] == len(rows) and payload["needles"] > 0
     recheck = {
@@ -582,7 +598,9 @@ def cmd_regrade(args):
         "needles": payload["needles"],
         "needles_also_public_dropped": payload["needles_also_public_dropped"],
         "requests_scanned": payload["requests_scanned"],
-        "note": "amendment F re-check of the saved rows; runtime probe as in isolation.json",
+        "rows_regenerated": len(rows),
+        "note": "amendment F re-check of rows regenerated from the session (equal to the "
+        "saved rows); runtime probe as in isolation.json",
     }
     (trial / "isolation.recheck.json").write_text(json.dumps(recheck) + "\n")
     base = {**entry, "rc_execution": last.get("rc_execution")}
@@ -619,6 +637,42 @@ def cmd_regrade(args):
     return 0
 
 
+def scan_rows(trial, scan):
+    """The payload-scan rows of a trial's session, written to `scan` by
+    scan_session.py and checked: exit 0, full model-trace coverage (A), established
+    client-reply provenance (D), at least one candidate row, an audit row when the
+    audit ran, and rows matching the scan's counts. Returns (rows, None), or
+    (None, the problem's fields)."""
+    manifest = trial / "manifest.json"
+    if not manifest.exists():
+        return None, {"note": "no session to scan"}
+    rc = subprocess.run(
+        [sys.executable, str(HERE / "scan_session.py"), str(trial), str(scan)],
+        capture_output=True,
+    ).returncode
+    if rc != 0:
+        return None, {"note": f"payload scan exited {rc}"}
+    try:
+        rows = [json.loads(x) for x in scan.read_text().splitlines() if x.strip()]
+        stats = json.loads(scan.with_suffix(".stats.json").read_text())
+        audited = str(json.loads(manifest.read_text()).get("stop", "")).startswith(
+            "stage_stop: audit complete"
+        )
+        n_cand, n_audit = int(stats["candidate_rows"]), int(stats["audit_rows"])
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        return None, {"note": f"payload scan output invalid: {type(error).__name__}"}
+    if stats.get("coverage_complete") is not True:
+        return None, {"note": "model traces missing from the session"}
+    if stats.get("provenance_complete") is not True:
+        return None, {
+            "note": "client-reply provenance not established",
+            "limitations": stats.get("provenance_limitations"),
+        }
+    if n_cand < 1 or (audited and n_audit < 1) or len(rows) != n_cand + n_audit:
+        return None, {"note": "payload scan coverage insufficient"}
+    return rows, None
+
+
 def isolation(trial, task, args):
     """G3 per trial: the payload scan of what the candidate and audit were sent
     (approved client replies cut out) and the runtime probe. Writes isolation.json:
@@ -635,33 +689,9 @@ def isolation(trial, task, args):
         (trial / "isolation.json").write_text(json.dumps(fields) + "\n")
         return fields
 
-    manifest = trial / "manifest.json"
-    if not manifest.exists():
-        return result(verified=False, note="no session to scan")
-    rc = subprocess.run(
-        [py, str(HERE / "scan_session.py"), str(trial), str(scan)], capture_output=True
-    ).returncode
-    if rc != 0:
-        return result(verified=False, note=f"payload scan exited {rc}")
-    try:
-        rows = [json.loads(x) for x in scan.read_text().splitlines() if x.strip()]
-        stats = json.loads(scan.with_suffix(".stats.json").read_text())
-        audited = str(json.loads(manifest.read_text()).get("stop", "")).startswith(
-            "stage_stop: audit complete"
-        )
-        n_cand, n_audit = int(stats["candidate_rows"]), int(stats["audit_rows"])
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        return result(verified=False, note=f"payload scan output invalid: {type(error).__name__}")
-    if stats.get("coverage_complete") is not True:
-        return result(verified=False, note="model traces missing from the session")
-    if stats.get("provenance_complete") is not True:
-        return result(
-            verified=False,
-            note="client-reply provenance not established",
-            limitations=stats.get("provenance_limitations"),
-        )
-    if n_cand < 1 or (audited and n_audit < 1) or len(rows) != n_cand + n_audit:
-        return result(verified=False, note="payload scan coverage insufficient")
+    rows, problem = scan_rows(trial, scan)
+    if problem:
+        return result(verified=False, **problem)
     probe.parent.mkdir(exist_ok=True)
     rc = subprocess.run(
         [
