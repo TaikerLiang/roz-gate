@@ -515,6 +515,53 @@ class CodexRound4(Base):
             self.assertEqual(sorted(w.sql("SELECT message_id FROM calls")), [("m1",), ("q1",)])
 
 
+class CodexRound5(Base):
+    """PR #473, Codex round 5."""
+
+    def test_prune_then_ingest_no_phantom(self):
+        w = self.w
+        s = w.session("s").command("next-stage", "5").call("m1")
+        s.cost_state(1.0, {OPUS: (1, 10, 100, 5)})
+        s.write()
+        w.session("s", agent="q").call("q1").write(meta("roz-gate:qa"))
+        w.ingest()
+        w.run("prune", "--before", "2027-01-01")
+        w.ingest()
+        with self.subTest("roz-usage: an unchanged ingest after prune never recreates the "
+                          "pruned session"):
+            self.assertEqual(w.sql("SELECT COUNT(*) FROM sessions"), [(0,)])
+            self.assertEqual(w.report()["usage_status"], {})
+
+    def test_incomplete_cost_lower_bound(self):
+        w = self.w
+        w.session("s").command("next-stage", "5").call("m1", u=usage(1000, 10, 0, 0),
+                                                        final=False).write()
+        w.ingest()
+        prices = Path(w.tmp.name) / "prices.json"
+        prices.write_text(json.dumps({OPUS: {"input": 5, "output": 25, "cache_read": 0.5,
+                                             "cache_write_5m": 6.25, "cache_write_1h": 10}}))
+        with self.subTest("roz-usage: an interrupted call's estimate is a lower bound (≥)"):
+            row = w.report("--prices", str(prices))["rows"][0]
+            self.assertEqual(row["est_usd_partial"], 1)
+            self.assertIn("≥$", w.run("report", "--prices", str(prices)).stdout)
+
+    def test_nested_agent_anchor(self):
+        w = self.w
+        m = w.session("s").command("next-stage", "5")
+        m.call("m1", tools=[m.spawn("tq", "roz-gate:qa")])
+        m.command("next-stage", "7").call("m2")
+        m.write()
+        q = w.session("s", agent="q")
+        q.call("q1", tools=[q.spawn("te", "Explore")])
+        q.write(meta("roz-gate:qa", "tq"))
+        w.session("s", agent="e").call("e1").write(meta("Explore", "te", parent="q"))
+        w.ingest()
+        with self.subTest("roz-usage: a nested agent is anchored to its parent's spawn, not to "
+                          "the main thread's command at its own spawn"):
+            got = dict(w.sql("SELECT message_id, ticket FROM calls"))
+            self.assertEqual(got, {"m1": 5, "m2": 7, "q1": 5, "e1": 5})
+
+
 class DoubleCount(Base):
     def test_parent_and_subagent(self):
         w = self.w

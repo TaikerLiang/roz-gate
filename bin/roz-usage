@@ -505,13 +505,27 @@ def record_error(conn, path, error_class):
     conn.execute("INSERT INTO ingest_errors VALUES (?, ?, ?, ?)", (now(), path, None, error_class))
 
 
+def read_up_to_end(conn, path):
+    """The file was read before and has nothing new since."""
+    row = conn.execute("SELECT dev, ino, offset FROM files WHERE path = ?", (path,)).fetchone()
+    try:
+        st = os.stat(path)
+    except OSError:
+        return False
+    return bool(row) and tuple(row) == (st.st_dev, st.st_ino, st.st_size)
+
+
 def ingest_session(conn, main, project, report):
     sid = os.path.basename(main)[:-len(".jsonl")]
+    subs = sorted(glob.glob(os.path.join(main[:-len(".jsonl")], "subagents", "agent-*.jsonl")))
+    if not conn.execute("SELECT 1 FROM sessions WHERE session_id = ?", (sid,)).fetchone() and all(
+            read_up_to_end(conn, p) for p in [main] + subs):
+        return sid, False  # pruned, and nothing new since
     conn.execute("INSERT OR IGNORE INTO sessions (session_id, project) VALUES (?, ?)",
                  (sid, project))
     conn.execute("UPDATE sessions SET project = ? WHERE session_id = ?", (project, sid))
     files = [(main, None)]
-    for sub in sorted(glob.glob(os.path.join(main[:-len(".jsonl")], "subagents", "agent-*.jsonl"))):
+    for sub in subs:
         files.append((sub, os.path.basename(sub)[len("agent-"):-len(".jsonl")]))
     changed = False
     for path, aid in files:
@@ -635,17 +649,31 @@ def attribute(conn, sid, cache=None):
                            (sid,)).fetchone()[0]
     segs = conn.execute("SELECT ts, command, issue FROM segments WHERE session_id = ? "
                         "AND ts IS NOT NULL ORDER BY ts, rowid", (sid,)).fetchall()
-    spawns = dict(conn.execute("SELECT tool_use_id, ts FROM spawns WHERE session_id = ?",
-                               (sid,)).fetchall())
+    spawns = {t: (ts, p) for t, ts, p in conn.execute(
+        "SELECT tool_use_id, ts, path FROM spawns WHERE session_id = ?", (sid,))}
+    file_agent = dict(conn.execute("SELECT path, agent_id FROM files WHERE session_id = ?",
+                                   (sid,)).fetchall())
     spawn_type = dict(conn.execute("SELECT tool_use_id, subagent_type FROM spawns "
                                    "WHERE session_id = ?", (sid,)).fetchall())
     first = dict(conn.execute("SELECT agent_id, MIN(ts) FROM calls WHERE session_id = ? AND "
                               "agent_id IS NOT NULL GROUP BY agent_id", (sid,)).fetchall())
+    meta_rows = conn.execute("SELECT agent_id, agent_type, tool_use_id FROM agents "
+                             "WHERE session_id = ?", (sid,)).fetchall()
+    tuid_of = {aid: tuid for aid, _, tuid in meta_rows}
+
+    def anchor_of(aid, seen):
+        """A nested agent is anchored where its outermost ancestor was spawned
+        by the main thread: a background parent outlives a command switch."""
+        ts, path = spawns.get(tuid_of.get(aid), (None, None))
+        parent = file_agent.get(path)
+        if parent is not None and parent not in seen:
+            return anchor_of(parent, seen | {aid}) or ts or first.get(aid)
+        return ts or first.get(aid)
+
     agents = {}
-    for aid, atype, tuid in conn.execute("SELECT agent_id, agent_type, tool_use_id FROM agents "
-                                         "WHERE session_id = ?", (sid,)):
+    for aid, atype, tuid in meta_rows:
         agents[aid] = (atype or spawn_type.get(tuid), "meta" if atype else "spawn",
-                       spawns.get(tuid) or first.get(aid))
+                       anchor_of(aid, frozenset()))
     rows = []
     for mid, aid, ts, kind, issue in conn.execute(
             "SELECT message_id, agent_id, ts, loc_kind, loc_issue FROM calls "
@@ -755,7 +783,7 @@ def aggregate(rows, dims, prices):
                                         **{t: 0 for t in TOKENS},
                                         **{t + "_unknown": 0 for t in TOKENS},
                                         output_partial=0, est_usd=0.0, est_usd_unknown=0,
-                                        est_usd_priced=0))
+                                        est_usd_priced=0, est_usd_partial=0))
         g["calls"] += 1
         g["incomplete"] += 0 if r["complete"] else 1
         for t in TOKENS:
@@ -771,6 +799,8 @@ def aggregate(rows, dims, prices):
         else:
             g["est_usd"] += cost
             g["est_usd_priced"] += 1
+            if not r["complete"]:  # its output is a lower bound, so is its cost
+                g["est_usd_partial"] += 1
     return [groups[k] for k in sorted(groups)]
 
 
@@ -843,7 +873,7 @@ def fmt(n, unknown, total_rows, partial=0):
 def fmt_usd(g):
     if not g["est_usd_priced"]:
         return "—"
-    return ("≥" if g["est_usd_unknown"] else "") + "$%.4f" % g["est_usd"]
+    return ("≥" if g["est_usd_unknown"] or g["est_usd_partial"] else "") + "$%.4f" % g["est_usd"]
 
 
 def cmd_report(args):

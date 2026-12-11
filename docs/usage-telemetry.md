@@ -113,11 +113,12 @@ goes, or moves to another session whose file still holds it (that session
 is re-attributed). A sub-agent's
 meta.json appearing or changing re-attributes its session. Each file is read inside one write
 transaction, so two ingests at once never read the same lines twice. The
-schema version is SQLite's `user_version`. `prune` removes whole sessions
-whose last line in any of their files (a sub-agent can outlast the main
-thread) is before the date;
-a call a retained fork's file still holds moves to that fork, which is
-re-attributed.
+schema version is SQLite's `user_version`.
+
+`prune` removes whole sessions whose last line in any of their files (a
+sub-agent can outlast the main thread) is before the date. A call a retained
+fork's file still holds moves to that fork, which is re-attributed. A later
+ingest does not bring a pruned session back unless its files have new lines.
 
 ## 3. Accounting
 
@@ -146,7 +147,7 @@ re-attributed.
   estimate** — only with `--prices`, a JSON file of USD per million tokens
   per model (`input`, `output`, `cache_read`, `cache_write_5m`,
   `cache_write_1h`), `—` for a model it lacks, `≥` when a row is partly
-  priced; **Claude Code's own estimate**, session level only (it includes the
+  priced or holds an interrupted call; **Claude Code's own estimate**, session level only (it includes the
   outside-transcript calls and cannot be split by ticket; forked sessions are
   left out of its sum); **billed cost / subscription usage**: not observable.
 
@@ -161,7 +162,7 @@ tool-input body or model text.
 | session / agent | `sessionId`, the sub-agent's file id | high |
 | model | `message.model` | high |
 | role | main thread → `orchestrator`; a sub-agent's `agentType` (meta.json), else its spawn's `subagent_type`, mapped to a seat by **`bin/roz-persona`'s `resolve()`** for that project (lint L22: nothing else maps an agent to a seat); anything else `other:<type>` | high for `roz-gate:*`; persona-mapped types resolve against today's personas block |
-| ticket | the command boundary: the harness's slash-command tag (`/roz-gate:<command>` and a bare numeric argument — nothing else of the message is kept) or the Skill tool's `roz-gate:*` call; a sub-agent follows the segment its spawn sits in; else the call's location (`roz-gate/wt/<kind>/<n>` cwd, `<kind>/<n>` branch) | `high` for a single-command session, `medium` when a session has several commands or only the location |
+| ticket | the command boundary: the harness's slash-command tag (`/roz-gate:<command>` and a bare numeric argument — nothing else of the message is kept) or the Skill tool's `roz-gate:*` call; a sub-agent follows the segment its spawn sits in (a nested one, its outermost ancestor's — a background parent outlives a command switch); else the call's location (`roz-gate/wt/<kind>/<n>` cwd, `<kind>/<n>` branch) | `high` for a single-command session, `medium` when a session has several commands or only the location |
 | stage | **inferred, never observed**: the command when it names one stage (`to-issues` → 1, `spec-answers` → 2, `integrate` → 6, `review-answers` → 7, `patrol`), else the seat (product / em → 2, implementer → 3, qa → 4, reviewer → 5), else the location kind; `next-stage`'s own calls without a location are `unknown` | medium at best |
 
 Limits, by design:
