@@ -684,6 +684,20 @@ class CodexRound10(Base):
             w.close()
 
 
+class CodexRound11(Base):
+    """PR #473, Codex round 11."""
+
+    def test_emptied_transcript(self):
+        w = self.w
+        p = w.session("s").command("next-stage", "5").call("m1").write()
+        w.ingest()
+        p.write_text("")
+        w.ingest()
+        with self.subTest("roz-usage: a transcript emptied after ingest drops the calls only "
+                          "it held"):
+            self.assertEqual(w.sql("SELECT COUNT(*) FROM calls"), [(0,)])
+
+
 class DoubleCount(Base):
     def test_parent_and_subagent(self):
         w = self.w

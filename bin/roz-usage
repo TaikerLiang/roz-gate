@@ -239,14 +239,14 @@ class FileIngest:
             st = os.stat(path)
             row = conn.execute("SELECT dev, ino, offset FROM files WHERE path = ?",
                                (path,)).fetchone()
-            offset, linked = 0, []
+            offset, linked, kept = 0, [], False
             if row and (row[0], row[1]) == (st.st_dev, st.st_ino) and row[2] <= st.st_size:
-                offset = row[2]
+                offset, kept = row[2], True
             elif row:
                 linked = [r[0] for r in conn.execute(
                     "SELECT message_id FROM file_calls WHERE path = ?", (path,))]
                 self.purge()
-            if row and offset == st.st_size:
+            if kept and offset == st.st_size:  # a purged file is reconciled even when empty
                 conn.execute("COMMIT")
                 return False
             with open(path, "rb") as f:
