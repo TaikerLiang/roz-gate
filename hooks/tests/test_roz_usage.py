@@ -624,6 +624,30 @@ class CodexRound7(Base):
                              [("m1", 5), ("m2", 5)])
 
 
+class CodexRound8(Base):
+    """PR #473, Codex round 8."""
+
+    def test_continued_in_decides_a_tie(self):
+        w = self.w
+        a = w.session("zparent").command("next-stage", "5").call("c1")
+        b = w.session("afork")
+        b.lines = list(a.lines)  # the fork copies the parent from its first line
+        b.call("c2")
+        b.cost_state(2.0, {OPUS: (2, 20, 200, 10)})
+        b.write()
+        a.cost_state(1.0, {OPUS: (1, 10, 100, 5)})
+        a.raw({"type": "continued-in", "sessionId": "zparent", "continuedInSessionId": "afork",
+               "timestamp": b.ts()})
+        a.write()
+        w.ingest()
+        with self.subTest("roz-usage: the parent's continued-in line decides ownership when "
+                          "the copies tie on their start"):
+            self.assertEqual(dict(w.sql("SELECT message_id, session_id FROM calls")),
+                             {"c1": "zparent", "c2": "afork"})
+            rep = w.report()
+            self.assertEqual((rep["cc_estimate_usd"], rep["cc_estimate_excluded_forks"]), (1.0, 1))
+
+
 class DoubleCount(Base):
     def test_parent_and_subagent(self):
         w = self.w

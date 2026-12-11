@@ -106,6 +106,7 @@ CREATE TABLE calls (message_id TEXT PRIMARY KEY, request_id TEXT, session_id TEX
   ticket_evidence TEXT, confidence TEXT, stage TEXT, stage_evidence TEXT, role TEXT,
   role_evidence TEXT, attr_version INTEGER);
 CREATE TABLE file_calls (path TEXT, message_id TEXT, PRIMARY KEY (path, message_id));
+CREATE TABLE continuations (path TEXT, parent TEXT, child TEXT, PRIMARY KEY (path, child));
 CREATE TABLE gaps (path TEXT, kind TEXT, count INTEGER, PRIMARY KEY (path, kind));
 CREATE TABLE ingest_errors (ts TEXT, path TEXT, line_offset INTEGER, error_class TEXT);
 CREATE INDEX calls_session ON calls (session_id);
@@ -271,7 +272,8 @@ class FileIngest:
         """The file was replaced (another inode, or shorter): its derived rows
         go, and it is read again from 0. Calls are keyed by message id, so a
         re-read cannot inflate them."""
-        for table in ("segments", "spawns", "gaps", "ingest_errors", "file_calls", "agents"):
+        for table in ("segments", "spawns", "gaps", "ingest_errors", "file_calls", "agents",
+                      "continuations"):
             self.conn.execute("DELETE FROM %s WHERE path = ?" % table, (self.path,))
         if self.aid is None:
             self.conn.execute("DELETE FROM session_totals WHERE session_id = ?", (self.sid,))
@@ -327,6 +329,8 @@ class FileIngest:
             self.command_tag(d, ts)
         elif t == "cost-state" and self.aid is None:
             self.cost_state(d)
+        elif t == "continued-in" and self.aid is None:
+            self.continued_in(d)
         elif t == "api-request":
             self.requests += 1  # counted, never read: it holds the request body
         elif t == "system" and d.get("subtype") == "compact_boundary":
@@ -415,10 +419,25 @@ class FileIngest:
 
     def started_before(self, a, b):
         """A forked session copies its parent's lines, timestamps and ids
-        included: the call belongs to the session whose file started first."""
-        rows = dict(self.conn.execute("SELECT session_id, first_ts FROM sessions "
-                                      "WHERE session_id IN (?, ?)", (a, b)).fetchall())
-        return (rows.get(a) or "~", a) < (rows.get(b) or "~", b)
+        included: the call belongs to the session whose file started first —
+        on a tie, the one no stored `continued-in` line names as a child."""
+        rows = {sid: (ts or "~", child, sid) for sid, ts, child in self.conn.execute(
+            "SELECT session_id, first_ts, EXISTS (SELECT 1 FROM continuations WHERE child = "
+            "session_id) FROM sessions WHERE session_id IN (?, ?)", (a, b))}
+        return rows.get(a, ("~", 0, a)) < rows.get(b, ("~", 0, b))
+
+    def continued_in(self, d):
+        """The parent's line naming the session it continued in: the calls this
+        file holds that the child owns come back to the parent."""
+        child = d.get("continuedInSessionId")
+        if not isinstance(child, str) or child == self.sid:
+            return
+        c = self.conn
+        c.execute("INSERT OR IGNORE INTO continuations VALUES (?, ?, ?)",
+                  (self.path, self.sid, child))
+        c.execute("UPDATE calls SET session_id = ?, agent_id = NULL, attr_version = NULL "
+                  "WHERE session_id = ? AND message_id IN (SELECT message_id FROM file_calls "
+                  "WHERE path = ?)", (self.sid, child, self.path))
 
     def command_tag(self, d, ts):
         """The harness's slash-command expansion — only the command's name and
@@ -490,7 +509,8 @@ def rehome(conn, mid):
     holders = conn.execute(
         "SELECT f.session_id, f.agent_id FROM file_calls fc JOIN files f "
         "ON f.path = fc.path LEFT JOIN sessions s ON s.session_id = f.session_id "
-        "WHERE fc.message_id = ? ORDER BY COALESCE(s.first_ts, '~'), f.session_id",
+        "WHERE fc.message_id = ? ORDER BY COALESCE(s.first_ts, '~'), EXISTS (SELECT 1 FROM "
+        "continuations WHERE child = f.session_id), f.session_id",
         (mid,)).fetchall()
     owner = conn.execute("SELECT session_id FROM calls WHERE message_id = ?", (mid,)).fetchone()
     if not holders:
@@ -1048,7 +1068,8 @@ def cmd_prune(args):
         paths = [r[0] for r in conn.execute("SELECT path FROM files WHERE session_id = ?",
                                             (sid,))]
         for p in paths:
-            for table in ("segments", "spawns", "gaps", "ingest_errors", "file_calls", "agents"):
+            for table in ("segments", "spawns", "gaps", "ingest_errors", "file_calls", "agents",
+                          "continuations"):
                 conn.execute("DELETE FROM %s WHERE path = ?" % table, (p,))
         for (mid,) in conn.execute("SELECT message_id FROM calls WHERE session_id = ?",
                                    (sid,)).fetchall():

@@ -50,8 +50,11 @@ reads a whitelist of fields and counts every line it cannot read
   every key is optional; `description` is never read.
 - **Forks copy history.** A forked or continued session repeats its parent's
   lines — same `message.id`, same timestamps — under its own `sessionId`
-  [probe: 113 shared ids]. Dedup is global, and a copied call belongs to the
-  session whose file started first.
+  [probe: 113 shared ids]. The parent's file ends its part with a
+  `continued-in` line naming the child (ids and a timestamp only) [probe: 3/3
+  pairs]. Dedup is global, and a copied call belongs to the session whose
+  file started first; on a tie, to the one no `continued-in` line names as a
+  child. With neither, the session id decides (a documented limit).
 - **The `cost-state` line** (undocumented) is Claude Code's cumulative
   session total per model, incl. calls that write no assistant line; it
   survives a resume [probe]. Only the last one counts, never a sum — and a
