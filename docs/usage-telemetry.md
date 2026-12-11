@@ -112,7 +112,9 @@ calls are upserted by `message.id`; a call a re-read file no longer holds
 goes, or moves to another session whose file still holds it (that session
 is re-attributed). A sub-agent's
 meta.json appearing or changing re-attributes its session. Each file is read inside one write
-transaction, so two ingests at once never read the same lines twice. The
+transaction, so two ingests at once never read the same lines twice; the
+same transaction marks the session's attribution pending, so a run that dies
+before attributing leaves it to the next. The
 schema version is SQLite's `user_version`.
 
 `prune` removes whole sessions whose last line in any of their files (a

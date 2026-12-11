@@ -224,7 +224,6 @@ class FileIngest:
     def __init__(self, conn, path, session_id, agent_id):
         self.conn, self.path, self.sid, self.aid = conn, path, session_id, agent_id
         self.gaps, self.requests, self.calls = {}, 0, 0
-        self.moved = set()  # sessions a re-read moved a call to
         self.last = None  # (timestamp, version, entrypoint) of the newest main-file line
 
     def gap(self, kind):
@@ -259,6 +258,9 @@ class FileIngest:
                 pos += len(raw) + 1
             self.flush(st, offset + end)
             self.relink(linked)
+            # Attribution is pending until attribute() runs: marked in this
+            # transaction, so a run that dies first leaves it to the next one.
+            conn.execute("UPDATE calls SET attr_version = NULL WHERE session_id = ?", (self.sid,))
             conn.execute("COMMIT")
             return True
         except BaseException:
@@ -282,8 +284,7 @@ class FileIngest:
         file holds it, else it moves to a session whose file does — a call is
         counted where its line is, once."""
         for mid in linked:
-            self.moved.add(rehome(self.conn, mid))
-        self.moved.discard(None)
+            rehome(self.conn, mid)
 
     def flush(self, st, offset):
         c = self.conn
@@ -485,7 +486,7 @@ def read_meta(path):
 def rehome(conn, mid):
     """A call whose owner no longer holds it goes when no file holds it, else
     it moves to the earliest session whose file does: that session is
-    returned, its attribution now stale."""
+    returned, and the call's attribution marked pending."""
     holders = conn.execute(
         "SELECT f.session_id, f.agent_id FROM file_calls fc JOIN files f "
         "ON f.path = fc.path LEFT JOIN sessions s ON s.session_id = f.session_id "
@@ -495,8 +496,8 @@ def rehome(conn, mid):
     if not holders:
         conn.execute("DELETE FROM calls WHERE message_id = ?", (mid,))
     elif owner and owner[0] not in {h[0] for h in holders}:
-        conn.execute("UPDATE calls SET session_id = ?, agent_id = ? WHERE message_id = ?",
-                     (holders[0][0], holders[0][1], mid))
+        conn.execute("UPDATE calls SET session_id = ?, agent_id = ?, attr_version = NULL "
+                     "WHERE message_id = ?", (holders[0][0], holders[0][1], mid))
         return holders[0][0]
     return None
 
@@ -535,7 +536,6 @@ def ingest_session(conn, main, project, report):
                 changed = True
                 report["files"] += 1
                 report["calls"] += fi.calls
-                report["moved"] |= fi.moved
                 if "unparseable_line" in fi.gaps:
                     report["errors"].append("%s: %d unparseable line(s)"
                                             % (path, fi.gaps["unparseable_line"]))
@@ -550,6 +550,7 @@ def ingest_session(conn, main, project, report):
             if conn.execute("SELECT * FROM agents WHERE agent_id = ?",
                             (aid,)).fetchone() != row:
                 changed = True
+                conn.execute("UPDATE calls SET attr_version = NULL WHERE session_id = ?", (sid,))
             conn.execute("INSERT OR REPLACE INTO agents VALUES (?, ?, ?, ?, ?, ?, ?)",
                          row)
     return sid, changed
@@ -561,8 +562,7 @@ def cmd_ingest(args):
         raise Failure("no transcript directory at %s" % root)
     want = os.path.realpath(args.project) if args.project else None
     conn = open_db(args.db, args.wait)
-    report = {"files": 0, "calls": 0, "errors": [], "skipped": 0, "unresolved": 0,
-              "moved": set()}
+    report = {"files": 0, "calls": 0, "errors": [], "skipped": 0, "unresolved": 0}
     cache, touched = {}, set()
     known = dict(conn.execute("SELECT session_id, project FROM sessions").fetchall())
     for slug in sorted(os.listdir(root)):
@@ -588,10 +588,8 @@ def cmd_ingest(args):
             sid, changed = ingest_session(conn, main, project, report)
             if changed:
                 touched.add(sid)
-    touched |= report["moved"]
     stored = conn.execute("SELECT value FROM meta WHERE key = 'attr_version'").fetchone()
     if stored and stored[0] != str(ATTR_VERSION):
-        touched |= {r[0] for r in conn.execute("SELECT session_id FROM sessions")}
         conn.execute("UPDATE meta SET value = ? WHERE key = 'attr_version'", (str(ATTR_VERSION),))
     # Roles come from the personas block: when a project's seat map changes,
     # its sessions are re-attributed, so a report never mixes two maps.
@@ -601,9 +599,14 @@ def cmd_ingest(args):
         key, seats = "personas:" + project, json.dumps(seat_map(project), sort_keys=True)
         old = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
         if old is None or old[0] != seats:
-            touched |= {r[0] for r in conn.execute(
-                "SELECT session_id FROM sessions WHERE project = ?", (project,))}
+            conn.execute("UPDATE calls SET attr_version = NULL WHERE session_id IN "
+                         "(SELECT session_id FROM sessions WHERE project = ?)", (project,))
             conn.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, seats))
+    # Every session holding a call not attributed by this version — new lines,
+    # a moved call, changed metadata or seats, a run that died, a new version.
+    touched |= {r[0] for r in conn.execute(
+        "SELECT DISTINCT session_id FROM calls WHERE attr_version IS NULL "
+        "OR attr_version != ?", (ATTR_VERSION,))}
     for sid in sorted(touched):
         attribute(conn, sid)
     print("roz-usage ingest: %d file(s) read, %d new call(s), %d session(s) updated; "

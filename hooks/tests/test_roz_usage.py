@@ -600,6 +600,30 @@ class CodexRound6(Base):
             self.assertIn("≥$0.0000", w.run("report").stdout)
 
 
+class CodexRound7(Base):
+    """PR #473, Codex round 7."""
+
+    def test_interrupted_ingest_recovers(self):
+        w = self.w
+        s = w.session("s").command("next-stage", "5").call("m1")
+        s.write()
+        w.ingest()
+        s.call("m2").write()
+        # The file transaction commits, then the run dies before attribute().
+        from importlib.machinery import SourceFileLoader
+        mod = SourceFileLoader("roz_usage_r7", str(TOOL)).load_module()
+        conn = mod.open_db(str(w.db))
+        project = w.sql("SELECT project FROM sessions")[0][0]
+        mod.ingest_session(conn, str(s.path()), project,
+                           {"files": 0, "calls": 0, "errors": [], "skipped": 0})
+        conn.close()
+        w.ingest()
+        with self.subTest("roz-usage: a run that died between the file commit and "
+                          "attribution is repaired by the next ingest"):
+            self.assertEqual(w.sql("SELECT message_id, ticket FROM calls ORDER BY 1"),
+                             [("m1", 5), ("m2", 5)])
+
+
 class DoubleCount(Base):
     def test_parent_and_subagent(self):
         w = self.w
