@@ -665,6 +665,25 @@ class CodexRound9(Base):
                              [("m1", 5), ("m2", 5)])
 
 
+class CodexRound10(Base):
+    """PR #473, Codex round 10."""
+
+    def test_prefix_fallback_only_off_disk(self):
+        w = World(personas={"qa": "backend", "reviewer": "roz-gate:qa"})
+        try:
+            s = w.session("s").command("next-stage", "5")
+            s.call("m1", tools=[s.spawn("tq", "roz-gate:qa")])
+            s.write()
+            w.session("s", agent="q").call("q1").write(meta("roz-gate:qa", "tq"))
+            w.ingest()
+            with self.subTest("roz-usage: on a project on disk the seat is what bin/roz-persona "
+                              "resolves — the agent-name prefix is only the off-disk fallback"):
+                self.assertEqual(w.sql("SELECT role FROM calls WHERE message_id='q1'"),
+                                 [("reviewer",)])
+        finally:
+            w.close()
+
+
 class DoubleCount(Base):
     def test_parent_and_subagent(self):
         w = self.w
@@ -785,11 +804,11 @@ class Attribution(Base):
     def test_stage(self):
         w = self.w
         s = w.session("s").command("next-stage", "5")
-        s.call("o1", tools=[s.spawn("tq", "roz-gate:qa")]).call("o2", cwd=str(w.repo)
-                                                                + "/.git/roz-gate/wt/feat/5")
+        s.call("o1", tools=[s.spawn("tq", "my-qa")]).call("o2", cwd=str(w.repo)
+                                                          + "/.git/roz-gate/wt/feat/5")
         s.command("integrate", "5").call("o3")
         s.write()
-        w.session("s", agent="q").call("q1").write(meta("roz-gate:qa", "tq"))
+        w.session("s", agent="q").call("q1").write(meta("my-qa", "tq"))
         w.ingest()
         got = dict((m, (st, ev)) for m, st, ev in w.sql("SELECT message_id, stage, "
                                                         "stage_evidence FROM calls"))

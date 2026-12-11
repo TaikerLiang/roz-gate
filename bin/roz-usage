@@ -662,7 +662,7 @@ def seats_of(agent_type, project, cache):
         out = []
         if project and os.path.isdir(project):
             out = [s for s, t in seat_map(project).items() if t == agent_type]
-        if agent_type.startswith("roz-gate:") and agent_type[len("roz-gate:"):] in persona.SEATS:
+        elif agent_type.startswith("roz-gate:") and agent_type[len("roz-gate:"):] in persona.SEATS:
             out.append(agent_type[len("roz-gate:"):])
         cache[key] = list(dict.fromkeys(out))
     return cache[key]
