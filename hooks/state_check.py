@@ -123,7 +123,7 @@ INTEGRATE = (
      lambda s: _on_fact(s, "qa.open_fidelity_threads", lambda v: v == 0),
      "Verify the **QA CR has no open fidelity threads** (THREADS-LIST)"),
     ("FIDELITY_AUDIT_RECORDED", "QA_CR_EXISTS",
-     lambda s: _on_fact(s, "qa.fidelity_marker", lambda v: True),
+     lambda s: _on_fact(s, "qa.fidelity_marker", lambda v: v["reviewed_sha"] is not None),
      "Verify the **QA CR carries a `**[reviewer] · fidelity**` comment**"),
 )
 OPERATIONS = {"integrate": INTEGRATE}

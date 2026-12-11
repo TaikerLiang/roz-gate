@@ -127,10 +127,13 @@ actual-behaviour oracle, the exact failure mode of generated tests.
   body starts `**[reviewer] · blocking|should-fix|nit|question**`,
   anchored to the test file:line), plus **one top-level summary comment**,
   opening with `**[reviewer] · fidelity**`: fidelity as a count ("29/32 faithful
-  — look at these 3, here's why"), coverage defects itemized separately.
+  — look at these 3, here's why"), coverage defects itemized separately,
+  and `reviewed-sha: <the QA CR head SHA audited>` on its own line.
   That comment is the record that the audit ran — integrate requires it,
   and patrol's `fidelity-audit` action runs the audit on a QA CR that lacks
-  it (zero threads because nobody audited is not zero findings). **Post it
+  it (zero threads because nobody audited is not zero findings). An audit
+  that stops early — step zero's stop, an abort — posts no record; a marked
+  comment without `reviewed-sha:` counts as none (#469). **Post it
   last**: every finding thread first, the marked summary as the dispatch's
   final write — a record posted before the findings proves nothing if the
   dispatch dies between them, and the next integrate would read the

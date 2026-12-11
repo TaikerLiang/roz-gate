@@ -186,7 +186,7 @@ writes nothing here.
   scenario fidelity, vacuous assertions, coverage honesty, over-assertion)
   and posts two-way-cited findings as inline threads on the **QA CR**
   plus one top-level summary comment opening with `**[reviewer] · fidelity**`
-  — the record that the audit ran, which integrate requires and patrol's
+  and carrying `reviewed-sha:` — the record that the audit ran, which integrate requires and patrol's
   `fidelity-audit` action produces when B2.7 never did. Its findings are
   evidence for the human, never a verdict.
 

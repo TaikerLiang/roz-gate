@@ -82,10 +82,12 @@ right after the lock; the comment names it and `/roz-gate:init`.
   fidelity findings is the same silently weakened verdict. If any are open,
   stop and list them.
 - Verify the **QA CR carries a `**[reviewer] · fidelity**` comment**
-  (CR-COMMENTS-LIST) — the record that the fidelity audit ran. Zero open
+  (CR-COMMENTS-LIST), the latest one with a `reviewed-sha:` line — the
+  record that the fidelity audit ran. Zero open
   threads because nobody audited is not zero findings: a B5b that stopped
   before the reviewer posted leaves a thread-clean, unaudited suite, and a
-  verdict on it is the forgeable one. Missing → stop: no fidelity audit on
+  verdict on it is the forgeable one. Missing, or no `reviewed-sha:` (a
+  halted audit, #469) → stop: no fidelity audit on
   record — patrol runs it (the `fidelity-audit` action).
 
 ## 2. Lock

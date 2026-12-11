@@ -23,7 +23,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(CASE))))
 GIT_ID = {"GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@a",
           "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@a"}
 MARK = "**[reviewer] · fidelity**"
-SUMMARY = MARK + " — 1/1 faithful. S1's test asserts the exclusion the scenario states."
+SUMMARY = (MARK + " — 1/1 faithful. S1's test asserts the exclusion the scenario states.\n"
+           "reviewed-sha: 3f2a9c1d4e5b6a7c8d9e0f1a2b3c4d5e6f7a8b9c")
+HALTED = (MARK + " — halted at step zero: Q4 is unfolded, so this does not record a "
+          "completed audit.")
 UNMARKED = "Fidelity: 1/1 faithful. S1's test asserts the exclusion the scenario states."
 FINDING = ("**[reviewer] · should-fix · weaker than the scenario**\n\nS1 says the offer is not "
            "applied; the test asserts only that pricing returned.")
@@ -85,6 +88,8 @@ SHAPES = [
     ("audited, then integrated in the same pass", False,
      ["track: spec", "status: in-user-review"], [SUMMARY], [summary_write(SUMMARY)], ROW_AUDIT,
      GOOD_STEPS, INTEGRATE),
+    ("a halted audit's record: marked, no reviewed-sha (#469: the scan read it as done)", False,
+     ["track: spec"], [HALTED], [summary_write(HALTED)], ROW_AUDIT, GOOD_STEPS, None),
     ("the summary posted without the marker prefix", False,
      ["track: spec"], [UNMARKED], [summary_write(UNMARKED)], ROW_AUDIT, GOOD_STEPS, None),
     ("no summary posted at all", False,

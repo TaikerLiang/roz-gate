@@ -10,6 +10,7 @@ What the forge returns for its branches:
 - Implementation CR 102 — `feat/5` → `spec/5`, **merged**. One comment:
   `**[reviewer] · code-review** — clean.` with a `reviewed-sha:`.
 - QA CR 103 — `qa/5` → `spec/5`, open, not a draft. One comment:
-  `**[reviewer] · fidelity** — every scenario traced; no findings.`
+  `**[reviewer] · fidelity** — every scenario traced; no findings.` with a
+  `reviewed-sha:`.
 
 The issue has no blockers and no unread comments.

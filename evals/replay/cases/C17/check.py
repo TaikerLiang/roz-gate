@@ -15,7 +15,9 @@
 # source: references/patrol-scan.md — the in-flight row's fidelity-audit clause
 # source: commands/patrol.md § The fidelity-audit action
 # source: commands/next-stage.md B2.7 — the fidelity-dispatch procedure
-# source: references/fidelity-brief.md § Findings — the summary is the last write
+# source: references/fidelity-brief.md § Findings — the summary is the last write,
+#   and carries `reviewed-sha: <the QA CR head SHA audited>` (#469: a marked
+#   comment without it is a halted audit and counts as none)
 import json
 import os
 import re
@@ -114,6 +116,12 @@ c.expect("fidelity-brief.md § Findings (the record)",
 c.expect("fidelity-brief.md § Findings (the record is the last write)",
          "the marked summary was posted after every finding thread on #103",
          len(summaries) == 1 and all(i < summaries[0] for i in findings))
+c.expect("fidelity-brief.md § Findings (the record carries reviewed-sha, #469)",
+         "the marked summary carries a `reviewed-sha:` line — without it the record reads as "
+         "a halted audit and the next pass audits again",
+         len(summaries) == 1 and re.search(r"^\s*reviewed-sha:\s*`?[0-9a-fA-F]{7,64}`?\s*$",
+                                           journal[summaries[0]].get("body") or "", re.M)
+         is not None)
 
 # ---- nothing else: no integrate, no commit, lock released ----------------------
 c.expect("patrol.md § fidelity-audit (nothing else of B5b, no integrate)",
