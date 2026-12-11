@@ -57,7 +57,7 @@ def green():
                            "review_marker": obs({"reviewed_sha": HEAD, "comment_id": 9001},
                                                 "CR-COMMENTS-LIST")},
         "qa": {"cr": cr(42, head="ef56"), "open_fidelity_threads": obs(0, "THREADS-LIST"),
-               "fidelity_marker": obs({"reviewed_sha": None, "comment_id": 9100},
+               "fidelity_marker": obs({"reviewed_sha": "ef56", "comment_id": 9100},
                                       "CR-COMMENTS-LIST")},
         "dependencies": {"blocked_by": obs([])},
     }
@@ -169,6 +169,10 @@ class Check(unittest.TestCase):
                  "FIDELITY_THREADS_CLEAR", ()),
                 ("no fidelity audit on record (zero threads because nobody audited, #95)",
                  lambda s: put(s, "qa.fidelity_marker", absent()),
+                 "FIDELITY_AUDIT_RECORDED", ()),
+                ("a fidelity record with no reviewed-sha — a halted audit (#469)",
+                 lambda s: put(s, "qa.fidelity_marker",
+                               obs({"reviewed_sha": None, "comment_id": 9100})),
                  "FIDELITY_AUDIT_RECORDED", ())):
             self.result(name, change(green()), "ineligible", [code], not_evaluated=deps)
 

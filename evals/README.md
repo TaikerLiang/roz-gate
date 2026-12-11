@@ -132,10 +132,10 @@ Set on `main` at `2ee634c`.
 
 | prose | cap (words) |
 |---|---|
-| **the repo's runtime prose total** | 52,830 |
+| **the repo's runtime prose total** | 52,952 |
 | `commands/config.md` | 540 |
 | `commands/init.md` | 1,363 |
-| `commands/integrate.md` | 2,504 |
+| `commands/integrate.md` | 2,518 |
 | `commands/next-stage.md` | 1,087 |
 | `commands/patrol.md` | 3,921 |
 | `commands/review-answers.md` | 1,839 |

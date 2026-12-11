@@ -32,13 +32,14 @@ META = {
 }
 
 SET_AT = "2ee634c"  # the main commit the caps were measured on (#279 merged)
-TOTAL_CAP = 52830  # 52652 + 17: #384's `· answer` first, decision ask apart (rule 1); + 24: #383
+TOTAL_CAP = 52952  # 52652 + 17: #384's `· answer` first, decision ask apart (rule 1); + 24: #383
 #                    + 31: #411's pre-QA re-entry in spec-answers §7 (ruled 2026-11-20)
 #                    + 106: #413's bin/roz-forge (both Identity sections, identity setup, init)
+#                    + 122: #469's stamped fidelity record, a halted audit posts none (ruled)
 COMMAND_CAPS = {
     "commands/config.md": 540,
     "commands/init.md": 1363,
-    "commands/integrate.md": 2504,
+    "commands/integrate.md": 2518,
     "commands/next-stage.md": 1087,
     "commands/patrol.md": 3921,
     "commands/review-answers.md": 1839,

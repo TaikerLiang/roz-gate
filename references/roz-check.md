@@ -64,7 +64,7 @@ checks a spec CR at entry, so there is no such rule.
 | `IMPLEMENTATION_REVIEW_CURRENT` | the record's `reviewed_sha` equals the implementation CR's `head_sha` | `IMPLEMENTATION_REVIEW_RECORDED` |
 | `QA_CR_NOT_DRAFT` | the QA CR's `draft` is false | `QA_CR_EXISTS` |
 | `FIDELITY_THREADS_CLEAR` | `qa.open_fidelity_threads` is observed `0` | `QA_CR_EXISTS` |
-| `FIDELITY_AUDIT_RECORDED` | `qa.fidelity_marker` is observed | `QA_CR_EXISTS` |
+| `FIDELITY_AUDIT_RECORDED` | `qa.fidelity_marker` is observed and its `reviewed_sha` is not `null` | `QA_CR_EXISTS` |
 
 Policy that lives here and not in `roz-state`:
 
@@ -73,8 +73,9 @@ Policy that lives here and not in `roz-state`:
 - **`reviewed_sha` is compared with `head_sha`** — `roz-state` reports
   both and compares nothing; a record whose `reviewed_sha` is `null` is
   not current;
-- **the fidelity record carries no sha**, so its rule is existence only —
-  the asymmetry is the prose's, kept as it is;
+- **the fidelity record's `reviewed_sha` is read for presence only** — a
+  `null` one is a halted audit and fails `FIDELITY_AUDIT_RECORDED`; it is
+  not compared with the QA CR's head (#469);
 - **a thread count of `0` is "clear" only beside its record**: zero threads
   with no record fails `…_RECORDED` (#95, #140) — the count and the record
   are two rules;

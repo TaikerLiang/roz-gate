@@ -191,9 +191,9 @@ block.
 | `dependencies.blocked_by` | list of `{issue, state, url}` | ISSUE-BLOCKERS | F15 |
 
 A marker's `reviewed_sha` is the sha on the record's `reviewed-sha:` line,
-or `null` when the record is there and carries no readable one — the
-fidelity record (`**[reviewer] · fidelity**`) never does today; only the
-code-review record is stamped. `null` is an observation, not `unknown`.
+or `null` when the record is there and carries no readable one — on the
+fidelity record (`**[reviewer] · fidelity**`), a halted audit (#469).
+`null` is an observation, not `unknown`.
 A CR's `state` is `open`, `merged` or `closed`; a blocker's is `open` or
 `closed`. `base` is the CR's target branch: a CR's state means something
 only together with it (#209). `roz-branch` outcomes map as `NO_MATCH` →
