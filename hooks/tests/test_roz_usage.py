@@ -311,11 +311,24 @@ class Cumulative(Base):
             self.assertEqual(rep["outside_transcript"][OPUS],
                              {"input": 1, "output": 0, "cache_read": 0, "cache_write": 0})
             self.assertEqual(rep["usage_status"], {"complete": 1})
-        with self.subTest("roz-usage: a session total that goes down → partial, not trusted"):
+        with self.subTest("roz-usage: a session total that goes down → partial, its residual "
+                          "unknown, never netted"):
             s.cost_state(1.5, {OPUS: (2, 20, 200, 10)})
             s.write()
             w.ingest()
-            self.assertEqual(w.report()["usage_status"], {"partial": 1})
+            rep = w.report()
+            self.assertEqual(rep["usage_status"], {"partial": 1})
+            self.assertEqual((rep["outside_transcript"], rep["sessions_with_stale_total"]), ({}, 1))
+        with self.subTest("roz-usage: a total written before the session's last calls (below "
+                          "them) is stale — unknown, not a negative residual"):
+            t = w.session("s2").command("next-stage", "6")
+            t.call("n1", OPUS, usage(1, 10, 100, 5)).cost_state(0.5, {OPUS: (1, 10, 100, 5)})
+            t.call("n2", OPUS, usage(1, 10, 100, 5))
+            t.write()
+            w.ingest()
+            rep = w.report("--project", str(w.repo))
+            self.assertEqual(rep["sessions_with_stale_total"], 2)
+            self.assertNotIn(OPUS, rep["outside_transcript"])
 
 
 class DoubleCount(Base):
@@ -509,7 +522,8 @@ class Incomplete(Base):
                           "(not 0)"):
             self.assertEqual(rep["usage_status"], {"no-session-total": 1})
             self.assertEqual((rep["outside_transcript"], rep["sessions_without_total"]), ({}, 1))
-            self.assertIn("outside-transcript unknown for 1 session", w.run("report").stdout)
+            self.assertIn("outside-transcript unknown for 1 session(s) without a session total",
+                          w.run("report").stdout)
         with self.subTest("roz-usage: a missing usage key is NULL and prints unknown, never 0"):
             self.assertEqual(rep["rows"][0]["cache_read_unknown"], 1)
             self.assertIn("unknown", w.run("report", "--by", "model").stdout)

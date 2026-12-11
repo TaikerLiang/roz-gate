@@ -767,14 +767,20 @@ def session_facts(conn, sids):
             (sid, sid)).fetchone()[0]
         missing = req[0] or 0
         incomplete = sum(v[4] for v in seen.values())
+        # A total below the calls it should contain (written before the last
+        # ones, or gone down) is stale: its residual is unknown, never netted.
+        stale = bool(totals) and (s[1] == "decreased" or bool(set(seen) - set(residual)) or any(
+            v is not None and v < 0 for m in residual.values() for v in m.values()))
+        if stale:
+            residual = {}
         if not totals:
             status = "no-session-total"
-        elif (s[1] == "decreased" or set(seen) - set(residual) or incomplete or missing
-              or any(v is not None and v < 0 for m in residual.values() for v in m.values())):
+        elif stale or incomplete or missing:
             status = "partial"
         else:
             status = "complete"
         out[sid] = {"cc_total_usd": s[0] if totals else None, "residual": residual,
+                    "stale_total": stale,
                     "requests_without_usage": missing, "files_without_request_records": req[1] or 0,
                     "forked_copies": forked, "usage_status": status}
     return out
@@ -801,9 +807,11 @@ def cmd_report(args):
     call_level = args.issue is not None or bool(args.since)
     sids = sorted({r["session_id"] for r in rows})
     facts = {} if call_level else session_facts(conn, sids)
-    residual, unknown_sessions = {}, 0
+    residual, unknown_sessions, stale_sessions = {}, 0, 0
     for f in facts.values():
-        if not f["residual"]:
+        if f["stale_total"]:
+            stale_sessions += 1
+        elif not f["residual"]:
             unknown_sessions += 1
         for model, cats in f["residual"].items():
             a = residual.setdefault(model, {})
@@ -822,6 +830,7 @@ def cmd_report(args):
     if not call_level:
         out.update({
             "outside_transcript": residual, "sessions_without_total": unknown_sessions,
+            "sessions_with_stale_total": stale_sessions,
             "usage_status": status,
             "requests_without_usage": sum(f["requests_without_usage"] for f in facts.values()),
             "cc_estimate_usd": round(sum(cc), 6) if cc else None,
@@ -860,9 +869,9 @@ def cmd_report(args):
         print("outside-transcript (session totals minus transcript calls, not attributable) %s: "
               "%s" % (model, ", ".join("%s %s" % (k, "unknown" if v is None else "{:,}".format(v))
                                        for k, v in cats.items())))
-    if unknown_sessions:
-        print("outside-transcript unknown for %d session(s) without a session total"
-              % unknown_sessions)
+    if unknown_sessions or stale_sessions:
+        print("outside-transcript unknown for %d session(s) without a session total and %d "
+              "whose total is older than its calls" % (unknown_sessions, stale_sessions))
     print("usage_status: %s · requests without recorded usage: %d" % (
         " · ".join("%d %s" % (v, k) for k, v in sorted(status.items())) or "none",
         out["requests_without_usage"]))

@@ -126,9 +126,12 @@ schema version is SQLite's `user_version`.
   recorded), `unattributed`. The **outside-transcript** residual is
   session-level: Claude Code's session total minus the calls in that
   session's own files (copies included — a fork's total includes them).
-- **Usage status** per session: `complete` (a session total, every call
-  complete, every request answered, no negative residual), `partial`, or
-  `no-session-total` (the session ended before Claude Code wrote one).
+- **Usage status** per session: `complete` (a current session total, every
+  call complete, every request answered), `partial`, or `no-session-total`
+  (the session ended before Claude Code wrote one). A total below the calls
+  it should contain — written before the session's last calls, or gone down
+  — is **stale**: that session's residual is unknown, never netted against
+  the others.
 - **Four figures, never merged**: tokens (measured); an **API-equivalent
   estimate** — only with `--prices`, a JSON file of USD per million tokens
   per model (`input`, `output`, `cache_read`, `cache_write_5m`,
@@ -162,6 +165,9 @@ Limits, by design:
   stamp — a prose change, outside #428's mandate, and not done.
 - Patrol's scanner is a `general-purpose` agent like any other; its role is
   `other:general-purpose`.
+- A session whose project is no longer on disk (`--unresolved-as`: a replay
+  sandbox) has no personas block to resolve against: only `roz-gate:<seat>`
+  types map to a seat, and `implementer` or a persona stays `other:<type>`.
 
 ## 5. Reading a report
 
@@ -192,9 +198,9 @@ integrate verdicts, completion. Fewer tokens alone is never success.
 Acquisition, validation, retrieval and injection usage can be separated only
 where they run as separate calls or seats.
 
-## 7. Baseline
+## 7. Baseline — what it is
 
-See § 8 once recorded. What it can and cannot establish is fixed before the
+Recorded in § 8. What it can and cannot establish was fixed before the
 numbers: replay SUT sessions are **stage slices** (one command on a fixture
 issue, mostly `haiku55`), not ticket lifecycles; interactive sessions in an
 adopter project are **early full-lifecycle evidence**, under-counted by the
