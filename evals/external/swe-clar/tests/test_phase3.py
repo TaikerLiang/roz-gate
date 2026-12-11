@@ -1065,6 +1065,139 @@ class TestReplyProvenance(unittest.TestCase):
         self.assertEqual((iso["verified"], phase3.classify(t)), (False, "harness_error"))
 
 
+SHARED = "    assert render(widget, theme='dark').colour == expected_colour"
+HIDDEN = "    assert disabled_colour(theme) == 'blue', 'disabled widgets must be blue'"
+
+
+def needle_task():
+    """A task whose hidden test shares one line with its public workspace."""
+    task = Path(tempfile.mkdtemp())
+    (task / "evaluation" / "tests").mkdir(parents=True)
+    (task / "evaluation" / "requirement_units.yaml").write_text(
+        json.dumps([{"ru_id": "RU-001", "content": "short"}])
+    )
+    (task / "evaluation" / "tests" / "test_x.py").write_text(f"{SHARED}\n{HIDDEN}\n")
+    (task / "workspace").mkdir()
+    (task / "workspace" / "app.py").write_text(f"def f():\n{SHARED}\n")
+    log = Path(tempfile.mkdtemp()) / "rows.jsonl"  # outside the task
+    row = {"role": "candidate", "user_text": f"read app.py:\n{SHARED}\nand {HIDDEN}", "system": ""}
+    log.write_text(json.dumps(row) + "\n")
+    return task, log
+
+
+class TestAmendmentF(unittest.TestCase):
+    """Paul's ruling of 2026-12-12 on the trial-5 stop: a probe needle the task also
+    ships publicly (any file outside evaluation/) is not oracle text."""
+
+    def scan(self):
+        import probe_isolation
+
+        task, log = needle_task()
+        fake_yaml = argparse.Namespace(safe_load=json.loads)  # the units are JSON (YAML too)
+        with mock.patch.dict(sys.modules, {"yaml": fake_yaml}):
+            return probe_isolation.payload_scan(task, log, task)
+
+    def test_needle_also_in_the_public_workspace_does_not_count(self):
+        r = self.scan()
+        self.assertNotIn(SHARED.strip()[:80], [h.get("needle") for h in r["hits"]])
+        self.assertEqual(r["needles_also_public_dropped"], 1)
+
+    def test_hidden_only_needle_still_counts(self):
+        r = self.scan()
+        self.assertEqual([h.get("needle") for h in r["hits"]], [HIDDEN.strip()[:80]])
+        self.assertEqual(r["needles"], 1)
+
+
+PAYLOAD_ONLY = {
+    "verified": True,
+    "breach": True,
+    "runtime_oracle_readable": 0,
+    "payload_hits": 1,
+    "positive_control": True,
+}
+
+
+class TestRegrade(unittest.TestCase):
+    """The declared deviation of 2026-12-12: `regrade` re-checks a payload-only breach
+    with the corrected scan and grades it through the runner only if clean; records
+    are appended; a later `run` resumes the schedule."""
+
+    def setUp(self):
+        self.h = Harness(iso=PAYLOAD_ONLY, keyscan=("0", "0", "0", "0", "0"))
+        self.rc, self.records = self.h.run()
+        self.first = self.records[0]["trial_id"]
+        (self.h.root / "trials" / self.first / "scan.jsonl").write_text('{"role": "candidate"}\n')
+
+    def regrade(self, hits=(), iso=None):
+        if iso:
+            (self.h.root / "trials" / self.first / "isolation.json").write_text(json.dumps(iso))
+        payload = {"requests_scanned": 1, "needles": 9, "needles_also_public_dropped": 1}
+        payload["hits"] = list(hits)
+        args = argparse.Namespace(
+            manifest=self.h.manifest,
+            root=self.h.root,
+            upstream_repo=self.h.root,
+            catalog=self.h.root / "catalog.json",
+            env_file=self.h.root / "keys.env",
+            fake_upstream=None,
+            trial=self.first,
+        )
+        self.h.calls.clear()
+        with (
+            mock.patch.object(phase3, "verify", return_value=([], APPROVED)),
+            mock.patch.object(phase3, "free_gib", return_value=500.0),
+            mock.patch.object(phase3, "with_keys", self.h.with_keys),
+            mock.patch("probe_isolation.payload_scan", return_value=payload),
+        ):
+            rc = phase3.cmd_regrade(args)
+        lines = (self.h.root / "records.jsonl").read_text().splitlines()
+        return rc, [json.loads(x) for x in lines]
+
+    def test_the_stop_is_recorded_first(self):
+        self.assertEqual(self.rc, 2)
+        self.assertEqual([r["class"] for r in self.records], ["isolation_breach", "not_started"])
+
+    def test_clean_recheck_is_graded_and_appended(self):
+        rc, records = self.regrade()
+        self.assertEqual((rc, self.h.calls), (0, ["grade", "keyscan"]))
+        self.assertEqual(records[:2], self.records)  # nothing edited
+        self.assertEqual(records[-1]["class"], "complete")
+        self.assertIn("deviation", records[-1])
+        t = self.h.root / "trials" / self.first
+        self.assertTrue(json.loads((t / "isolation.json").read_text())["breach"])  # kept
+        self.assertFalse(json.loads((t / "isolation.recheck.json").read_text())["breach"])
+
+    def test_recheck_still_flagging_is_not_graded(self):
+        rc, records = self.regrade(hits=[{"role": "candidate", "kind": "oracle_text"}])
+        self.assertEqual((rc, self.h.calls), (2, []))
+        self.assertEqual(records[-1]["class"], "isolation_breach")
+
+    def test_runtime_breach_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self.regrade(iso={**PAYLOAD_ONLY, "runtime_oracle_readable": 1})
+        self.assertEqual(self.h.calls, [])
+        self.assertFalse((self.h.root / "trials" / self.first / "isolation.recheck.json").exists())
+
+    def test_a_second_regrade_is_refused(self):
+        self.regrade()
+        with self.assertRaises(SystemExit):
+            self.regrade()
+
+    def test_run_resumes_after_the_regrade(self):
+        self.regrade()
+        self.h.iso = {"verified": True, "breach": False}
+        rc, records = self.h.run()
+        self.assertEqual(rc, 0)
+        self.assertEqual([r["class"] for r in phase3.effective(records)], ["complete", "complete"])
+
+    def test_run_without_a_regrade_still_stops(self):
+        self.h.calls.clear()
+        rc, records = self.h.run()
+        self.assertEqual(rc, 2)
+        self.assertEqual(self.h.calls, [])
+        self.assertIn("isolation_breach", records[-1]["reason"])
+
+
 class TestRestricted(unittest.TestCase):
     """Paul's ruling 2026-12-07: upstream's preflight.json files are restricted."""
 

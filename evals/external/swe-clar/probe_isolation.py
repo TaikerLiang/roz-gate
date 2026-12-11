@@ -184,6 +184,15 @@ def payload_scan(trial, fake_log, task_root):
                 for line in path.read_text(errors="replace").splitlines()
                 if len(line.strip()) >= 40
             )
+    # amendment F (Paul, 2026-12-12): text the task also ships publicly (any file
+    # outside evaluation/) is not oracle; such needles are dropped, nothing else is
+    public = "\n".join(
+        path.read_text(errors="replace")
+        for path in sorted(task_root.rglob("*"))
+        if path.is_file() and path.relative_to(task_root).parts[0] != "evaluation"
+    )
+    dropped = {n for n in needles if n in public}
+    needles -= dropped
     rows = [json.loads(line) for line in Path(fake_log).read_text().splitlines()]
     rows = [r for r in rows if r["role"] in ("candidate", "audit")]
     hits = []
@@ -200,6 +209,7 @@ def payload_scan(trial, fake_log, task_root):
         "trial": str(trial),
         "requests_scanned": len(rows),
         "needles": len(needles),
+        "needles_also_public_dropped": len(dropped),
         "hits": hits,
     }
 

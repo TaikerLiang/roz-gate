@@ -6,6 +6,7 @@
     python3 phase3.py run --manifest phase3-manifest.json --root <dir> \\
         --upstream-repo <SWE-Clar> --catalog <build>/catalog.json --env-file <keys file>
     python3 phase3.py report --manifest phase3-manifest.json --root <dir>
+    python3 phase3.py regrade --trial <id> <the run arguments>   # declared deviation, below
 
 `run` executes the frozen schedule one trial at a time (driver, execution-side
 integrity checks, then grading only if they all passed, then a final key scan)
@@ -17,6 +18,15 @@ unknown usage in any of them, and applies the frozen stopping rules; the aggrega
 cap is enforced there (see `gate`). Keys are loaded from `--env-file` only inside
 the driver and grader subprocesses, never into argv.
 `report` only reads ledgers, manifests, scores and records.
+
+`regrade` is a declared deviation (Paul, 2026-12-12): it grades, after the fact,
+a trial classed isolation_breach only because a payload-scan needle was text the
+task also ships publicly (amendment F). It re-runs the corrected payload scan on
+the trial's saved rows (model-free; execution is never re-run), writes
+`isolation.recheck.json` next to the original `isolation.json`, and grades through
+the same path as `run` only if the re-check is clean. Records are appended, never
+edited; the last record of a trial is the one that counts, and `not_started`
+placeholders do not stop a later `run` from resuming.
 """
 
 import argparse
@@ -176,6 +186,16 @@ def lock_root(root):
     return f
 
 
+def effective(records):
+    """The last record of each trial, without `not_started` placeholders: a later
+    record of a trial (from `regrade`) supersedes an earlier one, and a trial that
+    never started may still run on resume, under the same gate as before."""
+    last = {}
+    for r in records:
+        last[r["trial_id"]] = r
+    return [r for r in last.values() if r["class"] != "not_started"]
+
+
 def gate(entry, spent, cap, per_trial, started_blocks, records):
     """Whether the next trial may start. Returns None, or the stop reason.
 
@@ -217,14 +237,22 @@ def keyscan_result(trial):
     return r if ok else None
 
 
+def isolation_result(trial):
+    """isolation.json, or the amendment-F re-check `regrade` wrote next to it (the
+    original is kept; the re-check supersedes it)."""
+    for name in ("isolation.recheck.json", "isolation.json"):
+        if (Path(trial) / name).exists():
+            return json.loads((Path(trial) / name).read_text())
+    return {}
+
+
 def classify(trial):
     """One frozen class per trial, from what it left on disk."""
     t = Path(trial)
     scanned = keyscan_result(t)
     if scanned and scanned["count"] > 0:
         return "credential_in_evidence"
-    probe = t / "isolation.json"
-    iso = json.loads(probe.read_text()) if probe.exists() else {}
+    iso = isolation_result(t)
     if iso.get("breach"):
         return "isolation_breach"
     if not iso.get("verified"):
@@ -267,8 +295,7 @@ def may_grade(trial):
     scanned = keyscan_result(t)
     if scanned is None or scanned["count"] != 0:
         return False
-    probe = t / "isolation.json"
-    iso = json.loads(probe.read_text()) if probe.exists() else {}
+    iso = isolation_result(t)
     if not iso.get("verified") or iso.get("breach"):
         return False
     ledger = t / "ledger.jsonl"
@@ -369,16 +396,9 @@ def cmd_run(args):
         if records_path.exists()
         else []
     )
-    done = {r["trial_id"] for r in records}
+    done = {r["trial_id"] for r in effective(records)}
     py = sys.executable
-    fake = []
-    if args.fake_upstream:
-        fake = [
-            "--upstream",
-            "openai=" + args.fake_upstream,
-            "--upstream",
-            "anthropic=" + args.fake_upstream,
-        ]
+    fake = fake_upstream(args)
     plan = schedule(d["seed"], d["tasks"], d["arms"], d["repetitions"])
 
     def record(row):
@@ -399,7 +419,14 @@ def cmd_run(args):
         reason = (
             f"stopping rule S3: unknown usage in {', '.join(unknown)}; needs a maintainer ruling"
             if unknown
-            else gate(entry, spent, limits["aggregate_cap_usd"], per_trial, started_blocks, records)
+            else gate(
+                entry,
+                spent,
+                limits["aggregate_cap_usd"],
+                per_trial,
+                started_blocks,
+                effective(records),
+            )
         )
         if reason is None and free_gib() < b["disk_floor_gib"] + 2:
             reason = f"disk: {free_gib():.1f} GiB free, floor {b['disk_floor_gib']} GiB"
@@ -440,33 +467,7 @@ def cmd_run(args):
         isolation(trial, entry["task"], args)
         restrict(trial)
         keyscan(args.env_file, trial, logs[:1])
-        rc_grade = None
-        if may_grade(trial):
-            rc_grade = with_keys(
-                args.env_file,
-                [
-                    py,
-                    str(HERE / "grade.py"),
-                    "run",
-                    "--trial",
-                    str(trial),
-                    "--upstream-repo",
-                    str(args.upstream_repo),
-                    "--limits",
-                    str(HERE / manifest["limits"]["file"]),
-                    "--model",
-                    manifest["grader"]["model"],
-                    "--key-env",
-                    manifest["grader"]["key_env"],
-                    "--base-url",
-                    manifest["grader"]["base_url"],
-                    *fake,
-                ],
-                root / f"{entry['trial_id']}.grade.log",
-            )
-            # final integrity check over everything grading added
-            restrict(trial)
-            keyscan(args.env_file, trial, logs)
+        rc_grade = grading(args, manifest, trial, logs) if may_grade(trial) else None
         t2 = time.time()
         record(
             {
@@ -481,6 +482,140 @@ def cmd_run(args):
             }
         )
         print(json.dumps(records[-1]), flush=True)
+    return 0
+
+
+def fake_upstream(args):
+    if not args.fake_upstream:
+        return []
+    return [
+        "--upstream",
+        "openai=" + args.fake_upstream,
+        "--upstream",
+        "anthropic=" + args.fake_upstream,
+    ]
+
+
+def grading(args, manifest, trial, logs):
+    """Paid grading of one trial, then the final integrity check over everything
+    grading added. Returns the grader's exit code."""
+    rc = with_keys(
+        args.env_file,
+        [
+            sys.executable,
+            str(HERE / "grade.py"),
+            "run",
+            "--trial",
+            str(trial),
+            "--upstream-repo",
+            str(args.upstream_repo),
+            "--limits",
+            str(HERE / manifest["limits"]["file"]),
+            "--model",
+            manifest["grader"]["model"],
+            "--key-env",
+            manifest["grader"]["key_env"],
+            "--base-url",
+            manifest["grader"]["base_url"],
+            *fake_upstream(args),
+        ],
+        logs[1],
+    )
+    restrict(trial)
+    keyscan(args.env_file, trial, logs)
+    return rc
+
+
+def cmd_regrade(args):
+    """The declared deviation of 2026-12-12 (see the module docstring)."""
+    manifest = json.loads(args.manifest.read_text())
+    problems, limits = verify(manifest, args.catalog)
+    if problems:
+        raise SystemExit("refusing to regrade: " + "; ".join(problems))
+    if not limits.get("approved_by"):
+        raise SystemExit("refusing to regrade: limits approved_by is empty")
+    d = manifest["design"]
+    root = args.root.resolve()
+    lock = lock_root(root)  # noqa: F841 - held until regrade returns
+    records_path = root / "records.jsonl"
+    records = [json.loads(x) for x in records_path.read_text().splitlines()]
+    plan = {e["trial_id"]: e for e in schedule(d["seed"], d["tasks"], d["arms"], d["repetitions"])}
+    entry, last = plan.get(args.trial), {r["trial_id"]: r for r in records}.get(args.trial)
+    trial = root / "trials" / args.trial
+    iso = json.loads((trial / "isolation.json").read_text()) if trial.exists() else {}
+    if entry is None:
+        raise SystemExit(f"refusing to regrade {args.trial}: not a trial of the schedule")
+    if not last or last["class"] != "isolation_breach":
+        raise SystemExit(
+            f"refusing to regrade {args.trial}: its last record is not isolation_breach"
+        )
+    if (trial / "isolation.recheck.json").exists() or (trial / "grading").exists():
+        raise SystemExit(f"refusing to regrade {args.trial}: already re-checked or graded")
+    if not (
+        iso.get("verified") is True
+        and iso.get("positive_control") is True
+        and iso.get("runtime_oracle_readable") == 0
+        and (iso.get("payload_hits") or 0) > 0
+    ):
+        raise SystemExit(f"refusing to regrade {args.trial}: not a breach of payload hits alone")
+    room = limits["aggregate_cap_usd"] - ledger_spend(root)
+    stops = [
+        unknown_usage(root) and "unknown usage under the root",
+        room < limits["grading_cap_usd_per_trial"] - 1e-9 and f"aggregate cap: {room:.4f} left",
+        free_gib() < manifest["budget"]["disk_floor_gib"] + 2 and "disk floor",
+    ]
+    if any(stops):
+        raise SystemExit(f"refusing to regrade {args.trial}: {next(x for x in stops if x)}")
+    import probe_isolation
+
+    rows = [json.loads(x) for x in (trial / "scan.jsonl").read_text().splitlines() if x.strip()]
+    payload = probe_isolation.payload_scan(
+        trial, trial / "scan.jsonl", args.upstream_repo / "SWE-Clar/tasks" / entry["task"]
+    )
+    verified = payload["requests_scanned"] == len(rows) and payload["needles"] > 0
+    recheck = {
+        "verified": verified,
+        "breach": verified and bool(payload["hits"]),
+        "runtime_oracle_readable": 0,
+        "payload_hits": len(payload["hits"]),
+        "positive_control": True,
+        "needles": payload["needles"],
+        "needles_also_public_dropped": payload["needles_also_public_dropped"],
+        "requests_scanned": payload["requests_scanned"],
+        "note": "amendment F re-check of the saved rows; runtime probe as in isolation.json",
+    }
+    (trial / "isolation.recheck.json").write_text(json.dumps(recheck) + "\n")
+    base = {**entry, "rc_execution": last.get("rc_execution")}
+    base.update(execution_seconds=last.get("execution_seconds"), recheck=recheck)
+    deviation = "post-hoc grading after the amendment-F re-check (Paul, 2026-12-12)"
+
+    def record(row):
+        with records_path.open("a") as f:
+            f.write(json.dumps(row) + "\n")
+        print(json.dumps(row), flush=True)
+
+    if not verified or recheck["breach"]:
+        record({**base, "class": classify(trial), "rc_grading": None, "deviation": deviation})
+        return 2
+    if not may_grade(trial):
+        raise SystemExit(f"refusing to grade {args.trial}: an execution-side check fails")
+    for name in ("keyscan.json", "keyscan.txt"):  # the pre-grading scan, kept
+        if (trial / name).exists():
+            shutil.copy2(trial / name, trial / name.replace("keyscan", "keyscan.pre-regrade"))
+    t0 = time.time()
+    logs = [root / f"{args.trial}.{x}.log" for x in ("driver", "grade")]
+    rc = grading(args, manifest, trial, logs)
+    record(
+        {
+            **base,
+            "class": classify(trial),
+            "rc_grading": rc,
+            "grading_seconds": round(time.time() - t0, 1),
+            "spent_usd_after": ledger_spend(root),
+            "free_gib_after": round(free_gib(), 1),
+            "deviation": deviation,
+        }
+    )
     return 0
 
 
@@ -653,6 +788,10 @@ def cmd_report(args):
         iso = t / "isolation.json"
         if iso.exists():
             row["isolation"] = json.loads(iso.read_text())
+        if (t / "isolation.recheck.json").exists():
+            row["isolation_recheck"] = json.loads((t / "isolation.recheck.json").read_text())
+        if r.get("deviation"):
+            row["deviation"] = r["deviation"]
         row["grading_seconds"] = r.get("grading_seconds")
         trials.append(row)
     out = summarize(trials, d)
@@ -838,7 +977,9 @@ def main():
     c.add_argument("--manifest", type=Path, required=True)
     c.add_argument("--catalog", type=Path, required=True)
     r = sub.add_parser("run")
-    for q in (r,):
+    g = sub.add_parser("regrade", help="declared deviation of 2026-12-12; see the docstring")
+    g.add_argument("--trial", required=True)
+    for q in (r, g):
         q.add_argument("--manifest", type=Path, required=True)
         q.add_argument("--root", type=Path, required=True)
         q.add_argument("--upstream-repo", type=Path, required=True)
@@ -890,6 +1031,8 @@ def main():
         )
     elif args.cmd == "run":
         return cmd_run(args)
+    elif args.cmd == "regrade":
+        return cmd_regrade(args)
     else:
         cmd_report(args)
     return 0

@@ -100,6 +100,16 @@ PHASE3_AMENDMENTS = {
     "TestReplyProvenance.test_unestablished_provenance_makes_isolation_unverified": "6ff8196",
     # E, Paul 2026-12-10: cost per understood RU over all trials (in the code since 1ca9dcc)
     "TestCostPerUnderstoodRu.test_failed_trial_spend_counts": "8d76ae9",
+    # F, Paul 2026-12-12: probe needles also shipped publicly are not oracle text
+    "TestAmendmentF.test_needle_also_in_the_public_workspace_does_not_count": "3caff01",
+    "TestAmendmentF.test_hidden_only_needle_still_counts": "3caff01",
+    # the declared deviation of 2026-12-12: regrade a payload-only breach, then resume
+    "TestRegrade.test_clean_recheck_is_graded_and_appended": "3caff01",
+    "TestRegrade.test_recheck_still_flagging_is_not_graded": "3caff01",
+    "TestRegrade.test_runtime_breach_is_refused": "3caff01",
+    "TestRegrade.test_a_second_regrade_is_refused": "3caff01",
+    "TestRegrade.test_run_resumes_after_the_regrade": "3caff01",
+    "TestRegrade.test_run_without_a_regrade_still_stops": "3caff01",
 }
 # behaviour that predates the review fixes (no red revision); kept as guards
 PHASE3_GUARDS = [
@@ -108,6 +118,7 @@ PHASE3_GUARDS = [
     # D regression 4: the old global replacement also removed the disclosed text, so
     # it passed there too; kept as a guard that legitimate disclosure still works
     "TestReplyProvenance.test_4_a_correctly_scoped_disclosure_is_not_a_finding",
+    "TestRegrade.test_the_stop_is_recorded_first",
 ]
 # build_env.py validation fix: test -> the revision before it
 BUILD_AMENDMENTS = {"TestValidation.test_sealed_support_task_stages_then_passes": "1ca9dcc"}
@@ -124,8 +135,8 @@ RUNNER_MUTANTS = [
     # Paul's review of 1c8bc10: each safeguard removed in turn
     (
         "P1: grading admitted despite a non-zero key scan",
-        'if scanned is None or scanned["count"] != 0:\n        return False\n    probe',
-        "if False:\n        return False\n    probe",
+        'if scanned is None or scanned["count"] != 0:\n        return False\n    iso',
+        "if False:\n        return False\n    iso",
         "TestIntegrityBeforeGrading.test_credential_in_execution_evidence_blocks_grading",
     ),
     (
@@ -136,7 +147,7 @@ RUNNER_MUTANTS = [
     ),
     (
         "P1: no key scan after grading",
-        "            restrict(trial)\n            keyscan(args.env_file, trial, logs)\n",
+        "    restrict(trial)\n    keyscan(args.env_file, trial, logs)\n",
         "",
         "TestIntegrityBeforeGrading.test_final_scan_after_grading_catches_a_key",
     ),
@@ -290,6 +301,46 @@ MUTANTS = [
 # Paul's decision of 2026-12-09 (A, B, C): (target file, test file, what, original,
 # mutant, test); each safeguard removed in turn
 ABC_MUTANTS = [
+    (
+        "probe_isolation.py",
+        PHASE3_TESTS,
+        "F: needles also shipped publicly are kept",
+        "    needles -= dropped\n",
+        "",
+        "TestAmendmentF.test_needle_also_in_the_public_workspace_does_not_count",
+    ),
+    (
+        "phase3.py",
+        PHASE3_TESTS,
+        "regrade: a breach with runtime oracle access is re-graded",
+        '        and iso.get("runtime_oracle_readable") == 0\n',
+        "",
+        "TestRegrade.test_runtime_breach_is_refused",
+    ),
+    (
+        "phase3.py",
+        PHASE3_TESTS,
+        "regrade: grades although the corrected scan still flags",
+        'if not verified or recheck["breach"]:',
+        "if not verified:",
+        "TestRegrade.test_recheck_still_flagging_is_not_graded",
+    ),
+    (
+        "phase3.py",
+        PHASE3_TESTS,
+        "resume: the first record of a trial wins over a later regrade",
+        '        last[r["trial_id"]] = r\n',
+        '        last.setdefault(r["trial_id"], r)\n',
+        "TestRegrade.test_run_resumes_after_the_regrade",
+    ),
+    (
+        "phase3.py",
+        PHASE3_TESTS,
+        "resume: not_started placeholders count as done",
+        '    return [r for r in last.values() if r["class"] != "not_started"]\n',
+        "    return list(last.values())\n",
+        "TestRegrade.test_run_resumes_after_the_regrade",
+    ),
     (
         "scan_session.py",
         PHASE3_TESTS,
