@@ -785,11 +785,10 @@ def cmd_report(args):
                 per_ru=s["per_ru"],
                 reference_conflicts=len(s["reference_conflicts"]),
             )
-        iso = t / "isolation.json"
-        if iso.exists():
-            row["isolation"] = json.loads(iso.read_text())
-        if (t / "isolation.recheck.json").exists():
-            row["isolation_recheck"] = json.loads((t / "isolation.recheck.json").read_text())
+        if (t / "isolation.json").exists():
+            row["isolation"] = isolation_result(t)  # the effective result, as classify
+        if (t / "isolation.recheck.json").exists():  # the original is kept for audit
+            row["isolation_original"] = json.loads((t / "isolation.json").read_text())
         if r.get("deviation"):
             row["deviation"] = r["deviation"]
         row["grading_seconds"] = r.get("grading_seconds")

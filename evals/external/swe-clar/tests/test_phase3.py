@@ -9,6 +9,7 @@ No model, no network, no container: synthetic ledgers and trial directories.
 import argparse
 import fcntl
 import hashlib
+import io
 import json
 import os
 import subprocess
@@ -1166,6 +1167,28 @@ class TestRegrade(unittest.TestCase):
         t = self.h.root / "trials" / self.first
         self.assertTrue(json.loads((t / "isolation.json").read_text())["breach"])  # kept
         self.assertFalse(json.loads((t / "isolation.recheck.json").read_text())["breach"])
+
+    def test_report_counts_the_recheck_for_g3(self):
+        self.regrade()
+        rows = []
+
+        def summarize(trials, d):  # G3_breaches counts trials whose `isolation` breached
+            rows.extend(trials)
+            return {}
+
+        m = self.h.root / "trials" / self.first / "manifest.json"
+        m.write_text(json.dumps({**json.loads(m.read_text()), "wall_seconds": 1}))
+        score = {**SCORE, "per_ru": [{"ru_id": "RU-1", "score": 1.0}]}
+        (m.parent / "grading" / "score.json").write_text(json.dumps(score))
+        args = argparse.Namespace(manifest=self.h.manifest, root=self.h.root)
+        with (
+            mock.patch.object(phase3, "summarize", summarize),
+            mock.patch("sys.stdout", io.StringIO()),
+        ):
+            phase3.cmd_report(args)
+        first = next(t for t in rows if t["trial_id"] == self.first)
+        self.assertIs(first["isolation"]["breach"], False)  # the effective result
+        self.assertIs(first["isolation_original"]["breach"], True)  # kept for audit
 
     def test_recheck_still_flagging_is_not_graded(self):
         rc, records = self.regrade(hits=[{"role": "candidate", "kind": "oracle_text"}])

@@ -110,6 +110,7 @@ PHASE3_AMENDMENTS = {
     "TestRegrade.test_a_second_regrade_is_refused": "3caff01",
     "TestRegrade.test_run_resumes_after_the_regrade": "3caff01",
     "TestRegrade.test_run_without_a_regrade_still_stops": "3caff01",
+    "TestRegrade.test_report_counts_the_recheck_for_g3": "495b0d8",
 }
 # behaviour that predates the review fixes (no red revision); kept as guards
 PHASE3_GUARDS = [

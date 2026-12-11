@@ -170,7 +170,7 @@
     "models.paper-roles.example.json": "ac00870c29e42938eeb7a3891deafff06ad5116489dc4f6b1d0ce09c65943d4f",
     "probe_isolation.py": "730a91ad1e4fa3fb3640dff49b38f5fa7d6f9fdc4d94aa7c8a0ae6191f43a185",
     "scan_session.py": "d4c00c6c21c4f3e398decc674b1ef6fa6584db9a43c38be5f03a8c393873b693",
-    "phase3.py": "ca5459ae6e609c0ef345a3e602c6c9616ae18f2d43a6edb809d9667a54721de3",
+    "phase3.py": "0901b46b0a63702153bcf8b5ba12a3317062398f5a2902bea53796d89c2185a7",
     "build_env.py": "fbf7cc5b45d78eaf11ce932683b067e8ecc74572dcd96636f60ea4d2a767cd08",
     "hostshim/docker": "2f60d5f2ac7a1b872454f2e0b716d12fd38c49f863d59887c935a791b8e3fc5e",
     "vendor/grade_saved_answer.py": "6189903caf98f36a6812da28f58a94b60a8149973291385c1b5d0e3eaef801f1",
