@@ -223,10 +223,10 @@ and 2026-11-16, on Claude Code 2.1.319 (381 sessions), 2.1.322 (189) and
 
 | | |
 |---|---|
-| sessions | 976 (75 with no API call recorded) |
+| sessions | 976 (75 with no answered API call) |
 | API calls | 32,865: `claude-haiku-5-5` 25,161 · `claude-opus-5-5` 4,586 · `claude-opus-5` 3,111 · `claude-sonnet-5-5` 7 |
-| reconciliation | 880 `complete` · 16 `partial` · 5 `no-session-total`. **The outside-transcript residual is 0 in every category for every session with a current total.** Headless transcripts hold every call Claude Code counted. |
-| gaps | 18 requests without recorded usage · 1 incomplete call · 89 synthetic lines · 1 compaction |
+| reconciliation | 880 `complete` · 16 `partial` (3 of them with a stale total) · 80 `no-session-total` (75 are the sessions with no answered call). **The outside-transcript residual is 0 in every category for every session with a current total.** Headless transcripts hold every call Claude Code counted. |
+| gaps | 93 requests without recorded usage (75 in the sessions with no answered call) · 1 incomplete call · 89 synthetic lines · 1 compaction |
 | buckets (calls) | `ticket` 28,434 (86.5 %) · `shared:patrol` 4,196 · `unattributed` 202 · `ambiguous` 33 |
 | stage (calls) | inferred for 60 %: spec 5,315 · QA 5,479 · review 3,131 · integrate 749 · review conversation 770 · fast track 84 · patrol 4,196 · tip 54; `unknown` 13,087, nearly all `next-stage`'s own orchestrator calls run from the main checkout |
 

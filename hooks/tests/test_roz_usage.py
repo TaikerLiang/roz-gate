@@ -331,6 +331,54 @@ class Cumulative(Base):
             self.assertNotIn(OPUS, rep["outside_transcript"])
 
 
+class CodexRound1(Base):
+    """PR #473, Codex round 1."""
+
+    def test_rewrite_drops_a_call(self):
+        w = self.w
+        with self.subTest("roz-usage: a replaced transcript that no longer holds a call drops it "
+                          "— never counted in the rows and again in the residual"):
+            s = w.session("s").command("next-stage", "5")
+            s.call("m1", OPUS, usage(1, 10, 100, 5)).call("m2", OPUS, usage(1, 10, 100, 5))
+            s.cost_state(1.0, {OPUS: (2, 20, 200, 10)})
+            p = s.write()
+            w.ingest()
+            keep = [ln for ln in s.lines if '"m2"' not in ln]
+            tmp = p.with_suffix(".new")
+            tmp.write_text("".join(x + "\n" for x in keep))
+            os.replace(tmp, p)
+            w.ingest()
+            rep = w.report()
+            self.assertEqual(totals(rep)["calls"], 1)
+            self.assertEqual(rep["outside_transcript"][OPUS],
+                             {"input": 1, "output": 10, "cache_read": 100, "cache_write": 5})
+
+    def test_session_without_calls(self):
+        w = self.w
+        with self.subTest("roz-usage: a session with a request but no answered call still counts "
+                          "in the session-level lines"):
+            s = w.session("s").command("next-stage", "5")
+            s.request()
+            s.write()
+            w.ingest()
+            rep = w.report()
+            self.assertEqual((rep["requests_without_usage"], rep["sessions_without_total"],
+                              rep["usage_status"]), (1, 1, {"no-session-total": 1}))
+
+    def test_unknown_category_in_residual(self):
+        w = self.w
+        with self.subTest("roz-usage: a call missing a category leaves that residual category "
+                          "unknown and the session partial, never all-outside-transcript"):
+            s = w.session("s").command("next-stage", "5")
+            s.call("m1", OPUS, usage(1, 10, 100, 5, drop=("cache_read_input_tokens",)))
+            s.cost_state(1.0, {OPUS: (1, 10, 100, 5)})
+            s.write()
+            w.ingest()
+            rep = w.report()
+            self.assertEqual(rep["outside_transcript"][OPUS]["cache_read"], None)
+            self.assertEqual(rep["usage_status"], {"partial": 1})
+
+
 class DoubleCount(Base):
     def test_parent_and_subagent(self):
         w = self.w

@@ -238,10 +238,12 @@ class FileIngest:
             st = os.stat(path)
             row = conn.execute("SELECT dev, ino, offset FROM files WHERE path = ?",
                                (path,)).fetchone()
-            offset = 0
+            offset, linked = 0, []
             if row and (row[0], row[1]) == (st.st_dev, st.st_ino) and row[2] <= st.st_size:
                 offset = row[2]
             elif row:
+                linked = [r[0] for r in conn.execute(
+                    "SELECT message_id FROM file_calls WHERE path = ?", (path,))]
                 self.purge()
             if row and offset == st.st_size:
                 conn.execute("COMMIT")
@@ -255,6 +257,7 @@ class FileIngest:
                 self.line(raw, pos)
                 pos += len(raw) + 1
             self.flush(st, offset + end)
+            self.relink(linked)
             conn.execute("COMMIT")
             return True
         except BaseException:
@@ -272,6 +275,25 @@ class FileIngest:
             self.conn.execute("UPDATE sessions SET cc_total_usd = NULL, cc_unknown_cost = NULL, "
                               "total_status = NULL WHERE session_id = ?", (self.sid,))
         self.conn.execute("DELETE FROM files WHERE path = ?", (self.path,))
+
+    def relink(self, linked):
+        """After a re-read: a call the file no longer holds goes when no other
+        file holds it, else it moves to a session whose file does — a call is
+        counted where its line is, once."""
+        c = self.conn
+        for mid in linked:
+            holders = c.execute(
+                "SELECT f.session_id, f.agent_id FROM file_calls fc JOIN files f "
+                "ON f.path = fc.path LEFT JOIN sessions s ON s.session_id = f.session_id "
+                "WHERE fc.message_id = ? ORDER BY COALESCE(s.first_ts, '~'), f.session_id",
+                (mid,)).fetchall()
+            owner = c.execute("SELECT session_id FROM calls WHERE message_id = ?",
+                              (mid,)).fetchone()
+            if not holders:
+                c.execute("DELETE FROM calls WHERE message_id = ?", (mid,))
+            elif owner and owner[0] not in {h[0] for h in holders}:
+                c.execute("UPDATE calls SET session_id = ?, agent_id = ? WHERE message_id = ?",
+                          (holders[0][0], holders[0][1], mid))
 
     def flush(self, st, offset):
         c = self.conn
@@ -685,6 +707,10 @@ def label(r, dim):
     return r[dim] if r[dim] is not None else "unknown"
 
 
+def project_key(project):
+    return os.path.realpath(project) if os.path.isdir(project) else project
+
+
 def selected(conn, args):
     sql, params = "SELECT c.*, s.project FROM calls c JOIN sessions s USING (session_id)", []
     where = []
@@ -693,8 +719,7 @@ def selected(conn, args):
         params.append(args.issue)
     if args.project:
         where.append("s.project = ?")
-        params.append(os.path.realpath(args.project) if os.path.isdir(args.project)
-                      else args.project)
+        params.append(project_key(args.project))
     if args.since:
         where.append("c.ts >= ?")
         params.append(args.since)
@@ -749,12 +774,13 @@ def session_facts(conn, sids):
                 "JOIN files f ON f.path = fc.path WHERE f.session_id = ?)", (sid,)):
             a = seen.setdefault(model, [0, 0, 0, 0, 0])
             for k, v in enumerate((i, o, cr, cw)):
-                a[k] += v or 0
+                a[k] = None if v is None or a[k] is None else a[k] + v  # unknown stays unknown
             a[4] += 0 if complete else 1
         residual = {}
         for model, i, o, cr, cw in totals:
             have = seen.get(model, [0, 0, 0, 0, 0])
-            residual[model] = {k: (t - h if t is not None else None) for k, t, h in
+            residual[model] = {k: (t - h if t is not None and h is not None else None)
+                               for k, t, h in
                                zip(("input", "output", "cache_read", "cache_write"),
                                    (i, o, cr, cw), have)}
         req = conn.execute(
@@ -775,7 +801,8 @@ def session_facts(conn, sids):
             residual = {}
         if not totals:
             status = "no-session-total"
-        elif stale or incomplete or missing:
+        elif stale or incomplete or missing or any(
+                v is None for m in residual.values() for v in m.values()):
             status = "partial"
         else:
             status = "complete"
@@ -805,7 +832,11 @@ def cmd_report(args):
     rows = selected(conn, args)
     groups = aggregate(rows, dims, prices)
     call_level = args.issue is not None or bool(args.since)
-    sids = sorted({r["session_id"] for r in rows})
+    # Session-level lines cover every session in scope, a session with no
+    # answered call included (a failed run, a request without a response).
+    sids = sorted({r["session_id"] for r in rows} | ({sid for (sid,) in conn.execute(
+        "SELECT session_id FROM sessions" + (" WHERE project = ?" if args.project else ""),
+        (project_key(args.project),) if args.project else ())} if not call_level else set()))
     facts = {} if call_level else session_facts(conn, sids)
     residual, unknown_sessions, stale_sessions = {}, 0, 0
     for f in facts.values():
