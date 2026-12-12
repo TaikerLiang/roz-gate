@@ -18,7 +18,7 @@ not SWE-Clar's implementation stage. Nothing here touches Roz Gate core or
 | `limits.smoke.json` | the approved per-trial limits (setting A), identical for both arms |
 | `prices.json` | USD per MTok per model, with sources |
 | `models.*.example.json` | role settings A (paper roles: GPT-5.6 Luna) and B (Claude Sonnet 5.5); candidate Claude Haiku 5.5 in both |
-| `probe_isolation.py` | shows the candidate's sandbox cannot reach the oracle; scans an offline run's candidate and audit inputs for oracle text |
+| `probe_isolation.py` | shows the candidate's sandbox cannot reach the oracle; scans an offline run's candidate and audit inputs for oracle text (lines also in the candidate's task workspace are not oracle text: amendment F) |
 | `build_env.py`, `hostshim/` | builds one task environment with upstream's scripts; the shim is only for Apple Silicon (Docker Desktop's containerd store) |
 | `fake_provider.py` | scripted stand-in for the APIs: runs everything above offline, no model |
 | `preflight.py` | the Phase 2 live endpoint preflight: one minimal call per role through the meter (`--fake` for offline) |
@@ -65,7 +65,12 @@ records, and established client-reply provenance: only a client record already
 answered when the call was made is cut, never a substring, and a reply that
 cannot be attributed makes isolation unverified; the key scan must run with both keys loaded and exit 0, or it is an
 unsuccessful scan (harness_error), never a 0-match pass; and a ledger row is
-complete only if `complete` is exactly `true`:
+complete only if `complete` is exactly `true`. `regrade --trial <id>` (same arguments
+as `run`) is the declared deviation of 2026-12-12, for the trial the manifest's
+`regrade.authorized_trials` lists only: it regenerates the trial's scan rows from its
+session (coverage and provenance checked, equal to the saved rows), re-checks them
+with the corrected scan (model-free) and grades through the runner only if clean;
+a later `run` resumes the schedule:
 
 ```sh
 .venv/bin/python $H/phase3.py check --manifest $H/phase3-manifest.json --catalog $B/catalog.json

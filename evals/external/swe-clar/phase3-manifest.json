@@ -168,9 +168,9 @@
     "grade.py": "c0542489c5682d56cb131279d1b1f46e68c1c1f3109e0efc19a44894e3019bae",
     "prices.json": "a84bb1e34a2552a2476d9585d40969e2513cdd010d3b242e51ac3ab99ad7c0d7",
     "models.paper-roles.example.json": "ac00870c29e42938eeb7a3891deafff06ad5116489dc4f6b1d0ce09c65943d4f",
-    "probe_isolation.py": "dde7453c239b77579eefecaeb76121233d8b8667503a3dc9c1795541775b9244",
+    "probe_isolation.py": "1ba16923ac8fc49dfdaea31207f444a96138c0e692bf5da900a11e2ed6b41674",
     "scan_session.py": "d4c00c6c21c4f3e398decc674b1ef6fa6584db9a43c38be5f03a8c393873b693",
-    "phase3.py": "913210b7873cc0887a9dc5ccd7481332738c27a56189291d1d17bc327432fc4a",
+    "phase3.py": "187aae237de668b36436206876a59af8c70397682bd54fe14d22353ae17df6fd",
     "build_env.py": "fbf7cc5b45d78eaf11ce932683b067e8ecc74572dcd96636f60ea4d2a767cd08",
     "hostshim/docker": "2f60d5f2ac7a1b872454f2e0b716d12fd38c49f863d59887c935a791b8e3fc5e",
     "vendor/grade_saved_answer.py": "6189903caf98f36a6812da28f58a94b60a8149973291385c1b5d0e3eaef801f1",
@@ -274,7 +274,9 @@
     "review_1c8bc10": "Paul, 2026-12-08: request changes; five safeguards enforced (integrity before grading, isolation fails closed, S3 on preflight ledgers, catalog and image pinning, single-runner lock); no change to tasks, freeze.json, appendix, models, candidate behaviour, scoring, accounting or the $25 cap",
     "decision_2026_12_09": "Paul, 2026-12-09: package accepted in principle; R4 pending on A (independent model-trace coverage), B (credential scan fails closed), C (strict ledger completeness, applied in phase3.py, meter.py resume, driver.py role totals and preflight.py); approved_by stays empty; no paid trial authorized",
     "codex_6ff8196": "Codex P2 on 6ff8196 (PR #467, comment 4844489619), ruled by Paul 2026-12-09 as the fourth corrective amendment D: the reply exemption is scoped by time and message provenance; only a client record (message_id and content matching a reply already given when the call was made) in the call's user payload is exempted, never by substring; tool results, historical messages, other fields and system prompts are scanned unchanged; where provenance cannot be established the isolation result is unverified and the limitation recorded",
-    "codex_9156699": "Codex P2 on 9156699 (PR #467, comment 4849896697), ruled by Paul 2026-12-10 as the fifth corrective amendment E: candidate_usd_per_understood_ru takes the arm's candidate operational USD over all trials, as the frozen reporting formula says; report-only, in the code since 1ca9dcc"
+    "codex_9156699": "Codex P2 on 9156699 (PR #467, comment 4849896697), ruled by Paul 2026-12-10 as the fifth corrective amendment E: candidate_usd_per_understood_ru takes the arm's candidate operational USD over all trials, as the frozen reporting formula says; report-only, in the code since 1ca9dcc",
+    "trial5_2026_12_12": "Paul, 2026-12-12, on the stop at trial 05-SWECLAR-005-R-r2 (isolation_breach from one 54-character hidden-test line also present verbatim in the task's workspace; runtime oracle-readable 0). Corrective amendment F: probe_isolation.payload_scan drops every needle that also occurs verbatim in the task's workspace/, the only task material the candidate can read under the pinned runtime (public_tests/ and the sealed support are not readable; links and paths resolving outside workspace/ are never read); nothing else in the probe changes; needles dropped per held-out task: 011 1, 005 1, 068 0, 083 1, 020 0. Declared deviation: `phase3.py regrade` grades, after the fact and once, only the trial listed in `regrade.authorized_trials`, after regenerating its scan rows from the preserved session with the run's coverage (A) and provenance (D) checks, requiring them to equal the saved rows, and re-checking them with the corrected scan; only if clean, under the $0.50 grading cap and the $25 aggregate; execution is not re-run; records are appended, never edited",
+    "resume_2026_12_12": "Paul, 2026-12-12, accepted as its own correction, separate from F: `run` uses the last record of each trial and does not treat not_started placeholders as done, so the schedule can resume after a stop is resolved; a trial whose last record is an unresolved stopping class still stops the run"
   },
   "accounting": {
     "sources": [
@@ -301,5 +303,12 @@
     ],
     "single_runner": "one runner per Phase 3 root: phase3.py run holds an exclusive fcntl.flock on <root>/phase3.lock for its whole duration and refuses to start if another process holds it; no distributed coordination",
     "ruling": "Paul's review of 1c8bc10, 2026-12-08"
+  },
+  "regrade": {
+    "authorized_trials": [
+      "05-SWECLAR-005-R-r2"
+    ],
+    "ruling": "trial5_2026_12_12",
+    "note": "any other post-hoc grading needs a separate ruling"
   }
 }

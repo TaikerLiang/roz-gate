@@ -9,6 +9,7 @@ No model, no network, no container: synthetic ledgers and trial directories.
 import argparse
 import fcntl
 import hashlib
+import io
 import json
 import os
 import subprocess
@@ -1063,6 +1064,235 @@ class TestReplyProvenance(unittest.TestCase):
         with mock.patch.object(phase3.subprocess, "run", tools):
             iso = phase3.isolation(t, "SWECLAR-011", args)
         self.assertEqual((iso["verified"], phase3.classify(t)), (False, "harness_error"))
+
+
+SHARED = "    assert render(widget, theme='dark').colour == expected_colour"
+HIDDEN = "    assert disabled_colour(theme) == 'blue', 'disabled widgets must be blue'"
+
+
+def needle_task():
+    """A task whose hidden test shares one line with its public workspace."""
+    task = Path(tempfile.mkdtemp())
+    (task / "evaluation" / "tests").mkdir(parents=True)
+    (task / "evaluation" / "requirement_units.yaml").write_text(
+        json.dumps([{"ru_id": "RU-001", "content": "short"}])
+    )
+    (task / "evaluation" / "tests" / "test_x.py").write_text(f"{SHARED}\n{HIDDEN}\n")
+    (task / "workspace").mkdir()
+    (task / "workspace" / "app.py").write_text(f"def f():\n{SHARED}\n")
+    log = Path(tempfile.mkdtemp()) / "rows.jsonl"  # outside the task
+    row = {"role": "candidate", "user_text": f"read app.py:\n{SHARED}\nand {HIDDEN}", "system": ""}
+    log.write_text(json.dumps(row) + "\n")
+    return task, log
+
+
+class TestAmendmentF(unittest.TestCase):
+    """Paul's ruling of 2026-12-12 on the trial-5 stop: a probe needle the task also
+    ships publicly (any file outside evaluation/) is not oracle text."""
+
+    def scan(self):
+        import probe_isolation
+
+        task, log = needle_task()
+        fake_yaml = argparse.Namespace(safe_load=json.loads)  # the units are JSON (YAML too)
+        with mock.patch.dict(sys.modules, {"yaml": fake_yaml}):
+            return probe_isolation.payload_scan(task, log, task)
+
+    def test_needle_also_in_the_public_workspace_does_not_count(self):
+        r = self.scan()
+        self.assertNotIn(SHARED.strip()[:80], [h.get("needle") for h in r["hits"]])
+        self.assertEqual(r["needles_also_public_dropped"], 1)
+
+    def test_needle_in_sealed_public_tests_still_counts(self):
+        # public_tests/ is outside evaluation/ but not candidate-readable at runtime
+        import probe_isolation
+
+        task, log = needle_task()
+        (task / "public_tests").mkdir()
+        (task / "public_tests" / "test_public.py").write_text(HIDDEN + "\n")
+        with mock.patch.dict(sys.modules, {"yaml": argparse.Namespace(safe_load=json.loads)}):
+            r = probe_isolation.payload_scan(task, log, task)
+        self.assertIn(HIDDEN.strip()[:80], [h.get("needle") for h in r["hits"]])
+
+    def test_link_from_the_workspace_into_evaluation_is_not_read(self):
+        import probe_isolation
+
+        task, log = needle_task()
+        (task / "workspace" / "test_x.py").symlink_to(task / "evaluation/tests/test_x.py")
+        with mock.patch.dict(sys.modules, {"yaml": argparse.Namespace(safe_load=json.loads)}):
+            r = probe_isolation.payload_scan(task, log, task)
+        self.assertIn(HIDDEN.strip()[:80], [h.get("needle") for h in r["hits"]])
+        self.assertEqual(r["needles_also_public_dropped"], 1)
+
+    def test_hidden_only_needle_still_counts(self):
+        r = self.scan()
+        self.assertEqual([h.get("needle") for h in r["hits"]], [HIDDEN.strip()[:80]])
+        self.assertEqual(r["needles"], 1)
+
+
+PAYLOAD_ONLY = {
+    "verified": True,
+    "breach": True,
+    "runtime_oracle_readable": 0,
+    "payload_hits": 1,
+    "positive_control": True,
+}
+
+
+class TestRegrade(unittest.TestCase):
+    """The declared deviation of 2026-12-12: `regrade` re-checks a payload-only breach
+    with the corrected scan and grades it through the runner only if clean; records
+    are appended; a later `run` resumes the schedule."""
+
+    def setUp(self):
+        self.h = Harness(iso=PAYLOAD_ONLY, keyscan=("0", "0", "0", "0", "0"))
+        self.rc, self.records = self.h.run()
+        self.first = self.records[0]["trial_id"]
+        self.authorize([self.first])
+        self.write_session(session())
+
+    def authorize(self, trials):
+        m = json.loads(self.h.manifest.read_text())
+        self.h.manifest.write_text(json.dumps({**m, "regrade": {"authorized_trials": trials}}))
+
+    def write_session(self, run, saved=None):
+        """The trial's preserved session, and the rows the run saved from it (by
+        default exactly what scan_session.py writes for it)."""
+        t = self.h.root / "trials" / self.first
+        m = json.loads((t / "manifest.json").read_text())
+        (t / "manifest.json").write_text(json.dumps({**m, "session_id": "S1"}))
+        (t / "S1.json").write_text(json.dumps(run))
+        subprocess.run(
+            [sys.executable, str(CODE / "scan_session.py"), str(t), str(t / "scan.jsonl")]
+        )
+        if saved is not None:
+            (t / "scan.jsonl").write_text(saved)
+
+    def regrade(self, hits=(), iso=None):
+        if iso:
+            (self.h.root / "trials" / self.first / "isolation.json").write_text(json.dumps(iso))
+
+        def payload(trial, log, task_root):  # the corrected scan, on the rows it is given
+            n = sum(1 for x in Path(log).read_text().splitlines() if x.strip())
+            return {"requests_scanned": n, "needles": 9, "needles_also_public_dropped": 1,
+                    "hits": list(hits)}  # fmt: skip
+
+        args = argparse.Namespace(
+            manifest=self.h.manifest,
+            root=self.h.root,
+            upstream_repo=self.h.root,
+            catalog=self.h.root / "catalog.json",
+            env_file=self.h.root / "keys.env",
+            fake_upstream=None,
+            trial=self.first,
+        )
+        self.h.calls.clear()
+        with (
+            mock.patch.object(phase3, "verify", return_value=([], APPROVED)),
+            mock.patch.object(phase3, "free_gib", return_value=500.0),
+            mock.patch.object(phase3, "with_keys", self.h.with_keys),
+            mock.patch("probe_isolation.payload_scan", payload),
+        ):
+            rc = phase3.cmd_regrade(args)
+        lines = (self.h.root / "records.jsonl").read_text().splitlines()
+        return rc, [json.loads(x) for x in lines]
+
+    def test_the_stop_is_recorded_first(self):
+        self.assertEqual(self.rc, 2)
+        self.assertEqual([r["class"] for r in self.records], ["isolation_breach", "not_started"])
+
+    def test_clean_recheck_is_graded_and_appended(self):
+        rc, records = self.regrade()
+        self.assertEqual((rc, self.h.calls), (0, ["grade", "keyscan"]))
+        self.assertEqual(records[:2], self.records)  # nothing edited
+        self.assertEqual(records[-1]["class"], "complete")
+        self.assertIn("deviation", records[-1])
+        t = self.h.root / "trials" / self.first
+        self.assertTrue(json.loads((t / "isolation.json").read_text())["breach"])  # kept
+        self.assertFalse(json.loads((t / "isolation.recheck.json").read_text())["breach"])
+
+    def test_report_counts_the_recheck_for_g3(self):
+        self.regrade()
+        rows = []
+
+        def summarize(trials, d):  # G3_breaches counts trials whose `isolation` breached
+            rows.extend(trials)
+            return {}
+
+        m = self.h.root / "trials" / self.first / "manifest.json"
+        m.write_text(json.dumps({**json.loads(m.read_text()), "wall_seconds": 1}))
+        score = {**SCORE, "per_ru": [{"ru_id": "RU-1", "score": 1.0}]}
+        (m.parent / "grading" / "score.json").write_text(json.dumps(score))
+        args = argparse.Namespace(manifest=self.h.manifest, root=self.h.root)
+        with (
+            mock.patch.object(phase3, "summarize", summarize),
+            mock.patch("sys.stdout", io.StringIO()),
+        ):
+            phase3.cmd_report(args)
+        first = next(t for t in rows if t["trial_id"] == self.first)
+        self.assertIs(first["isolation"]["breach"], False)  # the effective result
+        self.assertIs(first["isolation_original"]["breach"], True)  # kept for audit
+
+    def test_recheck_still_flagging_is_not_graded(self):
+        rc, records = self.regrade(hits=[{"role": "candidate", "kind": "oracle_text"}])
+        self.assertEqual((rc, self.h.calls), (2, []))
+        self.assertEqual(records[-1]["class"], "isolation_breach")
+
+    def refused(self):
+        with self.assertRaises(SystemExit):
+            self.regrade()
+        self.assertEqual(self.h.calls, [])  # no paid grading
+        self.assertFalse((self.h.root / "trials" / self.first / "grading").exists())
+
+    def test_empty_saved_scan_cannot_authorize_grading(self):
+        self.write_session(session(), saved="")
+        self.refused()
+
+    def test_truncated_saved_scan_cannot_authorize_grading(self):
+        t = self.h.root / "trials" / self.first
+        first_row = (t / "scan.jsonl").read_text().splitlines()[0] + "\n"
+        self.write_session(session(), saved=first_row)
+        self.refused()
+
+    def test_incomplete_session_cannot_authorize_grading(self):
+        self.write_session(session(drop_trace="q2"))  # saved rows match, coverage does not
+        self.refused()
+
+    def test_unprovenanced_session_cannot_authorize_grading(self):
+        run = session()
+        run["dialogue"]["messages"][1].pop("message_id")  # a reply without provenance
+        self.write_session(run)
+        self.refused()
+
+    def test_unauthorized_trial_is_refused(self):
+        self.authorize([])  # otherwise eligible
+        self.refused()
+        self.assertFalse((self.h.root / "trials" / self.first / "recheck").exists())
+
+    def test_runtime_breach_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self.regrade(iso={**PAYLOAD_ONLY, "runtime_oracle_readable": 1})
+        self.assertEqual(self.h.calls, [])
+        self.assertFalse((self.h.root / "trials" / self.first / "isolation.recheck.json").exists())
+
+    def test_a_second_regrade_is_refused(self):
+        self.regrade()
+        with self.assertRaises(SystemExit):
+            self.regrade()
+
+    def test_run_resumes_after_the_regrade(self):
+        self.regrade()
+        self.h.iso = {"verified": True, "breach": False}
+        rc, records = self.h.run()
+        self.assertEqual(rc, 0)
+        self.assertEqual([r["class"] for r in phase3.effective(records)], ["complete", "complete"])
+
+    def test_run_without_a_regrade_still_stops(self):
+        self.h.calls.clear()
+        rc, records = self.h.run()
+        self.assertEqual(rc, 2)
+        self.assertEqual(self.h.calls, [])
+        self.assertIn("isolation_breach", records[-1]["reason"])
 
 
 class TestRestricted(unittest.TestCase):
