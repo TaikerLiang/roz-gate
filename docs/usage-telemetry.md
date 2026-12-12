@@ -366,10 +366,12 @@ project named only generically ("an adopter project").
 **Reading one ticket.**
 
 ```sh
-python3 "<plugin root>/bin/roz-usage" report --issue N --by stage --by role --by model
-python3 "<plugin root>/bin/roz-usage" report --issue N --json
+python3 "<plugin root>/bin/roz-usage" report --project <root> --issue N --by stage --by role --by model
+python3 "<plugin root>/bin/roz-usage" report --project <root> --issue N --json
 ```
 
+- Keep `--project <root>`: issue numbers repeat across projects, and the
+  store can hold several projects (`ingest --project` scopes only that run).
 - `--issue N` holds the calls in the `ticket` bucket for #N. Some of a
   ticket's usage never lands there by design: intake before the issue
   existed (`shared:intake`), patrol passes (`shared:patrol`), `ambiguous`
