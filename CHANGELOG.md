@@ -2,6 +2,31 @@
 
 Generated from the GitHub releases (`gh release list`, `gh release view <tag>`), newest first, one entry per tag with its title and body verbatim. **The release note is canonical**; this file is a convenience copy — regenerate it, never edit it by hand. It exists because "why does this rule exist" is answered by the release that introduced it better than by any other document here.
 
+## v2.26.0 — passive token usage telemetry — 2026-12-12
+
+<https://github.com/TaikerLiang/roz-gate/releases/tag/v2.26.0>
+
+**Behavior:** nothing changes for the loop. The plugin now ships `bin/roz-usage`, an opt-in tool that reads Claude Code's session transcripts after the fact and reports token usage; nothing runs unless you run it, and no hook, command or agent prose names it.
+
+### Evals
+- **L25 · usage telemetry stays passive** (#428, PR #473): no hook and no agent-loaded prose names `roz-usage`.
+- **SWE-Clar Phase 3 harness** (#464), `evals/external/` only, with no paid call in either PR. These are harness corrections under the maintainer's rulings of 2026-12-12; they report no trial outcome.
+  - **Amendment F and the trial-5 regrade deviation** (PR #471): `probe_isolation.py`'s payload scan drops a needle that also occurs verbatim in the task's public `workspace/`. `phase3.py regrade` grades, once, only a trial the manifest's `regrade.authorized_trials` lists, after regenerating its scan rows from the preserved session and re-checking them clean. `run` resumes from each trial's last record.
+  - **Accepted stop for trial 13, a declared S3 deviation** (PR #475): `gate()` skips only a stop whose exact trial and class the manifest's `accepted_stops` lists. The trial still counts as a miss against G1; any other stop still stops the run.
+
+### Tooling
+- **`bin/roz-usage`**: token usage of Roz Gate sessions, read after the fact from Claude Code's transcripts (#428, PR #473). `ingest` / `report` / `status` / `export` / `prune` work on a local SQLite store.
+  - Output is per call, deduplicated by `message.id`, with the four token categories kept apart and unknown never shown as 0.
+  - Usage is bucketed by ticket, shared patrol or intake, ambiguous, or unattributed. Stage is inferred with its evidence.
+  - `--prices` gives an API-equivalent estimate. Billed cost is not observable.
+
+### Docs
+- **`docs/usage-telemetry.md`** (#428, PR #473): usage sources and their semantics, accounting, the attribution model, limitations, the ingest cadence vs `cleanupPeriodDays`, and the Memory on/off method.
+- **`docs/usage-telemetry.md` § 9 — passive collection** (#428, PR #474): when to run `roz-usage ingest` (at least once every `cleanupPeriodDays`, and after a ticket merges); how to read one ticket's lifecycle with `report --issue N`; the criteria the maintainer judges before a lifecycle baseline is claimed. The lifecycle baseline stays PENDING.
+
+### Checks
+Hook tests 1973/1973 · lint 2176/2176 · red-proofs 60/60 · ruff · judgment `--check` · ledger `--check` current
+
 ## v2.25.0 — a halted fidelity audit is no record — 2026-12-11
 
 <https://github.com/TaikerLiang/roz-gate/releases/tag/v2.25.0>
