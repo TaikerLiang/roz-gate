@@ -1295,6 +1295,94 @@ class TestRegrade(unittest.TestCase):
         self.assertIn("isolation_breach", records[-1]["reason"])
 
 
+class TestAcceptedStop(unittest.TestCase):
+    """Paul's ruling of 2026-12-12 on trial 13 (a declared deviation from S3): a stop
+    the manifest's accepted_stops lists, with exactly that class, lets the run
+    continue; it still counts as not complete; any other stop still stops."""
+
+    def setUp(self):
+        self.h = Harness(iso={"verified": False, "breach": False}, keyscan=("0",) * 4)
+        self.rc, self.records = self.h.run()
+        self.first = self.records[0]["trial_id"]
+        self.h.iso = {"verified": True, "breach": False}
+        self.h.calls.clear()
+
+    def accept(self, cls="harness_error"):
+        m = json.loads(self.h.manifest.read_text())
+        entry = {"trial_id": self.first, "class": cls, "ruling": "r", "deviation": "accepted"}
+        self.h.manifest.write_text(json.dumps({**m, "accepted_stops": [entry]}))
+
+    def test_the_stop_is_recorded_first(self):
+        self.assertEqual((self.rc, self.records[0]["class"]), (2, "harness_error"))
+
+    def test_unlisted_stop_still_stops(self):
+        rc, records = self.h.run()
+        self.assertEqual((rc, self.h.calls), (2, []))
+        self.assertIn("harness_error", records[-1]["reason"])
+
+    def test_accepted_stop_resumes(self):
+        self.accept()
+        rc, records = self.h.run()
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.h.calls.count("driver"), 1)  # the accepted trial is not re-run
+        classes = [r["class"] for r in phase3.effective(records)]
+        self.assertEqual(classes, ["harness_error", "complete"])
+
+    def test_class_must_match(self):
+        self.accept("isolation_breach")
+        rc, _ = self.h.run()
+        self.assertEqual((rc, self.h.calls), (2, []))
+
+    def test_any_other_stop_still_stops(self):
+        plan = phase3.schedule(SEED, TASKS, ["U", "R"], 3)
+        records = [{"trial_id": "a", "class": "harness_error"},
+                   {"trial_id": "b", "class": "grading_failed"}]  # fmt: skip
+        reason = phase3.gate(plan[4], 0.0, 25.0, 2.5, {1, 2}, records, {("a", "harness_error")})
+        self.assertIn("trial b is grading_failed", reason)
+
+    def test_accepted_stop_counts_for_g1(self):
+        plan = phase3.schedule(SEED, TASKS, ["U", "R"], 3)
+        accepted = {("a", "harness_error")}
+        two = [{"trial_id": "a", "class": "harness_error"}] + [
+            {"trial_id": str(i), "class": "budget_limited"} for i in range(2)
+        ]
+        self.assertIsNone(phase3.gate(plan[4], 0.0, 25.0, 2.5, {1, 2}, two, accepted))
+        three = two + [{"trial_id": "c", "class": "time_limited"}]
+        self.assertIn("G1", phase3.gate(plan[4], 0.0, 25.0, 2.5, {1, 2}, three, accepted))
+
+    def test_report_marks_the_deviation(self):
+        self.accept()
+        self.assertEqual(self.report()[0].get("deviation"), "accepted")
+
+    def test_report_ignores_a_different_class(self):
+        self.accept("isolation_breach")
+        self.assertNotIn("deviation", self.report()[0])
+
+    def report(self):
+        self.h.run()
+        rows = []
+
+        def summarize(trials, d):
+            rows.extend(trials)
+            return {}
+
+        for t in (self.h.root / "trials").iterdir():
+            m = t / "manifest.json"
+            m.write_text(json.dumps({**json.loads(m.read_text()), "wall_seconds": 1}))
+            if (t / "grading" / "score.json").exists():
+                score = {**SCORE, "per_ru": [{"ru_id": "RU-1", "score": 1.0}]}
+                (t / "grading" / "score.json").write_text(json.dumps(score))
+        args = argparse.Namespace(manifest=self.h.manifest, root=self.h.root)
+        with (
+            mock.patch.object(phase3, "summarize", summarize),
+            mock.patch("sys.stdout", io.StringIO()),
+        ):
+            phase3.cmd_report(args)
+        self.assertEqual(rows[0]["class"], "harness_error")
+        self.assertNotIn("deviation", rows[1])
+        return rows
+
+
 class TestRestricted(unittest.TestCase):
     """Paul's ruling 2026-12-07: upstream's preflight.json files are restricted."""
 
