@@ -328,4 +328,75 @@ It needs representative tickets carried from intake to merge in a target
 repository, with `roz-usage ingest` run at least every `cleanupPeriodDays`.
 That is a new representative run, which is a separate spend ruling (D12).
 Until then, the replay table above is the reference, and only for stage
-slices.
+slices. Passive collection during ordinary development (§ 9) gathers the same
+evidence over time, with no extra spend.
+
+## 9. Passive collection — lifecycle baseline: **PENDING**
+
+No complete pre-Memory lifecycle baseline exists yet; § 8 is not one. This
+is how the maintainer builds the evidence for one during ordinary, authorized
+Roz Gate development — no extra runs, no paid evaluations, nothing added to
+the workflow.
+
+**Once.** Claude Code deletes transcripts after `cleanupPeriodDays` (default
+30). To keep a margin, raise it by hand in your own Claude Code settings.
+Neither `roz-usage` nor Roz Gate ever writes it.
+
+**When to ingest.**
+
+- At least once every `cleanupPeriodDays`: a transcript removed before its
+  ingest is lost.
+- After each ticket's last PR merges, so that the whole lifecycle is in the
+  store while its transcripts still exist.
+- `ingest` is idempotent: an extra run reads only new lines. Use
+  `--project <root>` to read only the repository you are collecting for.
+- Then run `status`: files, pending bytes, gaps, ingest errors and Claude
+  Code versions.
+
+```sh
+python3 "<plugin root>/bin/roz-usage" ingest --project <root>
+python3 "<plugin root>/bin/roz-usage" status
+```
+
+**What stays private.** The store and `export` hold numbers, ids and derived
+labels only; a transcript is never copied. An adopter project's numbers stay
+on the maintainer's machine. Anything published is an aggregate, with the
+project named only generically ("an adopter project").
+
+**Reading one ticket.**
+
+```sh
+python3 "<plugin root>/bin/roz-usage" report --issue N --by stage --by role --by model
+python3 "<plugin root>/bin/roz-usage" report --issue N --json
+```
+
+- `--issue N` holds the calls in the `ticket` bucket for #N. Some of a
+  ticket's usage never lands there by design: intake before the issue
+  existed (`shared:intake`), patrol passes (`shared:patrol`), `ambiguous`
+  and `unattributed` calls.
+- Stage is inferred, never observed.
+- Session-level lines (the outside-transcript residual, usage status,
+  Claude Code's estimate) cannot be split by call. Read them for the
+  project instead: `report --project <root>`.
+
+**When the evidence is enough.** These are criteria for the maintainer to
+judge; `roz-usage` computes no verdict.
+
+- **Whole lifecycles.** Several tickets, each carried from intake to merge
+  in ordinary use. Each ticket's `--by stage` report shows the stages it
+  went through, and every one of its sessions was ingested before
+  `cleanupPeriodDays` ran out.
+- **Variety.** More than one ticket size and kind. One ticket is not a
+  sample.
+- **Attribution holds.** For those tickets' sessions, little usage sits in
+  `ambiguous` or `unattributed`. Shared patrol and intake usage is reported
+  beside the ticket totals, never folded into them.
+- **Accounting holds.** Most sessions are `complete`. The outside-transcript
+  residual is known and reported beside the totals.
+- **Comparable conditions.** Memory is off for the whole window. The store
+  records the Claude Code version and each call's model (`status`, `--by
+  model`); note the Roz Gate plugin versions used yourself, since the store
+  does not record them.
+
+Until the maintainer rules these criteria met, the lifecycle baseline stays
+**PENDING**.
