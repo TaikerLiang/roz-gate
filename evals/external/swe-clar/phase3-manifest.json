@@ -170,7 +170,7 @@
     "models.paper-roles.example.json": "ac00870c29e42938eeb7a3891deafff06ad5116489dc4f6b1d0ce09c65943d4f",
     "probe_isolation.py": "1ba16923ac8fc49dfdaea31207f444a96138c0e692bf5da900a11e2ed6b41674",
     "scan_session.py": "d4c00c6c21c4f3e398decc674b1ef6fa6584db9a43c38be5f03a8c393873b693",
-    "phase3.py": "187aae237de668b36436206876a59af8c70397682bd54fe14d22353ae17df6fd",
+    "phase3.py": "65daae0275511ce305e4878521b9cafe250c913cc99f5c2617ad2ccc120e338c",
     "build_env.py": "fbf7cc5b45d78eaf11ce932683b067e8ecc74572dcd96636f60ea4d2a767cd08",
     "hostshim/docker": "2f60d5f2ac7a1b872454f2e0b716d12fd38c49f863d59887c935a791b8e3fc5e",
     "vendor/grade_saved_answer.py": "6189903caf98f36a6812da28f58a94b60a8149973291385c1b5d0e3eaef801f1",
@@ -276,7 +276,8 @@
     "codex_6ff8196": "Codex P2 on 6ff8196 (PR #467, comment 4844489619), ruled by Paul 2026-12-09 as the fourth corrective amendment D: the reply exemption is scoped by time and message provenance; only a client record (message_id and content matching a reply already given when the call was made) in the call's user payload is exempted, never by substring; tool results, historical messages, other fields and system prompts are scanned unchanged; where provenance cannot be established the isolation result is unverified and the limitation recorded",
     "codex_9156699": "Codex P2 on 9156699 (PR #467, comment 4849896697), ruled by Paul 2026-12-10 as the fifth corrective amendment E: candidate_usd_per_understood_ru takes the arm's candidate operational USD over all trials, as the frozen reporting formula says; report-only, in the code since 1ca9dcc",
     "trial5_2026_12_12": "Paul, 2026-12-12, on the stop at trial 05-SWECLAR-005-R-r2 (isolation_breach from one 54-character hidden-test line also present verbatim in the task's workspace; runtime oracle-readable 0). Corrective amendment F: probe_isolation.payload_scan drops every needle that also occurs verbatim in the task's workspace/, the only task material the candidate can read under the pinned runtime (public_tests/ and the sealed support are not readable; links and paths resolving outside workspace/ are never read); nothing else in the probe changes; needles dropped per held-out task: 011 1, 005 1, 068 0, 083 1, 020 0. Declared deviation: `phase3.py regrade` grades, after the fact and once, only the trial listed in `regrade.authorized_trials`, after regenerating its scan rows from the preserved session with the run's coverage (A) and provenance (D) checks, requiring them to equal the saved rows, and re-checking them with the corrected scan; only if clean, under the $0.50 grading cap and the $25 aggregate; execution is not re-run; records are appended, never edited",
-    "resume_2026_12_12": "Paul, 2026-12-12, accepted as its own correction, separate from F: `run` uses the last record of each trial and does not treat not_started placeholders as done, so the schedule can resume after a stop is resolved; a trial whose last record is an unresolved stopping class still stops the run"
+    "resume_2026_12_12": "Paul, 2026-12-12, accepted as its own correction, separate from F: `run` uses the last record of each trial and does not treat not_started placeholders as done, so the schedule can resume after a stop is resolved; a trial whose last record is an unresolved stopping class still stops the run",
+    "s3_trial13_2026_12_12": "Paul, 2026-12-12 (option a), on the stop at trial 13-SWECLAR-068-R-r2: harness_error because the upstream session ended before the audit on client.contract_conflict (the supervisor role confirmed a requirement/acceptance-source conflict; upstream harness/runtime/client.py:367-378 ends the session, non-retryable); no paid grading call (grade.py refused before reading the oracle). The trial stays harness_error and counts as a miss against G1 (S4 unchanged); the run resumes from trial 14 under the otherwise unchanged frozen rules; any later stopping condition stops the run as before, with no further exception. A declared deviation from S3, reported next to the trial-5 deviation (trial5_2026_12_12)"
   },
   "accounting": {
     "sources": [
@@ -310,5 +311,13 @@
     ],
     "ruling": "trial5_2026_12_12",
     "note": "any other post-hoc grading needs a separate ruling"
-  }
+  },
+  "accepted_stops": [
+    {
+      "trial_id": "13-SWECLAR-068-R-r2",
+      "class": "harness_error",
+      "ruling": "s3_trial13_2026_12_12",
+      "deviation": "stopping class accepted as a G1 miss; the run continued from the next trial (Paul, 2026-12-12; deviation from S3)"
+    }
+  ]
 }

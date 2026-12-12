@@ -33,6 +33,11 @@ edited.
 Resume (its own correction, 2026-12-12): the last record of a trial is the one
 that counts, and `not_started` placeholders do not stop a later `run` from
 resuming; an unresolved stopping class still stops it.
+
+Accepted stop (Paul, 2026-12-12, a declared deviation from S3): a trial the
+manifest's `accepted_stops` lists, with exactly the class listed, no longer stops
+the run; it still counts as a trial that is not complete (G1, S4) and `report`
+marks it with the ruling. Any other stop still stops the run.
 """
 
 import argparse
@@ -202,7 +207,12 @@ def effective(records):
     return [r for r in last.values() if r["class"] != "not_started"]
 
 
-def gate(entry, spent, cap, per_trial, started_blocks, records):
+def accepted_stops(manifest):
+    """The exact (trial, class) pairs a maintainer ruling accepted as misses."""
+    return {(a["trial_id"], a["class"]) for a in manifest.get("accepted_stops", [])}
+
+
+def gate(entry, spent, cap, per_trial, started_blocks, records, accepted=frozenset()):
     """Whether the next trial may start. Returns None, or the stop reason.
 
     Aggregate cap: a trial's spend cannot pass its own meters' caps (execution +
@@ -211,9 +221,10 @@ def gate(entry, spent, cap, per_trial, started_blocks, records):
     both of its arms (2 x per_trial), so the cap never leaves an unpaired half
     block; the second trial of a started block needs one per_trial. This prevents
     budget-induced partial blocks only: a stopping rule (S2-S5) can still end the
-    run between the two arms of a block."""
+    run between the two arms of a block. A stop in `accepted` (accepted_stops)
+    does not stop the run but still counts as not complete."""
     for r in records:
-        if r["class"] in STOPPING:
+        if r["class"] in STOPPING and (r["trial_id"], r["class"]) not in accepted:
             return f"stopping rule: trial {r['trial_id']} is {r['class']}"
     missed = sum(1 for r in records if r["class"] != COMPLETE)
     if missed > 3:
@@ -432,6 +443,7 @@ def cmd_run(args):
                 per_trial,
                 started_blocks,
                 effective(records),
+                accepted_stops(manifest),
             )
         )
         if reason is None and free_gib() < b["disk_floor_gib"] + 2:
@@ -771,6 +783,7 @@ def cmd_report(args):
     manifest = json.loads(args.manifest.read_text())
     d = manifest["design"]
     root = args.root.resolve()
+    accepted = {a["trial_id"]: a for a in manifest.get("accepted_stops", [])}
     records = {}
     for line in (root / "records.jsonl").read_text().splitlines():
         r = json.loads(line)
@@ -821,6 +834,9 @@ def cmd_report(args):
             row["isolation_original"] = json.loads((t / "isolation.json").read_text())
         if r.get("deviation"):
             row["deviation"] = r["deviation"]
+        a = accepted.get(e["trial_id"])
+        if a and a["class"] == r["class"]:
+            row["deviation"] = a["deviation"]
         row["grading_seconds"] = r.get("grading_seconds")
         trials.append(row)
     out = summarize(trials, d)

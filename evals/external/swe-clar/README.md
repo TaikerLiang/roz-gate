@@ -69,8 +69,11 @@ complete only if `complete` is exactly `true`. `regrade --trial <id>` (same argu
 as `run`) is the declared deviation of 2026-12-12, for the trial the manifest's
 `regrade.authorized_trials` lists only: it regenerates the trial's scan rows from its
 session (coverage and provenance checked, equal to the saved rows), re-checks them
-with the corrected scan (model-free) and grades through the runner only if clean;
-a later `run` resumes the schedule:
+with the corrected scan (model-free) and grades through the runner only if clean.
+A trial the manifest's `accepted_stops` lists with exactly its class (Paul's ruling
+of 2026-12-12 on trial 13, a declared deviation from S3) no longer stops the run but
+still counts as not complete for G1 and S4, and `report` marks it; any other stop
+still stops the run. A later `run` resumes the schedule:
 
 ```sh
 .venv/bin/python $H/phase3.py check --manifest $H/phase3-manifest.json --catalog $B/catalog.json

@@ -119,6 +119,9 @@ PHASE3_AMENDMENTS = {
     "TestRegrade.test_unauthorized_trial_is_refused": "1dd70eb",
     "TestAmendmentF.test_needle_in_sealed_public_tests_still_counts": "1dd70eb",
     "TestAmendmentF.test_link_from_the_workspace_into_evaluation_is_not_read": "1dd70eb",
+    # Paul's ruling of 2026-12-12 on trial 13 (accepted stop; fixed after f82f2b9)
+    "TestAcceptedStop.test_accepted_stop_resumes": "f82f2b9",
+    "TestAcceptedStop.test_report_marks_the_deviation": "f82f2b9",
 }
 # behaviour that predates the review fixes (no red revision); kept as guards
 PHASE3_GUARDS = [
@@ -128,6 +131,8 @@ PHASE3_GUARDS = [
     # it passed there too; kept as a guard that legitimate disclosure still works
     "TestReplyProvenance.test_4_a_correctly_scoped_disclosure_is_not_a_finding",
     "TestRegrade.test_the_stop_is_recorded_first",
+    "TestAcceptedStop.test_the_stop_is_recorded_first",
+    "TestAcceptedStop.test_unlisted_stop_still_stops",
 ]
 # build_env.py validation fix: test -> the revision before it
 BUILD_AMENDMENTS = {"TestValidation.test_sealed_support_task_stages_then_passes": "1ca9dcc"}
@@ -281,7 +286,7 @@ MUTANTS = [
     ),
     (
         "stopping rule: a stopping class does not stop",
-        'if r["class"] in STOPPING:',
+        'if r["class"] in STOPPING and (r["trial_id"], r["class"]) not in accepted:',
         "if False:",
         "TestStoppingRules.test_stopping_classes_stop",
     ),
@@ -302,6 +307,34 @@ MUTANTS = [
         't["task_score"] if t["class"] == COMPLETE else 0.0\n                    for t in trials\n                    if t["task"] == task and t["arm"] == arm\n',  # noqa: E501
         't["task_score"] if t["class"] == COMPLETE else 0.0\n                    for t in trials\n                    if t["task"] == task and t["arm"] == arm and t["class"] == COMPLETE\n',  # noqa: E501
         "TestReport.test_summary_keeps_every_trial",
+    ),
+]
+
+# Paul's ruling of 2026-12-12 on trial 13: each limit of the accepted stop removed in turn
+ACCEPTED_MUTANTS = [
+    (
+        "accepted stop: the class is not matched",
+        'if r["class"] in STOPPING and (r["trial_id"], r["class"]) not in accepted:',
+        'if r["class"] in STOPPING and r["trial_id"] not in {t for t, _ in accepted}:',
+        "TestAcceptedStop.test_class_must_match",
+    ),
+    (
+        "accepted stop: every stop is accepted once any is",
+        'if r["class"] in STOPPING and (r["trial_id"], r["class"]) not in accepted:',
+        'if r["class"] in STOPPING and not accepted:',
+        "TestAcceptedStop.test_any_other_stop_still_stops",
+    ),
+    (
+        "accepted stop: no longer counted as a miss (G1, S4)",
+        'missed = sum(1 for r in records if r["class"] != COMPLETE)',
+        'missed = sum(1 for r in records if r["class"] != COMPLETE and (r["trial_id"], r["class"]) not in accepted)',  # noqa: E501
+        "TestAcceptedStop.test_accepted_stop_counts_for_g1",
+    ),
+    (
+        "accepted stop: report marks a trial of another class",
+        'if a and a["class"] == r["class"]:',
+        "if a:",
+        "TestAcceptedStop.test_report_ignores_a_different_class",
     ),
 ]
 
@@ -642,6 +675,7 @@ def main():
         mutants += [("phase3.py", PHASE3_TESTS, *m) for m in RESTRICTED_MUTANTS]
         mutants += [("meter.py", TESTS, *m) for m in METER_MUTANTS]
         mutants += [("phase3.py", PHASE3_TESTS, *m) for m in RUNNER_MUTANTS]
+        mutants += [("phase3.py", PHASE3_TESTS, *m) for m in ACCEPTED_MUTANTS]
         mutants += ABC_MUTANTS
         for n, (target, tests, what, original, mutant, test) in enumerate(mutants):
             code = Path(tmp) / ("mutant-%d" % n)
