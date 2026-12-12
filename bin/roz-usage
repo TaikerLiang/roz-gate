@@ -1,0 +1,1146 @@
+#!/usr/bin/env python3
+"""roz-usage — the token usage of Roz Gate sessions, read after the fact from
+Claude Code's own session transcripts (#428).
+
+    roz-usage ingest [--projects-dir DIR] [--match GLOB] [--project PATH]
+                     [--unresolved-as LABEL] [--wait SECONDS] [--db PATH]
+    roz-usage report [--by DIM]... [--issue N] [--project P] [--since DATE]
+                     [--prices FILE] [--json] [--db PATH]
+    roz-usage status [--json] [--db PATH]
+    roz-usage export --jsonl [--db PATH]
+    roz-usage prune --before DATE [--db PATH]
+
+Nothing runs unless you run it: no hook, no agent instruction, no model
+call, no network. `ingest` reads `~/.claude/projects/*/<session>.jsonl` and
+`<session>/subagents/agent-<id>.jsonl` (+ `.meta.json`) for sessions whose
+working directory is a Roz Gate project (a config block, read through
+hooks/config_block.py), and keeps numbers, ids and derived labels in one
+SQLite file — `${XDG_DATA_HOME:-~/.local/share}/roz-gate/usage.sqlite`
+unless `--db`. It never stores a prompt, a response, a tool input, a path
+other than the project's root, or an account id.
+
+Semantics (docs/usage-telemetry.md):
+- one record per API call, keyed by `message.id` — a call is written as one
+  line per content block, each repeating its usage; the line with a stop
+  reason (else the largest output) wins; a call with none is `incomplete`;
+- a call copied into a forked session belongs to the session that started
+  first; cumulative figures (the `cost-state` line, the Agent tool result's
+  usage) are never added — the session total reconciles, the rest is the
+  `outside-transcript` residual;
+- input, cache write (5m / 1h), cache read and output stay apart; unknown is
+  NULL and prints as `≥ N`, never 0;
+- every call sits in one bucket: `ticket`, `shared:patrol`, `shared:intake`,
+  `ambiguous`, `unattributed`; the stage is inferred, with its evidence;
+- `--prices` (USD per million tokens, per model: input, output, cache_read,
+  cache_write_5m, cache_write_1h) gives an API-equivalent estimate; Claude
+  Code's own estimate is session-level; billed cost is not observable.
+
+Exit codes:
+  0   done
+  2   a typed failure: a file, the price table or the store could not be
+      read or written — the message (and `status`) names it; other files
+      were still ingested
+  64  usage
+Stdlib only, Python 3.9-compatible, like the hooks.
+"""
+
+import argparse
+import fnmatch
+import glob
+import json
+import os
+import re
+import sqlite3
+import sys
+import time
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+
+PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(PLUGIN, "hooks"))
+from config_block import find_block, git, main_checkout  # noqa: E402
+
+_spec = spec_from_loader("roz_persona", SourceFileLoader(
+    "roz_persona", os.path.join(PLUGIN, "bin", "roz-persona")))
+persona = module_from_spec(_spec)
+_spec.loader.exec_module(persona)
+
+SCHEMA_VERSION = 1
+PARSER_VERSION = 1
+ATTR_VERSION = 1
+TICKET_COMMANDS = ("next-stage", "spec-answers", "integrate", "review-answers", "tip")
+COMMAND_STAGE = {"to-issues": "1 intake", "spec-answers": "2 spec", "integrate": "6 integrate",
+                 "review-answers": "7 review conversation", "patrol": "patrol", "tip": "tip"}
+SEAT_STAGE = {"product": "2 spec", "em": "2 spec", "implementer": "3 implementation",
+              "qa": "4 QA", "reviewer": "5 review"}
+KIND_STAGE = {"spec": "2 spec", "feat": "3 implementation", "qa": "4 QA", "fast": "fast track"}
+TAG_NAME = re.compile(r"<command-name>/?roz-gate:([\w-]+)</command-name>")
+TAG_ARGS = re.compile(r"<command-args>\s*#?(\d+)\s*</command-args>")
+NUMBER = re.compile(r"^\s*#?(\d+)\s*$")
+WT = re.compile(r"/roz-gate/wt/(spec|feat|qa|fast)/(\d+)(?:/|$)")
+BRANCH = re.compile(r"^(spec|feat|qa|fast)/(\d+)$")
+META_KEYS = ("agentType", "toolUseId", "parentAgentId", "spawnDepth")  # never `description`
+TOKENS = ("input", "cache_write", "cache_write_5m", "cache_write_1h", "cache_read", "output")
+DIMS = ("project", "ticket", "stage", "role", "model", "session")
+PRICE_KEYS = ("input", "output", "cache_read", "cache_write_5m", "cache_write_1h")
+
+SCHEMA = """
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE files (path TEXT PRIMARY KEY, session_id TEXT, agent_id TEXT, dev INTEGER,
+  ino INTEGER, size INTEGER, offset INTEGER, n_requests INTEGER, status TEXT, ingested_at TEXT);
+CREATE TABLE sessions (session_id TEXT PRIMARY KEY, project TEXT, entrypoint TEXT,
+  cc_version TEXT, first_ts TEXT, last_ts TEXT, cc_total_usd REAL, cc_unknown_cost INTEGER,
+  total_status TEXT);
+CREATE TABLE session_totals (session_id TEXT, model TEXT, input INTEGER, output INTEGER,
+  cache_read INTEGER, cache_write INTEGER, cost_usd REAL, PRIMARY KEY (session_id, model));
+CREATE TABLE agents (agent_id TEXT PRIMARY KEY, session_id TEXT, path TEXT, agent_type TEXT,
+  tool_use_id TEXT, parent_agent_id TEXT, spawn_depth INTEGER);
+CREATE TABLE spawns (tool_use_id TEXT, path TEXT, session_id TEXT, ts TEXT,
+  subagent_type TEXT, PRIMARY KEY (tool_use_id, path));
+CREATE TABLE segments (path TEXT, session_id TEXT, ts TEXT, command TEXT, issue INTEGER,
+  source TEXT);
+CREATE TABLE calls (message_id TEXT PRIMARY KEY, request_id TEXT, session_id TEXT,
+  agent_id TEXT, ts TEXT, model TEXT, input INTEGER, output INTEGER, cache_read INTEGER,
+  cache_write INTEGER, cache_write_5m INTEGER, cache_write_1h INTEGER, web_search INTEGER,
+  complete INTEGER, loc_kind TEXT, loc_issue INTEGER, bucket TEXT, ticket INTEGER,
+  ticket_evidence TEXT, confidence TEXT, stage TEXT, stage_evidence TEXT, role TEXT,
+  role_evidence TEXT, attr_version INTEGER);
+CREATE TABLE file_calls (path TEXT, message_id TEXT, PRIMARY KEY (path, message_id));
+CREATE TABLE continuations (path TEXT, parent TEXT, child TEXT, PRIMARY KEY (path, child));
+CREATE TABLE gaps (path TEXT, kind TEXT, count INTEGER, PRIMARY KEY (path, kind));
+CREATE TABLE ingest_errors (ts TEXT, path TEXT, line_offset INTEGER, error_class TEXT);
+CREATE INDEX calls_session ON calls (session_id);
+CREATE INDEX files_session ON files (session_id);
+"""
+
+
+class Failure(Exception):
+    """A typed failure: exit 2, the message on stderr."""
+
+
+def now():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def count(v):
+    return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
+
+
+def default_db():
+    base = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local",
+                                                           "share")
+    return os.path.join(base, "roz-gate", "usage.sqlite")
+
+
+def open_db(path, wait=600.0, write=True):
+    """The store; `ingest` creates it, every other command only reads one.
+    Two first ingests may race to create it: the loser retries until `wait`."""
+    if not write and not os.path.exists(path):
+        raise Failure("no store at %s — run `roz-usage ingest` first" % path)
+    deadline = time.time() + wait
+    while True:
+        try:
+            return _open(path, wait, write)
+        except OSError as e:
+            raise Failure("the store at %s could not be created (%s)" % (path, type(e).__name__))
+        except sqlite3.Error as e:
+            if "locked" not in str(e) or time.time() >= deadline:
+                raise Failure("the store at %s could not be opened (%s: %s)"
+                              % (path, type(e).__name__, e))
+            time.sleep(0.05)
+
+
+def _open(path, wait, write):
+    if write:
+        # Private to the user: a directory roz-usage creates is 0700, a new
+        # store 0600 (its -wal / -shm follow it). Existing ones are left as
+        # they are.
+        os.makedirs(os.path.dirname(os.path.abspath(path)), mode=0o700, exist_ok=True)
+        os.close(os.open(path, os.O_RDWR | os.O_CREAT, 0o600))
+    conn = sqlite3.connect(path, timeout=wait, isolation_level=None)
+    conn.execute("PRAGMA busy_timeout = %d" % int(wait * 1000))
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if write and version == 0:
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("PRAGMA user_version").fetchone()[0] == 0:  # not raced
+            for stmt in SCHEMA.split(";"):
+                if stmt.strip():
+                    conn.execute(stmt)
+            conn.executemany("INSERT INTO meta VALUES (?, ?)",
+                             [("parser_version", str(PARSER_VERSION)),
+                              ("attr_version", str(ATTR_VERSION))])
+            conn.execute("PRAGMA user_version = %d" % SCHEMA_VERSION)
+        conn.execute("COMMIT")
+        version = SCHEMA_VERSION
+    if version != SCHEMA_VERSION:
+        raise Failure("the store at %s has schema version %d; this roz-usage reads %d"
+                      % (path, version, SCHEMA_VERSION))
+    return conn
+
+
+# ---- ingest -----------------------------------------------------------------
+
+def resolve_project(cwd, cache):
+    """A cwd → the main checkout of the Roz Gate project holding it; None when
+    the directory has no config block; "missing" when it no longer exists."""
+    if cwd not in cache:
+        if not os.path.isdir(cwd):
+            cache[cwd] = "missing"
+        else:
+            top = git("-C", cwd, "rev-parse", "--show-toplevel")
+            main = main_checkout(cwd) if top else None
+            cache[cwd] = (os.path.realpath(main or top)
+                          if top and find_block(top, main) is not None else None)
+    return cache[cwd]
+
+
+def session_project(path, cache, limit=400):
+    """The project of a main transcript, from the `cwd` of its first lines."""
+    seen, missing = set(), False
+    try:
+        with open(path, "rb") as f:
+            for i, raw in enumerate(f):
+                if i >= limit:
+                    break
+                try:
+                    cwd = json.loads(raw).get("cwd")
+                except (ValueError, AttributeError):
+                    continue
+                if not isinstance(cwd, str) or cwd in seen:
+                    continue
+                seen.add(cwd)
+                p = resolve_project(cwd, cache)
+                if p == "missing":
+                    missing = True
+                elif p:
+                    return p
+    except OSError as e:
+        return "unreadable:" + type(e).__name__
+    return "missing" if missing else None
+
+
+def location(d):
+    m = WT.search((d.get("cwd") or "") + "/") if isinstance(d.get("cwd"), str) else None
+    if not m and isinstance(d.get("gitBranch"), str):
+        m = BRANCH.match(d["gitBranch"])
+    return (m.group(1), int(m.group(2))) if m else (None, None)
+
+
+class FileIngest:
+    def __init__(self, conn, path, session_id, agent_id):
+        self.conn, self.path, self.sid, self.aid = conn, path, session_id, agent_id
+        self.gaps, self.requests, self.calls = {}, 0, 0
+        self.last = None  # (timestamp, version, entrypoint) of the newest main-file line
+
+    def gap(self, kind):
+        self.gaps[kind] = self.gaps.get(kind, 0) + 1
+
+    def run(self):
+        """Read the file from its stored offset, complete lines only, in one
+        write transaction: a second ingest waits, then reads only what is new."""
+        conn, path = self.conn, self.path
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            st = os.stat(path)
+            row = conn.execute("SELECT dev, ino, offset FROM files WHERE path = ?",
+                               (path,)).fetchone()
+            offset, linked, kept = 0, [], False
+            if row and (row[0], row[1]) == (st.st_dev, st.st_ino) and row[2] <= st.st_size:
+                offset, kept = row[2], True
+            elif row:
+                linked = [r[0] for r in conn.execute(
+                    "SELECT message_id FROM file_calls WHERE path = ?", (path,))]
+                self.purge()
+            if kept and offset == st.st_size:  # a purged file is reconciled even when empty
+                conn.execute("COMMIT")
+                return False
+            with open(path, "rb") as f:
+                f.seek(offset)
+                data = f.read()
+            end = data.rfind(b"\n") + 1  # a line still being written waits for the next run
+            pos = offset
+            for raw in data[:end].split(b"\n")[:-1]:
+                self.line(raw, pos)
+                pos += len(raw) + 1
+            self.flush(st, offset + end)
+            self.relink(linked)
+            # Attribution is pending until attribute() runs: marked in this
+            # transaction, so a run that dies first leaves it to the next one.
+            conn.execute("UPDATE calls SET attr_version = NULL WHERE session_id = ?", (self.sid,))
+            conn.execute("COMMIT")
+            return True
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+
+    def purge(self):
+        """The file was replaced (another inode, or shorter): its derived rows
+        go, and it is read again from 0. Calls are keyed by message id, so a
+        re-read cannot inflate them."""
+        for table in ("segments", "spawns", "gaps", "ingest_errors", "file_calls", "agents",
+                      "continuations"):
+            self.conn.execute("DELETE FROM %s WHERE path = ?" % table, (self.path,))
+        if self.aid is None:
+            self.conn.execute("DELETE FROM session_totals WHERE session_id = ?", (self.sid,))
+            self.conn.execute("UPDATE sessions SET cc_total_usd = NULL, cc_unknown_cost = NULL, "
+                              "total_status = NULL WHERE session_id = ?", (self.sid,))
+        self.conn.execute("DELETE FROM files WHERE path = ?", (self.path,))
+
+    def relink(self, linked):
+        """After a re-read: a call the file no longer holds goes when no other
+        file holds it, else it moves to a session whose file does — a call is
+        counted where its line is, once."""
+        for mid in linked:
+            rehome(self.conn, mid)
+
+    def flush(self, st, offset):
+        c = self.conn
+        old = c.execute("SELECT n_requests FROM files WHERE path = ?", (self.path,)).fetchone()
+        n = (old[0] if old else None)
+        if self.requests:
+            n = (n or 0) + self.requests
+        errors = c.execute("SELECT COUNT(*) FROM ingest_errors WHERE path = ?",
+                           (self.path,)).fetchone()[0]
+        c.execute("INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                  (self.path, self.sid, self.aid, st.st_dev, st.st_ino, st.st_size, offset, n,
+                   "error" if errors else "ok", now()))
+        if self.last:
+            c.execute("UPDATE sessions SET last_ts = ?, cc_version = COALESCE(?, cc_version), "
+                      "entrypoint = COALESCE(?, entrypoint) WHERE session_id = ?",
+                      self.last + (self.sid,))
+        for kind, k in self.gaps.items():
+            c.execute("INSERT INTO gaps VALUES (?, ?, ?) ON CONFLICT (path, kind) "
+                      "DO UPDATE SET count = count + excluded.count", (self.path, kind, k))
+
+    def line(self, raw, pos):
+        if not raw.strip():
+            return
+        try:
+            d = json.loads(raw)
+        except ValueError:
+            self.gap("unparseable_line")
+            self.conn.execute("INSERT INTO ingest_errors VALUES (?, ?, ?, ?)",
+                              (now(), self.path, pos, "unparseable_line"))
+            return
+        if not isinstance(d, dict):
+            self.gap("unknown_line_shape")
+            return
+        t, ts = d.get("type"), d.get("timestamp") if isinstance(d.get("timestamp"), str) else None
+        if self.aid is None and ts:
+            self.session_line(d, ts)
+        if t == "assistant":
+            self.assistant(d, ts)
+        elif t == "user" and self.aid is None:
+            self.command_tag(d, ts)
+        elif t == "cost-state" and self.aid is None:
+            self.cost_state(d)
+        elif t == "continued-in" and self.aid is None:
+            self.continued_in(d)
+        elif t == "api-request":
+            self.requests += 1  # counted, never read: it holds the request body
+        elif t == "system" and d.get("subtype") == "compact_boundary":
+            self.gap("compaction")
+
+    def session_line(self, d, ts):
+        """The session's start is written at its first line — fork ownership
+        reads it while the file is still being read; the rest at flush."""
+        if self.last is None:
+            self.conn.execute("UPDATE sessions SET first_ts = COALESCE(first_ts, ?) "
+                              "WHERE session_id = ?", (ts, self.sid))
+        ver = d.get("version") if isinstance(d.get("version"), str) else None
+        ent = d.get("entrypoint") if isinstance(d.get("entrypoint"), str) else None
+        prev = self.last or (None, None, None)
+        self.last = (ts, ver or prev[1], ent or prev[2])
+
+    def assistant(self, d, ts):
+        m = d.get("message")
+        if not isinstance(m, dict):
+            self.gap("unknown_line_shape")
+            return
+        if m.get("model") == "<synthetic>":
+            self.gap("synthetic")
+            return
+        if d.get("isApiErrorMessage"):
+            self.gap("api_error_message")
+            return
+        mid, u = m.get("id"), m.get("usage")
+        if not isinstance(mid, str) or not isinstance(u, dict):
+            self.gap("unknown_line_shape")
+            return
+        for b in m.get("content") if isinstance(m.get("content"), list) else ():
+            if not isinstance(b, dict) or b.get("type") != "tool_use":
+                continue
+            inp = b.get("input") if isinstance(b.get("input"), dict) else {}
+            if b.get("name") in ("Agent", "Task") and isinstance(b.get("id"), str):
+                st = inp.get("subagent_type")
+                self.conn.execute("INSERT OR IGNORE INTO spawns VALUES (?, ?, ?, ?, ?)",
+                                  (b["id"], self.path, self.sid, ts,
+                                   st if isinstance(st, str) else None))
+            elif b.get("name") == "Skill" and self.aid is None:
+                skill, args = inp.get("skill"), inp.get("args")
+                if isinstance(skill, str) and skill.startswith("roz-gate:"):
+                    n = NUMBER.match(args) if isinstance(args, str) else None
+                    self.segment(ts, skill[len("roz-gate:"):], n, "skill")
+        cc = u.get("cache_creation") if isinstance(u.get("cache_creation"), dict) else {}
+        stu = u.get("server_tool_use") if isinstance(u.get("server_tool_use"), dict) else {}
+        kind, issue = location(d)
+        rec = {"request_id": d.get("requestId") if isinstance(d.get("requestId"), str) else None,
+               "model": m.get("model") if isinstance(m.get("model"), str) else None,
+               "input": count(u.get("input_tokens")), "output": count(u.get("output_tokens")),
+               "cache_read": count(u.get("cache_read_input_tokens")),
+               "cache_write": count(u.get("cache_creation_input_tokens")),
+               "cache_write_5m": count(cc.get("ephemeral_5m_input_tokens")),
+               "cache_write_1h": count(cc.get("ephemeral_1h_input_tokens")),
+               "web_search": count(stu.get("web_search_requests")),
+               "complete": 1 if m.get("stop_reason") is not None else 0}
+        self.upsert(mid, ts, rec, kind, issue)
+
+    def upsert(self, mid, ts, rec, kind, issue):
+        c = self.conn
+        c.execute("INSERT OR IGNORE INTO file_calls VALUES (?, ?)", (self.path, mid))
+        old = c.execute("SELECT session_id, complete, output FROM calls WHERE message_id = ?",
+                        (mid,)).fetchone()
+        if old is None:
+            c.execute("INSERT INTO calls (message_id, request_id, session_id, agent_id, ts, model, "
+                      "input, output, cache_read, cache_write, cache_write_5m, cache_write_1h, "
+                      "web_search, complete, loc_kind, loc_issue) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                      (mid, rec["request_id"], self.sid, self.aid, ts, rec["model"], rec["input"],
+                       rec["output"], rec["cache_read"], rec["cache_write"],
+                       rec["cache_write_5m"], rec["cache_write_1h"], rec["web_search"],
+                       rec["complete"], kind, issue))
+            self.calls += 1
+            return
+        if (rec["complete"], rec["output"] or -1) > (old[1], old[2] if old[2] is not None else -1):
+            c.execute("UPDATE calls SET input = ?, output = ?, cache_read = ?, cache_write = ?, "
+                      "cache_write_5m = ?, cache_write_1h = ?, web_search = ?, complete = ? "
+                      "WHERE message_id = ?",
+                      (rec["input"], rec["output"], rec["cache_read"], rec["cache_write"],
+                       rec["cache_write_5m"], rec["cache_write_1h"], rec["web_search"],
+                       rec["complete"], mid))
+        if old[0] != self.sid and self.started_before(self.sid, old[0]):
+            c.execute("UPDATE calls SET session_id = ?, agent_id = ?, loc_kind = ?, "
+                      "loc_issue = ? WHERE message_id = ?", (self.sid, self.aid, kind, issue, mid))
+
+    def started_before(self, a, b):
+        """A forked session copies its parent's lines, timestamps and ids
+        included: the call belongs to the session whose file started first —
+        on a tie, the one no stored `continued-in` line names as a child."""
+        rows = {sid: (ts or "~", child, sid) for sid, ts, child in self.conn.execute(
+            "SELECT session_id, first_ts, EXISTS (SELECT 1 FROM continuations WHERE child = "
+            "session_id) FROM sessions WHERE session_id IN (?, ?)", (a, b))}
+        return rows.get(a, ("~", 0, a)) < rows.get(b, ("~", 0, b))
+
+    def continued_in(self, d):
+        """The parent's line naming the session it continued in: the calls this
+        file holds that the child owns come back to the parent."""
+        child = d.get("continuedInSessionId")
+        if not isinstance(child, str) or child == self.sid:
+            return
+        c = self.conn
+        c.execute("INSERT OR IGNORE INTO continuations VALUES (?, ?, ?)",
+                  (self.path, self.sid, child))
+        c.execute("UPDATE calls SET session_id = ?, agent_id = NULL, attr_version = NULL "
+                  "WHERE session_id = ? AND message_id IN (SELECT message_id FROM file_calls "
+                  "WHERE path = ?)", (self.sid, child, self.path))
+
+    def command_tag(self, d, ts):
+        """The harness's slash-command expansion — only the command's name and
+        a bare numeric argument are kept; the rest of the message is not read."""
+        m = d.get("message")
+        content = m.get("content") if isinstance(m, dict) else None
+        text = content if isinstance(content, str) else next(
+            (b.get("text") for b in content if isinstance(b, dict) and b.get("type") == "text"
+             and isinstance(b.get("text"), str)), "") if isinstance(content, list) else ""
+        if not text.lstrip().startswith("<command-"):
+            return
+        head = text[:2000]
+        name = TAG_NAME.search(head)
+        if name:
+            self.segment(ts, name.group(1), TAG_ARGS.search(head), "tag")
+
+    def segment(self, ts, command, number, source):
+        self.conn.execute("INSERT INTO segments VALUES (?, ?, ?, ?, ?, ?)",
+                          (self.path, self.sid, ts, command,
+                           int(number.group(1)) if number else None, source))
+
+    def cost_state(self, d):
+        mu = d.get("modelUsage")
+        total = d.get("totalCostUSD")
+        if not isinstance(mu, dict) or not isinstance(total, (int, float)):
+            self.gap("unknown_line_shape")
+            return
+        c = self.conn
+        prev = c.execute("SELECT cc_total_usd FROM sessions WHERE session_id = ?",
+                         (self.sid,)).fetchone()
+        if prev and prev[0] is not None and total < prev[0] - 1e-9:
+            c.execute("UPDATE sessions SET total_status = 'decreased' WHERE session_id = ?",
+                      (self.sid,))
+        c.execute("DELETE FROM session_totals WHERE session_id = ?", (self.sid,))
+        for model, v in mu.items():
+            v = v if isinstance(v, dict) else {}
+            cost = v.get("costUSD")
+            c.execute("INSERT INTO session_totals VALUES (?, ?, ?, ?, ?, ?, ?)",
+                      (self.sid, str(model), count(v.get("inputTokens")),
+                       count(v.get("outputTokens")), count(v.get("cacheReadInputTokens")),
+                       count(v.get("cacheCreationInputTokens")),
+                       cost if isinstance(cost, (int, float)) else None))
+        unknown = d.get("hasUnknownModelCost")
+        c.execute("UPDATE sessions SET cc_total_usd = ?, cc_unknown_cost = ? WHERE session_id = ?",
+                  (float(total), 1 if unknown else 0 if unknown is False else None, self.sid))
+
+
+def read_meta(path):
+    """The sub-agent's meta.json, whitelisted keys only; every key may be absent."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    out = {k: raw.get(k) for k in META_KEYS}
+    for k in ("agentType", "toolUseId", "parentAgentId"):
+        if not isinstance(out[k], str):
+            out[k] = None
+    out["spawnDepth"] = count(out["spawnDepth"])
+    return out
+
+
+def rehome(conn, mid):
+    """A call whose owner no longer holds it goes when no file holds it, else
+    it moves to the earliest session whose file does: that session is
+    returned, and the call's attribution marked pending."""
+    holders = conn.execute(
+        "SELECT f.session_id, f.agent_id FROM file_calls fc JOIN files f "
+        "ON f.path = fc.path LEFT JOIN sessions s ON s.session_id = f.session_id "
+        "WHERE fc.message_id = ? ORDER BY COALESCE(s.first_ts, '~'), EXISTS (SELECT 1 FROM "
+        "continuations WHERE child = f.session_id), f.session_id",
+        (mid,)).fetchall()
+    owner = conn.execute("SELECT session_id FROM calls WHERE message_id = ?", (mid,)).fetchone()
+    if not holders:
+        conn.execute("DELETE FROM calls WHERE message_id = ?", (mid,))
+    elif owner and owner[0] not in {h[0] for h in holders}:
+        conn.execute("UPDATE calls SET session_id = ?, agent_id = ?, attr_version = NULL "
+                     "WHERE message_id = ?", (holders[0][0], holders[0][1], mid))
+        return holders[0][0]
+    return None
+
+
+def record_error(conn, path, error_class):
+    conn.execute("INSERT INTO ingest_errors VALUES (?, ?, ?, ?)", (now(), path, None, error_class))
+
+
+def read_up_to_end(conn, path):
+    """The file was read before and has nothing new since."""
+    row = conn.execute("SELECT dev, ino, offset FROM files WHERE path = ?", (path,)).fetchone()
+    try:
+        st = os.stat(path)
+    except OSError:
+        return False
+    return bool(row) and tuple(row) == (st.st_dev, st.st_ino, st.st_size)
+
+
+def ingest_session(conn, main, project, report):
+    sid = os.path.basename(main)[:-len(".jsonl")]
+    subs = sorted(glob.glob(os.path.join(main[:-len(".jsonl")], "subagents", "agent-*.jsonl")))
+    if not conn.execute("SELECT 1 FROM sessions WHERE session_id = ?", (sid,)).fetchone():
+        if all(read_up_to_end(conn, p) for p in [main] + subs):
+            return sid, False  # pruned, and nothing new since
+        # Pruned, then resumed: it no longer ended before the cutoff, and its
+        # commands and metadata went with it — read it again whole.
+        conn.execute("DELETE FROM files WHERE session_id = ?", (sid,))
+    conn.execute("INSERT OR IGNORE INTO sessions (session_id, project) VALUES (?, ?)",
+                 (sid, project))
+    conn.execute("UPDATE sessions SET project = ? WHERE session_id = ?", (project, sid))
+    files = [(main, None)]
+    for sub in subs:
+        files.append((sub, os.path.basename(sub)[len("agent-"):-len(".jsonl")]))
+    changed = False
+    for path, aid in files:
+        try:
+            fi = FileIngest(conn, path, sid, aid)
+            if fi.run():
+                changed = True
+                report["files"] += 1
+                report["calls"] += fi.calls
+                if "unparseable_line" in fi.gaps:
+                    report["errors"].append("%s: %d unparseable line(s)"
+                                            % (path, fi.gaps["unparseable_line"]))
+        except OSError as e:
+            report["errors"].append("%s: unreadable (%s)" % (path, type(e).__name__))
+            record_error(conn, path, "unreadable:" + type(e).__name__)
+            continue
+        if aid is not None:
+            meta = read_meta(path[:-len(".jsonl")] + ".meta.json")
+            row = (aid, sid, path, meta.get("agentType"), meta.get("toolUseId"),
+                   meta.get("parentAgentId"), meta.get("spawnDepth"))
+            if conn.execute("SELECT * FROM agents WHERE agent_id = ?",
+                            (aid,)).fetchone() != row:
+                changed = True
+                conn.execute("UPDATE calls SET attr_version = NULL WHERE session_id = ?", (sid,))
+            conn.execute("INSERT OR REPLACE INTO agents VALUES (?, ?, ?, ?, ?, ?, ?)",
+                         row)
+    return sid, changed
+
+
+def cmd_ingest(args):
+    root = os.path.expanduser(args.projects_dir)
+    if not os.path.isdir(root):
+        raise Failure("no transcript directory at %s" % root)
+    want = os.path.realpath(args.project) if args.project else None
+    conn = open_db(args.db, args.wait)
+    report = {"files": 0, "calls": 0, "errors": [], "skipped": 0, "unresolved": 0}
+    cache, touched = {}, set()
+    known = dict(conn.execute("SELECT session_id, project FROM sessions").fetchall())
+    for slug in sorted(os.listdir(root)):
+        if not fnmatch.fnmatch(slug, args.match) or not os.path.isdir(os.path.join(root, slug)):
+            continue
+        for main in sorted(glob.glob(os.path.join(root, slug, "*.jsonl"))):
+            sid = os.path.basename(main)[:-len(".jsonl")]
+            project = known.get(sid) or session_project(main, cache)
+            if project and project.startswith("unreadable:"):
+                report["errors"].append("%s: unreadable (%s)" % (main, project.split(":")[1]))
+                record_error(conn, main, project)
+                continue
+            if project == "missing":
+                if not args.unresolved_as:
+                    report["unresolved"] += 1
+                    continue
+                project = args.unresolved_as
+            if not project:
+                report["skipped"] += 1
+                continue
+            if want and project != want:
+                continue
+            sid, changed = ingest_session(conn, main, project, report)
+            if changed:
+                touched.add(sid)
+    stored = conn.execute("SELECT value FROM meta WHERE key = 'attr_version'").fetchone()
+    if stored and stored[0] != str(ATTR_VERSION):
+        conn.execute("UPDATE meta SET value = ? WHERE key = 'attr_version'", (str(ATTR_VERSION),))
+    # Roles come from the personas block: when a project's seat map changes,
+    # its sessions are re-attributed, so a report never mixes two maps.
+    for (project,) in conn.execute("SELECT DISTINCT project FROM sessions").fetchall():
+        if not project or not os.path.isdir(project):
+            continue
+        key, seats = "personas:" + project, json.dumps(seat_map(project), sort_keys=True)
+        old = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        if old is None or old[0] != seats:
+            conn.execute("UPDATE calls SET attr_version = NULL WHERE session_id IN "
+                         "(SELECT session_id FROM sessions WHERE project = ?)", (project,))
+            conn.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, seats))
+    # Every session holding a call not attributed by this version — new lines,
+    # a moved call, changed metadata or seats, a run that died, a new version.
+    touched |= {r[0] for r in conn.execute(
+        "SELECT DISTINCT session_id FROM calls WHERE attr_version IS NULL "
+        "OR attr_version != ?", (ATTR_VERSION,))}
+    for sid in sorted(touched):
+        attribute(conn, sid)
+    print("roz-usage ingest: %d file(s) read, %d new call(s), %d session(s) updated; "
+          "%d session(s) outside a Roz Gate project skipped, %d whose directory no longer "
+          "exists skipped%s" % (report["files"], report["calls"], len(touched), report["skipped"],
+                                report["unresolved"],
+                                "" if args.unresolved_as else " (--unresolved-as keeps them)"))
+    for e in report["errors"]:
+        print("roz-usage ingest: %s" % e, file=sys.stderr)
+    return 2 if report["errors"] else 0
+
+
+# ---- attribution --------------------------------------------------------------
+
+def seat_map(project):
+    """Each seat's agent type, as bin/roz-persona resolves it for the project."""
+    lines = {}
+    for name, value in persona.LINE.findall(find_block(project, project, title="personas") or ""):
+        if name in persona.SEATS:
+            lines.setdefault(name, value)
+    return {s: persona.resolve(s, lines, [project]).get("agent_type") for s in persona.SEATS}
+
+
+def seats_of(agent_type, project, cache):
+    """The seats an agent type sits in, as bin/roz-persona resolves them for
+    the project — or, when the project is not on disk, by the `roz-gate:`
+    prefix alone."""
+    key = (agent_type, project)
+    if key not in cache:
+        out = []
+        if project and os.path.isdir(project):
+            out = [s for s, t in seat_map(project).items() if t == agent_type]
+        elif agent_type.startswith("roz-gate:") and agent_type[len("roz-gate:"):] in persona.SEATS:
+            out.append(agent_type[len("roz-gate:"):])
+        cache[key] = list(dict.fromkeys(out))
+    return cache[key]
+
+
+def infer_stage(command, seats, kind):
+    """Inferred, never observed: the command when it names one stage, else the
+    seat, else where the call ran."""
+    if command in ("patrol", "to-issues", "integrate", "review-answers", "spec-answers", "tip"):
+        return COMMAND_STAGE[command], "command:" + command
+    if seats:
+        return SEAT_STAGE[seats[0]], "seat:" + seats[0]
+    if kind:
+        return KIND_STAGE[kind], "location:" + kind
+    if command and command != "next-stage":
+        return "other", "command:" + command
+    return "unknown", "none"
+
+
+def attribute(conn, sid, cache=None):
+    cache = {} if cache is None else cache
+    conn.execute("BEGIN IMMEDIATE")
+    project = conn.execute("SELECT project FROM sessions WHERE session_id = ?",
+                           (sid,)).fetchone()[0]
+    segs = conn.execute("SELECT ts, command, issue FROM segments WHERE session_id = ? "
+                        "AND ts IS NOT NULL ORDER BY ts, rowid", (sid,)).fetchall()
+    spawns = {t: (ts, p) for t, ts, p in conn.execute(
+        "SELECT tool_use_id, ts, path FROM spawns WHERE session_id = ?", (sid,))}
+    file_agent = dict(conn.execute("SELECT path, agent_id FROM files WHERE session_id = ?",
+                                   (sid,)).fetchall())
+    spawn_type = dict(conn.execute("SELECT tool_use_id, subagent_type FROM spawns "
+                                   "WHERE session_id = ?", (sid,)).fetchall())
+    first = dict(conn.execute("SELECT agent_id, MIN(ts) FROM calls WHERE session_id = ? AND "
+                              "agent_id IS NOT NULL GROUP BY agent_id", (sid,)).fetchall())
+    meta_rows = conn.execute("SELECT agent_id, agent_type, tool_use_id FROM agents "
+                             "WHERE session_id = ?", (sid,)).fetchall()
+    tuid_of = {aid: tuid for aid, _, tuid in meta_rows}
+
+    def anchor_of(aid, seen):
+        """A nested agent is anchored where its outermost ancestor was spawned
+        by the main thread: a background parent outlives a command switch."""
+        ts, path = spawns.get(tuid_of.get(aid), (None, None))
+        parent = file_agent.get(path)
+        if parent is not None and parent not in seen:
+            return anchor_of(parent, seen | {aid}) or ts or first.get(aid)
+        return ts or first.get(aid)
+
+    agents = {}
+    for aid, atype, tuid in meta_rows:
+        agents[aid] = (atype or spawn_type.get(tuid), "meta" if atype else "spawn",
+                       anchor_of(aid, frozenset()))
+    rows = []
+    for mid, aid, ts, kind, issue in conn.execute(
+            "SELECT message_id, agent_id, ts, loc_kind, loc_issue FROM calls "
+            "WHERE session_id = ?", (sid,)).fetchall():
+        if aid is None:
+            role, role_ev, seats, anchor = "orchestrator", "main thread", [], ts
+        else:
+            atype, src, anchor = agents.get(aid, (None, "none", first.get(aid)))
+            seats = seats_of(atype, project, cache) if atype else []
+            role = "|".join(seats) if seats else "other:%s" % (atype or "unknown")
+            role_ev = "%s:%s" % (src, atype) if atype else "none"
+        seg = None
+        for s in segs:
+            if anchor is not None and s[0] <= anchor:
+                seg = s
+        command, seg_issue = (seg[1], seg[2]) if seg else (None, None)
+        ticket, conf = None, "none"
+        if command == "patrol":
+            bucket, ev = "shared:patrol", "command:patrol"
+        elif command == "to-issues":
+            bucket, ev = "shared:intake", "command:to-issues"
+        elif command in TICKET_COMMANDS and seg_issue is not None:
+            if issue is not None and issue != seg_issue:
+                bucket, ev = "ambiguous", "command:%s #%d vs location:%s/%d" % (
+                    command, seg_issue, kind, issue)
+            else:
+                bucket, ticket = "ticket", seg_issue
+                ev = "command:%s" % command + (" + location:%s" % kind if issue else "")
+                conf = "high" if len(segs) == 1 else "medium"
+        elif issue is not None:
+            bucket, ticket, ev, conf = "ticket", issue, "location:%s" % kind, "medium"
+        else:
+            bucket, ev = "unattributed", "command:%s" % command if command else "none"
+        stage, stage_ev = infer_stage(command, seats, kind)
+        rows.append((bucket, ticket, ev, conf, stage, stage_ev, role, role_ev, ATTR_VERSION, mid))
+    conn.executemany("UPDATE calls SET bucket = ?, ticket = ?, ticket_evidence = ?, "
+                     "confidence = ?, stage = ?, stage_evidence = ?, role = ?, role_evidence = ?, "
+                     "attr_version = ? WHERE message_id = ?", rows)
+    conn.execute("COMMIT")
+
+
+# ---- report -------------------------------------------------------------------
+
+def load_prices(path):
+    if not path:
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+    except (OSError, ValueError) as e:
+        raise Failure("price table %s could not be read (%s)" % (path, type(e).__name__))
+    ok = isinstance(raw, dict) and all(
+        isinstance(v, dict) and all(isinstance(v.get(k), (int, float)) and v.get(k) >= 0
+                                    for k in PRICE_KEYS) for v in raw.values())
+    if not ok:
+        raise Failure("price table %s: every model needs %s, USD per million tokens"
+                      % (path, ", ".join(PRICE_KEYS)))
+    return raw
+
+
+def call_cost(r, prices):
+    p = (prices or {}).get(r["model"])
+    if p is None or None in (r["input"], r["output"], r["cache_read"], r["cache_write"]):
+        return None
+    if r["cache_write"] and None in (r["cache_write_5m"], r["cache_write_1h"]):
+        return None
+    w5, w1 = (r["cache_write_5m"] or 0, r["cache_write_1h"] or 0) if r["cache_write"] else (0, 0)
+    return (r["input"] * p["input"] + r["output"] * p["output"] + r["cache_read"] * p["cache_read"]
+            + w5 * p["cache_write_5m"] + w1 * p["cache_write_1h"]) / 1e6
+
+
+def label(r, dim):
+    if dim == "ticket":
+        return "#%d" % r["ticket"] if r["bucket"] == "ticket" else r["bucket"]
+    return r[dim] if r[dim] is not None else "unknown"
+
+
+def project_key(project):
+    return os.path.realpath(project) if os.path.isdir(project) else project
+
+
+def selected(conn, args):
+    sql, params = "SELECT c.*, s.project FROM calls c JOIN sessions s USING (session_id)", []
+    where = []
+    if args.issue is not None:
+        where.append("c.bucket = 'ticket' AND c.ticket = ?")
+        params.append(args.issue)
+    if args.project:
+        where.append("s.project = ?")
+        params.append(project_key(args.project))
+    if args.since:
+        where.append("c.ts >= ?")
+        params.append(args.since)
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    conn.row_factory = sqlite3.Row
+    rows = [dict(r, session=r["session_id"]) for r in conn.execute(sql, params)]
+    conn.row_factory = None
+    return rows
+
+
+def aggregate(rows, dims, prices):
+    groups = {}
+    for r in rows:
+        key = tuple(label(r, d) for d in dims)
+        g = groups.setdefault(key, dict({d: k for d, k in zip(dims, key)}, calls=0, incomplete=0,
+                                        **{t: 0 for t in TOKENS},
+                                        **{t + "_unknown": 0 for t in TOKENS},
+                                        output_partial=0, est_usd=0.0, est_usd_unknown=0,
+                                        est_usd_priced=0, est_usd_partial=0))
+        g["calls"] += 1
+        g["incomplete"] += 0 if r["complete"] else 1
+        for t in TOKENS:
+            if r[t] is None:
+                g[t + "_unknown"] += 1
+            else:
+                g[t] += r[t]
+        if not r["complete"]:
+            g["output_partial"] += 1  # an interrupted call's output is a lower bound
+        cost = call_cost(r, prices)
+        if cost is None:
+            g["est_usd_unknown"] += 1
+        else:
+            g["est_usd"] += cost
+            g["est_usd_priced"] += 1
+            if not r["complete"]:  # its output is a lower bound, so is its cost
+                g["est_usd_partial"] += 1
+    return [groups[k] for k in sorted(groups)]
+
+
+def session_facts(conn, sids):
+    """Per session: its totals, the residual outside its transcript files, its
+    request gap and its usage status."""
+    out = {}
+    for sid in sids:
+        s = conn.execute("SELECT cc_total_usd, total_status, cc_unknown_cost FROM sessions "
+                         "WHERE session_id = ?", (sid,)).fetchone()
+        totals = conn.execute("SELECT model, input, output, cache_read, cache_write "
+                              "FROM session_totals WHERE session_id = ?", (sid,)).fetchall()
+        seen = {}
+        for model, i, o, cr, cw, complete in conn.execute(
+                "SELECT c.model, c.input, c.output, c.cache_read, c.cache_write, c.complete "
+                "FROM calls c WHERE c.message_id IN (SELECT fc.message_id FROM file_calls fc "
+                "JOIN files f ON f.path = fc.path WHERE f.session_id = ?)", (sid,)):
+            a = seen.setdefault(model, [0, 0, 0, 0, 0])
+            for k, v in enumerate((i, o, cr, cw)):
+                a[k] = None if v is None or a[k] is None else a[k] + v  # unknown stays unknown
+            a[4] += 0 if complete else 1
+        residual = {}
+        for model, i, o, cr, cw in totals:
+            have = seen.get(model, [0, 0, 0, 0, 0])
+            residual[model] = {k: (t - h if t is not None and h is not None else None)
+                               for k, t, h in
+                               zip(("input", "output", "cache_read", "cache_write"),
+                                   (i, o, cr, cw), have)}
+            if have[4]:  # an interrupted call's output is a lower bound
+                residual[model]["output"] = None
+        req = conn.execute(
+            "SELECT SUM(MAX(f.n_requests - (SELECT COUNT(*) FROM file_calls fc WHERE fc.path = "
+            "f.path), 0)), SUM(f.n_requests IS NULL) FROM files f WHERE f.session_id = ?",
+            (sid,)).fetchone()
+        forked = conn.execute(
+            "SELECT COUNT(*) FROM file_calls fc JOIN files f ON f.path = fc.path JOIN calls c "
+            "ON c.message_id = fc.message_id WHERE f.session_id = ? AND c.session_id != ?",
+            (sid, sid)).fetchone()[0]
+        missing = req[0] or 0
+        incomplete = sum(v[4] for v in seen.values())
+        # A total below the calls it should contain (written before the last
+        # ones, or gone down) is stale: its residual is unknown, never netted.
+        stale = bool(totals) and (s[1] == "decreased" or bool(set(seen) - set(residual)) or any(
+            v is not None and v < 0 for m in residual.values() for v in m.values()))
+        # A fork's total includes its parent's: what the parent spent outside
+        # its transcript is in both residuals and cannot be told apart.
+        inherited = bool(totals) and bool(forked) and not stale
+        if stale or inherited:
+            residual = {}
+        if not totals:
+            status = "no-session-total"
+        elif stale or inherited or incomplete or missing or any(
+                v is None for m in residual.values() for v in m.values()):
+            status = "partial"
+        else:
+            status = "complete"
+        out[sid] = {"cc_total_usd": s[0] if totals else None, "residual": residual,
+                    "cc_unknown_model": bool(totals) and bool(s[2]),
+                    "stale_total": stale, "inherited_total": inherited,
+                    "requests_without_usage": missing, "files_without_request_records": req[1] or 0,
+                    "forked_copies": forked, "usage_status": status}
+    return out
+
+
+def fmt(n, unknown, total_rows, partial=0):
+    if unknown and unknown >= total_rows:
+        return "unknown"
+    return ("≥" if unknown or partial else "") + "{:,}".format(n)
+
+
+def fmt_usd(g):
+    if not g["est_usd_priced"]:
+        return "—"
+    return ("≥" if g["est_usd_unknown"] or g["est_usd_partial"] else "") + "$%.4f" % g["est_usd"]
+
+
+def cmd_report(args):
+    dims = args.by or ["ticket", "role", "model"]
+    prices = load_prices(args.prices)
+    conn = open_db(args.db, write=False)
+    rows = selected(conn, args)
+    groups = aggregate(rows, dims, prices)
+    call_level = args.issue is not None or bool(args.since)
+    # Session-level lines cover every session in scope, a session with no
+    # answered call included (a failed run, a request without a response).
+    sids = sorted({r["session_id"] for r in rows} | ({sid for (sid,) in conn.execute(
+        "SELECT session_id FROM sessions" + (" WHERE project = ?" if args.project else ""),
+        (project_key(args.project),) if args.project else ())} if not call_level else set()))
+    facts = {} if call_level else session_facts(conn, sids)
+    residual, unknown_sessions, stale_sessions, inherited_sessions = {}, 0, 0, 0
+    for f in facts.values():
+        if f["stale_total"]:
+            stale_sessions += 1
+        elif f["inherited_total"]:
+            inherited_sessions += 1
+        elif not f["residual"]:
+            unknown_sessions += 1
+        for model, cats in f["residual"].items():
+            a = residual.setdefault(model, {})
+            for k, v in cats.items():
+                a[k] = None if v is None or a.get(k, 0) is None else a.get(k, 0) + v
+    status = {}
+    for f in facts.values():
+        status[f["usage_status"]] = status.get(f["usage_status"], 0) + 1
+    unforked = [f for f in facts.values() if not f["forked_copies"]]
+    cc = [f["cc_total_usd"] for f in unforked if f["cc_total_usd"] is not None]
+    cc_unknown = sum(1 for f in unforked if f["cc_total_usd"] is not None and f["cc_unknown_model"])
+    out = {"schema_version": SCHEMA_VERSION, "parser_version": PARSER_VERSION,
+           "attr_version": ATTR_VERSION, "group_by": dims, "rows": groups,
+           "calls": len(rows), "prices": args.prices or None,
+           "billed": "not observable locally",
+           "stage": "inferred, never observed"}
+    if not call_level:
+        out.update({
+            "outside_transcript": residual, "sessions_without_total": unknown_sessions,
+            "sessions_with_stale_total": stale_sessions,
+            "sessions_with_inherited_total": inherited_sessions,
+            "usage_status": status,
+            "requests_without_usage": sum(f["requests_without_usage"] for f in facts.values()),
+            "cc_estimate_usd": round(sum(cc), 6) if cc else None,
+            "cc_estimate_sessions": len(cc),
+            "cc_estimate_unknown_model_sessions": cc_unknown,
+            "cc_estimate_excluded_forks": len(facts) - len(unforked)})
+    if args.json:
+        print(json.dumps(out, indent=1, ensure_ascii=False))
+        return 0
+    head = list(dims) + ["calls", "input", "cache_write", "(5m/1h)", "cache_read", "output",
+                         "incomplete", "est_usd"]
+    table = [head]
+    for g in groups:
+        n = g["calls"]
+        table.append([str(g[d]) for d in dims] + [
+            str(n), fmt(g["input"], g["input_unknown"], n),
+            fmt(g["cache_write"], g["cache_write_unknown"], n),
+            "%s/%s" % (fmt(g["cache_write_5m"], g["cache_write_5m_unknown"], n),
+                       fmt(g["cache_write_1h"], g["cache_write_1h_unknown"], n)),
+            fmt(g["cache_read"], g["cache_read_unknown"], n),
+            fmt(g["output"], g["output_unknown"], n, g["output_partial"]), str(g["incomplete"]),
+            fmt_usd(g)])
+    widths = [max(len(r[i]) for r in table) for i in range(len(head))]
+    for r in table:
+        print("  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip())
+    print("---")
+    print("%d call(s). est_usd: %s. Billed cost / subscription usage: not observable locally. "
+          "Stage is inferred, never observed." % (
+              len(rows), "API-equivalent estimate from %s, not a bill" % args.prices
+              if prices else "no price table (--prices)"))
+    if call_level:
+        print("Session-level figures (outside-transcript residual, Claude Code's estimate, usage "
+              "status) are not shown under --issue / --since: they cannot be split by call.")
+        return 0
+    for model in sorted(residual):
+        cats = residual[model]
+        print("outside-transcript (session totals minus transcript calls, not attributable) %s: "
+              "%s" % (model, ", ".join("%s %s" % (k, "unknown" if v is None else "{:,}".format(v))
+                                       for k, v in cats.items())))
+    if unknown_sessions or stale_sessions or inherited_sessions:
+        print("outside-transcript unknown for %d session(s) without a session total, %d "
+              "whose total is older than its calls and %d forked session(s) whose total "
+              "includes the parent's" % (unknown_sessions, stale_sessions, inherited_sessions))
+    print("usage_status: %s · requests without recorded usage: %d" % (
+        " · ".join("%d %s" % (v, k) for k, v in sorted(status.items())) or "none",
+        out["requests_without_usage"]))
+    print("Claude Code's own list-price estimate (session level, incl. outside-transcript): %s"
+          "%s%s" % ("%s$%.4f over %d session(s)" % ("≥" if cc_unknown else "", sum(cc), len(cc))
+                    if cc else "none recorded",
+                    "; %d session(s) used a model Claude Code could not price" % cc_unknown
+                    if cc_unknown else "",
+                  "; %d forked session(s) left out — their totals include the parent's"
+                  % out["cc_estimate_excluded_forks"] if out["cc_estimate_excluded_forks"] else ""))
+    return 0
+
+
+# ---- status / export / prune ---------------------------------------------------
+
+def cmd_status(args):
+    conn = open_db(args.db, write=False)
+    q = lambda sql, *p: conn.execute(sql, p).fetchall()  # noqa: E731
+    out = {"db": os.path.abspath(args.db), "schema_version": SCHEMA_VERSION,
+           "parser_version": PARSER_VERSION, "attr_version": ATTR_VERSION,
+           "files": dict(q("SELECT status, COUNT(*) FROM files GROUP BY status")),
+           "pending_bytes": q("SELECT COALESCE(SUM(size - offset), 0) FROM files")[0][0],
+           "sessions": q("SELECT COUNT(*) FROM sessions")[0][0],
+           "calls": q("SELECT COUNT(*) FROM calls")[0][0],
+           "incomplete_calls": q("SELECT COUNT(*) FROM calls WHERE complete = 0")[0][0],
+           "gaps": dict(q("SELECT kind, SUM(count) FROM gaps GROUP BY kind")),
+           "last_ingest": q("SELECT MAX(ingested_at) FROM files")[0][0],
+           "errors": [{"ts": t, "path": p, "line_offset": o, "error_class": e}
+                      for t, p, o, e in q("SELECT * FROM ingest_errors ORDER BY ts DESC LIMIT 20")],
+           "cc_versions": sorted(v for (v,) in q("SELECT DISTINCT cc_version FROM sessions "
+                                                 "WHERE cc_version IS NOT NULL"))}
+    if args.json:
+        print(json.dumps(out, indent=1))
+        return 0
+    for k, v in out.items():
+        if k != "errors":
+            print("%s: %s" % (k, v))
+    print("errors: %d recent" % len(out["errors"]))
+    for e in out["errors"]:
+        print("  %s %s @%s %s" % (e["ts"], e["path"], e["line_offset"], e["error_class"]))
+    return 0
+
+
+def cmd_export(args):
+    conn = open_db(args.db, write=False)
+    conn.row_factory = sqlite3.Row
+    for r in conn.execute("SELECT c.*, s.project FROM calls c JOIN sessions s "
+                          "USING (session_id) ORDER BY c.ts, c.message_id"):
+        print(json.dumps(dict(r), ensure_ascii=False))
+    return 0
+
+
+def cmd_prune(args):
+    """Whole sessions that ended before the date, never part of one: a
+    session's residual needs all of its calls. A call a retained session's
+    file still holds (a fork's copy) moves to that session instead."""
+    conn = open_db(args.db, write=False)
+    conn.execute("BEGIN IMMEDIATE")
+    # A session ends at its last line in any of its files: a sub-agent can
+    # outlast the main thread.
+    sids = [r[0] for r in conn.execute(
+        "SELECT s.session_id FROM sessions s WHERE s.last_ts < ? AND NOT EXISTS (SELECT 1 "
+        "FROM file_calls fc JOIN files f ON f.path = fc.path JOIN calls c ON c.message_id = "
+        "fc.message_id WHERE f.session_id = s.session_id AND c.ts >= ?)",
+        (args.before, args.before))]
+    moved = set()
+    for sid in sids:
+        paths = [r[0] for r in conn.execute("SELECT path FROM files WHERE session_id = ?",
+                                            (sid,))]
+        for p in paths:
+            for table in ("segments", "spawns", "gaps", "ingest_errors", "file_calls", "agents",
+                          "continuations"):
+                conn.execute("DELETE FROM %s WHERE path = ?" % table, (p,))
+        for (mid,) in conn.execute("SELECT message_id FROM calls WHERE session_id = ?",
+                                   (sid,)).fetchall():
+            moved.add(rehome(conn, mid))
+        for table in ("session_totals", "sessions"):
+            conn.execute("DELETE FROM %s WHERE session_id = ?" % table, (sid,))
+    conn.execute("COMMIT")
+    for sid in sorted(moved - set(sids) - {None}):
+        attribute(conn, sid)
+    print("roz-usage prune: %d session(s) that ended before %s removed (the transcripts are "
+          "left alone; a file already read is not read again)" % (len(sids), args.before))
+    return 0
+
+
+# ---- CLI ----------------------------------------------------------------------
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        sys.stderr.write("roz-usage: %s\n" % message)
+        sys.exit(64)
+
+
+def main(argv):
+    p = Parser(prog="roz-usage", description=__doc__.split("\n\n")[0])
+    sub = p.add_subparsers(dest="cmd", parser_class=Parser)
+    sub.required = True
+    db = argparse.ArgumentParser(add_help=False)
+    db.add_argument("--db", default=default_db())
+    i = sub.add_parser("ingest", parents=[db])
+    i.add_argument("--projects-dir", default=os.path.join("~", ".claude", "projects"))
+    i.add_argument("--match", default="*", help="only transcript directories matching this glob")
+    i.add_argument("--project", help="only sessions of this Roz Gate project (its root)")
+    i.add_argument("--unresolved-as", metavar="LABEL",
+                   help="keep sessions whose working directory no longer exists, under LABEL")
+    i.add_argument("--wait", type=float, default=600.0,
+                   help="seconds to wait for another ingest holding the store")
+    r = sub.add_parser("report", parents=[db])
+    r.add_argument("--by", action="append", choices=DIMS)
+    r.add_argument("--issue", type=int)
+    r.add_argument("--project")
+    r.add_argument("--since", help="ISO date: calls at or after it")
+    r.add_argument("--prices")
+    r.add_argument("--json", action="store_true")
+    s = sub.add_parser("status", parents=[db])
+    s.add_argument("--json", action="store_true")
+    e = sub.add_parser("export", parents=[db])
+    e.add_argument("--jsonl", action="store_true", required=True)
+    pr = sub.add_parser("prune", parents=[db])
+    pr.add_argument("--before", required=True, help="ISO date")
+    args = p.parse_args(argv)
+    try:
+        return {"ingest": cmd_ingest, "report": cmd_report, "status": cmd_status,
+                "export": cmd_export, "prune": cmd_prune}[args.cmd](args)
+    except Failure as f:
+        print("roz-usage: %s" % f, file=sys.stderr)
+        return 2
+    except sqlite3.OperationalError as e:
+        print("roz-usage: the store could not be used (%s) — another ingest may hold it; "
+              "retry, or raise --wait" % e, file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

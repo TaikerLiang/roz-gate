@@ -286,6 +286,7 @@ a single rule and has its own row above.
 | L21 | rules about the prose itself — the repo's runtime prose total and each command file's word count stay within their caps (#278) |
 | L23 | the prohibition audit's own lint — `docs/prohibitions.json` held to the runtime prose, one quote per clause (#380) |
 | L24 | rules about the documentation itself — bot mode documents only `bin/roz-forge`, never a credential-in-text form (#413); the credential handling is `test_roz_forge.py`'s |
+| L25 | usage telemetry's own lint — no hook and no agent-loaded prose names `bin/roz-usage`, so the workflow is the same with it or without it (#428); the accounting is `test_roz_usage.py`'s |
 | D27 | rule E's own wiring lint — the dispatch's `Implementation:` line is rendered by the reader the hook enforces from (`hooks/implementation_dirs.py`, #281); the behaviour is the hook tests' |
 | D21 | the dispatch steps' own lint — a step that enumerates a dispatch's contents names the seat's R&R row (#294) |
 | J2 | Judgment V1's own lint — the corpus is leak-free, an approval is whole and still matches the record and snapshot it was given for (#296), and the scorer reproduces hand-computed numbers (#258) |
