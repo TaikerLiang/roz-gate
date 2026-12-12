@@ -141,6 +141,8 @@ def open_db(path, wait=600.0, write=True):
     while True:
         try:
             return _open(path, wait, write)
+        except OSError as e:
+            raise Failure("the store at %s could not be created (%s)" % (path, type(e).__name__))
         except sqlite3.Error as e:
             if "locked" not in str(e) or time.time() >= deadline:
                 raise Failure("the store at %s could not be opened (%s: %s)"
@@ -150,7 +152,11 @@ def open_db(path, wait=600.0, write=True):
 
 def _open(path, wait, write):
     if write:
-        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        # Private to the user: a directory roz-usage creates is 0700, a new
+        # store 0600 (its -wal / -shm follow it). Existing ones are left as
+        # they are.
+        os.makedirs(os.path.dirname(os.path.abspath(path)), mode=0o700, exist_ok=True)
+        os.close(os.open(path, os.O_RDWR | os.O_CREAT, 0o600))
     conn = sqlite3.connect(path, timeout=wait, isolation_level=None)
     conn.execute("PRAGMA busy_timeout = %d" % int(wait * 1000))
     version = conn.execute("PRAGMA user_version").fetchone()[0]

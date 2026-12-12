@@ -698,6 +698,26 @@ class CodexRound11(Base):
             self.assertEqual(w.sql("SELECT COUNT(*) FROM calls"), [(0,)])
 
 
+class PrivateStore(Base):
+    def test_private_store(self):
+        from importlib.machinery import SourceFileLoader
+        mod = SourceFileLoader("roz_usage_priv", str(TOOL)).load_module()
+        db = Path(self.w.tmp.name) / "fresh" / "usage.sqlite"
+        old = os.umask(0o022)
+        try:
+            conn = mod.open_db(str(db))
+            conn.execute("INSERT INTO meta VALUES ('probe', '1')")  # the WAL is live
+            modes = {p.name: oct(p.stat().st_mode & 0o777)
+                     for p in [db.parent] + sorted(db.parent.iterdir())}
+            conn.close()
+        finally:
+            os.umask(old)
+        with self.subTest("roz-usage: a new store is private — directory 0700; db, -wal and "
+                          "-shm 0600"):
+            self.assertEqual(modes, {"fresh": "0o700", "usage.sqlite": "0o600",
+                                     "usage.sqlite-wal": "0o600", "usage.sqlite-shm": "0o600"})
+
+
 class DoubleCount(Base):
     def test_parent_and_subagent(self):
         w = self.w

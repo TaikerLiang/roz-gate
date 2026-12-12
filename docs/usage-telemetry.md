@@ -126,6 +126,11 @@ fork's file still holds moves to that fork, which is re-attributed. A later
 ingest does not bring a pruned session back unless its files have new lines;
 then it no longer ended before the date, and it is read again whole.
 
+The store is private to the user: a directory `ingest` creates is 0700, and
+a new store file is 0600, its `-wal` / `-shm` files following it. Existing
+directories and files are left as they are; for a store created before this,
+run `chmod 700 <dir>; chmod 600 <dir>/*.sqlite*`.
+
 ## 3. Accounting
 
 - **Per call, never cumulative.** Totals are sums over `calls`. Cumulative
@@ -230,7 +235,9 @@ production baseline; a new representative run is a separate spend ruling.
 Read-only ingest of transcripts already on disk into a separate store
 (`baseline-2026-12-12.sqlite`, next to the default one) with `roz-usage`
 at this branch: numbers and ids only, no spend, nothing written under
-`evals/`. Two sources, as ruled (D9).
+`evals/`. Two sources, as ruled (D9). The baseline store was built with the
+schema of fa43e99–47ea145 (`user_version` 1 before the `continuations` table
+and the per-file spawns key) and is kept as is, report-only.
 
 ### Replay SUT sessions: a stage-slice baseline
 
