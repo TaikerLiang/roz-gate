@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""Scripted stand-in for the `claude` CLI (#479); see fake.py."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fake  # noqa: E402
+
+sys.exit(fake.main("claude"))

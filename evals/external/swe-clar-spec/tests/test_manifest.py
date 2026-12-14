@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+"""The pilot manifest's preflight and the `generate` refusal (#479).
+
+    python3 tests/test_manifest.py
+
+No model, no network, no container. `tests/fixtures/` is a made-up manifest
+(invented task ids, approved limits, confirmed models) that passes; each test
+copies it, breaks one thing and expects `check` or `generate` to say so. The
+CLIs are the scripted fakes; the plugin pin is a commit of a throwaway
+repository.
+"""
+
+import hashlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+CODE = Path(os.environ.get("SPEC_EVAL_DIR") or HERE.parent)
+sys.path.insert(0, str(CODE))
+import spec_eval  # noqa: E402
+
+FAKES = {name: [str(CODE / "fake_cli" / name)] for name in ("claude", "codex")}
+
+
+def git(repo, *args):
+    done = subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return done.stdout.strip()
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="spec-eval-manifest-"))
+        self.dir = self.tmp / "fixture"
+        shutil.copytree(HERE / "fixtures", self.dir)
+        self.path = self.dir / "manifest.json"
+        # a repository whose one commit carries the fixture's plugin version
+        repo = self.tmp / "repo"
+        (repo / ".claude-plugin").mkdir(parents=True)
+        (repo / ".claude-plugin" / "plugin.json").write_text('{"version": "9.9.9"}')
+        git(repo, "init", "-q")
+        git(repo, "add", ".")
+        git(repo, "commit", "-q", "-m", "pin")
+        self.edit(
+            "manifest.json",
+            lambda m: m["pins"]["plugin"].update(commit=git(repo, "rev-parse", "HEAD")),
+        )
+        patch = mock.patch.object(spec_eval, "REPO", repo)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def edit(self, name, change):
+        data = json.loads((self.dir / name).read_text())
+        change(data)
+        (self.dir / name).write_text(json.dumps(data, indent=2) + "\n")
+
+    def problems(self, cli=FAKES):
+        return spec_eval.verify(self.path, cli)[1]
+
+    def refused(self):
+        manifest, _, limits = spec_eval.verify(self.path, FAKES)
+        return spec_eval.refusal(manifest, limits)
+
+    def main(self, cmd):
+        argv = ["spec_eval.py", cmd, "--manifest", str(self.path)]
+        argv += ["--claude", FAKES["claude"][0], "--codex", FAKES["codex"][0]]
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(sys, "argv", argv), redirect_stdout(out), redirect_stderr(err):
+            code = spec_eval.main()
+        return code, out.getvalue(), err.getvalue()
+
+
+class TestCheck(Case):
+    def test_the_fixture_passes(self):
+        self.assertEqual(self.problems(), [])
+        code, out, _ = self.main("check")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out), {"problems": [], "generate_refused": []})
+
+    def test_a_changed_frozen_file(self):
+        (self.dir / "frozen.txt").write_text("edited after the freeze\n")
+        self.assertEqual(self.problems(), ["frozen.txt changed since the freeze"])
+        self.assertEqual(self.main("check")[0], 1)
+
+    def test_a_changed_limit(self):
+        self.edit("limits.json", lambda d: d.update(process_timeout_seconds=61))
+        self.assertEqual(self.problems(), ["limits changed since the freeze (beyond approved_by)"])
+
+    def test_approval_is_the_one_change_allowed_after_the_freeze(self):
+        self.edit("limits.json", lambda d: d.update(approved_by="someone else"))
+        self.assertEqual(self.problems(), [])
+
+    def test_plugin_pin_not_a_commit_of_the_repository(self):
+        self.edit("manifest.json", lambda m: m["pins"]["plugin"].update(commit="1" * 40))
+        self.assertEqual(self.problems(), ["plugin pin is not a commit of this repository"])
+
+    def test_plugin_pin_at_another_version(self):
+        self.edit("manifest.json", lambda m: m["pins"]["plugin"].update(version="9.9.8"))
+        self.assertEqual(self.problems(), ["plugin pin's commit does not carry the pinned version"])
+
+    def test_an_abbreviated_upstream_pin(self):
+        self.edit("manifest.json", lambda m: m["pins"]["upstream"].update(commit="0" * 7))
+        self.edit("task-selection.json", lambda d: d.update(upstream_commit="0" * 7))
+        spec_eval.freeze(self.path)
+        self.assertEqual(self.problems(), ["upstream pin is not a full commit id"])
+
+    def test_cli_not_installed(self):
+        cli = {**FAKES, "codex": [str(self.tmp / "no-such-cli")]}
+        self.assertEqual(self.problems(cli), ["codex CLI is not installed"])
+
+    def test_cli_at_another_version(self):
+        self.edit("manifest.json", lambda m: m["cli"]["claude"].update(version="fake-claude 0.0.1"))
+        self.assertEqual(
+            self.problems(),
+            ["claude CLI is 'fake-claude 0.0.0', the manifest records 'fake-claude 0.0.1'"],
+        )
+
+
+class TestTaskSelection(Case):
+    NAME = "task-selection.json"
+
+    def test_absent(self):
+        (self.dir / self.NAME).unlink()
+        self.assertEqual(
+            self.problems(),
+            ["task-selection.json is absent: the task selection has not been approved"],
+        )
+        code, out, _ = self.main("check")
+        self.assertEqual(code, 1)
+        self.assertIn("task-selection.json is absent", out)
+
+    def test_not_approved(self):
+        for value in ("", None):
+            self.edit(self.NAME, lambda d: d.update(approved_by=value))
+            self.assertEqual(
+                self.problems(),
+                [self.NAME + " has no approved_by: the task selection has not been approved"],
+            )
+        self.edit(self.NAME, lambda d: d.pop("approved_by"))
+        self.assertEqual(len(self.problems()), 1)
+
+    def test_changed_after_the_freeze(self):
+        self.edit(self.NAME, lambda d: d["tasks"][0].update(id="FIXTURE-9"))
+        self.assertEqual(
+            self.problems(),
+            [
+                self.NAME + " is not the selection the manifest was frozen over (run freeze)",
+                "schedule does not reproduce from the seed and the task selection",
+            ],
+        )
+
+    def test_not_three_distinct_tasks(self):
+        self.edit(self.NAME, lambda d: d["tasks"].pop())
+        spec_eval.freeze(self.path)
+        self.assertEqual(self.problems(), ["task-selection.json does not name 3 distinct tasks"])
+        self.edit(self.NAME, lambda d: d["tasks"].append(dict(d["tasks"][0])))
+        spec_eval.freeze(self.path)
+        self.assertEqual(self.problems(), ["task-selection.json does not name 3 distinct tasks"])
+
+    def test_at_another_upstream_commit(self):
+        self.edit(self.NAME, lambda d: d.update(upstream_commit="2" * 40))
+        spec_eval.freeze(self.path)
+        self.assertEqual(
+            self.problems(), ["task-selection.json is not at the pinned upstream commit"]
+        )
+
+    def test_freeze_does_not_freeze_over_an_unapproved_selection(self):
+        self.edit(
+            "manifest.json", lambda m: m["design"].update(schedule=None, schedule_sha256=None)
+        )
+        self.edit(self.NAME, lambda d: d.update(approved_by=""))
+        spec_eval.freeze(self.path)
+        design = json.loads(self.path.read_text())["design"]
+        self.assertIsNone(design["schedule"])
+        self.assertIsNone(design["schedule_sha256"])
+
+
+class TestSchedule(Case):
+    TASKS = ["FIXTURE-1", "FIXTURE-2", "FIXTURE-3"]
+
+    def test_twelve_runs_every_task_under_every_arm_once(self):
+        plan = spec_eval.schedule("fixture-seed", self.TASKS, ["A", "B", "C", "O"], 1)
+        self.assertEqual(
+            plan, spec_eval.schedule("fixture-seed", self.TASKS, ["A", "B", "C", "O"], 1)
+        )
+        self.assertEqual([e["pos"] for e in plan], list(range(1, 13)))
+        self.assertEqual(
+            sorted((e["task"], e["arm"]) for e in plan),
+            sorted((t, a) for t in self.TASKS for a in "ABCO"),
+        )
+        for n in (1, 2, 3):  # a block is one task, its four arms back to back
+            self.assertEqual(len({e["task"] for e in plan if e["block"] == n}), 1)
+        self.assertEqual(len({e["run_id"] for e in plan}), 12)
+        self.assertNotEqual(
+            plan, spec_eval.schedule("another-seed", self.TASKS, ["A", "B", "C", "O"], 1)
+        )
+
+    def test_the_order_is_the_seed_s_not_the_selection_file_s(self):
+        a = spec_eval.schedule("fixture-seed", self.TASKS, ["A", "B", "C", "O"], 1)
+        b = spec_eval.schedule("fixture-seed", self.TASKS[::-1], ["O", "C", "B", "A"], 1)
+        self.assertEqual(a, b)
+
+    def test_frozen_schedule_of_the_fixture(self):
+        design = json.loads(self.path.read_text())["design"]
+        plan = spec_eval.schedule("fixture-seed", self.TASKS, ["A", "B", "C", "O"], 1)
+        self.assertEqual(design["schedule"], [e["run_id"] for e in plan])
+        self.assertEqual(
+            hashlib.sha256(spec_eval.canonical(plan)).hexdigest(),
+            "ef288fddc858f179d6f300f3cca21b631ee57c11ad36185fa2c45c95eccf3163",
+        )
+
+    def test_a_changed_seed_does_not_reproduce(self):
+        self.edit("manifest.json", lambda m: m["design"].update(seed="another-seed"))
+        self.assertEqual(
+            self.problems(), ["schedule does not reproduce from the seed and the task selection"]
+        )
+
+
+class TestGenerateRefusal(Case):
+    def test_approved_and_confirmed_is_not_refused_but_not_implemented(self):
+        self.assertEqual(self.refused(), [])
+        code, _, err = self.main("generate")
+        self.assertEqual(code, 1)
+        self.assertIn("not implemented in this PR", err)
+        self.assertNotIn("refused", err)
+
+    def test_unapproved_limits_refuse_generate(self):
+        for value in ("", None):
+            self.edit("limits.json", lambda d: d.update(approved_by=value))
+            self.assertEqual(
+                self.refused(), ["limits are proposed, not approved: approved_by is empty"]
+            )
+        code, _, err = self.main("generate")
+        self.assertEqual(code, 1)
+        self.assertIn("generate refused: limits are proposed, not approved", err)
+        self.assertNotIn("not implemented", err)
+        # check still passes: an unapproved manifest is a valid one
+        code, out, _ = self.main("check")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(json.loads(out)["generate_refused"]), 1)
+
+    def test_a_limit_with_no_value_refuses_generate(self):
+        self.edit("limits.json", lambda d: d.update(process_timeout_seconds=None))
+        spec_eval.freeze(self.path)
+        self.assertEqual(self.refused(), ["limit process_timeout_seconds has no value"])
+
+    def test_an_unconfirmed_model_refuses_generate(self):
+        self.edit("manifest.json", lambda m: m["models"]["candidate"].update(confirmed=False))
+        self.assertEqual(self.refused(), ["candidate model is not confirmed by a live preflight"])
+        self.edit("manifest.json", lambda m: m["models"]["candidate"].update(confirmed="yes"))
+        self.assertEqual(self.refused(), ["candidate model is not confirmed by a live preflight"])
+
+    def test_a_model_with_no_id_refuses_generate(self):
+        self.edit("manifest.json", lambda m: m["models"]["evaluator"].update(model_id=None))
+        self.assertEqual(self.refused(), ["evaluator model is not confirmed by a live preflight"])
+
+    def test_a_failed_check_refuses_generate(self):
+        (self.dir / "frozen.txt").write_text("edited after the freeze\n")
+        code, _, err = self.main("generate")
+        self.assertEqual(code, 1)
+        self.assertIn("generate refused: frozen.txt changed since the freeze", err)
+        self.assertNotIn("not implemented", err)
+
+
+class TestCommittedManifest(unittest.TestCase):
+    """The pilot manifest as committed: frozen, proposed, and not runnable."""
+
+    PATH = CODE / "manifest.json"
+
+    def setUp(self):
+        self.manifest = json.loads(self.PATH.read_text())
+
+    def test_frozen_files_and_limits_match(self):
+        problems, _ = spec_eval.frozen_problems(self.manifest, CODE)
+        self.assertEqual(problems, [])
+
+    def test_design_is_three_tasks_four_arms_once(self):
+        d = self.manifest["design"]
+        self.assertEqual(
+            (d["tasks_count"], d["arms"], d["repetitions"]), (3, ["A", "B", "C", "O"], 1)
+        )
+        self.assertEqual(d["runs"], d["tasks_count"] * len(d["arms"]) * d["repetitions"])
+
+    def test_nothing_in_it_is_approved_or_confirmed(self):
+        limits = json.loads((CODE / self.manifest["limits"]["file"]).read_text())
+        self.assertEqual(limits["approved_by"], "")
+        reasons = spec_eval.refusal(self.manifest, limits)
+        self.assertIn("limits are proposed, not approved: approved_by is empty", reasons)
+        self.assertIn("candidate model is not confirmed by a live preflight", reasons)
+        self.assertIn("evaluator model is not confirmed by a live preflight", reasons)
+
+    def test_the_task_selection_blocks_check_until_it_is_approved(self):
+        problems = spec_eval.selection_problems(self.manifest, CODE)
+        path = CODE / self.manifest["design"]["task_selection"]["file"]
+        if not path.exists():
+            self.assertEqual(
+                problems,
+                ["task-selection.json is absent: the task selection has not been approved"],
+            )
+        else:  # once it is committed, it is approved and frozen over
+            self.assertEqual(problems, [])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

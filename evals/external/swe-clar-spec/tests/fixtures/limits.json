@@ -1,0 +1,5 @@
+{
+  "approved_by": "fixture",
+  "process_timeout_seconds": 60,
+  "infrastructure_retries_per_run": 0
+}

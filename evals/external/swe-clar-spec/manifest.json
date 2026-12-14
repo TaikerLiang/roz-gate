@@ -1,0 +1,95 @@
+{
+  "issue": 479,
+  "title": "SWE-Clar specification-artifact pilot, execution manifest",
+  "status": "PROPOSED. No model has been called. The pilot is NOT approved: the task selection is under maintainer review, the limits are proposals with an empty approved_by, and no model id or reasoning setting is confirmed until the live preflight (Phase 7), which needs its own approval.",
+  "design": {
+    "task_selection": {
+      "file": "task-selection.json",
+      "sha256": null
+    },
+    "tasks_count": 3,
+    "arms": [
+      "A",
+      "B",
+      "C",
+      "O"
+    ],
+    "arm_names": {
+      "A": "Direct",
+      "B": "Native Clarify",
+      "C": "Full Roz Gate",
+      "O": "Oracle"
+    },
+    "repetitions": 1,
+    "runs": 12,
+    "seed": "roz-479-pilot:2026-12-15",
+    "order_rule": "spec_eval.py schedule(): task x repetition blocks sorted by sha256(seed:block:task:rep); inside a block the arms sorted by sha256(seed:arm:task:rep:arm). One run at a time, in this order, never reordered.",
+    "schedule": null,
+    "schedule_sha256": null,
+    "schedule_note": "null until the task selection is approved: `freeze` then writes the selection's sha256, the 12 run ids and the schedule hash, and `check` verifies all three.",
+    "independence": "The 12 runs are not independent: arms share tasks, models and the evaluator. Three development tasks and k = 1 support no significance, causal or superiority claim."
+  },
+  "pins": {
+    "upstream": {
+      "name": "SWE-Clar",
+      "commit": "6de08a3cf1a2c1e0e8ee4effe75346a92ebef712"
+    },
+    "plugin": {
+      "name": "roz-gate",
+      "version": "2.26.0",
+      "tag": "v2.26.0",
+      "commit": "89a4c59f66fa2130f62c664a235eb645166061de"
+    }
+  },
+  "cli": {
+    "_note": "the versions whose --help the adapters' command lines were built from; check refuses any other",
+    "claude": {
+      "version": "2.1.346 (Claude Code)"
+    },
+    "codex": {
+      "version": "codex-cli 0.46.0"
+    }
+  },
+  "models": {
+    "_note": "INTENDED, not verified. The live preflight confirms each model id, the effective model where the CLI shows it, and the reasoning setting, and only then sets confirmed to true. generate refuses until both are confirmed. There is no fallback model anywhere.",
+    "candidate": {
+      "used_by": [
+        "arm A",
+        "arm B",
+        "arm C",
+        "arm O"
+      ],
+      "cli": "claude -p",
+      "name": "Claude Opus 5.5",
+      "model_id": "claude-opus-5-5",
+      "reasoning": null,
+      "reasoning_note": "no --effort is passed (the CLI's default); a level, if any, is proposed with the live preflight",
+      "confirmed": false
+    },
+    "evaluator": {
+      "used_by": [
+        "Client",
+        "Supervisor",
+        "Judge"
+      ],
+      "cli": "codex exec",
+      "name": "OpenAI GPT-6 Sol",
+      "model_id": null,
+      "model_id_note": "NOT KNOWN: the identifier codex accepts for GPT-6 Sol has not been established. It is left null, not guessed, and must be confirmed at the live preflight.",
+      "reasoning": null,
+      "reasoning_note": "no reasoning effort is passed (the CLI's default); a level, if any, is proposed with the live preflight",
+      "confirmed": false
+    }
+  },
+  "limits": {
+    "file": "limits.json",
+    "sha256_without_approved_by": "f5c53b503d2ca2a2a8420b7f339b136384e6bc8825cd05b992c44e4367a979f3"
+  },
+  "frozen_files": {
+    "README.md": "0413293f723d8e4802fbb1451bb1d3839be487e9b0f201e5706898af9215f6dc",
+    "proc.py": "c0dee57bfe9a7b1866018e4e6b01f8a63e701aa19833f84d6edccccd1bcff36a",
+    "cli_claude.py": "6e69d3b22024f8fcb6a898284ef3832bbc526047a1fea0d9f70332a5b7f9761d",
+    "cli_codex.py": "f079b930b493d78b2edb55c831c61dbb9e22e6256ce9918469b7dc84546153dd",
+    "spec_eval.py": "8be9c136c43ee535d4818b00e48c4296f931478b80415109c4ec4f0f1b7b5070"
+  }
+}
