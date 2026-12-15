@@ -331,6 +331,14 @@ class TestErrors(Case):
         r = self.claude([{"emit": other}, {"sleep": 600}], timeout=1)
         self.assertEqual(r["error"], "model_mismatch")
 
+    def test_claude_model_mismatch_in_an_assistant_message(self):
+        other = {**ASSISTANT, "message": {**ASSISTANT["message"], "model": "model-other"}}
+        r = self.claude([{"emit": INIT}, {"emit": ASSISTANT}, {"emit": other}, {"emit": RESULT}])
+        self.assertEqual(r["error"], "model_mismatch")
+        self.assertEqual(r["models_seen"], ["model-other", MODEL])
+        r = self.claude([{"emit": INIT}, {"emit": ASSISTANT}, {"emit": RESULT}])
+        self.assertIsNone(r["error"])
+
     def test_codex_model_mismatch(self):
         other = {"type": "session.configured", "model": "model-other"}
         r = self.codex([{"emit": THREAD}, {"emit": other}, {"emit": TURN}, CODEX_OK[2]])

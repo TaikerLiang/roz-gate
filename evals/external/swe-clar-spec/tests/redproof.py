@@ -206,10 +206,18 @@ MUTANTS = [
     (
         "cli_claude.py",
         "model_mismatch: a different reported model is accepted (a silent fallback)",
-        'elif init.get("model") not in (None, model):',
-        "elif False:",
+        'elif init.get("model") not in (None, model) or models - {model}:',
+        "elif models - {model}:",
         "test_cli",
         ["TestErrors.test_claude_model_mismatch"],
+    ),
+    (
+        "cli_claude.py",
+        "model_mismatch: another model in an assistant message is accepted",
+        'elif init.get("model") not in (None, model) or models - {model}:',
+        'elif init.get("model") not in (None, model):',
+        "test_cli",
+        ["TestErrors.test_claude_model_mismatch_in_an_assistant_message"],
     ),
     (
         "cli_claude.py",

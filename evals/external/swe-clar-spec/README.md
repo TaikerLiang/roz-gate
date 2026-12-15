@@ -261,8 +261,12 @@ The pilot cannot be proposed for execution while these stand:
 - **Authentication**: which credential each CLI uses unattended, the variable
   that carries it, and the wording of an authentication failure (the `AUTH`
   patterns in both adapters are guesses).
-- **Background models**: whether `claude -p` calls a second model for its own
-  housekeeping. `models_seen` in the record lists every model the events name.
+- **Models in assistant events**: which models real `claude -p` stream-json
+  assistant events report (a sub-agent's or a helper model's messages, for
+  instance) is not verified. The adapter treats any model other than the
+  requested one, in `system/init` or in any message, as `model_mismatch`,
+  with no list of tolerated models, until the live preflight shows what is
+  observed. `models_seen` in the record lists every model the events name.
 - **Reasoning**: the ruling is each CLI's default, so nothing is passed. The
   adapters can pass `claude --effort` and the codex config key
   `model_reasoning_effort`; the second is not in the installed help.

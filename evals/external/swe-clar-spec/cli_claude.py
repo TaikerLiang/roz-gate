@@ -7,8 +7,9 @@ byte for byte, and a record of what the CLI reported.
 The command line is the one `claude --help` documents (2.1.346): print mode,
 `--output-format stream-json --verbose`, an explicit `--model`, and a session
 the adapter names (`--session-id`) or continues (`--resume`). `--fallback-model`
-is never passed, and a model the CLI reports that is not the requested one is
-the error `model_mismatch`: there is no fallback path.
+is never passed, and a model the CLI reports that is not the requested one, in
+`system/init` or in any message, is the error `model_mismatch` (`models_seen`
+lists them all): there is no fallback path and no list of tolerated models.
 
 The event fields read here (`system/init`: model, session_id; `assistant`:
 message.id, message.model, message.usage; `result`: subtype, is_error, result,
@@ -84,7 +85,7 @@ def summarize(events, malformed, done, model, stderr_text):
     models = {m["model"] for m in messages if m.get("model")}
     if done["missing"]:
         error = "cli_missing"
-    elif init.get("model") not in (None, model):
+    elif init.get("model") not in (None, model) or models - {model}:
         error = "model_mismatch"
     elif done["timed_out"]:
         error = "timeout"
