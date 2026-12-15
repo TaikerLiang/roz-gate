@@ -223,7 +223,20 @@ class TestJudgmentScope(Case):
                 "undefined_behaviour, known_tension"
             ],
         )
-        self.assertEqual(self.scoped(lambda e: e.update(kind="known_tension")), [])
+        self.assertEqual(
+            self.scoped(lambda e: e.update(kind="known_tension", judgment="normal")), []
+        )
+
+    def test_a_judgment_that_is_not_its_kind_s(self):
+        where = "task-selection.json judgment_scope entry 1 is not judged as its kind is: "
+        # an undefined behaviour is excluded, never judged against a ground truth it lacks
+        self.assertEqual(self.scoped(lambda e: e.update(judgment="normal")), [where + "excluded"])
+        self.assertEqual(self.scoped(lambda e: e.pop("judgment")), [where + "excluded"])
+        # a known tension is judged normally, never relaxed
+        self.assertEqual(
+            self.scoped(lambda e: e.update(kind="known_tension", judgment="excluded")),
+            [where + "normal"],
+        )
 
     def test_an_entry_without_its_unit_scope_or_reason(self):
         for k in ("unit", "scope", "reason"):
@@ -425,10 +438,10 @@ class TestCommittedManifest(unittest.TestCase):
             [t["id"] for t in selection["tasks"]], ["SWECLAR-013", "SWECLAR-005", "SWECLAR-020"]
         )
         self.assertEqual(
-            [(e["task"], e["unit"], e["kind"]) for e in selection["judgment_scope"]],
+            [(e["task"], e["unit"], e["kind"], e["judgment"]) for e in selection["judgment_scope"]],
             [
-                ("SWECLAR-013", "RU-002", "undefined_behaviour"),
-                ("SWECLAR-020", "RU-004", "known_tension"),
+                ("SWECLAR-013", "RU-002", "undefined_behaviour", "excluded"),
+                ("SWECLAR-020", "RU-004", "known_tension", "normal"),
             ],
         )
         self.assertEqual(len(self.manifest["design"]["schedule"]), 12)

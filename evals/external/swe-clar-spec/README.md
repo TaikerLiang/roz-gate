@@ -56,7 +56,7 @@ verified the models and both CLIs; every limit has a value and is approved;
 and the maintainer formally approves the manifest at a named protocol
 revision. Until then `generate` refuses.
 
-## Rulings (the maintainer, 2026-12-15)
+## Rulings (the maintainer, 2026-12-15 and 2026-12-16)
 
 - The tasks are SWECLAR-013, SWECLAR-005 and SWECLAR-020; the fallback order
   is SWECLAR-083, then SWECLAR-011, used only on the maintainer's ruling.
@@ -68,6 +68,17 @@ revision. Until then `generate` refuses.
   authorized.
 - An effective model or a usage figure that was not observed is recorded as
   `unavailable`, never inferred.
+- **SWECLAR-020's known tension is recorded only and judged normally**
+  (2026-12-16): against the reference requirements, like any other point,
+  with no task-specific scoring exception.
+- **Process and artifact are kept apart** (2026-12-16). The run records
+  whether the candidate noticed an ambiguity, whether it asked the client,
+  the option it recommended, and how the specification finally defines the
+  point. Not asking the client never lowers the correctness verdict of the
+  specification artifact by itself: a specification that guessed and matches
+  the ground truth is judged correct on that requirement, and one that omits
+  or misstates it is judged by the normal rubric. The judge receives neither
+  the clarification history nor the arm identity.
 
 ## Tasks and judgment scope
 
@@ -77,21 +88,22 @@ detail. The pool is the five tasks #464 already exposed; SWECLAR-068 is
 excluded (#476); no other task was opened. The three are development cases,
 never held-out evidence.
 
-Its `judgment_scope` is declared before any run. Each entry narrows the
-ground-truth judgment of exactly one behaviour inside one requirement unit,
-never the whole unit; every other rule of the unit is judged.
+Its `judgment_scope` is declared before any run. Each entry concerns
+exactly one behaviour inside one requirement unit, never the whole unit;
+every other rule of the unit is judged. The two kinds are not treated alike.
 
-| task | unit | kind | effect |
-|---|---|---|---|
-| SWECLAR-013 | RU-002 | `undefined_behaviour` | the contract does not define the behaviour; it is excluded from ground-truth correctness |
-| SWECLAR-020 | RU-004 | `known_tension` | two sources support different readings; a specification that takes either is not judged incorrect on that point |
+| task | unit | kind | `judgment` | effect |
+|---|---|---|---|---|
+| SWECLAR-013 | RU-002 | `undefined_behaviour` | `excluded` | the authoritative requirement does not define the behaviour; it is excluded from ground-truth correctness, and whatever a candidate chose is never treated as ground truth |
+| SWECLAR-020 | RU-004 | `known_tension` | `normal` | the authoritative requirement units define the behaviour and the public text leaves it to clarification; judged normally against the reference requirements; recorded only |
 
-Whatever a candidate chose there is never treated as ground truth. Each run
-still records whether the candidate noticed the ambiguity, whether it asked,
-the option it recommended, and how the specification records the point
-(requirement, assumption, unresolved or delegated). `check` holds each
-entry's shape: a selected task, a unit, a kind from that closed set, a scope
-and a reason.
+For both, each run records whether the candidate noticed the ambiguity,
+whether it asked, the option it recommended, and how the specification
+finally defines the point (requirement, assumption, unresolved or
+delegated). That record is about the process; it does not enter the
+correctness verdict. `check` holds each entry's shape: a selected task, a
+unit, a kind from that closed set, the judgment its kind takes, a scope and
+a reason.
 
 ## Arms
 
@@ -299,6 +311,15 @@ with the judgment and never turned into a score.
   requirement, without running generation again.
 - **Hidden and visible units are reported separately.** A visible unit
   restates public text, so a verdict on it mostly measures copying.
+- **Process is recorded, the artifact is judged.** Whether a candidate
+  noticed an ambiguity, asked the client or recommended an option is run
+  data, reported beside the verdicts. It never changes one: a specification
+  that guessed and matches the ground truth is correct on that requirement;
+  one that omits or misstates it gets the normal rubric. The judge is given
+  neither the clarification history nor the arm identity.
+- **The judgment scope is applied as declared**: `excluded` removes exactly
+  one behaviour from ground-truth correctness; `normal` changes nothing in
+  the judgment and only marks a point to record.
 
 ## Manifest
 

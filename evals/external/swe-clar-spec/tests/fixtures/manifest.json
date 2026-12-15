@@ -14,7 +14,7 @@
   "design": {
     "task_selection": {
       "file": "task-selection.json",
-      "sha256": "399099c6d8a29c301224a3b1129ef519b599005e03b322da8ee687a303a489dc"
+      "sha256": "81e2d27ae8d839969238b929a3bf013539df241e7a47f921d5778c88df7524e1"
     },
     "tasks_count": 3,
     "arms": [

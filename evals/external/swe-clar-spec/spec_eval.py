@@ -37,9 +37,11 @@ import proc
 
 REPO = Path(__file__).resolve().parents[3]
 SHA1 = re.compile(r"[0-9a-f]{40}")
-# what a judgment-scope entry may be: a behaviour the contract leaves undefined,
-# or one on which two of its sources support different readings
-KINDS = ("undefined_behaviour", "known_tension")
+# what a judgment-scope entry may be, and how its behaviour is then judged: one
+# the authoritative requirement leaves undefined is excluded from ground-truth
+# correctness; one it defines, but another source leaves open, is judged
+# normally and only recorded
+KINDS = {"undefined_behaviour": "excluded", "known_tension": "normal"}
 
 
 def sha256(path):
@@ -104,9 +106,9 @@ def frozen_problems(manifest, base):
 
 
 def scope_problems(selection, name):
-    """The judgment scope is declared before any run: each entry narrows the
-    judgment of one behaviour in one requirement unit of a selected task, and
-    says which, of what kind, and why."""
+    """The judgment scope is declared before any run: each entry concerns one
+    behaviour in one requirement unit of a selected task, and says which, of
+    what kind, how it is judged (the one way its kind allows), and why."""
     scope = selection.get("judgment_scope")
     if not isinstance(scope, list):
         return [f"{name} has no judgment_scope list"]
@@ -118,6 +120,8 @@ def scope_problems(selection, name):
             problems.append(f"{where} does not name a selected task")
         if entry.get("kind") not in KINDS:
             problems.append(f"{where} has a kind outside {', '.join(KINDS)}")
+        elif entry.get("judgment") != KINDS[entry["kind"]]:
+            problems.append(f"{where} is not judged as its kind is: {KINDS[entry['kind']]}")
         for k in ("unit", "scope", "reason"):
             if not (isinstance(entry.get(k), str) and entry[k].strip()):
                 problems.append(f"{where} has no {k}")

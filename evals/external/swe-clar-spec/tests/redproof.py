@@ -500,6 +500,14 @@ MUTANTS = [
     ),
     (
         "spec_eval.py",
+        "judgment scope: a known tension may be relaxed, an undefined behaviour judged",
+        'elif entry.get("judgment") != KINDS[entry["kind"]]:',
+        "elif False:",
+        "test_manifest",
+        ["TestJudgmentScope.test_a_judgment_that_is_not_its_kind_s"],
+    ),
+    (
+        "spec_eval.py",
         "judgment scope: an entry need not say what it narrows",
         'for k in ("unit", "scope", "reason"):',
         'for k in ("unit", "reason"):',

@@ -20,6 +20,7 @@
       "task": "FIXTURE-1",
       "unit": "RU-001",
       "kind": "undefined_behaviour",
+      "judgment": "excluded",
       "scope": "fixture",
       "reason": "fixture"
     }

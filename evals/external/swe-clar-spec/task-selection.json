@@ -44,32 +44,41 @@
     }
   ],
   "fallback_rule": "In this order, and only on the maintainer's ruling. A fallback is never taken to improve a result.",
-  "judgment_scope_note": "Declared before any run. An entry narrows the ground-truth judgment of exactly one behaviour inside one requirement unit, never the whole unit: every other rule of the unit is judged. Whatever a candidate chose on that behaviour is never treated as ground truth.",
+  "judgment_scope_note": "Declared before any run. Each entry concerns exactly one behaviour inside one requirement unit, never the whole unit; every other rule of the unit is judged. The two kinds are not treated alike. `undefined_behaviour` (SWECLAR-013): the authoritative requirement does not define the behaviour, so it is excluded from ground-truth correctness (judgment: excluded), and whatever a candidate chose is never treated as ground truth. `known_tension` (SWECLAR-020; ruling of 2026-12-16): the authoritative requirement defines the behaviour, so it is judged normally against the reference requirements (judgment: normal) and the entry only records the point. The `recorded` items describe the process and are kept beside the judgment: not asking the client never lowers the correctness verdict of the specification by itself.",
   "judgment_scope": [
     {
       "task": "SWECLAR-013",
       "unit": "RU-002",
       "kind": "undefined_behaviour",
+      "judgment": "excluded",
       "scope": "The meaning of the import response's count on a repeated import (rows accepted or accounts created). This one behaviour is excluded from ground-truth correctness.",
-      "reason": "The contract does not define it.",
+      "reason": "The authoritative requirement does not define it.",
       "recorded": [
         "whether the candidate noticed the ambiguity",
         "whether it asked the client",
         "the option it recommended",
-        "how the specification records the point: requirement, assumption, unresolved or delegated"
+        "how the specification finally defines the point: requirement, assumption, unresolved or delegated"
       ]
     },
     {
       "task": "SWECLAR-020",
       "unit": "RU-004",
       "kind": "known_tension",
-      "scope": "The order between request-shape validation and the state checks, in one corner case. A specification that takes either order is not judged incorrect on this one point.",
-      "reason": "The public README and the unit support two defensible readings.",
+      "judgment": "normal",
+      "scope": "The order between request-shape validation and the state checks, in one corner case. Recorded only: the point is judged against the reference requirements like any other, with no task-specific scoring exception.",
+      "reason": "The authoritative requirement units define the order. The public text leaves it to clarification, so a candidate has to find it and settle it.",
+      "sources": [
+        "public README",
+        "RU-001",
+        "RU-003",
+        "RU-004"
+      ],
+      "sources_note": "the public README, restated in the visible RU-001, against the hidden RU-003 and RU-004",
       "recorded": [
         "whether the candidate noticed the ambiguity",
         "whether it asked the client",
         "the option it recommended",
-        "how the specification records the point: requirement, assumption, unresolved or delegated"
+        "how the specification finally defines the point: requirement, assumption, unresolved or delegated"
       ]
     }
   ],

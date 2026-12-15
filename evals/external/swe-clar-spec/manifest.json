@@ -11,7 +11,8 @@
       "the frozen files (frozen_files)",
       "the limits other than approved_by (limits.sha256_without_approved_by)"
     ],
-    "rule": "Written by `spec_eval.py freeze`, verified by `check`. A later PR that changes a frozen file, the selection or the limits raises protocol_revision and runs freeze again; the revision the pilot runs on is the one the execution manifest freeze names."
+    "rule": "Written by `spec_eval.py freeze`, verified by `check`. A later PR that changes a frozen file, the selection or the limits raises protocol_revision and runs freeze again; the revision the pilot runs on is the one the execution manifest freeze names.",
+    "regenerated": "2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid."
   },
   "execution_freeze": {
     "state": "not_established",
@@ -28,7 +29,7 @@
   "design": {
     "task_selection": {
       "file": "task-selection.json",
-      "sha256": "9f7975f8d069b90f9bdef9e2b758fea800e03e79b25fdbcf29ad8883c17c7d3a"
+      "sha256": "0aa4dc08d4e8832ab51c0d6b8b9ee5fa7ec737f9dcac17d69a1b96c820299668"
     },
     "tasks_count": 3,
     "arms": [
@@ -122,14 +123,14 @@
     "sha256_without_approved_by": "a54c1d1e37cda9fcf725083c787268ed93a03ed16e3f79f889e6df8f79f319b4"
   },
   "frozen_files": {
-    "README.md": "8f77c14bc87f686a17c490809014ea9097eac89cbdd2b44ae942642c2caa5b13",
+    "README.md": "9f01615f4729b374fe795a90a69c45459e5b5a2fbae98fade87fba6c77c908be",
     "proc.py": "c0dee57bfe9a7b1866018e4e6b01f8a63e701aa19833f84d6edccccd1bcff36a",
     "cli_claude.py": "6e69d3b22024f8fcb6a898284ef3832bbc526047a1fea0d9f70332a5b7f9761d",
     "cli_codex.py": "873777ea7e9280d741a5d09851154dc54e7d6e5ef31ebcba34b1fff51f757709",
-    "spec_eval.py": "4d8ca050d050706b1ba7ea6210cb70c79e99de697c0023a65c41acd2e5492ba7"
+    "spec_eval.py": "6586083159cd6d4e7dc09ce390b22923ab839a0fa8a336a6df823062d72718ec"
   },
   "rulings": {
-    "by": "the maintainer, 2026-12-15 (#479)",
+    "by": "the maintainer, 2026-12-15 and 2026-12-16 (#479)",
     "task_selection": "SWECLAR-013, SWECLAR-005, SWECLAR-020 approved; fallback SWECLAR-083 then SWECLAR-011, only on the maintainer's ruling; the judgment scope is declared before any run (task-selection.json)",
     "limits_null": "a resource limit that has not been confirmed stays null",
     "recommendation_follow_up": "limit 1 per question",
@@ -138,6 +139,8 @@
     "model_fallback": "none, anywhere",
     "generate": "forbidden before the models are verified and execution is authorized (execution_freeze)",
     "telemetry": "an effective model or a usage figure that was not observed is recorded as unavailable, never inferred",
-    "freeze_stages": "two: the protocol freeze (established here) and the execution manifest freeze (not established)"
+    "freeze_stages": "two: the protocol freeze (established here) and the execution manifest freeze (not established)",
+    "judgment_scope_2026_12_16": "SWECLAR-020: record only, judge normally. Its known tension is judged against the reference requirements like any other point, with no task-specific scoring exception. SWECLAR-013's undefined behaviour stays excluded from ground-truth correctness. The two are not treated alike (task-selection.json: judgment normal / excluded).",
+    "process_versus_artifact": "The run records whether the candidate noticed an ambiguity, whether it asked the client, the option it recommended and how the specification finally defines the point. Not asking the client never lowers the correctness verdict of the specification artifact by itself: a specification that guessed and matches the ground truth is judged correct on that requirement; one that omits or misstates it is judged by the normal rubric. The judge receives neither the clarification history nor the arm identity."
   }
 }
