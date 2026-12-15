@@ -10,6 +10,7 @@ assumption (`cli_codex.parse_events`), not a verified schema.
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -81,15 +82,19 @@ class Case(unittest.TestCase):
 
 
 def gone(pidfile):
-    """True once the process whose pid `pidfile` holds no longer exists."""
-    pid = int(Path(pidfile).read_text())
+    """True once the process whose pid `pidfile` holds is dead: no longer there,
+    or a zombie (killed, and its parent has not reaped it: a container whose
+    PID 1 does not reap orphans keeps it so). `ps` reports the state the same
+    way on macOS and Linux; a live process still counts as not gone."""
+    pid = Path(pidfile).read_text()
     for _ in range(20):
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
+        state = subprocess.run(
+            ["ps", "-o", "stat=", "-p", pid], capture_output=True, text=True
+        ).stdout.strip()
+        if not state or state.startswith("Z"):
             return True
         time.sleep(0.1)
-    os.kill(pid, 9)
+    os.kill(int(pid), 9)
     return False
 
 
