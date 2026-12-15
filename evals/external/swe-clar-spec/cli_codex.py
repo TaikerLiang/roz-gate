@@ -129,7 +129,8 @@ def run(
     Schema file for the final message. `env_allow` names the variables the
     child may inherit beyond `proc.BASE_ENV`. Returns the record; the raw
     events are at `raw_path`, stderr and the final message beside it."""
-    raw_path = Path(raw_path)
+    # absolute: the child writes the `-o` file from its own working directory
+    raw_path = Path(raw_path).resolve()
     stderr_path = raw_path.with_suffix(".stderr")
     last_path = raw_path.with_suffix(".last")
     env = proc.child_env(env_allow, env_extra)

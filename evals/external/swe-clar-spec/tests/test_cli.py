@@ -64,9 +64,8 @@ class Case(unittest.TestCase):
         kw.setdefault("model", MODEL)
         kw.setdefault("timeout", 30)
         kw.setdefault("raw_path", self.tmp / f"call-{self.n}.jsonl")
-        return adapter.run(
-            "the prompt", cwd=self.tmp, env_extra={"FAKE_CLI_SCRIPT": str(script)}, **kw
-        )
+        kw.setdefault("cwd", self.tmp)
+        return adapter.run("the prompt", env_extra={"FAKE_CLI_SCRIPT": str(script)}, **kw)
 
     def claude(self, steps, **kw):
         return self.call(cli_claude, steps, **kw)
@@ -242,6 +241,17 @@ class TestOutput(Case):
         argv = seen["argv"]
         self.assertEqual(argv[argv.index("--output-schema") + 1], str(schema))
         self.assertEqual(argv[argv.index("-o") + 1], r["last_message"])
+
+    def test_codex_relative_raw_path_with_another_working_directory(self):
+        work = self.tmp / "work"
+        work.mkdir()
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.tmp)
+        r = self.codex(CODEX_OK, raw_path="relative.jsonl", cwd=work)
+        self.assertIsNone(r["error"])
+        self.assertEqual(r["output"]["text"], "the answer")
+        self.assertEqual(Path(r["last_message"]), (self.tmp / "relative.last").resolve())
+        self.assertFalse((work / "relative.last").exists())
 
     def test_codex_structured_output_that_is_not_json_is_malformed(self):
         steps = [{"emit": THREAD}, {"emit": TURN}, {"last_message": "not json"}]

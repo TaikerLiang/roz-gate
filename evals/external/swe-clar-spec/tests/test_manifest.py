@@ -169,6 +169,7 @@ class TestTaskSelection(Case):
             [
                 self.NAME + " is not the selection the manifest was frozen over (run freeze)",
                 "schedule does not reproduce from the seed and the task selection",
+                "recorded schedule is not the one the seed and the task selection give",
             ],
         )
 
@@ -283,8 +284,20 @@ class TestSchedule(Case):
     def test_a_changed_seed_does_not_reproduce(self):
         self.edit("manifest.json", lambda m: m["design"].update(seed="another-seed"))
         self.assertEqual(
-            self.problems(), ["schedule does not reproduce from the seed and the task selection"]
+            self.problems(),
+            [
+                "schedule does not reproduce from the seed and the task selection",
+                "recorded schedule is not the one the seed and the task selection give",
+            ],
         )
+
+    def test_a_reordered_or_truncated_recorded_schedule(self):
+        problem = ["recorded schedule is not the one the seed and the task selection give"]
+        self.edit("manifest.json", lambda m: m["design"]["schedule"].reverse())
+        self.assertEqual(self.problems(), problem)
+        self.edit("manifest.json", lambda m: m["design"]["schedule"].sort())
+        self.edit("manifest.json", lambda m: m["design"]["schedule"].pop())
+        self.assertEqual(self.problems(), problem)
 
 
 class TestGenerateRefusal(Case):

@@ -148,6 +148,8 @@ def selection_problems(manifest, base):
     plan = planned(manifest, selection)
     if hashlib.sha256(canonical(plan)).hexdigest() != d["schedule_sha256"]:
         problems.append("schedule does not reproduce from the seed and the task selection")
+    if d["schedule"] != [e["run_id"] for e in plan]:
+        problems.append("recorded schedule is not the one the seed and the task selection give")
     return problems
 
 

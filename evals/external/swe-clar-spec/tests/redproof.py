@@ -254,6 +254,14 @@ MUTANTS = [
     ),
     (
         "cli_codex.py",
+        "a relative raw path is left relative: the child writes the final message elsewhere",
+        "raw_path = Path(raw_path).resolve()",
+        "raw_path = Path(raw_path)",
+        "test_cli",
+        ["TestOutput.test_codex_relative_raw_path_with_another_working_directory"],
+    ),
+    (
+        "cli_codex.py",
         "structured output is not parsed",
         "if schema and last_text is not None:",
         "if False:",
@@ -456,6 +464,14 @@ MUTANTS = [
         "if False:",
         "test_manifest",
         ["TestSchedule.test_a_changed_seed_does_not_reproduce"],
+    ),
+    (
+        "spec_eval.py",
+        "schedule: a reordered or truncated recorded schedule passes",
+        'if d["schedule"] != [e["run_id"] for e in plan]:',
+        "if False:",
+        "test_manifest",
+        ["TestSchedule.test_a_reordered_or_truncated_recorded_schedule"],
     ),
     # ---- spec_eval.py: the judgment scope ----
     (
