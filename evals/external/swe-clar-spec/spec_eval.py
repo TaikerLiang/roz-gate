@@ -2,17 +2,25 @@
 """SWE-Clar specification-artifact pilot: manifest preflight (#479).
 
     python3 spec_eval.py check --manifest manifest.json      # model-free preflight
-    python3 spec_eval.py freeze --manifest manifest.json     # write the hashes and the schedule
+    python3 spec_eval.py freeze --manifest manifest.json     # the protocol freeze
     python3 spec_eval.py generate --manifest manifest.json   # refuses; not implemented yet
 
 `check` calls no model. It verifies the frozen files' hashes, the limits' hash,
 the plugin and upstream pins, the approved task selection and the schedule that
-follows from it, and that both CLIs are installed at the recorded versions. It
-then says whether `generate` would be refused, and why.
+follows from it, and that both CLIs are installed. It then says whether
+`generate` would be refused, and why.
+
+There are two freezes. The **protocol freeze** is what `freeze` writes and
+`check` verifies: the task selection with its judgment scope, the schedule, the
+frozen files and the limits, at the manifest's `protocol_revision`. The
+**execution manifest freeze** is the maintainer's approval to run, after the
+live preflight; it is recorded in the manifest's `execution_freeze`, and no
+command here sets it.
 
 `generate` runs the same checks and the refusal (`refusal`): it does not start
-while the limits' `approved_by` is empty, a limit has no value, or a model is
-not confirmed by the live preflight. Generation itself is not in this PR.
+while the execution manifest freeze is not established, the limits'
+`approved_by` is empty, a limit has no value, or a model is not confirmed by
+the live preflight. Generation itself is not in this PR.
 
 Every file a manifest names is read from the manifest's own directory.
 """
@@ -29,6 +37,9 @@ import proc
 
 REPO = Path(__file__).resolve().parents[3]
 SHA1 = re.compile(r"[0-9a-f]{40}")
+# what a judgment-scope entry may be: a behaviour the contract leaves undefined,
+# or one on which two of its sources support different readings
+KINDS = ("undefined_behaviour", "known_tension")
 
 
 def sha256(path):
@@ -92,6 +103,27 @@ def frozen_problems(manifest, base):
     return problems, limits
 
 
+def scope_problems(selection, name):
+    """The judgment scope is declared before any run: each entry narrows the
+    judgment of one behaviour in one requirement unit of a selected task, and
+    says which, of what kind, and why."""
+    scope = selection.get("judgment_scope")
+    if not isinstance(scope, list):
+        return [f"{name} has no judgment_scope list"]
+    ids = {t["id"] for t in selection["tasks"]}
+    problems = []
+    for n, entry in enumerate(scope, 1):
+        where = f"{name} judgment_scope entry {n}"
+        if entry.get("task") not in ids:
+            problems.append(f"{where} does not name a selected task")
+        if entry.get("kind") not in KINDS:
+            problems.append(f"{where} has a kind outside {', '.join(KINDS)}")
+        for k in ("unit", "scope", "reason"):
+            if not (isinstance(entry.get(k), str) and entry[k].strip()):
+                problems.append(f"{where} has no {k}")
+    return problems
+
+
 def selection_problems(manifest, base):
     """The task selection is the maintainer's: it must exist, carry his
     approval, name the pinned upstream and the planned number of distinct
@@ -110,6 +142,7 @@ def selection_problems(manifest, base):
         problems.append(f"{name} does not name {d['tasks_count']} distinct tasks")
     if selection.get("upstream_commit") != manifest["pins"]["upstream"]["commit"]:
         problems.append(f"{name} is not at the pinned upstream commit")
+    problems += scope_problems(selection, name)
     if sha256(path) != d["task_selection"]["sha256"]:
         problems.append(f"{name} is not the selection the manifest was frozen over (run freeze)")
     plan = planned(manifest, selection)
@@ -139,33 +172,35 @@ def pin_problems(manifest):
     return problems
 
 
-def cli_problems(manifest, cli):
-    problems = []
-    for name, argv in cli.items():
-        version = proc.cli_version(argv, proc.child_env())
-        recorded = manifest["cli"][name]["version"]
-        if version is None:
-            problems.append(f"{name} CLI is not installed")
-        elif version != recorded:
-            problems.append(f"{name} CLI is {version!r}, the manifest records {recorded!r}")
-    return problems
+def cli_versions(cli):
+    """Each CLI's installed `--version` line, None when it is not installed."""
+    return {name: proc.cli_version(argv, proc.child_env()) for name, argv in cli.items()}
 
 
 def verify(manifest_path, cli):
+    """The protocol freeze's problems. A CLI that is not installed is one; a CLI
+    at another version than the manifest records is not (hosts update): it is
+    a reason `generate` refuses, until an execution manifest freeze pins it."""
     manifest = json.loads(manifest_path.read_text())
     base = manifest_path.parent
     problems, limits = frozen_problems(manifest, base)
     problems += selection_problems(manifest, base)
     problems += pin_problems(manifest)
-    problems += cli_problems(manifest, cli)
-    return manifest, problems, limits
+    versions = cli_versions(cli)
+    problems += [f"{name} CLI is not installed" for name, v in versions.items() if v is None]
+    return manifest, problems, limits, versions
 
 
-def refusal(manifest, limits):
+def refusal(manifest, limits, versions):
     """Why `generate` may not start, as a list; empty when it may. Nothing here
     is approved by being merged: the maintainer sets `approved_by`, and the
     live preflight confirms each model."""
     reasons = []
+    execution = manifest["execution_freeze"]
+    if execution["state"] != "established" or not execution["approved_by"]:
+        reasons.append("execution manifest freeze is not established")
+    elif execution["protocol_revision"] != manifest["protocol_freeze"]["protocol_revision"]:
+        reasons.append("execution manifest freeze is for another protocol revision")
     if not limits.get("approved_by"):
         reasons.append("limits are proposed, not approved: approved_by is empty")
     for k, v in limits.items():
@@ -175,10 +210,15 @@ def refusal(manifest, limits):
         m = manifest["models"][role]
         if not m["model_id"] or m["confirmed"] is not True:
             reasons.append(f"{role} model is not confirmed by a live preflight")
+    for name, version in versions.items():
+        recorded = manifest["cli"][name]["version"]
+        if version not in (None, recorded):
+            reasons.append(f"{name} CLI is {version!r}, the manifest records {recorded!r}")
     return reasons
 
 
 def freeze(manifest_path):
+    """The protocol freeze. It never touches `execution_freeze`."""
     manifest = json.loads(manifest_path.read_text())
     base = manifest_path.parent
     d = manifest["design"]
@@ -192,7 +232,13 @@ def freeze(manifest_path):
         d["schedule"] = [e["run_id"] for e in plan]
         d["schedule_sha256"] = hashlib.sha256(canonical(plan)).hexdigest()
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
-    return {"manifest_sha256": sha256(manifest_path), "schedule_sha256": d["schedule_sha256"]}
+    return {
+        "freeze": "protocol",
+        "protocol_revision": manifest["protocol_freeze"]["protocol_revision"],
+        "schedule_sha256": d["schedule_sha256"],
+        "manifest_sha256": sha256(manifest_path),
+        "execution_freeze": manifest["execution_freeze"]["state"],
+    }
 
 
 def main():
@@ -208,12 +254,22 @@ def main():
     if args.cmd == "freeze":
         print(json.dumps(freeze(args.manifest)))
         return 0
-    manifest, problems, limits = verify(
+    manifest, problems, limits, versions = verify(
         args.manifest, {"claude": [args.claude], "codex": [args.codex]}
     )
-    refused = refusal(manifest, limits)
+    refused = refusal(manifest, limits, versions)
     if args.cmd == "check":
-        print(json.dumps({"problems": problems, "generate_refused": refused}, indent=2))
+        report = {
+            "problems": problems,
+            "protocol_freeze": {
+                "protocol_revision": manifest["protocol_freeze"]["protocol_revision"],
+                "holds": not problems,
+            },
+            "execution_freeze": manifest["execution_freeze"]["state"],
+            "cli_versions": versions,
+            "generate_refused": refused,
+        }
+        print(json.dumps(report, indent=2))
         return 1 if problems else 0
     for line in problems + refused:
         print("generate refused: " + line, file=sys.stderr)

@@ -2,10 +2,19 @@
   "issue": 479,
   "title": "FIXTURE for tests/test_manifest.py: approved and confirmed, so every refusal is one mutation away",
   "status": "fixture",
+  "protocol_freeze": {
+    "state": "established",
+    "protocol_revision": 1
+  },
+  "execution_freeze": {
+    "state": "established",
+    "approved_by": "fixture",
+    "protocol_revision": 1
+  },
   "design": {
     "task_selection": {
       "file": "task-selection.json",
-      "sha256": "18b0f430a0097e52b264ed3b32cdf308f77fffcaf4a87d726587f135408743dc"
+      "sha256": "399099c6d8a29c301224a3b1129ef519b599005e03b322da8ee687a303a489dc"
     },
     "tasks_count": 3,
     "arms": [

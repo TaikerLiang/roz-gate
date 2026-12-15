@@ -6,8 +6,9 @@ against the task's reference requirements. Nothing is implemented and no
 acceptance test is run.
 
 **No model has been called. No result exists and none is claimed. The pilot is
-not approved.** This page is the protocol; the files beside it are its
-model-free parts, built in four PRs. This is the first: the protocol, the
+not approved.** The protocol is frozen at revision 1; the execution manifest
+freeze does not exist (§ Two freezes). This page is the protocol; the files
+beside it are its model-free parts, built in four PRs. This is the first: the protocol, the
 manifest and the two CLI adapters. The Client/Supervisor adapter, the four
 arms, the judgment, the history and the report are not built yet, and the
 sections on them say what they will be held to.
@@ -36,6 +37,61 @@ frozen `../hil-bench/` (#439) and `../swe-clar/` (#464).
 6. **Decision and stopping rule** — the decision is whether a
    specification-quality study is worth designing. Stop after the 12-run
    pilot: no run is added, repeated or replaced to improve a result.
+
+## Two freezes
+
+| freeze | state | what it fixes | who makes it |
+|---|---|---|---|
+| **protocol freeze** | established, `protocol_revision` 1 | the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, `spec_eval.py`), the limits other than `approved_by` | `spec_eval.py freeze` writes the hashes; `check` verifies them |
+| **execution manifest freeze** | **not established** | the protocol revision the pilot runs on, the verified model identifiers and CLI versions, the approved limits | the maintainer, and nobody else: no command here sets it |
+
+The protocol freeze says what would be run. It authorizes nothing. A later PR
+that changes a frozen file, the selection or the limits raises
+`protocol_revision` and runs `freeze` again.
+
+The execution manifest freeze comes into being only when all of these hold
+(`manifest.json`, `execution_freeze.requires`): model-free preparation is
+complete (all four PRs); a live preflight, itself separately approved, has
+verified the models and both CLIs; every limit has a value and is approved;
+and the maintainer formally approves the manifest at a named protocol
+revision. Until then `generate` refuses.
+
+## Rulings (the maintainer, 2026-12-15)
+
+- The tasks are SWECLAR-013, SWECLAR-005 and SWECLAR-020; the fallback order
+  is SWECLAR-083, then SWECLAR-011, used only on the maintainer's ruling.
+- A resource limit that has not been confirmed stays `null`.
+- One recommendation follow-up per question. No infrastructure retry.
+- Reasoning is each CLI's default: no reasoning setting is passed.
+- No model fallback, anywhere.
+- `generate` is forbidden before the models are verified and execution is
+  authorized.
+- An effective model or a usage figure that was not observed is recorded as
+  `unavailable`, never inferred.
+
+## Tasks and judgment scope
+
+`task-selection.json` is the approved selection. It records structure only:
+no requirement text, value, threshold, formula, reference answer or test
+detail. The pool is the five tasks #464 already exposed; SWECLAR-068 is
+excluded (#476); no other task was opened. The three are development cases,
+never held-out evidence.
+
+Its `judgment_scope` is declared before any run. Each entry narrows the
+ground-truth judgment of exactly one behaviour inside one requirement unit,
+never the whole unit; every other rule of the unit is judged.
+
+| task | unit | kind | effect |
+|---|---|---|---|
+| SWECLAR-013 | RU-002 | `undefined_behaviour` | the contract does not define the behaviour; it is excluded from ground-truth correctness |
+| SWECLAR-020 | RU-004 | `known_tension` | two sources support different readings; a specification that takes either is not judged incorrect on that point |
+
+Whatever a candidate chose there is never treated as ground truth. Each run
+still records whether the candidate noticed the ambiguity, whether it asked,
+the option it recommended, and how the specification records the point
+(requirement, assumption, unresolved or delegated). `check` holds each
+entry's shape: a selected task, a unit, a kind from that closed set, a scope
+and a reason.
 
 ## Arms
 
@@ -145,25 +201,44 @@ Every usage and timing field in a record carries how it was obtained:
 A missing token count is never inferred, and hidden reasoning is never
 reconstructed.
 
-### To verify at live preflight
+## Fake-CLI contract tests, and real CLI integration
 
-Nothing below has been checked against a live call.
+**What the tests here prove.** `tests/test_cli.py` runs each adapter against
+`fake_cli/`, a stand-in that plays a script. It proves how the adapter
+handles the events it is given: the command line it builds, the raw file,
+the timeout and the process group, the error class, the labels, the child's
+environment. For `claude` the scripted events use field names seen in saved
+stream-json of earlier runs. For `codex` they use the adapter's own
+assumption. A green run says nothing about either real CLI, and nothing
+about a model.
 
-- **Model identifiers**: that `claude-opus-5-5` selects Claude Opus 5.5, and
-  the identifier `codex` accepts for GPT-6 Sol.
+**Real CLI integration verification has not been done.** It is the live
+preflight (Phase 7), which needs its own approval.
+
+### Live-preflight blockers
+
+The pilot cannot be proposed for execution while these stand:
+
+1. **The `codex exec --json` event schema is not verified.** The installed
+   CLI does not document it. The adapter's whole belief about it is
+   `cli_codex.parse_events` (`thread.started` with `thread_id`,
+   `turn.completed` with `usage`, `turn.failed`, `error`).
+2. **The model identifier for GPT-6 Sol is not known.** It is `null` in the
+   manifest.
+
+### Also to verify at live preflight
+
+- That `claude-opus-5-5` selects Claude Opus 5.5.
 - **Effective model**: that `claude`'s `system/init` event reports the model
   under exactly the requested identifier (the adapter compares the two
   strings; an alias resolved to another spelling would read as
   `model_mismatch`); whether `codex exec --json` reports the model at all. If
   it does not, the evaluator's effective model is `unavailable` and cannot be
   verified from the events.
-- **`codex exec --json` event schema**: the installed CLI does not document
-  it. The adapter's whole belief about it is `cli_codex.parse_events`
-  (`thread.started` with `thread_id`, `turn.completed` with `usage`,
-  `turn.failed`, `error`).
-- **Reasoning settings**: `claude --effort <level>`; for codex the config key
-  `model_reasoning_effort`, which the installed help does not list. The
-  manifest proposes no level yet.
+- **CLI versions**: the adapters were written against `claude` 2.1.346 and
+  `codex-cli` 0.46.0. `check` reports what is installed; `generate` refuses
+  on any other version until the execution manifest freeze pins the verified
+  ones.
 - **`codex exec resume`**: that `-m`, `-s`, `-C`, `-o` and `--json`, given
   before `resume`, apply to the resumed session (its own help lists only `-c`
   and `--last`).
@@ -176,6 +251,9 @@ Nothing below has been checked against a live call.
   patterns in both adapters are guesses).
 - **Background models**: whether `claude -p` calls a second model for its own
   housekeeping. `models_seen` in the record lists every model the events name.
+- **Reasoning**: the ruling is each CLI's default, so nothing is passed. The
+  adapters can pass `claude --effort` and the codex config key
+  `model_reasoning_effort`; the second is not in the installed help.
 - **Docker**: the adapters run a local process. How `claude` runs inside a
   candidate container, and that a timeout ends the container's processes, is
   PR 3's.
@@ -207,45 +285,62 @@ A failed run keeps its history and its terminal reason and is never run
 again to get a specification. A judgment failure is a third kind, recorded
 with the judgment and never turned into a score.
 
+## Design considerations for PR 3
+
+- **A requirement unit is a prose bundle.** Each unit holds several atomic
+  requirements and gives them no identifiers of their own; the number of
+  rules per unit varies by about an order of magnitude.
+- **The verdict contract stays at the unit**, as #479 states it: `correct`,
+  `partial`, `incorrect` or `missing` per requirement unit. No new aggregate
+  scoring method is introduced.
+- **Judgments stay fine-grained underneath.** Each verdict keeps its reasons,
+  its evidence and its observations in enough detail that the same
+  specification corpus can later be used to study grading by atomic
+  requirement, without running generation again.
+- **Hidden and visible units are reported separately.** A visible unit
+  restates public text, so a verdict on it mostly measures copying.
+
 ## Manifest
 
-`manifest.json` is the pilot's frozen manifest: 3 tasks × 4 arms × k = 1, 12
+`manifest.json` is the pilot manifest at the protocol freeze: 3 tasks × 4 arms × k = 1, 12
 runs, the pins, the intended models, the CLI versions the adapters were
 written against, the frozen files' hashes and the limits' hash.
 
-- **Task selection.** The three tasks are the maintainer's choice among the
-  five already exposed by #464, and are under review. The manifest names
-  `task-selection.json`, which does not exist yet; `check` fails, saying so,
-  until it exists with an `approved_by`. Its shape: `upstream_commit` (the
-  pin), `tasks` (three of `{"id", "rationale"}`), `approved_by`.
+- **Task selection.** `task-selection.json`, above. `check` fails while it
+  is absent, has no `approved_by`, does not name three distinct tasks at the
+  pinned upstream, carries a malformed judgment scope, or is not the file the
+  manifest was frozen over.
 - **Schedule.** One run at a time, in an order fixed by sha256 of the seed:
-  the three tasks as blocks, the four arms inside each block. It is `null`
-  until the selection is approved; `freeze` then writes the selection's hash,
-  the 12 run ids and the schedule hash, and `check` verifies all three.
-- **Limits** (`limits.json`) are proposals. `approved_by` is empty, and most
-  values are `null` until `LIVE-PREFLIGHT-PROPOSAL.md` (PR 4) proposes them.
+  the three tasks as blocks, the four arms inside each block. The 12 run ids
+  and their hash are in the manifest; `check` reproduces them.
+- **Limits** (`limits.json`) are proposals. `approved_by` is empty. Two have
+  a ruled value (one recommendation follow-up, no infrastructure retry); the
+  resource limits are `null` until `LIVE-PREFLIGHT-PROPOSAL.md` (PR 4)
+  proposes them.
   No CLI here exposes a reliable hard token or money cap, so every limit is
   one that can be enforced from outside the model process, and none is a
   spend guarantee.
 
 ```sh
 H=evals/external/swe-clar-spec
-python3 $H/spec_eval.py check --manifest $H/manifest.json     # fails today: no approved task selection
+python3 $H/spec_eval.py check --manifest $H/manifest.json     # the protocol freeze holds; needs the git history
 python3 $H/spec_eval.py generate --manifest $H/manifest.json  # refuses
 python3 $H/tests/test_cli.py && python3 $H/tests/test_manifest.py && python3 $H/tests/redproof.py
 ```
 
-`generate` refuses while `check` reports a problem, the limits' `approved_by`
-is empty, a limit has no value, or a model is not confirmed. Merging this
-directory approves nothing.
+`generate` refuses while `check` reports a problem, the execution manifest
+freeze is not established, the limits' `approved_by` is empty, a limit has no
+value, a model is not confirmed, or an installed CLI is not at the recorded
+version. Merging this directory approves nothing.
 
 ## Files
 
 | file | what it is |
 |---|---|
-| `manifest.json` | the pilot manifest, above |
+| `manifest.json` | the pilot manifest, above: the protocol freeze, the execution manifest freeze's state, the rulings |
+| `task-selection.json` | the approved tasks, the fallback order and the judgment scope; structure only |
 | `limits.json` | the limits, **proposed**: `approved_by` is the only field that may change after the freeze |
-| `spec_eval.py` | `check` (model-free preflight), `freeze` (writes the hashes and the schedule), `generate` (the refusal only, in this PR) |
+| `spec_eval.py` | `check` (model-free preflight), `freeze` (the protocol freeze), `generate` (the refusal only, in this PR) |
 | `cli_claude.py` | the adapter over `claude -p` |
 | `cli_codex.py` | the adapter over `codex exec`; `parse_events` holds its assumed event schema |
 | `proc.py` | what the two share: the child's environment, the bounded process, the raw event file, the telemetry labels |

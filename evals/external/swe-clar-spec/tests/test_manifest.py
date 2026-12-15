@@ -71,8 +71,8 @@ class Case(unittest.TestCase):
         return spec_eval.verify(self.path, cli)[1]
 
     def refused(self):
-        manifest, _, limits = spec_eval.verify(self.path, FAKES)
-        return spec_eval.refusal(manifest, limits)
+        manifest, _, limits, versions = spec_eval.verify(self.path, FAKES)
+        return spec_eval.refusal(manifest, limits, versions)
 
     def main(self, cmd):
         argv = ["spec_eval.py", cmd, "--manifest", str(self.path)]
@@ -88,7 +88,16 @@ class TestCheck(Case):
         self.assertEqual(self.problems(), [])
         code, out, _ = self.main("check")
         self.assertEqual(code, 0)
-        self.assertEqual(json.loads(out), {"problems": [], "generate_refused": []})
+        self.assertEqual(
+            json.loads(out),
+            {
+                "problems": [],
+                "protocol_freeze": {"protocol_revision": 1, "holds": True},
+                "execution_freeze": "established",
+                "cli_versions": {"claude": "fake-claude 0.0.0", "codex": "fake-codex 0.0.0"},
+                "generate_refused": [],
+            },
+        )
 
     def test_a_changed_frozen_file(self):
         (self.dir / "frozen.txt").write_text("edited after the freeze\n")
@@ -121,10 +130,11 @@ class TestCheck(Case):
         cli = {**FAKES, "codex": [str(self.tmp / "no-such-cli")]}
         self.assertEqual(self.problems(cli), ["codex CLI is not installed"])
 
-    def test_cli_at_another_version(self):
+    def test_cli_at_another_version_refuses_generate_but_keeps_the_protocol_freeze(self):
         self.edit("manifest.json", lambda m: m["cli"]["claude"].update(version="fake-claude 0.0.1"))
+        self.assertEqual(self.problems(), [])
         self.assertEqual(
-            self.problems(),
+            self.refused(),
             ["claude CLI is 'fake-claude 0.0.0', the manifest records 'fake-claude 0.0.1'"],
         )
 
@@ -153,7 +163,7 @@ class TestTaskSelection(Case):
         self.assertEqual(len(self.problems()), 1)
 
     def test_changed_after_the_freeze(self):
-        self.edit(self.NAME, lambda d: d["tasks"][0].update(id="FIXTURE-9"))
+        self.edit(self.NAME, lambda d: d["tasks"][1].update(id="FIXTURE-9"))
         self.assertEqual(
             self.problems(),
             [
@@ -186,6 +196,54 @@ class TestTaskSelection(Case):
         design = json.loads(self.path.read_text())["design"]
         self.assertIsNone(design["schedule"])
         self.assertIsNone(design["schedule_sha256"])
+
+
+class TestJudgmentScope(Case):
+    """Declared before any run, so `check` holds its shape."""
+
+    NAME = "task-selection.json"
+
+    def scoped(self, change):
+        self.edit(self.NAME, lambda d: change(d["judgment_scope"][0]))
+        spec_eval.freeze(self.path)
+        return self.problems()
+
+    def test_an_entry_for_a_task_that_is_not_selected(self):
+        self.assertEqual(
+            self.scoped(lambda e: e.update(task="FIXTURE-9")),
+            ["task-selection.json judgment_scope entry 1 does not name a selected task"],
+        )
+
+    def test_a_kind_outside_the_closed_set(self):
+        self.assertEqual(
+            self.scoped(lambda e: e.update(kind="whole_unit_excluded")),
+            [
+                "task-selection.json judgment_scope entry 1 has a kind outside "
+                "undefined_behaviour, known_tension"
+            ],
+        )
+        self.assertEqual(self.scoped(lambda e: e.update(kind="known_tension")), [])
+
+    def test_an_entry_without_its_unit_scope_or_reason(self):
+        for k in ("unit", "scope", "reason"):
+            for value in ("", "  ", None):
+                with self.subTest(k=k, value=value):
+                    self.setUp()
+                    self.assertEqual(
+                        self.scoped(lambda e: e.update({k: value})),
+                        [f"task-selection.json judgment_scope entry 1 has no {k}"],
+                    )
+
+    def test_a_selection_without_a_judgment_scope(self):
+        for change in (lambda d: d.pop("judgment_scope"), lambda d: d.update(judgment_scope={})):
+            self.edit(self.NAME, change)
+            spec_eval.freeze(self.path)
+            self.assertEqual(self.problems(), ["task-selection.json has no judgment_scope list"])
+
+    def test_an_empty_judgment_scope_is_a_declaration_too(self):
+        self.edit(self.NAME, lambda d: d.update(judgment_scope=[]))
+        spec_eval.freeze(self.path)
+        self.assertEqual(self.problems(), [])
 
 
 class TestSchedule(Case):
@@ -236,6 +294,41 @@ class TestGenerateRefusal(Case):
         self.assertEqual(code, 1)
         self.assertIn("not implemented in this PR", err)
         self.assertNotIn("refused", err)
+
+    def test_no_execution_freeze_refuses_generate(self):
+        reason = ["execution manifest freeze is not established"]
+        self.edit("manifest.json", lambda m: m["execution_freeze"].update(approved_by=""))
+        self.assertEqual(self.refused(), reason)
+        self.edit(
+            "manifest.json",
+            lambda m: m["execution_freeze"].update(state="not_established", approved_by="x"),
+        )
+        self.assertEqual(self.refused(), reason)
+        code, out, _ = self.main("check")
+        self.assertEqual((code, json.loads(out)["execution_freeze"]), (0, "not_established"))
+        code, _, err = self.main("generate")
+        self.assertEqual(code, 1)
+        self.assertIn("generate refused: execution manifest freeze is not established", err)
+        self.assertNotIn("not implemented", err)
+
+    def test_an_execution_freeze_for_another_protocol_revision_refuses_generate(self):
+        self.edit("manifest.json", lambda m: m["protocol_freeze"].update(protocol_revision=2))
+        self.assertEqual(
+            self.refused(), ["execution manifest freeze is for another protocol revision"]
+        )
+
+    def test_the_protocol_freeze_never_establishes_the_execution_freeze(self):
+        self.edit(
+            "manifest.json",
+            lambda m: m["execution_freeze"].update(state="not_established", approved_by=""),
+        )
+        before = json.loads(self.path.read_text())["execution_freeze"]
+        out = spec_eval.freeze(self.path)
+        self.assertEqual(json.loads(self.path.read_text())["execution_freeze"], before)
+        self.assertEqual(
+            (out["freeze"], out["protocol_revision"], out["execution_freeze"]),
+            ("protocol", 1, "not_established"),
+        )
 
     def test_unapproved_limits_refuse_generate(self):
         for value in ("", None):
@@ -297,21 +390,35 @@ class TestCommittedManifest(unittest.TestCase):
     def test_nothing_in_it_is_approved_or_confirmed(self):
         limits = json.loads((CODE / self.manifest["limits"]["file"]).read_text())
         self.assertEqual(limits["approved_by"], "")
-        reasons = spec_eval.refusal(self.manifest, limits)
+        reasons = spec_eval.refusal(self.manifest, limits, {})
+        self.assertIn("execution manifest freeze is not established", reasons)
         self.assertIn("limits are proposed, not approved: approved_by is empty", reasons)
         self.assertIn("candidate model is not confirmed by a live preflight", reasons)
         self.assertIn("evaluator model is not confirmed by a live preflight", reasons)
 
-    def test_the_task_selection_blocks_check_until_it_is_approved(self):
-        problems = spec_eval.selection_problems(self.manifest, CODE)
-        path = CODE / self.manifest["design"]["task_selection"]["file"]
-        if not path.exists():
-            self.assertEqual(
-                problems,
-                ["task-selection.json is absent: the task selection has not been approved"],
-            )
-        else:  # once it is committed, it is approved and frozen over
-            self.assertEqual(problems, [])
+    def test_the_protocol_is_frozen_and_the_execution_manifest_is_not(self):
+        self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
+        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 1)
+        execution = self.manifest["execution_freeze"]
+        self.assertEqual(
+            (execution["state"], execution["approved_by"], execution["protocol_revision"]),
+            ("not_established", "", None),
+        )
+
+    def test_the_task_selection_is_approved_and_frozen_over(self):
+        self.assertEqual(spec_eval.selection_problems(self.manifest, CODE), [])
+        selection = json.loads((CODE / "task-selection.json").read_text())
+        self.assertEqual(
+            [t["id"] for t in selection["tasks"]], ["SWECLAR-013", "SWECLAR-005", "SWECLAR-020"]
+        )
+        self.assertEqual(
+            [(e["task"], e["unit"], e["kind"]) for e in selection["judgment_scope"]],
+            [
+                ("SWECLAR-013", "RU-002", "undefined_behaviour"),
+                ("SWECLAR-020", "RU-004", "known_tension"),
+            ],
+        )
+        self.assertEqual(len(self.manifest["design"]["schedule"]), 12)
 
 
 if __name__ == "__main__":

@@ -15,5 +15,14 @@
       "rationale": "fixture"
     }
   ],
+  "judgment_scope": [
+    {
+      "task": "FIXTURE-1",
+      "unit": "RU-001",
+      "kind": "undefined_behaviour",
+      "scope": "fixture",
+      "reason": "fixture"
+    }
+  ],
   "approved_by": "fixture"
 }

@@ -311,9 +311,9 @@ MUTANTS = [
     # ---- spec_eval.py: check ----
     (
         "spec_eval.py",
-        "check: a CLI at the recorded version is reported, another is not",
-        "elif version != recorded:",
-        "elif version == recorded:",
+        "check: an installed CLI is reported as missing",
+        "for name, v in versions.items() if v is None]",
+        "for name, v in versions.items() if v is not None]",
         "test_manifest",
         ["TestCheck.test_the_fixture_passes"],
     ),
@@ -368,18 +368,18 @@ MUTANTS = [
     (
         "spec_eval.py",
         "check: a missing CLI passes",
-        "if version is None:",
-        "if False:",
+        "for name, v in versions.items() if v is None]",
+        "for name, v in versions.items() if False]",
         "test_manifest",
         ["TestCheck.test_cli_not_installed"],
     ),
     (
         "spec_eval.py",
-        "check: a CLI at another version passes",
-        "elif version != recorded:",
-        "elif False:",
+        "generate: starts on a CLI at another version than the manifest records",
+        "if version not in (None, recorded):",
+        "if False:",
         "test_manifest",
-        ["TestCheck.test_cli_at_another_version"],
+        ["TestCheck.test_cli_at_another_version_refuses_generate_but_keeps_the_protocol_freeze"],
     ),
     # ---- spec_eval.py: the task selection and the schedule ----
     (
@@ -457,7 +457,91 @@ MUTANTS = [
         "test_manifest",
         ["TestSchedule.test_a_changed_seed_does_not_reproduce"],
     ),
+    # ---- spec_eval.py: the judgment scope ----
+    (
+        "spec_eval.py",
+        "judgment scope: an entry for a task outside the selection passes",
+        'if entry.get("task") not in ids:',
+        "if False:",
+        "test_manifest",
+        ["TestJudgmentScope.test_an_entry_for_a_task_that_is_not_selected"],
+    ),
+    (
+        "spec_eval.py",
+        "judgment scope: any kind passes",
+        'if entry.get("kind") not in KINDS:',
+        "if False:",
+        "test_manifest",
+        ["TestJudgmentScope.test_a_kind_outside_the_closed_set"],
+    ),
+    (
+        "spec_eval.py",
+        "judgment scope: an entry need not say what it narrows",
+        'for k in ("unit", "scope", "reason"):',
+        'for k in ("unit", "reason"):',
+        "test_manifest",
+        ["TestJudgmentScope.test_an_entry_without_its_unit_scope_or_reason"],
+    ),
+    (
+        "spec_eval.py",
+        "judgment scope: a blank field counts as given",
+        "if not (isinstance(entry.get(k), str) and entry[k].strip()):",
+        "if entry.get(k) is None:",
+        "test_manifest",
+        ["TestJudgmentScope.test_an_entry_without_its_unit_scope_or_reason"],
+    ),
+    (
+        "spec_eval.py",
+        "judgment scope: a selection that declares none passes",
+        "if not isinstance(scope, list):",
+        "if False:",
+        "test_manifest",
+        ["TestJudgmentScope.test_a_selection_without_a_judgment_scope"],
+    ),
+    (
+        "spec_eval.py",
+        "judgment scope: an empty declaration is refused",
+        "if not isinstance(scope, list):",
+        "if not scope:",
+        "test_manifest",
+        ["TestJudgmentScope.test_an_empty_judgment_scope_is_a_declaration_too"],
+    ),
     # ---- spec_eval.py: the generate refusal ----
+    (
+        "spec_eval.py",
+        "generate: starts with no execution manifest freeze",
+        'if execution["state"] != "established" or not execution["approved_by"]:',
+        "if False:",
+        "test_manifest",
+        ["TestGenerateRefusal.test_no_execution_freeze_refuses_generate"],
+    ),
+    (
+        "spec_eval.py",
+        "generate: an execution freeze nobody approved counts",
+        'if execution["state"] != "established" or not execution["approved_by"]:',
+        'if execution["state"] != "established":',
+        "test_manifest",
+        ["TestGenerateRefusal.test_no_execution_freeze_refuses_generate"],
+    ),
+    (
+        "spec_eval.py",
+        "generate: an execution freeze for an older protocol revision counts",
+        'elif execution["protocol_revision"] != manifest["protocol_freeze"]["protocol_revision"]:',
+        "elif False:",
+        "test_manifest",
+        [
+            "TestGenerateRefusal.test_an_execution_freeze_for_another_protocol_revision_refuses_generate"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "freeze: the protocol freeze establishes the execution manifest freeze",
+        "    manifest_path.write_text(json.dumps(manifest, indent=2)",
+        '    manifest["execution_freeze"]["state"] = "established"\n'
+        "    manifest_path.write_text(json.dumps(manifest, indent=2)",
+        "test_manifest",
+        ["TestGenerateRefusal.test_the_protocol_freeze_never_establishes_the_execution_freeze"],
+    ),
     (
         "spec_eval.py",
         "generate: an approved, confirmed manifest gets no answer",
@@ -513,7 +597,8 @@ GUARDS = [
     "test_manifest.TestCommittedManifest.test_frozen_files_and_limits_match",
     "test_manifest.TestCommittedManifest.test_design_is_three_tasks_four_arms_once",
     "test_manifest.TestCommittedManifest.test_nothing_in_it_is_approved_or_confirmed",
-    "test_manifest.TestCommittedManifest.test_the_task_selection_blocks_check_until_it_is_approved",
+    "test_manifest.TestCommittedManifest.test_the_protocol_is_frozen_and_the_execution_manifest_is_not",
+    "test_manifest.TestCommittedManifest.test_the_task_selection_is_approved_and_frozen_over",
 ]
 
 
