@@ -262,6 +262,14 @@ MUTANTS = [
     ),
     (
         "cli_codex.py",
+        "an existing final-message file is read as this call's answer",
+        "if last_path.exists():",
+        "if False:",
+        "test_cli",
+        ["TestOutput.test_codex_existing_final_message_file_is_never_read_or_written"],
+    ),
+    (
+        "cli_codex.py",
         "structured output is not parsed",
         "if schema and last_text is not None:",
         "if False:",

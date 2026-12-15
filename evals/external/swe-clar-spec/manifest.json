@@ -125,7 +125,7 @@
     "README.md": "8f77c14bc87f686a17c490809014ea9097eac89cbdd2b44ae942642c2caa5b13",
     "proc.py": "c0dee57bfe9a7b1866018e4e6b01f8a63e701aa19833f84d6edccccd1bcff36a",
     "cli_claude.py": "6e69d3b22024f8fcb6a898284ef3832bbc526047a1fea0d9f70332a5b7f9761d",
-    "cli_codex.py": "fafda7175bc2a2840b38ba7651810fa4734117290e66981d36e50608220ffede",
+    "cli_codex.py": "873777ea7e9280d741a5d09851154dc54e7d6e5ef31ebcba34b1fff51f757709",
     "spec_eval.py": "4d8ca050d050706b1ba7ea6210cb70c79e99de697c0023a65c41acd2e5492ba7"
   },
   "rulings": {

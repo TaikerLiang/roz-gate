@@ -133,6 +133,10 @@ def run(
     raw_path = Path(raw_path).resolve()
     stderr_path = raw_path.with_suffix(".stderr")
     last_path = raw_path.with_suffix(".last")
+    # as the raw and stderr files (opened "xb"): never a file that already exists,
+    # so a stale final message cannot be read as this call's answer
+    if last_path.exists():
+        raise FileExistsError(str(last_path))
     env = proc.child_env(env_allow, env_extra)
     argv = command(cli, model, cwd, last_path, resume, effort, schema)
     version = proc.cli_version(cli, env)

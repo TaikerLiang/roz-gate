@@ -253,6 +253,15 @@ class TestOutput(Case):
         self.assertEqual(Path(r["last_message"]), (self.tmp / "relative.last").resolve())
         self.assertFalse((work / "relative.last").exists())
 
+    def test_codex_existing_final_message_file_is_never_read_or_written(self):
+        raw = self.tmp / "call.jsonl"
+        stale = self.tmp / "call.last"
+        stale.write_text("a stale answer")
+        with self.assertRaises(FileExistsError):
+            self.codex([{"emit": THREAD}, {"emit": TURN}], raw_path=raw)
+        self.assertEqual(stale.read_text(), "a stale answer")
+        self.assertFalse(raw.exists())  # refused before the child was launched
+
     def test_codex_structured_output_that_is_not_json_is_malformed(self):
         steps = [{"emit": THREAD}, {"emit": TURN}, {"last_message": "not json"}]
         r = self.codex(steps, schema=self.tmp / "schema.json")
