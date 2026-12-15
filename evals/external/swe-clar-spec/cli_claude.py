@@ -8,8 +8,9 @@ The command line is the one `claude --help` documents (2.1.346): print mode,
 `--output-format stream-json --verbose`, an explicit `--model`, and a session
 the adapter names (`--session-id`) or continues (`--resume`). `--fallback-model`
 is never passed, and a model the CLI reports that is not the requested one, in
-`system/init` or in any message, is the error `model_mismatch` (`models_seen`
-lists them all): there is no fallback path and no list of tolerated models.
+any `system/init` event, any message or the result's `modelUsage`, is the
+error `model_mismatch` (`models_seen` lists them all): there is no fallback
+path and no list of tolerated models.
 
 The event fields read here (`system/init`: model, session_id; `assistant`:
 message.id, message.model, message.usage; `result`: subtype, is_error, result,
@@ -78,14 +79,18 @@ def summarize(events, malformed, done, model, stderr_text):
     """What one call's events say, and the call's error class (None when it
     ended well). The classes, first match wins: cli_missing, model_mismatch,
     timeout, auth, nonzero_exit, malformed_output, error_result."""
-    init = next((e for e in events if (e.get("type"), e.get("subtype")) == ("system", "init")), {})
+    inits = [e for e in events if (e.get("type"), e.get("subtype")) == ("system", "init")]
+    init = inits[0] if inits else {}
     result = next((e for e in reversed(events) if e.get("type") == "result"), None)
     text = result.get("result") if result else None
     messages = [e["message"] for e in events if isinstance(e.get("message"), dict)]
-    models = {m["model"] for m in messages if m.get("model")}
+    # every place the events name a model; one that is not the requested is a mismatch
+    models = {e["model"] for e in inits if e.get("model")}
+    models |= {m["model"] for m in messages if m.get("model")}
+    models |= set((result or {}).get("modelUsage") or {})
     if done["missing"]:
         error = "cli_missing"
-    elif init.get("model") not in (None, model) or models - {model}:
+    elif models - {model}:
         error = "model_mismatch"
     elif done["timed_out"]:
         error = "timeout"

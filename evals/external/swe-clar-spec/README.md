@@ -246,7 +246,8 @@ The pilot cannot be proposed for execution while these stand:
   strings; an alias resolved to another spelling would read as
   `model_mismatch`); whether `codex exec --json` reports the model at all. If
   it does not, the evaluator's effective model is `unavailable` and cannot be
-  verified from the events.
+  verified from the events. If it does, every event's report is compared,
+  not the first one only.
 - **CLI versions**: the adapters were written against `claude` 2.1.346 and
   `codex-cli` 0.46.0. `check` reports what is installed; `generate` refuses
   on any other version until the execution manifest freeze pins the verified
@@ -264,9 +265,10 @@ The pilot cannot be proposed for execution while these stand:
 - **Models in assistant events**: which models real `claude -p` stream-json
   assistant events report (a sub-agent's or a helper model's messages, for
   instance) is not verified. The adapter treats any model other than the
-  requested one, in `system/init` or in any message, as `model_mismatch`,
-  with no list of tolerated models, until the live preflight shows what is
-  observed. `models_seen` in the record lists every model the events name.
+  requested one, in any `system/init` event, any message or the keys of the
+  result's `modelUsage`, as `model_mismatch`, with no list of tolerated
+  models, until the live preflight shows what is observed (a helper model
+  listed in `modelUsage` would end every call that way). `models_seen` in the record lists every model the events name.
 - **Reasoning**: the ruling is each CLI's default, so nothing is passed. The
   adapters can pass `claude --effort` and the codex config key
   `model_reasoning_effort`; the second is not in the installed help.

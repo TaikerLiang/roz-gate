@@ -123,10 +123,10 @@
     "sha256_without_approved_by": "a54c1d1e37cda9fcf725083c787268ed93a03ed16e3f79f889e6df8f79f319b4"
   },
   "frozen_files": {
-    "README.md": "fe0918d8ac15222e9278e8e4f3b2a8ec43791021b25be610502c31c56216dd85",
+    "README.md": "9973b9205bf8f97411e220361f2029aded8bc31806484e2153ecec95fef31a37",
     "proc.py": "c0dee57bfe9a7b1866018e4e6b01f8a63e701aa19833f84d6edccccd1bcff36a",
-    "cli_claude.py": "28f82312833881bde3d46aab66094fe4dcb897d5621e94fcac57bc7a3a91efc3",
-    "cli_codex.py": "873777ea7e9280d741a5d09851154dc54e7d6e5ef31ebcba34b1fff51f757709",
+    "cli_claude.py": "8b2b32e8967b60b914e756404938c043638670b6b1bb84cc8b29cfdf2c3331f1",
+    "cli_codex.py": "deafad5d4edbab3182f51a15f406802e5f1589f55527a3b1a8c51ec772c05abd",
     "spec_eval.py": "6586083159cd6d4e7dc09ce390b22923ab839a0fa8a336a6df823062d72718ec"
   },
   "rulings": {

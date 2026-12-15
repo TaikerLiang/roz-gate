@@ -14,8 +14,8 @@ What `--json` prints is NOT documented in the installed CLI, and no live call
 has been made. Everything this adapter believes about those events is in
 `parse_events`, an assumption to verify at live preflight (README), as are the
 `model_reasoning_effort` config key, the options' effect on `resume`, and the
-wording `AUTH` matches. A model the CLI reports that is not the requested one
-is the error `model_mismatch`; when it reports none, the model is recorded as
+wording `AUTH` matches. A model the CLI reports that is not the requested one,
+in any event, is the error `model_mismatch`; when it reports none, the model is recorded as
 unavailable, never assumed.
 """
 
@@ -49,8 +49,8 @@ def parse_events(events):
     - `{"type": "turn.completed", "usage": {...}}` ends a turn and carries its
       token usage (the `USAGE` names);
     - `{"type": "turn.failed"}` or `{"type": "error"}` is a failed turn;
-    - an event with a top-level `model` string reports the effective model
-      (none is known to: the model is then unavailable).
+    - any event with a top-level `model` string reports an effective model
+      (none is known to: the model is then unavailable). Every one is kept.
     """
     by_type = {}
     for e in events:
@@ -58,7 +58,9 @@ def parse_events(events):
     turns = by_type.get("turn.completed", [])
     return {
         "session_id": next((e.get("thread_id") for e in by_type.get("thread.started", [])), None),
-        "model": next((e["model"] for e in events if isinstance(e.get("model"), str)), None),
+        "models": list(
+            dict.fromkeys(e["model"] for e in events if isinstance(e.get("model"), str))
+        ),
         "completed": bool(turns),
         "failed": bool(by_type.get("turn.failed") or by_type.get("error")),
         "usage": [e["usage"] for e in turns if isinstance(e.get("usage"), dict)],
@@ -71,6 +73,7 @@ def summarize(events, malformed, done, model, stderr_text, last_text, schema, re
     timeout, auth, nonzero_exit, malformed_output, error_result."""
     seen = parse_events(events)
     session_id = seen["session_id"] or resume
+    first = seen["models"][0] if seen["models"] else None
     structured = None
     if schema and last_text is not None:
         try:
@@ -79,7 +82,7 @@ def summarize(events, malformed, done, model, stderr_text, last_text, schema, re
             malformed += 1
     if done["missing"]:
         error = "cli_missing"
-    elif seen["model"] not in (None, model):
+    elif set(seen["models"]) - {model}:
         error = "model_mismatch"
     elif done["timed_out"]:
         error = "timeout"
@@ -102,7 +105,8 @@ def summarize(events, malformed, done, model, stderr_text, last_text, schema, re
     usage["cost_usd_estimate"] = proc.label(None, "unavailable")
     return {
         "error": error,
-        "reported_model": proc.label(seen["model"], "measured" if seen["model"] else "unavailable"),
+        "reported_model": proc.label(first, "measured" if first else "unavailable"),
+        "models_seen": seen["models"],
         "session_id": session_id,
         "output": {"text": last_text, "structured": structured},
         "usage": usage,

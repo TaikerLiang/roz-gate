@@ -339,10 +339,32 @@ class TestErrors(Case):
         r = self.claude([{"emit": INIT}, {"emit": ASSISTANT}, {"emit": RESULT}])
         self.assertIsNone(r["error"])
 
+    def test_claude_model_mismatch_in_a_later_init_event(self):
+        other = {**INIT, "model": "model-other"}
+        r = self.claude([{"emit": INIT}, {"emit": other}, {"emit": RESULT}])
+        self.assertEqual(r["error"], "model_mismatch")
+        self.assertEqual(r["models_seen"], ["model-other", MODEL])
+
+    def test_claude_model_mismatch_in_the_result_s_model_usage(self):
+        result = {**RESULT, "modelUsage": {MODEL: {}, "model-other": {}}}
+        r = self.claude([{"emit": INIT}, {"emit": result}])
+        self.assertEqual(r["error"], "model_mismatch")
+        self.assertEqual(r["models_seen"], ["model-other", MODEL])
+        result = {**RESULT, "modelUsage": {MODEL: {}}}
+        self.assertIsNone(self.claude([{"emit": INIT}, {"emit": result}])["error"])
+
     def test_codex_model_mismatch(self):
         other = {"type": "session.configured", "model": "model-other"}
         r = self.codex([{"emit": THREAD}, {"emit": other}, {"emit": TURN}, CODEX_OK[2]])
         self.assertEqual(r["error"], "model_mismatch")
+
+    def test_codex_model_mismatch_in_a_later_event(self):
+        same = {"type": "session.configured", "model": MODEL}
+        other = {"type": "turn.started", "model": "model-other"}
+        r = self.codex([{"emit": same}, {"emit": THREAD}, {"emit": other}, *CODEX_OK[1:]])
+        self.assertEqual(r["error"], "model_mismatch")
+        self.assertEqual(r["models_seen"], [MODEL, "model-other"])
+        self.assertEqual(r["reported_model"], {"value": MODEL, "class": "measured"})
 
     def test_codex_model_not_reported_is_unavailable_never_assumed(self):
         r = self.codex(CODEX_OK)
