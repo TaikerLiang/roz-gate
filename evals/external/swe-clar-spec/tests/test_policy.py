@@ -75,6 +75,20 @@ class TestDecide(unittest.TestCase):
         self.assertEqual(out["selected_option"], "blue, as the lid is blue")
         self.assertIn("Recommended option:", decision_policy.REQUEST)
 
+    def test_the_request_asks_for_a_message_with_only_the_line(self):
+        self.assertIn("holds only one line", decision_policy.REQUEST)
+        self.assertIn("separate message", decision_policy.REQUEST)
+        for text, only in (
+            ("Recommended option: blue", True),
+            ("\n recommended option: a\n\nRecommended option: b\n", True),
+            ("Recommended option: blue\nAnd the lid?", False),
+            (ONE, False),
+            ("Recommended option:\nblue", False),
+            ("\n", False),
+        ):
+            with self.subTest(text):
+                self.assertIs(decision_policy.only_recommendations(text), only)
+
     def test_an_unknown_client_status_decides_nothing(self):
         with self.assertRaises(ValueError):
             decide(ONE, "maybe")
@@ -90,9 +104,23 @@ class TestDecide(unittest.TestCase):
 SCENARIOS = [
     ("the client answers", [ONE], answered("Red."), "client_answer"),
     ("delegated", [ONE], not_defined(), "delegated_recommendation"),
-    ("asked, then delegated", [NONE, ONE], not_defined(), "delegated_recommendation"),
-    ("asked, then unresolved", [NONE, NONE], not_defined(), "unresolved"),
-    ("ambiguous, then unresolved", [TWO, TWO], not_defined(), "unresolved"),
+    ("asked, then delegated", [NONE, ONE], not_defined() * 2, "delegated_recommendation"),
+    ("asked, then unresolved", [NONE, NONE], not_defined() * 2, "unresolved"),
+    ("ambiguous, then unresolved", [TWO, TWO], not_defined() * 2, "unresolved"),
+    ("asked, then answered", [NONE, ONE], [*not_defined(), *answered("Red.")], "client_answer"),
+    (
+        "asked, then the line and another question",
+        [NONE, "Recommended option: blue\n\nAnd the lid?"],
+        [*not_defined(), *answered("On.")],
+        "client_answer",
+    ),
+    (
+        "asked, then the line and a point left open",
+        [NONE, "Recommended option: blue\n\nAnd the lid?"],
+        not_defined() * 2,
+        "delegated_recommendation",
+    ),
+    ("asked, then a contract conflict", [NONE, ONE], [*not_defined(), *CONFLICT], "terminal_error"),
     ("a contract conflict", [ONE], CONFLICT, "terminal_error"),
 ]
 
@@ -112,7 +140,10 @@ class TestArmsShareOnePath(Case):
                     forge.ask_on_thread("T1", text)
                     forge.step()
                 both = [
-                    [{k: r[k] for k in ("asked", "client", "decision")} for r in d.records()]
+                    [
+                        {k: r[k] for k in ("asked", "client", "decision", "settles_request")}
+                        for r in d.records()
+                    ]
                     for d in (b, c)
                 ]
                 self.assertEqual(*both)

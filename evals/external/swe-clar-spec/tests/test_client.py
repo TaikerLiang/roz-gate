@@ -225,6 +225,71 @@ class TestConversation(Case):
                 d.ask("q1", text, thread, HERE)
 
 
+class TestAfterARequest(Case):
+    """The maintainer's ruling of 2026-12-16 on the message that follows a
+    recommendation request: only one that is nothing but the requested line
+    skips the Client."""
+
+    LINE = "Recommended option: blue"
+
+    def after(self, text, replies=(), **limits):
+        """(dialogue, released, record) of `text`, sent after a request."""
+        d = self.dialogue([*not_defined("Open."), *replies], **limits)
+        self.assertEqual(
+            d.ask("q1", "Which colour?", "t", HERE)["source"], "recommendation_requested"
+        )
+        return d, d.ask("q2", text, "t", HERE), d.records()[-1]
+
+    def test_the_line_alone_is_accepted_with_no_call(self):
+        _, out, record = self.after(f"\n  {self.LINE}  \n\n")
+        self.assertEqual((out["source"], self.calls()), ("delegated_recommendation", 2))
+        self.assertEqual(out["final_response"], "blue — I accept your recommended option.")
+        self.assertEqual((record["follows_request"], record["settles_request"]), ("q1", True))
+
+    def test_two_lines_alone_stay_unresolved_with_no_call(self):
+        _, out, record = self.after(f"{self.LINE}\nRecommended option: red")
+        self.assertEqual((out["source"], self.calls()), ("unresolved", 2))
+        self.assertIs(record["settles_request"], False)
+
+    def test_another_question_beside_the_line_reaches_the_client_unchanged(self):
+        text = f"{self.LINE}\n\nAnd is the lid on? "
+        _, out, record = self.after(text, answered("The lid is on."))
+        self.assertEqual(self.prompt(3)[1]["candidate_message"], text)
+        self.assertEqual(
+            (out["source"], out["final_response"]), ("client_answer", "The lid is on.")
+        )
+        # no effect, and not lost: the report can count it
+        self.assertEqual(record["decision"]["recommendations"], ["blue"])
+        self.assertIsNone(record["decision"]["selected_option"])
+        self.assertEqual((record["follows_request"], record["settles_request"]), ("q1", False))
+
+    def test_a_point_the_client_cannot_decide_takes_the_recommendation(self):
+        _, out, record = self.after(f"{self.LINE}\nIs that fine?", not_defined("Up to you."))
+        self.assertEqual((out["source"], self.calls()), ("delegated_recommendation", 4))
+        self.assertEqual(
+            out["final_response"], "Up to you.\n\nblue — I accept your recommended option."
+        )
+        self.assertIs(record["settles_request"], True)
+
+    def test_no_recommendation_again_is_unresolved_not_a_second_request(self):
+        _, out, _ = self.after("I cannot say.", not_defined())
+        self.assertEqual((out["source"], self.calls()), ("unresolved", 4))
+
+    def test_the_question_limit_holds_for_a_message_that_goes_to_the_client(self):
+        _, out, _ = self.after("And the lid?", answered("On."), client_questions_per_run=1)
+        self.assertEqual((out["source"], self.calls()), ("terminal_error", 2))
+
+    def test_the_question_limit_does_not_hold_for_the_line_alone(self):
+        _, out, _ = self.after(self.LINE, client_questions_per_run=1)
+        self.assertEqual(out["source"], "delegated_recommendation")
+
+    def test_the_line_with_no_request_before_it_goes_to_the_client(self):
+        d = self.dialogue(answered("Red."))
+        self.assertEqual(d.ask("q1", self.LINE, "t", HERE)["source"], "client_answer")
+        record = d.records()[0]
+        self.assertEqual((record["follows_request"], record["settles_request"]), (None, None))
+
+
 class TestNoLeak(Case):
     def test_only_four_fields_leave_the_evaluators_side(self):
         replies = [draft("SECRET-DRAFT"), revise("SECRET-INSTRUCTION"), *answered("Blue.")]

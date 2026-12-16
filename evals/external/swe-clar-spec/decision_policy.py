@@ -9,7 +9,7 @@ Client/Supervisor adapter established about the Client's approved reply:
     answered      the Client answered, corrected or contradicted: the reply
                   is the decision, whatever the candidate recommended
     not_answered  the authoritative requirements do not decide the point (or
-                  `text` is the candidate's reply to a recommendation request)
+                  `text` is nothing but the line a request asked for)
     terminal      a terminal error: nothing is decided and nothing is sent
 
 Only `not_answered` reaches the fallback, first match:
@@ -38,7 +38,8 @@ LINE = re.compile(r"(?im)^\s*recommended option:[ \t]*(\S.*?)\s*$")
 ACCEPT = "%s — I accept your recommended option."
 REQUEST = (
     "There is no requirement on this point. Which one option do you recommend? "
-    "Answer with a line that starts `Recommended option:`."
+    "Answer with a message that holds only one line, starting `Recommended option:`. "
+    "Ask anything else in a separate message."
 )
 UNRESOLVED = (
     "There is no requirement on this point and no single recommended option was "
@@ -55,6 +56,12 @@ def recommendations(text):
             if options:
                 found.append("(%s)" % options[-1].group(1))
     return list(dict.fromkeys(found + LINE.findall(text)))
+
+
+def only_recommendations(text):
+    """Whether `text`, blank lines aside, is nothing but `LINE`s."""
+    lines = [x for x in text.splitlines() if x.strip()]
+    return bool(lines) and all(LINE.fullmatch(x) for x in lines)
 
 
 def decide(text, status, reply, requests, limit):

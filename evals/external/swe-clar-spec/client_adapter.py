@@ -357,8 +357,9 @@ class Dialogue:
         it was asked (the candidate's session, or the forge comment) and is
         kept as given. A question id on record is answered from the record,
         with no call. A message on a thread whose last decision asked for a
-        recommendation is the answer to that request and does not go to the
-        Client."""
+        recommendation skips the Client only when it is nothing but the line
+        the request asked for; any other goes to the Client like every
+        message, and the policy counts the request already made."""
         past = self.records()
         for r in past:
             if r["question_id"] == question_id:
@@ -372,7 +373,7 @@ class Dialogue:
             if r["decision"]["source"] != "recommendation_requested":
                 break
             requests, pending = requests + 1, r["question_id"]
-        if pending:
+        if pending and decision_policy.only_recommendations(text):
             client = {"status": "not_answered", "reply": None, "error": None, "attempts": []}
         elif sum(bool(r["attempts"]) for r in past) >= self.limits["client_questions_per_run"]:
             client = {
@@ -392,21 +393,27 @@ class Dialogue:
                 )
             ]
             client = self._respond(len(past) + 1, text, history)
+        decision = decision_policy.decide(
+            text,
+            client["status"],
+            client["reply"],
+            requests,
+            self.limits["recommendation_requests_per_question"],
+        )
         record = {
             "question_id": question_id,
             "thread": thread,
             "origin": origin,
             "asked": text,
-            "answers_request_of": pending,
+            # the request this message came after, and whether a recommendation
+            # settled it (False: a client answer, unresolved or a terminal error)
+            "follows_request": pending,
+            "settles_request": (
+                decision["source"] == "delegated_recommendation" if pending else None
+            ),
             "client": {x: client[x] for x in ("status", "reply", "error")},
             "attempts": client["attempts"],
-            "decision": decision_policy.decide(
-                text,
-                client["status"],
-                client["reply"],
-                requests,
-                self.limits["recommendation_requests_per_question"],
-            ),
+            "decision": decision,
         }
         with open(self.log, "a") as f:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")

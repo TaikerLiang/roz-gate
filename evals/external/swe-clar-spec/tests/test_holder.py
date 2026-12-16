@@ -96,18 +96,21 @@ class TestAnswers(HolderCase):
 
 class TestRecommendation(HolderCase):
     def test_a_missing_recommendation_is_asked_for_once_then_accepted(self):
-        forge = self.forge(not_defined("Open."))
+        forge = self.forge([*not_defined("Open."), *not_defined("Still open.")])
         forge.ask_on_thread("T1", NONE)
         forge.step()
         self.assertIn("Which one option do you recommend?", forge.replies("T1")[0])
         forge.ask_on_thread("T1", ONE)
         forge.step()
-        self.assertEqual(forge.replies("T1")[1], "(b) — I accept your recommended option.")
-        # the answer to the request is not a new question to the Client
-        self.assertEqual(self.calls(), 2)
+        self.assertEqual(
+            forge.replies("T1")[1], "Still open.\n\n(b) — I accept your recommended option."
+        )
+        forge.resolve("T1")
+        forge.step()
+        self.assertIn(READY, forge.labels())
 
     def test_a_second_miss_leaves_the_item_unresolved_and_stops_the_holder(self):
-        forge = self.forge([*not_defined(), *answered("On.")])
+        forge = self.forge([*not_defined(), *not_defined(), *answered("On.")])
         for _ in range(2):
             forge.ask_on_thread("T1", NONE)
             forge.step()
@@ -115,7 +118,7 @@ class TestRecommendation(HolderCase):
         self.assertEqual(len(forge.replies("T1")), 2)
         forge.ask_on_thread("T2", ONE.replace("Q1", "Q2"))
         self.assertIsInstance(forge.step(), Blocked)
-        self.assertEqual(self.calls(), 2)
+        self.assertEqual(self.calls(), 4)
 
     def test_a_question_id_used_twice_in_one_comment_is_two_items(self):
         twice = "**[intake]**\n\n**Q1 · Lid**\n- (a) on\n- (b) off\n\n**Q1 · Colour**\n"
@@ -145,7 +148,7 @@ class TestApprovals(HolderCase):
         self.assertEqual(gate["rests_on"], {"thread:101:T1": "client_answer"})
 
     def test_no_approval_over_an_unresolved_decision(self):
-        forge = self.forge(not_defined())
+        forge = self.forge(not_defined() * 2)
         for _ in range(2):
             forge.ask_on_thread("T1", NONE)
             forge.step()
@@ -161,6 +164,27 @@ class TestApprovals(HolderCase):
         self.assertIsInstance(forge.step(), Blocked)
         self.assertNotIn(READY, forge.labels())
         self.assertEqual(forge.records("gate"), [])
+
+    def test_a_client_answer_does_not_settle_the_request(self):
+        lid = "**[em] · follow-up**\n\nIs the lid on?"
+        for n, text in enumerate((lid, lid + "\n\nRecommended option: blue")):
+            with self.subTest(text):
+                replies = [*not_defined(), *answered("The lid is on."), *not_defined()]
+                forge = Forge(self.tmp / f"forge {n}", self.dialogue(replies, name=f"d{n}"))
+                for body in (NONE, text):
+                    forge.ask_on_thread("T1", body)
+                    forge.step()
+                self.assertEqual(forge.records("question")[-1]["decision"], "client_answer")
+                forge.resolve("T1")
+                self.assertIsInstance(forge.step(), Blocked)
+                self.assertNotIn(READY, forge.labels())
+                # a recommendation given later on the thread does
+                forge.edit(lambda s: s["prs"]["101"]["threads"][0].update(isResolved=False))
+                forge.ask_on_thread("T1", ONE)
+                forge.step()
+                forge.resolve("T1")
+                forge.step()
+                self.assertIn(READY, forge.labels())
 
     def test_no_ready_for_spec_while_a_recommendation_is_awaited(self):
         forge = self.forge([*answered("Blue."), *not_defined()], labels=(), comments=[INTAKE])

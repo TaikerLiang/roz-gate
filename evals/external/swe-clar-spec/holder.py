@@ -15,8 +15,8 @@ for `ready-for-spec` and `ready-for-dev`. Three things differ:
    the run as `protocol_failure` (`decision_policy`, issue § 9).
 3. **No approval over an open decision** (`Blocked`). After an item ends
    `unresolved`, or the dialogue ends on a terminal error, the holder makes no
-   further move. While a recommendation request is unanswered it grants no
-   gate, whatever the forge shows. It never merges: the pilot stops at
+   further move. While a recommendation request is not settled by one it
+   grants no gate, whatever the forge shows. It never merges: the pilot stops at
    `ready-for-dev`.
 
 What the holder decided is read from its own log, never from the forge, which
@@ -52,6 +52,18 @@ class Holder(hil.Holder):
     def decisions(self):
         """The last decision on each item this holder was asked, from its log."""
         return {r["item"]: r["decision"] for r in self.records() if r["kind"] == "question"}
+
+    def awaited(self):
+        """The items with a recommendation request that no recommendation has
+        settled. A client answer does not settle one: it may be to something
+        else asked in the same message."""
+        items = set()
+        for r in self.records():
+            if r["kind"] == "question" and r["decision"] == "recommendation_requested":
+                items.add(r["item"])
+            elif r["kind"] == "question" and r["decision"] == "delegated_recommendation":
+                items.discard(r["item"])
+        return sorted(items)
 
     def _record(self, rec):
         """An approval is recorded as the holder's own, with the decisions on
@@ -105,9 +117,7 @@ class Holder(hil.Holder):
         if args[:2] == ("pr", "merge"):
             raise Blocked("a merge is past the pilot's stop boundary")
         if any(a in GATES for a in args):
-            waiting = sorted(
-                i for i, d in self.decisions().items() if d == "recommendation_requested"
-            )
+            waiting = self.awaited()
             if waiting:
                 raise Blocked("no approval while a recommendation is awaited: %s" % waiting[0])
         super()._gh(*args)

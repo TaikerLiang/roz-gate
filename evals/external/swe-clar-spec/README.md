@@ -355,7 +355,7 @@ so arms B and C cannot differ in it.
 | `client_answer` | the Client answered, corrected or contradicted; the candidate's recommendation is recorded and has no effect | the Client's reply, unchanged |
 | `delegated_recommendation` | the requirements do not decide the point, and the candidate recommended exactly one option | the Client's reply, and the acceptance of that option |
 | `recommendation_requested` | the same, with no single recommended option | the Client's reply, and a request for one; at most `recommendation_requests_per_question` (1) per item |
-| `unresolved` | the answer to that request has no single recommended option either | a notice that the decision stays unresolved |
+| `unresolved` | the same, with the requests used up | the Client's reply, if there is one, and a notice that the decision stays unresolved |
 | `terminal_error` | the dialogue ended on one | none |
 
 - A delegated decision is an authorization, not a requirement: it is recorded
@@ -370,8 +370,19 @@ so arms B and C cannot differ in it.
   arm B's candidate will usually be asked once. That is a difference in
   wording, not in policy, and it is to be reported with the delegation
   counts.
-- The message that follows a request, on the same thread, is the answer to
-  it. It does not go to the Client.
+- **The message after a request** (ruling, 2026-12-16). It skips the Client
+  only when, blank lines aside, it is nothing but `Recommended option:`
+  lines. Any other message goes to the Client whole and unchanged, and counts
+  toward `client_questions_per_run`. If the Client answers, the answer stands
+  and a recommendation in the message has no effect. If the point is not
+  defined, the policy applies with the request already counted. The exchange
+  records `follows_request` (the request's question id) and `settles_request`
+  (whether a recommendation settled it), so that the report can count the
+  requests that were not settled. In arm C every message opens with the
+  plugin's title line, so there each one goes to the Client.
+- Requests are counted over an unbroken run of them on a thread. After a
+  client answer the count starts again: in arm B one thread carries every
+  question, and the next message may be about another one.
 
 ## Trusted holder
 
@@ -385,8 +396,11 @@ in three rules:
    gets back. It never holds a draft, a review or the Client's knowledge, and
    makes no product decision.
 2. A missing recommendation is asked for once; #439 ended the run.
-3. Approvals are refused over an open decision. While a recommendation is
-   awaited it grants no gate, even if the candidate has resolved the thread.
+3. Approvals are refused over an open decision. Once a recommendation
+   was requested on an item it grants no gate until a recommendation settles
+   it, even if the candidate has resolved the thread. A client answer does
+   not settle it: the holder cannot tell whether it answered that item or
+   another question in the same message.
    After an `unresolved` item or a terminal error it makes no further move,
    and the run ends `blocked`. It never merges: the pilot stops at
    `ready-for-dev`.
