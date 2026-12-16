@@ -12,10 +12,13 @@ follows from it, and that both CLIs are installed. It then says whether
 
 There are two freezes. The **protocol freeze** is what `freeze` writes and
 `check` verifies: the task selection with its judgment scope, the schedule, the
-frozen files and the limits, at the manifest's `protocol_revision`. The
-**execution manifest freeze** is the maintainer's approval to run, after the
-live preflight; it is recorded in the manifest's `execution_freeze`, and no
-command here sets it.
+frozen files and the limits, at the manifest's `protocol_revision`, and one
+`protocol_digest` over all of them. The **execution manifest freeze** is the
+maintainer's approval to run, after the live preflight; it is recorded in the
+manifest's `execution_freeze` with the digest it approves, and no command here
+sets it. An approval never survives a change of the protocol: `freeze` refuses
+while any approval stands, and `generate` refuses an approval whose digest is
+not the one the current files give.
 
 `generate` runs the same checks and the refusal (`refusal`): it does not start
 while the execution manifest freeze is not established, the limits'
@@ -92,6 +95,25 @@ def planned(manifest, selection):
     d = manifest["design"]
     tasks = [t["id"] for t in selection["tasks"]]
     return schedule(d["seed"], tasks, d["arms"], d["repetitions"])
+
+
+def protocol_digest(manifest, base):
+    """One sha256 over everything the protocol freeze fixes, computed from the
+    files as they are now: the revision, the task selection, the schedule that
+    follows from it, every frozen file and the limits (without `approved_by`).
+    An execution approval names this digest, so it cannot outlive a change."""
+    d = manifest["design"]
+    path = base / d["task_selection"]["file"]
+    selection = json.loads(path.read_text()) if path.exists() else None
+    limits = json.loads((base / manifest["limits"]["file"]).read_text())
+    fixed = {
+        "protocol_revision": manifest["protocol_freeze"]["protocol_revision"],
+        "task_selection": sha256(path) if selection else None,
+        "schedule": planned(manifest, selection) if selection else None,
+        "frozen_files": {name: sha256(base / name) for name in manifest["frozen_files"]},
+        "limits": limits_sha256(limits),
+    }
+    return hashlib.sha256(canonical(fixed)).hexdigest()
 
 
 def frozen_problems(manifest, base):
@@ -192,12 +214,16 @@ def verify(manifest_path, cli):
     problems, limits = frozen_problems(manifest, base)
     problems += selection_problems(manifest, base)
     problems += pin_problems(manifest)
+    digest = protocol_digest(manifest, base)
+    # what no check above names: a revision raised, or a file list changed, with no freeze
+    if not problems and digest != manifest["protocol_freeze"]["protocol_digest"]:
+        problems.append("protocol digest is not the frozen one (run freeze)")
     versions = cli_versions(cli)
     problems += [f"{name} CLI is not installed" for name, v in versions.items() if v is None]
-    return manifest, problems, limits, versions
+    return manifest, problems, limits, versions, digest
 
 
-def refusal(manifest, limits, versions):
+def refusal(manifest, limits, versions, digest):
     """Why `generate` may not start, as a list; empty when it may. Nothing here
     is approved by being merged: the maintainer sets `approved_by`, and the
     live preflight confirms each model."""
@@ -207,6 +233,8 @@ def refusal(manifest, limits, versions):
         reasons.append("execution manifest freeze is not established")
     elif execution["protocol_revision"] != manifest["protocol_freeze"]["protocol_revision"]:
         reasons.append("execution manifest freeze is for another protocol revision")
+    elif execution["protocol_digest"] != digest:
+        reasons.append("execution manifest freeze is for another protocol digest")
     if not limits.get("approved_by"):
         reasons.append("limits are proposed, not approved: approved_by is empty")
     for k, v in limits.items():
@@ -223,13 +251,26 @@ def refusal(manifest, limits, versions):
     return reasons
 
 
+class FreezeRefused(Exception):
+    pass
+
+
 def freeze(manifest_path):
-    """The protocol freeze. It never touches `execution_freeze`."""
+    """The protocol freeze. It never touches `execution_freeze`, and it refuses
+    while any approval stands: an approval is for the protocol as it was, and
+    only the maintainer withdraws one."""
     manifest = json.loads(manifest_path.read_text())
     base = manifest_path.parent
     d = manifest["design"]
-    manifest["frozen_files"] = {name: sha256(base / name) for name in manifest["frozen_files"]}
+    execution = manifest["execution_freeze"]
     limits = json.loads((base / manifest["limits"]["file"]).read_text())
+    if execution["state"] == "established" or execution["approved_by"] or limits.get("approved_by"):
+        raise FreezeRefused(
+            "an approval stands (execution_freeze or the limits' approved_by). Freezing would "
+            "keep it over a changed protocol: withdraw the approval and raise "
+            "protocol_revision first"
+        )
+    manifest["frozen_files"] = {name: sha256(base / name) for name in manifest["frozen_files"]}
     manifest["limits"]["sha256_without_approved_by"] = limits_sha256(limits)
     path = base / d["task_selection"]["file"]
     if path.exists() and json.loads(path.read_text()).get("approved_by"):
@@ -237,10 +278,12 @@ def freeze(manifest_path):
         d["task_selection"]["sha256"] = sha256(path)
         d["schedule"] = [e["run_id"] for e in plan]
         d["schedule_sha256"] = hashlib.sha256(canonical(plan)).hexdigest()
+    manifest["protocol_freeze"]["protocol_digest"] = protocol_digest(manifest, base)
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
     return {
         "freeze": "protocol",
         "protocol_revision": manifest["protocol_freeze"]["protocol_revision"],
+        "protocol_digest": manifest["protocol_freeze"]["protocol_digest"],
         "schedule_sha256": d["schedule_sha256"],
         "manifest_sha256": sha256(manifest_path),
         "execution_freeze": manifest["execution_freeze"]["state"],
@@ -258,17 +301,22 @@ def main():
             s.add_argument("--codex", default="codex", help="the codex executable")
     args = p.parse_args()
     if args.cmd == "freeze":
-        print(json.dumps(freeze(args.manifest)))
+        try:
+            print(json.dumps(freeze(args.manifest)))
+        except FreezeRefused as refused:
+            print(f"freeze refused: {refused}", file=sys.stderr)
+            return 1
         return 0
-    manifest, problems, limits, versions = verify(
+    manifest, problems, limits, versions, digest = verify(
         args.manifest, {"claude": [args.claude], "codex": [args.codex]}
     )
-    refused = refusal(manifest, limits, versions)
+    refused = refusal(manifest, limits, versions, digest)
     if args.cmd == "check":
         report = {
             "problems": problems,
             "protocol_freeze": {
                 "protocol_revision": manifest["protocol_freeze"]["protocol_revision"],
+                "protocol_digest": digest,
                 "holds": not problems,
             },
             "execution_freeze": manifest["execution_freeze"]["state"],

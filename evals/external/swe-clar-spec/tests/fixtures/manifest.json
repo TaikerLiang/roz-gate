@@ -4,12 +4,14 @@
   "status": "fixture",
   "protocol_freeze": {
     "state": "established",
-    "protocol_revision": 1
+    "protocol_revision": 1,
+    "protocol_digest": "d2827a31e1be81df3299fc93e4f98d227faec75af871a42921663f7431bd8eb1"
   },
   "execution_freeze": {
     "state": "established",
     "approved_by": "fixture",
-    "protocol_revision": 1
+    "protocol_revision": 1,
+    "protocol_digest": "d2827a31e1be81df3299fc93e4f98d227faec75af871a42921663f7431bd8eb1"
   },
   "design": {
     "task_selection": {

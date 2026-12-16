@@ -42,19 +42,31 @@ frozen `../hil-bench/` (#439) and `../swe-clar/` (#464).
 
 | freeze | state | what it fixes | who makes it |
 |---|---|---|---|
-| **protocol freeze** | established, `protocol_revision` 1 | the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, `spec_eval.py`), the limits other than `approved_by` | `spec_eval.py freeze` writes the hashes; `check` verifies them |
-| **execution manifest freeze** | **not established** | the protocol revision the pilot runs on, the verified model identifiers and CLI versions, the approved limits | the maintainer, and nobody else: no command here sets it |
+| **protocol freeze** | established, `protocol_revision` 1 | the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, `spec_eval.py`), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision | `spec_eval.py freeze` writes the hashes; `check` verifies them |
+| **execution manifest freeze** | **not established** | the protocol revision and digest the pilot runs on, the verified model identifiers and CLI versions, the approved limits | the maintainer, and nobody else: no command here sets it |
 
 The protocol freeze says what would be run. It authorizes nothing. A later PR
 that changes a frozen file, the selection or the limits raises
 `protocol_revision` and runs `freeze` again.
+
+**An approval never survives a change of the protocol.** Two guards hold
+that, each alone:
+
+- `freeze` refuses while any approval stands: an established execution
+  freeze, an `approved_by` on it, or an `approved_by` on the limits. It says
+  to withdraw the approval and raise `protocol_revision`; it never withdraws
+  one itself.
+- The approval names what it approves: `execution_freeze.protocol_revision`
+  and `execution_freeze.protocol_digest`. `generate` recomputes the digest
+  from the files as they are and refuses unless both match. `check` prints
+  the current digest.
 
 The execution manifest freeze comes into being only when all of these hold
 (`manifest.json`, `execution_freeze.requires`): model-free preparation is
 complete (all four PRs); a live preflight, itself separately approved, has
 verified the models and both CLIs; every limit has a value and is approved;
 and the maintainer formally approves the manifest at a named protocol
-revision. Until then `generate` refuses.
+revision and digest. Until then `generate` refuses.
 
 ## Rulings (the maintainer, 2026-12-15 and 2026-12-16)
 
@@ -356,7 +368,8 @@ python3 $H/tests/test_cli.py && python3 $H/tests/test_manifest.py && python3 $H/
 ```
 
 `generate` refuses while `check` reports a problem, the execution manifest
-freeze is not established, the limits' `approved_by` is empty, a limit has no
+freeze is not established or is for another protocol revision or digest, the
+limits' `approved_by` is empty, a limit has no
 value, a model is not confirmed, or an installed CLI is not at the recorded
 version. Merging this directory approves nothing.
 

@@ -5,26 +5,29 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 1,
+    "protocol_digest": "7522d1cf735cc5ebe1a1dcfc7c725f7b2f147daad37a20ecb4e08a9b238df0bc",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
       "the frozen files (frozen_files)",
-      "the limits other than approved_by (limits.sha256_without_approved_by)"
+      "the limits other than approved_by (limits.sha256_without_approved_by)",
+      "one digest over all of the above and protocol_revision (protocol_digest)"
     ],
-    "rule": "Written by `spec_eval.py freeze`, verified by `check`. A later PR that changes a frozen file, the selection or the limits raises protocol_revision and runs freeze again; the revision the pilot runs on is the one the execution manifest freeze names.",
-    "regenerated": "2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid."
+    "rule": "Written by `spec_eval.py freeze`, verified by `check`. A later PR that changes a frozen file, the selection or the limits raises protocol_revision and runs freeze again. freeze refuses while any approval stands (execution_freeze, or the limits' approved_by): it never keeps an approval over a changed protocol and never withdraws one itself.",
+    "regenerated": "2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid. 2026-12-16, again, after the maintainer's review of the PR (P2-1 to P2-3: the protocol digest and the freeze refusal; no reported model identity; a conflicting session id): spec_eval.py, cli_claude.py, cli_codex.py and README.md changed, the revision stays 1 for the same reason, and protocol_digest is new."
   },
   "execution_freeze": {
     "state": "not_established",
     "approved_by": "",
     "protocol_revision": null,
+    "protocol_digest": null,
     "requires": [
       "model-free preparation complete (all four PRs of #479 merged)",
       "a live preflight, separately approved, that verified the model identifiers, the effective models where observable, the reasoning settings, both CLIs' event schemas and authentication",
       "every limit proposed with a value and approved (limits.json approved_by)",
-      "the maintainer's formal approval of this manifest at a named protocol_revision"
+      "the maintainer's formal approval of this manifest at a named protocol_revision and protocol_digest"
     ],
-    "rule": "No command in this directory sets it. generate refuses while state is not `established` or approved_by is empty."
+    "rule": "No command in this directory sets it. generate refuses while state is not `established`, approved_by is empty, protocol_revision is not the protocol freeze's, or protocol_digest is not the digest the current files give. The approval names both, so it does not survive any change of what the protocol freeze fixes."
   },
   "design": {
     "task_selection": {
@@ -123,11 +126,11 @@
     "sha256_without_approved_by": "a54c1d1e37cda9fcf725083c787268ed93a03ed16e3f79f889e6df8f79f319b4"
   },
   "frozen_files": {
-    "README.md": "9973b9205bf8f97411e220361f2029aded8bc31806484e2153ecec95fef31a37",
+    "README.md": "026468420821ce15a79aed47e2101fd3b3446e9cb83185878a5be3da95ebbef0",
     "proc.py": "c0dee57bfe9a7b1866018e4e6b01f8a63e701aa19833f84d6edccccd1bcff36a",
     "cli_claude.py": "8b2b32e8967b60b914e756404938c043638670b6b1bb84cc8b29cfdf2c3331f1",
     "cli_codex.py": "deafad5d4edbab3182f51a15f406802e5f1589f55527a3b1a8c51ec772c05abd",
-    "spec_eval.py": "6586083159cd6d4e7dc09ce390b22923ab839a0fa8a336a6df823062d72718ec"
+    "spec_eval.py": "8b45827c1ee9816ad0146ec8df0c14e6c8ffece80d968bd6ec36c2572d00bfbd"
   },
   "rulings": {
     "by": "the maintainer, 2026-12-15 and 2026-12-16 (#479)",

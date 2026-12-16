@@ -570,6 +570,115 @@ MUTANTS = [
         "test_manifest",
         ["TestJudgmentScope.test_an_empty_judgment_scope_is_a_declaration_too"],
     ),
+    # ---- spec_eval.py: an approval does not survive a protocol change ----
+    (
+        "spec_eval.py",
+        "freeze: runs over an approved execution freeze and keeps the approval",
+        'if execution["state"] == "established" or execution["approved_by"] or limits.get(',
+        "if False and limits.get(",
+        "test_manifest",
+        ["TestApprovalDoesNotSurviveAChange.test_freeze_refuses_over_an_approved_execution_freeze"],
+    ),
+    (
+        "spec_eval.py",
+        "freeze: an established state with no approver does not stop it",
+        'if execution["state"] == "established" or execution["approved_by"] or limits.get(',
+        'if execution["approved_by"] or limits.get(',
+        "test_manifest",
+        ["TestApprovalDoesNotSurviveAChange.test_each_standing_approval_alone_refuses_freeze"],
+    ),
+    (
+        "spec_eval.py",
+        "freeze: an approver on a state not yet established does not stop it",
+        'if execution["state"] == "established" or execution["approved_by"] or limits.get(',
+        'if execution["state"] == "established" or limits.get(',
+        "test_manifest",
+        ["TestApprovalDoesNotSurviveAChange.test_each_standing_approval_alone_refuses_freeze"],
+    ),
+    (
+        "spec_eval.py",
+        "freeze: approved limits do not stop it",
+        'or execution["approved_by"] or limits.get(',
+        'or execution["approved_by"] or {}.get(',
+        "test_manifest",
+        ["TestApprovalDoesNotSurviveAChange.test_each_standing_approval_alone_refuses_freeze"],
+    ),
+    (
+        "spec_eval.py",
+        "generate: an approval for another protocol digest counts",
+        'elif execution["protocol_digest"] != digest:',
+        "elif False:",
+        "test_manifest",
+        ["TestApprovalDoesNotSurviveAChange.test_an_approval_with_a_stale_digest_refuses_generate"],
+    ),
+    (
+        "spec_eval.py",
+        "digest: the frozen files are left out",
+        '"frozen_files": {name: sha256(base / name) for name in manifest["frozen_files"]},',
+        '"frozen_files": None,',
+        "test_manifest",
+        [
+            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "digest: the limits are left out",
+        '"limits": limits_sha256(limits),',
+        '"limits": None,',
+        "test_manifest",
+        [
+            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "digest: the task selection is left out",
+        '"task_selection": sha256(path) if selection else None,',
+        '"task_selection": None,',
+        "test_manifest",
+        [
+            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "digest: the schedule is left out",
+        '"schedule": planned(manifest, selection) if selection else None,',
+        '"schedule": None,',
+        "test_manifest",
+        [
+            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "digest: the protocol revision is left out",
+        'fixed = {\n        "protocol_revision": manifest["protocol_freeze"]["protocol_revision"],',
+        'fixed = {\n        "protocol_revision": None,',
+        "test_manifest",
+        [
+            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "digest: the limits' approval is part of it",
+        '"limits": limits_sha256(limits),',
+        '"limits": canonical(limits).decode(),',
+        "test_manifest",
+        ["TestApprovalDoesNotSurviveAChange.test_the_digest_does_not_move_with_an_approval"],
+    ),
+    (
+        "spec_eval.py",
+        "check: a revision raised with no freeze passes",
+        'if not problems and digest != manifest["protocol_freeze"]["protocol_digest"]:',
+        "if False:",
+        "test_manifest",
+        [
+            "TestApprovalDoesNotSurviveAChange.test_a_revision_raised_without_a_freeze_is_a_check_problem"
+        ],
+    ),
     # ---- spec_eval.py: the generate refusal ----
     (
         "spec_eval.py",
