@@ -57,7 +57,7 @@ def parse_events(events):
         by_type.setdefault(e.get("type"), []).append(e)
     turns = by_type.get("turn.completed", [])
     return {
-        "session_id": next((e.get("thread_id") for e in by_type.get("thread.started", [])), None),
+        "sessions": [e.get("thread_id") for e in by_type.get("thread.started", [])],
         "models": list(
             dict.fromkeys(e["model"] for e in events if isinstance(e.get("model"), str))
         ),
@@ -70,12 +70,17 @@ def parse_events(events):
 def summarize(events, malformed, done, model, stderr_text, last_text, schema, resume):
     """What one call's events say, and the call's error class (None when it
     ended well). The classes, first match wins: cli_missing, model_mismatch,
-    timeout, auth, nonzero_exit, malformed_output, error_result. Unlike
+    session_mismatch, timeout, auth, nonzero_exit, malformed_output,
+    error_result. `session_mismatch` is a reported session other than the one
+    resumed, or two different sessions reported in one call; an id that is not
+    reported on a resume is `unavailable` and is not a mismatch. Unlike
     `cli_claude`, a call that reports no model does not fail here: no codex
     event is known to carry one, so the model is recorded `unavailable` and
     the limit is the live preflight's to lift (README)."""
     seen = parse_events(events)
-    session_id = seen["session_id"] or resume
+    sessions = list(dict.fromkeys(s for s in seen["sessions"] if isinstance(s, str) and s))
+    # the session this call is in: the one asked for, else the first one reported
+    session_id = resume or (sessions[0] if sessions else None)
     first = seen["models"][0] if seen["models"] else None
     structured = None
     if schema and last_text is not None:
@@ -87,6 +92,8 @@ def summarize(events, malformed, done, model, stderr_text, last_text, schema, re
         error = "cli_missing"
     elif set(seen["models"]) - {model}:
         error = "model_mismatch"
+    elif set(sessions) - {session_id}:
+        error = "session_mismatch"
     elif done["timed_out"]:
         error = "timeout"
     elif AUTH.search(stderr_text):
@@ -110,6 +117,9 @@ def summarize(events, malformed, done, model, stderr_text, last_text, schema, re
         "error": error,
         "reported_model": proc.label(first, "measured" if first else "unavailable"),
         "models_seen": seen["models"],
+        "requested_session_id": resume,
+        "reported_session_id": proc.reported({"id": sessions[0] if sessions else None}, "id"),
+        "session_ids_seen": sessions,
         "session_id": session_id,
         "output": {"text": last_text, "structured": structured},
         "usage": usage,

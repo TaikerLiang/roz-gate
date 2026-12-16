@@ -77,18 +77,23 @@ def usage(events, result):
 
 
 def name(value):
-    """A model identity as reported: a non-empty string, else None."""
+    """A model or session identity as reported: a non-empty string, else None."""
     return value if isinstance(value, str) and value else None
 
 
-def summarize(events, malformed, done, model, stderr_text):
+def summarize(events, malformed, done, model, session_id, stderr_text):
     """What one call's events say, and the call's error class (None when it
     ended well). The classes, first match wins: cli_missing, model_mismatch,
-    timeout, auth, nonzero_exit, malformed_output, model_unreported,
-    error_result. `model_mismatch` is a reported identity that conflicts with
-    the requested one. `model_unreported` is a call that otherwise ended well
-    with no init event, or an init event with no model identity: it is not a
-    conflict, the reported model is `unavailable`, and the call still fails."""
+    session_mismatch, timeout, auth, nonzero_exit, malformed_output,
+    model_unreported, error_result.
+
+    `model_mismatch` is a reported identity that conflicts with the requested
+    one. `session_mismatch` is any event naming a session other than
+    `session_id`, the one asked for; an id that is not reported is
+    `unavailable` and is not a mismatch. `model_unreported` is a call that
+    otherwise ended well with no init event, or an init event with no model
+    identity: not a conflict, the reported model is `unavailable`, and the
+    call still fails."""
     inits = [e for e in events if (e.get("type"), e.get("subtype")) == ("system", "init")]
     init = inits[0] if inits else {}
     result = next((e for e in reversed(events) if e.get("type") == "result"), None)
@@ -99,10 +104,13 @@ def summarize(events, malformed, done, model, stderr_text):
     models = {e["model"] for e in inits if name(e.get("model"))}
     models |= {m["model"] for m in messages if name(m.get("model"))}
     models |= set((result or {}).get("modelUsage") or {})
+    sessions = list(dict.fromkeys(e["session_id"] for e in events if name(e.get("session_id"))))
     if done["missing"]:
         error = "cli_missing"
     elif models - {model}:
         error = "model_mismatch"
+    elif set(sessions) - {session_id}:
+        error = "session_mismatch"
     elif done["timed_out"]:
         error = "timeout"
     elif (result or {}).get("api_error_status") in (401, 403) or AUTH.search(
@@ -123,7 +131,11 @@ def summarize(events, malformed, done, model, stderr_text):
         "error": error,
         "reported_model": proc.reported({"model": name(init.get("model"))}, "model"),
         "models_seen": sorted(models),
-        "session_id": init.get("session_id"),
+        "requested_session_id": session_id,
+        "reported_session_id": proc.reported({"id": sessions[0] if sessions else None}, "id"),
+        "session_ids_seen": sessions,
+        # the id to continue with: only ever the one asked for
+        "session_id": session_id,
         "output": {
             "text": text,
             "structured": result.get("structured_output") if result else None,
@@ -165,7 +177,8 @@ def run(
     version = proc.cli_version(cli, env)
     done = proc.run(argv, env, cwd, prompt, timeout, raw_path, stderr_path)
     events, malformed = proc.read_events(raw_path)
-    record = summarize(events, malformed, done, model, stderr_path.read_text(errors="replace"))
+    stderr_text = stderr_path.read_text(errors="replace")
+    record = summarize(events, malformed, done, model, session_id, stderr_text)
     return {
         "cli": "claude",
         "cli_version": version,
@@ -177,6 +190,4 @@ def run(
         "stderr": str(stderr_path),
         "malformed_lines": malformed,
         **record,
-        # the id to continue with: the one the CLI reported, else the one asked for
-        "session_id": record["session_id"] or session_id,
     }

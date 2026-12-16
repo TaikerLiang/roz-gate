@@ -175,10 +175,75 @@ class TestSession(Case):
         self.assertEqual(r["session_id"], "sid-1")
         self.assertTrue(r["resumed"])
 
-    def test_claude_session_id_the_cli_reports_is_the_one_to_continue(self):
-        init = {**INIT, "session_id": "sid-reported"}
+    def test_claude_requested_and_reported_session_ids_are_recorded_apart(self):
+        init = {**INIT, "session_id": "sid-1"}
         r = self.claude([{"emit": init}, {"emit": RESULT}], resume="sid-1")
-        self.assertEqual(r["session_id"], "sid-reported")
+        self.assertIsNone(r["error"])
+        self.assertEqual(r["requested_session_id"], "sid-1")
+        self.assertEqual(r["reported_session_id"], {"value": "sid-1", "class": "measured"})
+        self.assertEqual(r["session_id"], "sid-1")
+
+    def test_claude_session_id_not_reported_is_unavailable_not_a_mismatch(self):
+        for kw in ({}, {"resume": "sid-1"}):
+            r = self.claude([{"emit": INIT}, {"emit": RESULT}], **kw)
+            self.assertIsNone(r["error"])
+            self.assertEqual(r["reported_session_id"], {"value": None, "class": "unavailable"})
+            self.assertEqual(r["session_id"], r["requested_session_id"])
+
+    def test_claude_resume_into_another_session_is_a_mismatch(self):
+        init = {**INIT, "session_id": "sid-other"}
+        r = self.claude([{"emit": init}, {"emit": RESULT}], resume="sid-1")
+        self.assertEqual(r["error"], "session_mismatch")
+        self.assertEqual(r["requested_session_id"], "sid-1")
+        self.assertEqual(r["reported_session_id"], {"value": "sid-other", "class": "measured"})
+        self.assertEqual(r["session_id"], "sid-1")  # never the conflicting one
+
+    def test_claude_new_session_under_another_id_is_a_mismatch(self):
+        init = {**INIT, "session_id": "sid-other"}
+        r = self.claude([{"emit": init}, {"emit": RESULT}])
+        self.assertEqual(r["error"], "session_mismatch")
+        uuid.UUID(r["requested_session_id"])
+
+    def test_claude_session_mismatch_in_a_later_event(self):
+        init = {**INIT, "session_id": "sid-1"}
+        later = {**ASSISTANT, "session_id": "sid-other"}
+        r = self.claude([{"emit": init}, {"emit": later}, {"emit": RESULT}], resume="sid-1")
+        self.assertEqual(r["error"], "session_mismatch")
+        self.assertEqual(r["session_ids_seen"], ["sid-1", "sid-other"])
+
+    def test_session_mismatch_ranks_after_model_mismatch_and_before_timeout(self):
+        other = {**INIT, "session_id": "sid-other"}
+        r = self.claude([{"emit": other}, {"sleep": 600}], resume="sid-1", timeout=1)
+        self.assertEqual(r["error"], "session_mismatch")
+        both = {**other, "model": "model-other"}
+        r = self.claude([{"emit": both}, {"emit": RESULT}], resume="sid-1")
+        self.assertEqual(r["error"], "model_mismatch")
+
+    def test_codex_resume_into_another_session_is_a_mismatch(self):
+        other = {"type": "thread.started", "thread_id": "thread-other"}
+        r = self.codex([{"emit": other}, *CODEX_OK[1:]], resume="thread-1")
+        self.assertEqual(r["error"], "session_mismatch")
+        self.assertEqual(r["requested_session_id"], "thread-1")
+        self.assertEqual(r["reported_session_id"], {"value": "thread-other", "class": "measured"})
+        self.assertEqual(r["session_id"], "thread-1")
+        # the same id reported back is a good call
+        r = self.codex(CODEX_OK, resume="thread-1")
+        self.assertIsNone(r["error"])
+        self.assertEqual(r["reported_session_id"], {"value": "thread-1", "class": "measured"})
+
+    def test_codex_session_id_not_reported_on_resume_is_unavailable_not_a_mismatch(self):
+        r = self.codex(CODEX_OK[1:], resume="thread-1")
+        self.assertIsNone(r["error"])
+        self.assertEqual(r["requested_session_id"], "thread-1")
+        self.assertEqual(r["reported_session_id"], {"value": None, "class": "unavailable"})
+        self.assertEqual(r["session_id"], "thread-1")
+
+    def test_codex_two_session_ids_in_one_call_is_a_mismatch(self):
+        other = {"type": "thread.started", "thread_id": "thread-other"}
+        r = self.codex([CODEX_OK[0], {"emit": other}, *CODEX_OK[1:]])
+        self.assertEqual(r["error"], "session_mismatch")
+        self.assertIsNone(r["requested_session_id"])
+        self.assertEqual(r["session_ids_seen"], ["thread-1", "thread-other"])
 
     def test_codex_reads_the_new_session_id_from_the_events(self):
         r, seen = self.recorded(self.codex, CODEX_OK)

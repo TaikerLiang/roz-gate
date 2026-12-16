@@ -207,9 +207,10 @@ record. Both:
   candidate the container is the bound;
 - build the child's environment from an allow-list (`PATH`, `HOME`, `LANG`,
   `TMPDIR`, and the names the caller gives): nothing else is inherited;
-- classify the call: `cli_missing`, `model_mismatch`, `timeout`, `auth`,
-  `nonzero_exit`, `malformed_output`, `model_unreported` (`claude` only),
-  `error_result`, or no error. The first that applies, in that order.
+- classify the call: `cli_missing`, `model_mismatch`, `session_mismatch`,
+  `timeout`, `auth`, `nonzero_exit`, `malformed_output`, `model_unreported`
+  (`claude` only), `error_result`, or no error. The first that applies, in
+  that order.
 
 A good call needs a model identity that is reported and is the requested
 one. The two ways to lack it are kept apart:
@@ -222,6 +223,16 @@ one. The two ways to lack it are kept apart:
   fails all the same. It ranks after the classes that explain why nothing
   was reported (a timeout, an authentication failure, a non-zero exit, a
   truncated output).
+- `session_mismatch`: the call ran in a session other than the one asked
+  for. The record keeps `requested_session_id` and `reported_session_id`
+  apart. For `claude` the requested id is the one the adapter passed
+  (`--session-id` or `--resume`), and any event naming another is a
+  mismatch. For `codex` it is the id resumed; a new session has none, and
+  two different ids reported in one call are a mismatch. An id that is not
+  reported is `unavailable`, which is not a conflict and does not fail the
+  call. It ranks with `model_mismatch`, ahead of a timeout: a call in the
+  wrong session is never just a slow one. The id to continue with
+  (`session_id`) is never a conflicting one.
 - `codex` has no `model_unreported`: no `codex exec --json` event is known
   to carry a model, so failing on its absence would fail every call on an
   assumption. Its reported model is recorded `unavailable`, never taken to
@@ -284,8 +295,11 @@ The pilot cannot be proposed for execution while these stand:
 - **`codex exec resume`**: that `-m`, `-s`, `-C`, `-o` and `--json`, given
   before `resume`, apply to the resumed session (its own help lists only `-c`
   and `--last`).
-- **Session ids**: that `claude --resume <id>` keeps reporting the same id.
-  The adapter returns the id the CLI reported, to continue with.
+- **Session ids**: that `claude --resume <id>` and `codex exec resume <id>`
+  keep reporting the same id, and which events carry one. The adapters fail
+  a call that reports another id as `session_mismatch`; if a real CLI gives
+  a resumed session a new id by design, every resume ends that way until a
+  ruling says otherwise.
 - **Structured output**: that `claude --json-schema` puts the object in the
   result event's `structured_output`.
 - **Authentication**: which credential each CLI uses unattended, the variable
