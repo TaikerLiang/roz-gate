@@ -113,6 +113,20 @@ class TestRecommendation(HolderCase):
         forge.step()
         self.assertIn(READY, forge.labels())
 
+    def test_a_titled_recommendation_line_is_read_and_goes_to_the_client(self):
+        forge = self.forge(not_defined("Open.") * 2)
+        forge.ask_on_thread("T1", NONE)
+        forge.step()
+        reply = "**[em] · follow-up**\n\nRecommended option: blue"
+        forge.ask_on_thread("T1", reply)
+        forge.step()
+        self.assertEqual(forge.records("question")[-1]["decision"], "delegated_recommendation")
+        self.assertEqual(
+            forge.replies("T1")[1], "Open.\n\nblue — I accept your recommended option."
+        )
+        # the title makes it more than the line alone, so it costs an exchange
+        self.assertEqual((self.calls(), self.prompt(3)[1]["candidate_message"]), (4, reply))
+
     def test_a_second_miss_leaves_the_item_unresolved_and_stops_the_holder(self):
         forge = self.forge([*not_defined(), *not_defined(), *answered("On.")])
         for _ in range(2):
@@ -184,6 +198,8 @@ class TestApprovals(HolderCase):
                 forge.resolve("T1")
                 self.assertIsInstance(forge.step(), Blocked)
                 self.assertNotIn(READY, forge.labels())
+                # the report can count the block
+                self.assertEqual(forge.holder.awaited(), ["thread:101:T1"])
                 # a recommendation given later on the thread does
                 forge.edit(lambda s: s["prs"]["101"]["threads"][0].update(isResolved=False))
                 forge.ask_on_thread("T1", ONE)

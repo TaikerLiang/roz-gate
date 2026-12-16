@@ -77,12 +77,14 @@ class TestDecide(unittest.TestCase):
 
     def test_the_request_asks_for_a_message_with_only_the_line(self):
         self.assertIn("holds only one line", decision_policy.REQUEST)
+        self.assertIn("after your usual title line, if you use one", decision_policy.REQUEST)
         self.assertIn("separate message", decision_policy.REQUEST)
         for text, only in (
             ("Recommended option: blue", True),
             ("\n recommended option: a\n\nRecommended option: b\n", True),
             ("Recommended option: blue\nAnd the lid?", False),
             (ONE, False),
+            ("**[em] · follow-up**\n\nRecommended option: blue", False),
             ("Recommended option:\nblue", False),
             ("\n", False),
         ):

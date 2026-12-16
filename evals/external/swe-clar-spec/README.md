@@ -385,11 +385,17 @@ so arms B and C cannot differ in it.
   defined, the policy applies with the request already counted. The exchange
   records `follows_request` (the request's question id) and `settles_request`
   (whether a recommendation settled it), so that the report can count the
-  requests that were not settled. In arm C every message opens with the
-  plugin's title line, so there each one goes to the Client.
+  requests that were not settled. **This differs between the arms**: in arm C
+  the holder reads a comment only under the plugin's title line, so the reply
+  to a request is never the line alone. It goes to the Client, costs an
+  exchange, and counts toward the limit. In arm B the line alone does neither.
 - Requests are counted over an unbroken run of them on a thread. After a
   client answer the count starts again: in arm B one thread carries every
-  question, and the next message may be about another one.
+  question, and the next message may be about another one. So a second request
+  on the same point is possible; the question limit bounds it. The report
+  counts it from the exchanges: more than one `recommendation_requested` on a
+  `thread`. In arm B that is an upper bound, as the second request may be on
+  another point; the messages show which.
 
 ## Trusted holder
 
@@ -407,7 +413,12 @@ in three rules:
    was requested on an item it grants no gate until a recommendation settles
    it, even if the candidate has resolved the thread. A client answer does
    not settle it: the holder cannot tell whether it answered that item or
-   another question in the same message.
+   another question in the same message. So if the Client does answer the
+   original item after a request, the run stays blocked until a recommendation
+   on it is accepted: a false block rather than a false approval. The report
+   counts these from the holder's log: an item `awaited()` still lists, with
+   a `client_answer` after its request. That too is an upper bound: the
+   answer may have been to something else.
    An `unresolved` item or a terminal error ends the run as `blocked` in the
    step it happens in: no other item of that step is asked, and no gate is
    granted. The one thing still posted is the stopped item's own notice, also

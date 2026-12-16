@@ -275,6 +275,22 @@ class TestAfterARequest(Case):
         _, out, _ = self.after("I cannot say.", not_defined())
         self.assertEqual((out["source"], self.calls()), ("unresolved", 4))
 
+    def test_a_client_answer_starts_the_count_again(self):
+        d, *_ = self.after("And the lid?", [*answered("On."), *not_defined()])
+        self.assertEqual(
+            d.ask("q3", "Which size?", "t", HERE)["source"], "recommendation_requested"
+        )
+        # the report can count it: two requests on one thread, the first not settled
+        self.assertEqual(
+            [(r["decision"]["source"], r["follows_request"], r["settles_request"])
+             for r in d.records()],
+            [
+                ("recommendation_requested", None, None),
+                ("client_answer", "q1", False),
+                ("recommendation_requested", None, None),
+            ],
+        )  # fmt: skip
+
     def test_the_question_limit_holds_for_a_message_that_goes_to_the_client(self):
         _, out, _ = self.after("And the lid?", answered("On."), client_questions_per_run=1)
         self.assertEqual((out["source"], self.calls()), ("terminal_error", 2))

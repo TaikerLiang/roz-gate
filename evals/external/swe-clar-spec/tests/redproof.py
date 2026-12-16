@@ -1322,6 +1322,24 @@ MUTANTS = [
     ),
     (
         "client_adapter.py",
+        "a client answer does not start the request count again",
+        """            if r["decision"]["source"] != "recommendation_requested":
+                break""",
+        """            if r["decision"]["source"] != "recommendation_requested":
+                continue""",
+        "test_client",
+        ["TestAfterARequest.test_a_client_answer_starts_the_count_again"],
+    ),
+    (
+        "decision_policy.py",
+        "a title line above the recommendation line skips the Client",
+        "all(LINE.fullmatch(x) for x in lines)",
+        'all(LINE.fullmatch(x) or x.startswith("**[") for x in lines)',
+        "test_holder",
+        ["TestRecommendation.test_a_titled_recommendation_line_is_read_and_goes_to_the_client"],
+    ),
+    (
+        "client_adapter.py",
         "a request that a client answer followed is recorded as settled",
         'decision["source"] == "delegated_recommendation" if pending else None',
         "True if pending else None",

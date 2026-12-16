@@ -38,7 +38,8 @@ LINE = re.compile(r"(?im)^\s*recommended option:[ \t]*(\S.*?)\s*$")
 ACCEPT = "%s — I accept your recommended option."
 REQUEST = (
     "There is no requirement on this point. Which one option do you recommend? "
-    "Answer with a message that holds only one line, starting `Recommended option:`. "
+    "Answer with a message that holds only one line, starting `Recommended option:` "
+    "(after your usual title line, if you use one). "
     "Ask anything else in a separate message."
 )
 UNRESOLVED = (
