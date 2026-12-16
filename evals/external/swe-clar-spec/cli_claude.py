@@ -10,7 +10,8 @@ the adapter names (`--session-id`) or continues (`--resume`). `--fallback-model`
 is never passed, and a model the CLI reports that is not the requested one, in
 any `system/init` event, any message or the result's `modelUsage`, is the
 error `model_mismatch` (`models_seen` lists them all): there is no fallback
-path and no list of tolerated models.
+path and no list of tolerated models. A call whose init events do not all
+carry a model identity is the error `model_unreported`.
 
 The event fields read here (`system/init`: model, session_id; `assistant`:
 message.id, message.model, message.usage; `result`: subtype, is_error, result,
@@ -75,18 +76,28 @@ def usage(events, result):
     return out
 
 
+def name(value):
+    """A model identity as reported: a non-empty string, else None."""
+    return value if isinstance(value, str) and value else None
+
+
 def summarize(events, malformed, done, model, stderr_text):
     """What one call's events say, and the call's error class (None when it
     ended well). The classes, first match wins: cli_missing, model_mismatch,
-    timeout, auth, nonzero_exit, malformed_output, error_result."""
+    timeout, auth, nonzero_exit, malformed_output, model_unreported,
+    error_result. `model_mismatch` is a reported identity that conflicts with
+    the requested one. `model_unreported` is a call that otherwise ended well
+    with no init event, or an init event with no model identity: it is not a
+    conflict, the reported model is `unavailable`, and the call still fails."""
     inits = [e for e in events if (e.get("type"), e.get("subtype")) == ("system", "init")]
     init = inits[0] if inits else {}
     result = next((e for e in reversed(events) if e.get("type") == "result"), None)
     text = result.get("result") if result else None
     messages = [e["message"] for e in events if isinstance(e.get("message"), dict)]
     # every place the events name a model; one that is not the requested is a mismatch
-    models = {e["model"] for e in inits if e.get("model")}
-    models |= {m["model"] for m in messages if m.get("model")}
+    identified = bool(inits) and all(name(e.get("model")) for e in inits)
+    models = {e["model"] for e in inits if name(e.get("model"))}
+    models |= {m["model"] for m in messages if name(m.get("model"))}
     models |= set((result or {}).get("modelUsage") or {})
     if done["missing"]:
         error = "cli_missing"
@@ -100,15 +111,17 @@ def summarize(events, malformed, done, model, stderr_text):
         error = "auth"
     elif done["exit_code"] != 0:
         error = "nonzero_exit"
-    elif malformed or not result or "model" not in init:
+    elif malformed or not result:
         error = "malformed_output"
+    elif not identified:
+        error = "model_unreported"
     elif result.get("is_error") or result.get("subtype") != "success":
         error = "error_result"
     else:
         error = None
     return {
         "error": error,
-        "reported_model": proc.reported(init, "model"),
+        "reported_model": proc.reported({"model": name(init.get("model"))}, "model"),
         "models_seen": sorted(models),
         "session_id": init.get("session_id"),
         "output": {

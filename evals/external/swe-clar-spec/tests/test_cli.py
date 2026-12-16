@@ -295,9 +295,34 @@ class TestErrors(Case):
     def test_claude_malformed_output(self):
         r = self.claude([{"emit": INIT}, {"raw": "not json\n"}, {"emit": RESULT}])
         self.assertEqual((r["error"], r["malformed_lines"]), ("malformed_output", 1))
-        # exit 0 without the final result event, or without the init event
+        # exit 0 without the final result event
         self.assertEqual(self.claude([{"emit": INIT}])["error"], "malformed_output")
-        self.assertEqual(self.claude([{"emit": RESULT}])["error"], "malformed_output")
+
+    def test_claude_no_model_identity_reported_is_not_a_good_call(self):
+        unavailable = {"value": None, "class": "unavailable"}
+        bare = {"type": "system", "subtype": "init"}
+        for init in (bare, *({**bare, "model": m} for m in (None, "", 5, ["x"], {"id": "x"}))):
+            with self.subTest(init=init):
+                r = self.claude([{"emit": init}, {"emit": ASSISTANT}, {"emit": RESULT}])
+                self.assertEqual(r["error"], "model_unreported")
+                self.assertEqual(r["reported_model"], unavailable)
+        # no init event at all
+        r = self.claude([{"emit": RESULT}])
+        self.assertEqual((r["error"], r["reported_model"]), ("model_unreported", unavailable))
+
+    def test_claude_a_later_init_event_without_a_model_identity(self):
+        r = self.claude([{"emit": INIT}, {"emit": {**INIT, "model": None}}, {"emit": RESULT}])
+        self.assertEqual(r["error"], "model_unreported")
+
+    def test_claude_no_model_identity_does_not_hide_another_class(self):
+        bare = {"type": "system", "subtype": "init", "model": None}
+        other = {**ASSISTANT, "message": {**ASSISTANT["message"], "model": "model-other"}}
+        # a conflicting identity is a mismatch, an absent one is not
+        r = self.claude([{"emit": bare}, {"emit": other}, {"emit": RESULT}])
+        self.assertEqual(r["error"], "model_mismatch")
+        self.assertEqual(self.claude([{"sleep": 600}], timeout=1)["error"], "timeout")
+        self.assertEqual(self.claude([{"emit": bare}, {"exit": 3}])["error"], "nonzero_exit")
+        self.assertEqual(self.claude([{"emit": bare}])["error"], "malformed_output")
 
     def test_codex_malformed_output(self):
         r = self.codex([{"emit": THREAD}, {"raw": "[1, 2]\n"}, {"emit": TURN}, CODEX_OK[2]])

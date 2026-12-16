@@ -190,10 +190,44 @@ MUTANTS = [
     (
         "cli_claude.py",
         "errors: malformed or truncated output passes as a good call",
-        'elif malformed or not result or "model" not in init:',
+        "elif malformed or not result:",
         "elif False:",
         "test_cli",
         ["TestErrors.test_claude_malformed_output"],
+    ),
+    (
+        "cli_claude.py",
+        "model_unreported: a call with no model identity passes as a good call",
+        "elif not identified:",
+        "elif False:",
+        "test_cli",
+        ["TestErrors.test_claude_no_model_identity_reported_is_not_a_good_call"],
+    ),
+    (
+        "cli_claude.py",
+        "model_unreported: an empty or non-string model counts as an identity",
+        "return value if isinstance(value, str) and value else None",
+        "return value",
+        "test_cli",
+        ["TestErrors.test_claude_no_model_identity_reported_is_not_a_good_call"],
+    ),
+    (
+        "cli_claude.py",
+        "model_unreported: one init event with an identity covers the others",
+        'identified = bool(inits) and all(name(e.get("model")) for e in inits)',
+        'identified = bool(inits) and any(name(e.get("model")) for e in inits)',
+        "test_cli",
+        ["TestErrors.test_claude_a_later_init_event_without_a_model_identity"],
+    ),
+    (
+        "cli_claude.py",
+        "model_unreported: outranks timeout, a non-zero exit and malformed output",
+        "    elif malformed or not result:",
+        "    elif not identified:\n"
+        '        error = "model_unreported"\n'
+        "    elif malformed or not result:",
+        "test_cli",
+        ["TestErrors.test_claude_no_model_identity_does_not_hide_another_class"],
     ),
     (
         "cli_claude.py",
@@ -206,7 +240,7 @@ MUTANTS = [
     (
         "cli_claude.py",
         "model_mismatch: a different reported model is accepted (a silent fallback)",
-        'models = {e["model"] for e in inits if e.get("model")}',
+        'models = {e["model"] for e in inits if name(e.get("model"))}',
         "models = set()",
         "test_cli",
         ["TestErrors.test_claude_model_mismatch"],
@@ -214,7 +248,7 @@ MUTANTS = [
     (
         "cli_claude.py",
         "model_mismatch: another model in an assistant message is accepted",
-        'models |= {m["model"] for m in messages if m.get("model")}',
+        'models |= {m["model"] for m in messages if name(m.get("model"))}',
         "pass",
         "test_cli",
         ["TestErrors.test_claude_model_mismatch_in_an_assistant_message"],
@@ -222,8 +256,8 @@ MUTANTS = [
     (
         "cli_claude.py",
         "model_mismatch: only the first init event's model is looked at",
-        'models = {e["model"] for e in inits if e.get("model")}',
-        'models = {e["model"] for e in inits[:1] if e.get("model")}',
+        'models = {e["model"] for e in inits if name(e.get("model"))}',
+        'models = {e["model"] for e in inits[:1] if name(e.get("model"))}',
         "test_cli",
         ["TestErrors.test_claude_model_mismatch_in_a_later_init_event"],
     ),

@@ -208,8 +208,25 @@ record. Both:
 - build the child's environment from an allow-list (`PATH`, `HOME`, `LANG`,
   `TMPDIR`, and the names the caller gives): nothing else is inherited;
 - classify the call: `cli_missing`, `model_mismatch`, `timeout`, `auth`,
-  `nonzero_exit`, `malformed_output`, `error_result`, or no error. The first
-  that applies, in that order.
+  `nonzero_exit`, `malformed_output`, `model_unreported` (`claude` only),
+  `error_result`, or no error. The first that applies, in that order.
+
+A good call needs a model identity that is reported and is the requested
+one. The two ways to lack it are kept apart:
+
+- `model_mismatch`: an identity was reported and it conflicts with the
+  requested one. It outranks everything but a missing CLI.
+- `model_unreported`: a `claude` call that otherwise ended well reported no
+  identity (no `system/init` event, or one whose `model` is missing, null,
+  empty or not a string). The reported model is `unavailable`, and the call
+  fails all the same. It ranks after the classes that explain why nothing
+  was reported (a timeout, an authentication failure, a non-zero exit, a
+  truncated output).
+- `codex` has no `model_unreported`: no `codex exec --json` event is known
+  to carry a model, so failing on its absence would fail every call on an
+  assumption. Its reported model is recorded `unavailable`, never taken to
+  be the requested one, and whether the evaluator's model can be verified at
+  all is a live-preflight blocker below.
 
 ### Telemetry classes
 

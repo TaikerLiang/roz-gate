@@ -70,7 +70,10 @@ def parse_events(events):
 def summarize(events, malformed, done, model, stderr_text, last_text, schema, resume):
     """What one call's events say, and the call's error class (None when it
     ended well). The classes, first match wins: cli_missing, model_mismatch,
-    timeout, auth, nonzero_exit, malformed_output, error_result."""
+    timeout, auth, nonzero_exit, malformed_output, error_result. Unlike
+    `cli_claude`, a call that reports no model does not fail here: no codex
+    event is known to carry one, so the model is recorded `unavailable` and
+    the limit is the live preflight's to lift (README)."""
     seen = parse_events(events)
     session_id = seen["session_id"] or resume
     first = seen["models"][0] if seen["models"] else None
