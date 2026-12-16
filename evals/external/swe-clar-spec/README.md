@@ -99,6 +99,13 @@ revision, protocol digest and runtime digest. Until then `generate` refuses.
   or misstates it is judged by the normal rubric. The judge receives neither
   the clarification history nor the arm identity.
 
+- **Client/Supervisor and policy** (2026-12-16): the Supervisor's
+  `client_answer` field is the policy's trigger; only a message that is
+  nothing but the requested line skips the Client after a recommendation
+  request; an invalid envelope ends the dialogue, with no repair turn.
+- **Evaluator isolation** (2026-12-16): the evaluator roles run in their own
+  container (§ Execution placement).
+
 ## Tasks and judgment scope
 
 `task-selection.json` is the approved selection. It records structure only:
@@ -169,9 +176,12 @@ conditions. It does not isolate any Roz Gate component.
 
 - **Candidate** (`claude -p`, arms A, B, C, O): each run in its own Docker
   container, workspace and session.
-- **Evaluator roles** (`codex exec`: Client, Supervisor, Judge): on the host,
-  each call in a read-only sandbox (`-s read-only`) and its own working
-  directory.
+- **Evaluator roles** (`codex exec`: Client, Supervisor, Judge): in a container
+  of their own, with only their own working directory mounted. Ground truth
+  reaches them in the prompt. No upstream checkout and no acceptance test is
+  in the container. This ruling of 2026-12-16 replaces the one of 2026-12-14,
+  which ran these roles on the host: `codex exec -s read-only` stops writes,
+  not reads. **Not built yet**: PR 3 builds it, PR 4 probes it.
 - **Ground truth** (reference requirements, hidden tests, reference
   implementation) is never mounted into a candidate container. Arm O's
   reference requirements are the one exception, and only those.
@@ -312,26 +322,24 @@ read from there.
   between them: `codex exec` has no separate system prompt.
 - The envelope is enforced by `--output-schema`, then validated by the same
   rules as upstream's models. There is no repair turn: an envelope that still
-  fails ends the exchange. Stricter than upstream.
+  fails ends the dialogue. Stricter than upstream, and kept by ruling
+  (2026-12-16); the live preflight looks at how often it happens.
 - RU annotations are not requested. Upstream uses them for its disclosure
   metric, never for approval.
 - Every call is a new session that carries the whole approved conversation,
   as upstream's calls do. The conversation is what the candidate was sent, so
   it holds the policy's sentences too.
 - The roles are offered no task files. Upstream gives them a read tool over
-  the task, the acceptance tests included. Here they get none of the
-  acceptance tests, unless the maintainer rules otherwise; whether the
-  working directory holds anything else is decided with PR 3. **This is not
-  enforced yet**: `codex exec -s read-only` stops writes, not reads, so a
-  role could open any host file its user can read, an upstream checkout
-  included. PR 3 has to keep those files out of its reach, and PR 4's probes
-  have to show it.
+  the task, the acceptance tests included. Here what they know is in the
+  prompt, and their container holds neither the checkout nor the acceptance
+  tests (§ Execution placement). Until PR 3 builds that container, nothing
+  enforces it.
 - The review envelope has **one field upstream's has not**, `client_answer`:
   `substantive`, or `not_defined` when the draft says that the authoritative
   requirements do not decide the point. It is the policy's trigger. Upstream
   gives no such signal; the field is stated only in the output schema, and
-  upstream's prompt is not edited. *Proposed: the maintainer has not ruled on
-  it yet.* A reply that answers part of a question is `substantive`, so no
+  upstream's prompt is not edited. A declared deviation, approved by the
+  maintainer (2026-12-16). A reply that answers part of a question is `substantive`, so no
   delegation is recorded for the rest.
 
 **What was checked against upstream.** `tests/contract_upstream.py` asks the
@@ -484,6 +492,10 @@ The pilot cannot be proposed for execution while these stand:
 - **Reasoning**: the ruling is each CLI's default, so nothing is passed. The
   adapters can pass `claude --effort` and the codex config key
   `model_reasoning_effort`; the second is not in the installed help.
+- **Evaluator credentials**: how the codex credential enters the evaluator's
+  container. The live-preflight proposal (PR 4) has to say.
+- **Invalid envelopes**: how often a role's output fails validation under
+  `--output-schema`.
 - **Docker**: the adapters run a local process. How `claude` runs inside a
   candidate container, and that a timeout ends the container's processes, is
   PR 3's.
