@@ -1,0 +1,29 @@
+{
+  "_note": "FIXTURE for tests/test_manifest.py: made-up task ids, not a selection.",
+  "upstream_commit": "0000000000000000000000000000000000000000",
+  "tasks": [
+    {
+      "id": "FIXTURE-1",
+      "rationale": "fixture"
+    },
+    {
+      "id": "FIXTURE-2",
+      "rationale": "fixture"
+    },
+    {
+      "id": "FIXTURE-3",
+      "rationale": "fixture"
+    }
+  ],
+  "judgment_scope": [
+    {
+      "task": "FIXTURE-1",
+      "unit": "RU-001",
+      "kind": "undefined_behaviour",
+      "judgment": "excluded",
+      "scope": "fixture",
+      "reason": "fixture"
+    }
+  ],
+  "approved_by": "fixture"
+}

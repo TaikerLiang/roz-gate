@@ -1,0 +1,62 @@
+"""The scripted stand-in behind `fake_cli/claude` and `fake_cli/codex` (#479):
+the only "model" in this directory's tests. No model, no network.
+
+`--version` prints a fixed line. Any other call reads the JSON file named by
+`FAKE_CLI_SCRIPT`, a list of steps, and performs them in order:
+
+    {"emit": {...}}            one JSON event line on stdout
+    {"raw": "text"}            text on stdout as it is (malformed output)
+    {"stderr": "text"}         text on stderr
+    {"env": true}              one event listing the names of its environment
+    {"record": "path"}         its argv and stdin, as JSON, into that file
+    {"last_message": "text"}   text into the file its `-o` flag names (codex)
+    {"sleep": seconds}
+    {"spawn": "pidfile"}       a child that sleeps; its pid into that file
+    {"ignore_sigterm": true}
+    {"exit": code}
+"""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+
+def main(name):
+    argv = sys.argv[1:]
+    if argv == ["--version"]:
+        print(f"fake-{name} 0.0.0")
+        return 0
+    with open(os.environ["FAKE_CLI_SCRIPT"]) as f:
+        steps = json.load(f)
+    stdin = sys.stdin.read()
+    for step in steps:
+        ((kind, arg),) = step.items()
+        if kind == "emit":
+            print(json.dumps(arg), flush=True)
+        elif kind == "raw":
+            sys.stdout.write(arg)
+            sys.stdout.flush()
+        elif kind == "stderr":
+            sys.stderr.write(arg)
+        elif kind == "env":
+            print(json.dumps({"type": "env", "names": sorted(os.environ)}), flush=True)
+        elif kind == "record":
+            with open(arg, "w") as f:
+                json.dump({"argv": argv, "stdin": stdin}, f)
+        elif kind == "last_message":
+            with open(argv[argv.index("-o") + 1], "w") as f:
+                f.write(arg)
+        elif kind == "sleep":
+            time.sleep(arg)
+        elif kind == "spawn":
+            child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
+            with open(arg, "w") as f:
+                f.write(str(child.pid))
+        elif kind == "ignore_sigterm":
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        elif kind == "exit":
+            return arg
+    return 0

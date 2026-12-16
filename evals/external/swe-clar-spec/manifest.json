@@ -1,0 +1,149 @@
+{
+  "issue": 479,
+  "title": "SWE-Clar specification-artifact pilot, execution manifest",
+  "status": "PROTOCOL FROZEN at revision 1; EXECUTION MANIFEST FREEZE NOT ESTABLISHED. No model has been called. The pilot is NOT approved: the limits are proposals with an empty approved_by, no model id or reasoning setting is confirmed until the live preflight (Phase 7), and both the live preflight and the pilot need their own approval.",
+  "protocol_freeze": {
+    "state": "established",
+    "protocol_revision": 1,
+    "protocol_digest": "50e605d271ef6cd5bae3f99cbd32b234be402b82fa3df9358cb18ef583ddbbeb",
+    "fixes": [
+      "the task selection and its judgment scope (design.task_selection.sha256)",
+      "the schedule (design.schedule_sha256)",
+      "the frozen files (frozen_files)",
+      "the limits other than approved_by (limits.sha256_without_approved_by)",
+      "one digest over all of the above and protocol_revision (protocol_digest)"
+    ],
+    "rule": "Written by `spec_eval.py freeze`, verified by `check`. A later PR that changes a frozen file, the selection or the limits raises protocol_revision and runs freeze again. freeze refuses while any approval stands (execution_freeze, or the limits' approved_by): it never keeps an approval over a changed protocol and never withdraws one itself.",
+    "regenerated": "2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid. 2026-12-16, again, after the maintainer's review of the PR (P2-1 to P2-3: the protocol digest and the freeze refusal; no reported model identity; a conflicting session id): spec_eval.py, cli_claude.py, cli_codex.py and README.md changed, the revision stays 1 for the same reason, and protocol_digest is new."
+  },
+  "execution_freeze": {
+    "state": "not_established",
+    "approved_by": "",
+    "protocol_revision": null,
+    "protocol_digest": null,
+    "requires": [
+      "model-free preparation complete (all four PRs of #479 merged)",
+      "a live preflight, separately approved, that verified the model identifiers, the effective models where observable, the reasoning settings, both CLIs' event schemas and authentication",
+      "every limit proposed with a value and approved (limits.json approved_by)",
+      "the maintainer's formal approval of this manifest at a named protocol_revision and protocol_digest"
+    ],
+    "rule": "No command in this directory sets it. generate refuses while state is not `established`, approved_by is empty, protocol_revision is not the protocol freeze's, or protocol_digest is not the digest the current files give. The approval names both, so it does not survive any change of what the protocol freeze fixes."
+  },
+  "design": {
+    "task_selection": {
+      "file": "task-selection.json",
+      "sha256": "0aa4dc08d4e8832ab51c0d6b8b9ee5fa7ec737f9dcac17d69a1b96c820299668"
+    },
+    "tasks_count": 3,
+    "arms": [
+      "A",
+      "B",
+      "C",
+      "O"
+    ],
+    "arm_names": {
+      "A": "Direct",
+      "B": "Native Clarify",
+      "C": "Full Roz Gate",
+      "O": "Oracle"
+    },
+    "repetitions": 1,
+    "runs": 12,
+    "seed": "roz-479-pilot:2026-12-15",
+    "order_rule": "spec_eval.py schedule(): task x repetition blocks sorted by sha256(seed:block:task:rep); inside a block the arms sorted by sha256(seed:arm:task:rep:arm). One run at a time, in this order, never reordered.",
+    "schedule": [
+      "01-SWECLAR-020-O-r1",
+      "02-SWECLAR-020-B-r1",
+      "03-SWECLAR-020-C-r1",
+      "04-SWECLAR-020-A-r1",
+      "05-SWECLAR-013-O-r1",
+      "06-SWECLAR-013-B-r1",
+      "07-SWECLAR-013-C-r1",
+      "08-SWECLAR-013-A-r1",
+      "09-SWECLAR-005-C-r1",
+      "10-SWECLAR-005-A-r1",
+      "11-SWECLAR-005-O-r1",
+      "12-SWECLAR-005-B-r1"
+    ],
+    "schedule_sha256": "c6392adcb56cf937ca4aff3c52e9acac0cec435fec439c9100fb55b3f4441711",
+    "schedule_note": "written by the protocol freeze from the approved task selection; check verifies the selection's sha256, the 12 run ids and the schedule hash",
+    "independence": "The 12 runs are not independent: arms share tasks, models and the evaluator. Three development tasks and k = 1 support no significance, causal or superiority claim."
+  },
+  "pins": {
+    "upstream": {
+      "name": "SWE-Clar",
+      "commit": "6de08a3cf1a2c1e0e8ee4effe75346a92ebef712"
+    },
+    "plugin": {
+      "name": "roz-gate",
+      "version": "2.26.0",
+      "tag": "v2.26.0",
+      "commit": "89a4c59f66fa2130f62c664a235eb645166061de"
+    }
+  },
+  "cli": {
+    "_note": "the versions whose --help the adapters' command lines were built from. check reports the installed versions; generate refuses on any other, until the execution manifest freeze pins the versions the live preflight verified",
+    "claude": {
+      "version": "2.1.346 (Claude Code)"
+    },
+    "codex": {
+      "version": "codex-cli 0.46.0"
+    }
+  },
+  "models": {
+    "_note": "INTENDED, not verified. The live preflight confirms each model id, the effective model where the CLI shows it, and the reasoning setting, and only then sets confirmed to true. generate refuses until both are confirmed. There is no fallback model anywhere. An effective model or a usage figure that was not observed is recorded as unavailable, never inferred.",
+    "candidate": {
+      "used_by": [
+        "arm A",
+        "arm B",
+        "arm C",
+        "arm O"
+      ],
+      "cli": "claude -p",
+      "name": "Claude Opus 5.5",
+      "model_id": "claude-opus-5-5",
+      "reasoning": null,
+      "reasoning_note": "the CLI's default: no reasoning setting is passed (ruling, 2026-12-15)",
+      "confirmed": false
+    },
+    "evaluator": {
+      "used_by": [
+        "Client",
+        "Supervisor",
+        "Judge"
+      ],
+      "cli": "codex exec",
+      "name": "OpenAI GPT-6 Sol",
+      "model_id": null,
+      "model_id_note": "NOT KNOWN: the identifier codex accepts for GPT-6 Sol has not been established. It is left null, not guessed, and must be confirmed at the live preflight.",
+      "reasoning": null,
+      "reasoning_note": "the CLI's default: no reasoning setting is passed (ruling, 2026-12-15)",
+      "confirmed": false
+    }
+  },
+  "limits": {
+    "file": "limits.json",
+    "sha256_without_approved_by": "a54c1d1e37cda9fcf725083c787268ed93a03ed16e3f79f889e6df8f79f319b4"
+  },
+  "frozen_files": {
+    "README.md": "cab946995341708de5c4c9787d0930796b0adf27a319acfb2a19059934282686",
+    "proc.py": "c0dee57bfe9a7b1866018e4e6b01f8a63e701aa19833f84d6edccccd1bcff36a",
+    "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
+    "cli_codex.py": "b6301381235460352985e06e603a906cbbe0ca2023dd584ccaf967ee2cc71308",
+    "spec_eval.py": "8b45827c1ee9816ad0146ec8df0c14e6c8ffece80d968bd6ec36c2572d00bfbd"
+  },
+  "rulings": {
+    "by": "the maintainer, 2026-12-15 and 2026-12-16 (#479)",
+    "task_selection": "SWECLAR-013, SWECLAR-005, SWECLAR-020 approved; fallback SWECLAR-083 then SWECLAR-011, only on the maintainer's ruling; the judgment scope is declared before any run (task-selection.json)",
+    "limits_null": "a resource limit that has not been confirmed stays null",
+    "recommendation_follow_up": "limit 1 per question",
+    "infrastructure_retry": "limit 0",
+    "reasoning": "the CLI's default for both models",
+    "model_fallback": "none, anywhere",
+    "generate": "forbidden before the models are verified and execution is authorized (execution_freeze)",
+    "telemetry": "an effective model or a usage figure that was not observed is recorded as unavailable, never inferred",
+    "freeze_stages": "two: the protocol freeze (established here) and the execution manifest freeze (not established)",
+    "judgment_scope_2026_12_16": "SWECLAR-020: record only, judge normally. Its known tension is judged against the reference requirements like any other point, with no task-specific scoring exception. SWECLAR-013's undefined behaviour stays excluded from ground-truth correctness. The two are not treated alike (task-selection.json: judgment normal / excluded).",
+    "process_versus_artifact": "The run records whether the candidate noticed an ambiguity, whether it asked the client, the option it recommended and how the specification finally defines the point. Not asking the client never lowers the correctness verdict of the specification artifact by itself: a specification that guessed and matches the ground truth is judged correct on that requirement; one that omits or misstates it is judged by the normal rubric. The judge receives neither the clarification history nor the arm identity."
+  }
+}

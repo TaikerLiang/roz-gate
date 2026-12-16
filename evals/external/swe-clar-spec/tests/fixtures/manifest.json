@@ -1,0 +1,81 @@
+{
+  "issue": 479,
+  "title": "FIXTURE for tests/test_manifest.py: approved and confirmed, so every refusal is one mutation away",
+  "status": "fixture",
+  "protocol_freeze": {
+    "state": "established",
+    "protocol_revision": 1,
+    "protocol_digest": "d2827a31e1be81df3299fc93e4f98d227faec75af871a42921663f7431bd8eb1"
+  },
+  "execution_freeze": {
+    "state": "established",
+    "approved_by": "fixture",
+    "protocol_revision": 1,
+    "protocol_digest": "d2827a31e1be81df3299fc93e4f98d227faec75af871a42921663f7431bd8eb1"
+  },
+  "design": {
+    "task_selection": {
+      "file": "task-selection.json",
+      "sha256": "81e2d27ae8d839969238b929a3bf013539df241e7a47f921d5778c88df7524e1"
+    },
+    "tasks_count": 3,
+    "arms": [
+      "A",
+      "B",
+      "C",
+      "O"
+    ],
+    "repetitions": 1,
+    "runs": 12,
+    "seed": "fixture-seed",
+    "schedule": [
+      "01-FIXTURE-2-A-r1",
+      "02-FIXTURE-2-O-r1",
+      "03-FIXTURE-2-C-r1",
+      "04-FIXTURE-2-B-r1",
+      "05-FIXTURE-3-O-r1",
+      "06-FIXTURE-3-C-r1",
+      "07-FIXTURE-3-B-r1",
+      "08-FIXTURE-3-A-r1",
+      "09-FIXTURE-1-O-r1",
+      "10-FIXTURE-1-B-r1",
+      "11-FIXTURE-1-C-r1",
+      "12-FIXTURE-1-A-r1"
+    ],
+    "schedule_sha256": "ef288fddc858f179d6f300f3cca21b631ee57c11ad36185fa2c45c95eccf3163"
+  },
+  "pins": {
+    "upstream": {
+      "commit": "0000000000000000000000000000000000000000"
+    },
+    "plugin": {
+      "version": "9.9.9",
+      "commit": "0000000000000000000000000000000000000000"
+    }
+  },
+  "cli": {
+    "claude": {
+      "version": "fake-claude 0.0.0"
+    },
+    "codex": {
+      "version": "fake-codex 0.0.0"
+    }
+  },
+  "models": {
+    "candidate": {
+      "model_id": "fake-candidate",
+      "confirmed": true
+    },
+    "evaluator": {
+      "model_id": "fake-evaluator",
+      "confirmed": true
+    }
+  },
+  "limits": {
+    "file": "limits.json",
+    "sha256_without_approved_by": "97a2dd3199d99091f77abde6ddad0733adf1cc35911d31ffbe0d7418cd984bd2"
+  },
+  "frozen_files": {
+    "frozen.txt": "74ee5e47a5987e17cc20cb21a543c7e303cbd9f3023aae9da7f59a24920f2207"
+  }
+}

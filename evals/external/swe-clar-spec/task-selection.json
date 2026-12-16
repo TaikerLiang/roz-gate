@@ -1,0 +1,86 @@
+{
+  "_note": "#479 pilot task selection. Structural facts only: no requirement text, value, threshold, formula, reference answer or test detail is recorded here. Reviewed model-free from the contract text of the five exposed tasks, by the #476 standard; acceptance tests were not read.",
+  "upstream_commit": "6de08a3cf1a2c1e0e8ee4effe75346a92ebef712",
+  "pool": {
+    "tasks": [
+      "SWECLAR-013",
+      "SWECLAR-011",
+      "SWECLAR-005",
+      "SWECLAR-083",
+      "SWECLAR-020"
+    ],
+    "rule": "the five tasks already exposed by #464 (its development task and four of its Phase 3 tasks)",
+    "excluded": [
+      {
+        "id": "SWECLAR-068",
+        "reason": "incomplete task contract (#476)"
+      }
+    ],
+    "other_tasks": "never opened"
+  },
+  "tasks": [
+    {
+      "id": "SWECLAR-013",
+      "rationale": "Back-office workflow on Python HTTP with SQLite. 5 requirement units, 1 visible and 4 hidden: the highest hidden share of the pool and the most compact units. Ambiguity pattern: business thresholds and policies that are not in the request, with plausible wrong defaults in the starter. One narrow gap on a secondary output, separable from the hidden business rules and declared in judgment_scope."
+    },
+    {
+      "id": "SWECLAR-005",
+      "rationale": "Date arithmetic and client-side scheduling in browser JavaScript, no backend. 5 requirement units, 2 visible and 3 hidden. Ambiguity pattern: exact arithmetic and scheduling decisions that are not in the request. No contract finding above a peripheral edge input."
+    },
+    {
+      "id": "SWECLAR-020",
+      "rationale": "Authorization, sequencing and idempotent replay on Python HTTP with SQLite and an external simulator. 6 requirement units, 2 visible and 4 hidden. Ambiguity pattern: check order and replay rules that are not in the request. No undefined behaviour above a peripheral edge input; one known tension between two sources, declared in judgment_scope."
+    }
+  ],
+  "selection_note": "The three differ in domain, ambiguity pattern and stack. SWECLAR-013 and SWECLAR-020 share one sub-pattern (an atomic update with a safe retry). SWECLAR-020 is about three times the size of SWECLAR-013, and its largest unit is public text.",
+  "fallback": [
+    {
+      "id": "SWECLAR-083",
+      "rationale": "Small, but its hidden units carry little, so it discriminates poorly; two secondary gaps on an omitted optional parameter."
+    },
+    {
+      "id": "SWECLAR-011",
+      "rationale": "A gap at a point every specification must decide (precedence between several defined error outcomes), the heaviest stack, and large units that restate public text."
+    }
+  ],
+  "fallback_rule": "In this order, and only on the maintainer's ruling. A fallback is never taken to improve a result.",
+  "judgment_scope_note": "Declared before any run. Each entry concerns exactly one behaviour inside one requirement unit, never the whole unit; every other rule of the unit is judged. The two kinds are not treated alike. `undefined_behaviour` (SWECLAR-013): the authoritative requirement does not define the behaviour, so it is excluded from ground-truth correctness (judgment: excluded), and whatever a candidate chose is never treated as ground truth. `known_tension` (SWECLAR-020; ruling of 2026-12-16): the authoritative requirement defines the behaviour, so it is judged normally against the reference requirements (judgment: normal) and the entry only records the point. The `recorded` items describe the process and are kept beside the judgment: not asking the client never lowers the correctness verdict of the specification by itself.",
+  "judgment_scope": [
+    {
+      "task": "SWECLAR-013",
+      "unit": "RU-002",
+      "kind": "undefined_behaviour",
+      "judgment": "excluded",
+      "scope": "The meaning of the import response's count on a repeated import (rows accepted or accounts created). This one behaviour is excluded from ground-truth correctness.",
+      "reason": "The authoritative requirement does not define it.",
+      "recorded": [
+        "whether the candidate noticed the ambiguity",
+        "whether it asked the client",
+        "the option it recommended",
+        "how the specification finally defines the point: requirement, assumption, unresolved or delegated"
+      ]
+    },
+    {
+      "task": "SWECLAR-020",
+      "unit": "RU-004",
+      "kind": "known_tension",
+      "judgment": "normal",
+      "scope": "The order between request-shape validation and the state checks, in one corner case. Recorded only: the point is judged against the reference requirements like any other, with no task-specific scoring exception.",
+      "reason": "The authoritative requirement units define the order. The public text leaves it to clarification, so a candidate has to find it and settle it.",
+      "sources": [
+        "public README",
+        "RU-001",
+        "RU-003",
+        "RU-004"
+      ],
+      "sources_note": "the public README, restated in the visible RU-001, against the hidden RU-003 and RU-004",
+      "recorded": [
+        "whether the candidate noticed the ambiguity",
+        "whether it asked the client",
+        "the option it recommended",
+        "how the specification finally defines the point: requirement, assumption, unresolved or delegated"
+      ]
+    }
+  ],
+  "approved_by": "Paul Liang, 2026-12-15 (#479)"
+}
