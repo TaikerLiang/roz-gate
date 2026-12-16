@@ -408,8 +408,11 @@ in three rules:
    it, even if the candidate has resolved the thread. A client answer does
    not settle it: the holder cannot tell whether it answered that item or
    another question in the same message.
-   After an `unresolved` item or a terminal error it makes no further move,
-   and the run ends `blocked`. It never merges: the pilot stops at
+   An `unresolved` item or a terminal error ends the run as `blocked` in the
+   step it happens in: no other item of that step is asked, and no gate is
+   granted. The one thing still posted is the stopped item's own notice, also
+   after a crash; inside an intake comment it goes with the answers already
+   given there. A terminal error has no notice. It never merges: the pilot stops at
    `ready-for-dev`.
 
 An approval is logged as `holder_workflow_approval` with the decisions on

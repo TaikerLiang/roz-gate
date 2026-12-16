@@ -14,8 +14,9 @@ for `ready-for-spec` and `ready-for-dev`. Three things differ:
 2. **A missing recommendation is asked for once**, where #439's policy ended
    the run as `protocol_failure` (`decision_policy`, issue § 9).
 3. **No approval over an open decision** (`Blocked`). After an item ends
-   `unresolved`, or the dialogue ends on a terminal error, the holder makes no
-   further move. While a recommendation request is not settled by one it
+   `unresolved`, or the dialogue ends on a terminal error, the holder posts
+   that item's notice, if it has one, and makes no further move, in the same
+   step or later. While a recommendation request is not settled by one it
    grants no gate, whatever the forge shows. It never merges: the pilot stops at
    `ready-for-dev`.
 
@@ -53,6 +54,18 @@ class Holder(hil.Holder):
         """The last decision on each item this holder was asked, from its log."""
         return {r["item"]: r["decision"] for r in self.records() if r["kind"] == "question"}
 
+    def stopped(self):
+        """The question that ended the run, or None: the one that ended
+        `unresolved` or on a terminal error."""
+        for r in self.records():
+            if r["kind"] == "question" and r["decision"] in STOPPED:
+                return r
+
+    def _stop(self):
+        stop = self.stopped()
+        if stop:
+            raise Blocked("%s is %s" % (stop["item"], stop["decision"]))
+
     def awaited(self):
         """The items with a recommendation request that no recommendation has
         settled. A client answer does not settle one: it may be to something
@@ -82,6 +95,7 @@ class Holder(hil.Holder):
         if key not in answered:
             if key in sent:
                 raise hil.AmbiguousCall("%s was sent and no decision was recorded" % key)
+            self._stop()  # an earlier item of this step may have ended the run
             self._budget()
             self._record({"kind": "asking", "key": key})
             # the item this message belongs to: its review thread, its intake
@@ -117,13 +131,51 @@ class Holder(hil.Holder):
         if args[:2] == ("pr", "merge"):
             raise Blocked("a merge is past the pilot's stop boundary")
         if any(a in GATES for a in args):
+            self._stop()
             waiting = self.awaited()
             if waiting:
                 raise Blocked("no approval while a recommendation is awaited: %s" % waiting[0])
         super()._gh(*args)
 
+    def _notify(self, stop):
+        """Posts the notice of the question that ended the run, if the forge
+        does not show it yet: the run may have crashed between the record and
+        the post, or stopped inside an intake comment, which is answered whole."""
+        if stop["posted"] is None:
+            return
+        st, body = self.state(), stop["posted"]
+        if stop["channel"] == "intake":
+            seen = st["issues"][self.issue]["comments"]
+            body = "\n\n".join(
+                "%s: %s" % (r["q_id"], r["posted"])
+                for r in self.records()
+                if r["kind"] == "question" and r["comment"] == stop["comment"]
+            )
+            post = ("issue", "comment", self.issue, "--body", body)
+        elif stop["channel"] == "cr-comment":
+            seen = st["prs"][stop["cr"]]["comments"]
+            post = ("pr", "comment", stop["cr"], "--body", body)
+        else:
+            threads = st["prs"][stop["cr"]]["threads"]
+            seen = next(t["comments"] for t in threads if t["id"] == stop["thread"])
+            url = "repos/%s/%s/pulls/%s/comments/%s/replies" % (
+                st["repo"]["owner"], st["repo"]["name"], stop["cr"], stop["comment"],
+            )  # fmt: skip
+            post = ("api", "-X", "POST", url, "-f", "body=" + body)
+        if all(c["body"] != body for c in seen):
+            self._gh(*post)
+
     def step(self):
-        stopped = sorted(i for i, d in self.decisions().items() if d in STOPPED)
-        if stopped:
-            raise Blocked("%s is %s" % (stopped[0], self.decisions()[stopped[0]]))
-        return super().step()
+        """#439's move, until a question ends the run. Then only its notice is
+        posted, and every step is `Blocked`, the one it happened in included."""
+        moved = None
+        if not self.stopped():
+            try:
+                moved = super().step()
+            except Blocked:
+                if not self.stopped():
+                    raise
+        if self.stopped():
+            self._notify(self.stopped())
+            self._stop()
+        return moved

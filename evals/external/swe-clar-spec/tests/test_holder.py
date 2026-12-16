@@ -15,6 +15,7 @@ from pathlib import Path
 
 CODE = Path(os.environ.get("SPEC_EVAL_DIR") or Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(CODE))
+import decision_policy  # noqa: E402
 from forge import Forge  # noqa: E402
 from holder import Blocked, hil  # noqa: E402
 from scripted import CONFLICT, Case, answered, draft, not_defined, revise  # noqa: E402
@@ -27,6 +28,9 @@ INTAKE = (
     "**[intake]**\n\n**Q1 · Colour**\n- (a) red\n- (b) blue ← ✅ recommended\n\n"
     "**Q2 · Lid**\n- (a) on\n- (b) off"
 )
+ONE_INTAKE = "**[intake]**\n\n**Q1 · Colour**\n- (a) red\n- (b) blue"
+# the main agent's question on the CR's conversation
+ASK = "**[review] · question**\n\n"
 SUMMARY = "**[intake] · summary**\n\nBlue boxes."
 
 
@@ -224,6 +228,132 @@ class TestApprovals(HolderCase):
         forge = self.forge([], labels=["track: spec", "status: in-user-review"])
         self.assertIsInstance(forge.step(), Blocked)
         self.assertEqual(forge.state()["prs"]["101"]["state"], "OPEN")
+
+
+class TestStop(HolderCase):
+    """Once an item ends the run, the holder posts that item's notice and makes
+    no other move: not in the same step, and not after a restart."""
+
+    NOTICE = "Open.\n\n" + decision_policy.UNRESOLVED
+
+    def stopping(self, replies=(), **kw):
+        """A forge whose first undecided item is unresolved at once."""
+        dialogue = self.dialogue(
+            [*not_defined("Open."), *replies], recommendation_requests_per_question=0
+        )
+        return Forge(self.tmp / "forge", dialogue, **kw)
+
+    def crash_before_the_post(self, forge):
+        def crash(*args):
+            raise KeyboardInterrupt
+
+        forge.holder._gh = crash
+        with self.assertRaises(KeyboardInterrupt):
+            forge.step()
+        del forge.holder._gh
+
+    def cr_comment(self, forge, body):
+        comment = {"id": 801, "author": "agent", "body": body, "createdAt": "2026-12-16T09:00:00Z"}
+        forge.edit(lambda s: s["prs"]["101"]["comments"].append(comment))
+
+    def cr_replies(self, forge):
+        comments = forge.state()["prs"]["101"]["comments"]
+        return [c["body"] for c in comments if not c["body"].startswith("**[")]
+
+    def test_no_other_item_is_asked_in_the_step_that_ends_the_run(self):
+        forge = self.stopping(answered("On."))
+        forge.ask_on_thread("T1", NONE)
+        forge.ask_on_thread("T2", ONE.replace("Q1", "Q2"))
+        self.cr_comment(forge, ASK + ONE)
+        for _ in range(2):
+            self.assertIsInstance(forge.step(), Blocked)
+            self.assertEqual(forge.replies("T1"), [self.NOTICE])
+            self.assertEqual((forge.replies("T2"), self.cr_replies(forge)), ([], []))
+            self.assertEqual((self.calls(), len(forge.records("asking"))), (2, 1))
+
+    def test_a_stop_in_an_intake_comment_posts_its_notice_and_asks_no_more(self):
+        intake = INTAKE.replace(" ← ✅ recommended", "")
+        forge = self.stopping(answered("On."), labels=(), comments=[intake])
+        for _ in range(2):
+            self.assertIsInstance(forge.step(), Blocked)
+            posted = [c["body"] for c in forge.state()["issues"]["5"]["comments"][1:]]
+            self.assertEqual(posted, ["Q1: " + self.NOTICE])
+            self.assertEqual((self.calls(), len(forge.records("asking"))), (2, 1))
+
+    def test_a_stopped_run_does_not_ask_for_the_intake_summary(self):
+        forge = self.stopping(labels=(), comments=[ONE_INTAKE])
+        forge.step()
+        forge.comment("**[intake]**\n\nNothing else to ask.")
+        self.assertIsInstance(forge.step(), Blocked)
+        self.assertEqual(len(forge.state()["issues"]["5"]["comments"]), 3)
+        self.assertEqual(forge.records("gate"), [])
+
+    def test_a_stop_on_the_conversation_posts_its_notice(self):
+        forge = self.stopping()
+        self.cr_comment(forge, ASK + NONE)
+        for _ in range(2):
+            self.assertIsInstance(forge.step(), Blocked)
+            self.assertEqual(self.cr_replies(forge), [self.NOTICE])
+
+    def test_the_notice_is_posted_after_a_crash_and_nothing_else_is(self):
+        for channel in ("thread", "cr-comment", "intake"):
+            with self.subTest(channel):
+                dialogue = self.dialogue(
+                    not_defined("Open."), name=channel, recommendation_requests_per_question=0
+                )
+                intake = channel == "intake"
+                kw = {"labels": (), "comments": [ONE_INTAKE]} if intake else {}
+                forge = Forge(self.tmp / f"forge {channel}", dialogue, **kw)
+                if channel == "thread":
+                    forge.ask_on_thread("T0", ONE)
+                    forge.resolve("T0")
+                    forge.ask_on_thread("T1", NONE)
+                elif channel == "cr-comment":
+                    self.cr_comment(forge, ASK + NONE)
+                self.crash_before_the_post(forge)
+                if not intake:  # a new question that comes before the stopped item
+                    forge.edit(
+                        lambda s: s["prs"]["101"]["threads"].insert(
+                            0,
+                            {
+                                "id": "T9",
+                                "isResolved": False,
+                                "comments": [{"databaseId": 1, "author": "agent", "body": ONE}],
+                            },
+                        )
+                    )
+                for _ in range(2):
+                    self.assertIsInstance(forge.step(), Blocked)
+                    got = {
+                        "thread": lambda: forge.replies("T1"),
+                        "cr-comment": lambda: self.cr_replies(forge),
+                        "intake": lambda: [
+                            c["body"] for c in forge.state()["issues"]["5"]["comments"][1:]
+                        ],
+                    }[channel]()
+                    self.assertEqual(got, ["Q1: " * intake + self.NOTICE])
+                    self.assertEqual(len(forge.records("asking")), 1)
+
+    def test_a_terminal_error_stops_the_step_too(self):
+        forge = self.forge([*CONFLICT, *answered("On.")])
+        forge.ask_on_thread("T1", ONE)
+        forge.ask_on_thread("T2", ONE.replace("Q1", "Q2"))
+        for _ in range(2):
+            self.assertIsInstance(forge.step(), Blocked)
+            self.assertEqual((forge.replies("T1"), forge.replies("T2")), ([], []))
+            self.assertEqual((self.calls(), len(forge.records("asking"))), (len(CONFLICT), 1))
+
+    def test_no_gate_in_the_step_that_ends_the_run(self):
+        # the gate's conditions hold as soon as the item is answered: the
+        # conversation is no thread, and no thread is open
+        forge = self.stopping()
+        self.cr_comment(forge, ASK + NONE)
+        self.assertIsInstance(forge.step(), Blocked)
+        self.assertNotIn(READY, forge.labels())
+        # the write itself is refused, whoever asks for it
+        with self.assertRaises(Blocked):
+            forge.holder._gh("issue", "edit", "5", "--add-label", READY)
+        self.assertNotIn(READY, forge.labels())
 
 
 if __name__ == "__main__":
