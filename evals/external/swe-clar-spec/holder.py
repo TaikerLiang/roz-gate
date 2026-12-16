@@ -1,0 +1,116 @@
+"""Arm C's trusted holder (#479, issue § 10): deterministic, no model.
+
+    holder.Holder(issue, dialogue, log, state_dir=..., gh=..., origin=...).step()
+
+It is #439's holder (`../hil-bench/holder.py`, imported unchanged): the same
+reading of the forge stub's state, the same three question channels, the same
+one call per item, the same reply on the asking channel, the same conditions
+for `ready-for-spec` and `ready-for-dev`. Three things differ:
+
+1. **Who answers.** An item goes, unchanged, to the shared Client/Supervisor
+   adapter (`client_adapter.Dialogue.ask`), the path arm B uses. The holder
+   posts the `final_response` it is handed and decides nothing itself: it
+   never sees the Client's knowledge, a draft or a review.
+2. **A missing recommendation is asked for once**, where #439's policy ended
+   the run as `protocol_failure` (`decision_policy`, issue § 9).
+3. **No approval over an open decision** (`Blocked`). After an item ends
+   `unresolved`, or the dialogue ends on a terminal error, the holder makes no
+   further move. While a recommendation request is unanswered it grants no
+   gate, whatever the forge shows. It never merges: the pilot stops at
+   `ready-for-dev`.
+
+What the holder decided is read from its own log, never from the forge, which
+the candidate writes to.
+"""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+HIL = Path(__file__).resolve().parents[1] / "hil-bench"
+_spec = importlib.util.spec_from_file_location("hil_bench_holder", HIL / "holder.py")
+hil = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(hil)
+# the #439 module puts its directory first on the path to import its own
+# siblings; taken off again, so that `holder` keeps meaning this file
+sys.path.remove(str(HIL))
+
+STOPPED = ("unresolved", "terminal_error")
+GATES = (hil.STATUS + "ready-for-spec", hil.STATUS + "ready-for-dev")
+
+
+class Blocked(Exception):
+    """The holder may not move: a decision is unresolved, the dialogue ended on a
+    terminal error, or an approval's conditions do not hold."""
+
+
+class Holder(hil.Holder):
+    def __init__(self, issue, dialogue, log_path, **kw):
+        super().__init__(issue, None, log_path, **kw)
+        self.dialogue = dialogue
+
+    def decisions(self):
+        """The last decision on each item this holder was asked, from its log."""
+        return {r["item"]: r["decision"] for r in self.records() if r["kind"] == "question"}
+
+    def _record(self, rec):
+        """An approval is recorded as the holder's own, with the decisions on
+        record when it was given; it is never one of them."""
+        if rec["kind"] == "gate" and hil.STATUS + rec["gate"] in GATES:
+            rec = dict(rec, source="holder_workflow_approval", rests_on=self.decisions())
+        return super()._record(rec)
+
+    def _ask(self, key, q_id, text, **where):
+        sent, answered = set(), {}
+        for r in self.records():
+            if r["kind"] == "asking":
+                sent.add(r["key"])
+            elif r["kind"] == "question":
+                answered[r["key"]] = r
+        if key not in answered:
+            if key in sent:
+                raise hil.AmbiguousCall("%s was sent and no decision was recorded" % key)
+            self._budget()
+            self._record({"kind": "asking", "key": key})
+            # the item this message belongs to: its review thread, its intake
+            # question, or the CR's top-level conversation
+            item = {
+                "thread": "thread:%s:%s" % (where.get("cr"), where.get("thread")),
+                "intake": "intake:%s:%s" % (self.issue, q_id),
+                "cr-comment": "cr-comment:%s" % where.get("cr"),
+            }[where["channel"]]
+            out = self.dialogue.ask(key, text, item, dict(where, by="holder"))
+            answered[key] = self._record(
+                dict(
+                    where,
+                    kind="question",
+                    key=key,
+                    q_id=q_id,
+                    item=item,
+                    sent=text,
+                    decision=out["source"],
+                    posted=out["final_response"],
+                )
+            )
+        if answered[key]["posted"] is None:
+            raise Blocked("%s: the dialogue ended on a terminal error" % key)
+        return answered[key]
+
+    def _gh(self, *args):
+        """Every write the holder makes. An approval passes only while no
+        decision it was asked is open; a merge never does."""
+        if args[:2] == ("pr", "merge"):
+            raise Blocked("a merge is past the pilot's stop boundary")
+        if any(a in GATES for a in args):
+            waiting = sorted(
+                i for i, d in self.decisions().items() if d == "recommendation_requested"
+            )
+            if waiting:
+                raise Blocked("no approval while a recommendation is awaited: %s" % waiting[0])
+        super()._gh(*args)
+
+    def step(self):
+        stopped = sorted(i for i, d in self.decisions().items() if d in STOPPED)
+        if stopped:
+            raise Blocked("%s is %s" % (stopped[0], self.decisions()[stopped[0]]))
+        return super().step()

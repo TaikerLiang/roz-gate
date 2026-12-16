@@ -14,6 +14,10 @@ the only "model" in this directory's tests. No model, no network.
     {"spawn": "pidfile"}       a child that sleeps; its pid into that file
     {"ignore_sigterm": true}
     {"exit": code}
+
+A script that is an object, `{"calls": [[step, ...], ...]}`, is a sequence of
+calls: each call plays the next list (counted in `<script>.count`), and a call
+past the last one fails.
 """
 
 import json
@@ -31,6 +35,15 @@ def main(name):
         return 0
     with open(os.environ["FAKE_CLI_SCRIPT"]) as f:
         steps = json.load(f)
+    if isinstance(steps, dict):
+        counter = os.environ["FAKE_CLI_SCRIPT"] + ".count"
+        n = 0
+        if os.path.exists(counter):
+            with open(counter) as f:
+                n = int(f.read())
+        with open(counter, "w") as f:
+            f.write(str(n + 1))
+        steps = steps["calls"][n]
     stdin = sys.stdin.read()
     for step in steps:
         ((kind, arg),) = step.items()

@@ -15,10 +15,11 @@ There are two freezes. The **protocol freeze** is what `freeze` writes and
 frozen files and the limits, at the manifest's `protocol_revision`, and one
 `protocol_digest` over all of them. The **execution manifest freeze** is the
 maintainer's approval to run, after the live preflight; it is recorded in the
-manifest's `execution_freeze` with the digest it approves, and no command here
-sets it. An approval never survives a change of the protocol: `freeze` refuses
-while any approval stands, and `generate` refuses an approval whose digest is
-not the one the current files give.
+manifest's `execution_freeze` with the two digests it approves (the protocol's,
+and the runtime configuration's: model ids, reasoning settings, CLI versions),
+and no command here sets it. An approval never survives a change of either:
+`freeze` refuses while any approval stands, and `generate` refuses an approval
+whose digests are not the ones the current files and manifest give.
 
 `generate` runs the same checks and the refusal (`refusal`): it does not start
 while the execution manifest freeze is not established, the limits'
@@ -99,8 +100,9 @@ def planned(manifest, selection):
 
 def protocol_digest(manifest, base):
     """One sha256 over everything the protocol freeze fixes, computed from the
-    files as they are now: the revision, the task selection, the schedule that
-    follows from it, every frozen file and the limits (without `approved_by`).
+    files as they are now: the revision, the pins, the task selection, the
+    schedule that follows from it, every frozen file and the limits (without
+    `approved_by`).
     An execution approval names this digest, so it cannot outlive a change."""
     d = manifest["design"]
     path = base / d["task_selection"]["file"]
@@ -108,10 +110,26 @@ def protocol_digest(manifest, base):
     limits = json.loads((base / manifest["limits"]["file"]).read_text())
     fixed = {
         "protocol_revision": manifest["protocol_freeze"]["protocol_revision"],
+        "pins": manifest["pins"],
         "task_selection": sha256(path) if selection else None,
         "schedule": planned(manifest, selection) if selection else None,
         "frozen_files": {name: sha256(base / name) for name in manifest["frozen_files"]},
         "limits": limits_sha256(limits),
+    }
+    return hashlib.sha256(canonical(fixed)).hexdigest()
+
+
+def runtime_digest(manifest):
+    """One sha256 over the runtime configuration a run would use: each role's
+    CLI, model id and reasoning setting, and both CLI versions, as the manifest
+    records them. An execution approval names it beside the protocol digest,
+    so it does not outlive a change of model, reasoning or CLI version."""
+    fixed = {
+        "models": {
+            role: {k: manifest["models"][role][k] for k in ("cli", "model_id", "reasoning")}
+            for role in ("candidate", "evaluator")
+        },
+        "cli": {name: manifest["cli"][name]["version"] for name in ("claude", "codex")},
     }
     return hashlib.sha256(canonical(fixed)).hexdigest()
 
@@ -235,6 +253,8 @@ def refusal(manifest, limits, versions, digest):
         reasons.append("execution manifest freeze is for another protocol revision")
     elif execution["protocol_digest"] != digest:
         reasons.append("execution manifest freeze is for another protocol digest")
+    elif execution["runtime_digest"] != runtime_digest(manifest):
+        reasons.append("execution manifest freeze is for another runtime configuration")
     if not limits.get("approved_by"):
         reasons.append("limits are proposed, not approved: approved_by is empty")
     for k, v in limits.items():
@@ -320,6 +340,7 @@ def main():
                 "holds": not problems,
             },
             "execution_freeze": manifest["execution_freeze"]["state"],
+            "runtime_digest": runtime_digest(manifest),
             "cli_versions": versions,
             "generate_refused": refused,
         }

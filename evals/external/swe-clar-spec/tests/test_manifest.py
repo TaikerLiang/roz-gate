@@ -31,9 +31,15 @@ import spec_eval  # noqa: E402
 FAKES = {name: [str(CODE / "fake_cli" / name)] for name in ("claude", "codex")}
 
 
+# a fixed date: the throwaway commit's id, which the fixture's digest covers,
+# is the same in every run
+WHEN = {k: "2026-12-16T00:00:00Z" for k in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE")}
+
+
 def git(repo, *args):
     done = subprocess.run(
         ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+        env={**os.environ, **WHEN},
         check=True,
         capture_output=True,
         text=True,
@@ -71,7 +77,10 @@ class Case(unittest.TestCase):
         self.edit(
             "manifest.json",
             lambda m: m["execution_freeze"].update(
-                state="established", approved_by="fixture", protocol_digest=digest
+                state="established",
+                approved_by="fixture",
+                protocol_digest=digest,
+                runtime_digest=spec_eval.runtime_digest(m),
             ),
         )
         self.edit("limits.json", lambda d: d.update(approved_by="fixture"))
@@ -125,6 +134,9 @@ class TestCheck(Case):
                     "holds": True,
                 },
                 "execution_freeze": "established",
+                "runtime_digest": json.loads(self.path.read_text())["execution_freeze"][
+                    "runtime_digest"
+                ],
                 "cli_versions": {"claude": "fake-claude 0.0.0", "codex": "fake-codex 0.0.0"},
                 "generate_refused": [],
             },
@@ -163,6 +175,7 @@ class TestCheck(Case):
 
     def test_cli_at_another_version_refuses_generate_but_keeps_the_protocol_freeze(self):
         self.edit("manifest.json", lambda m: m["cli"]["claude"].update(version="fake-claude 0.0.1"))
+        self.approve(spec_eval.protocol_digest(json.loads(self.path.read_text()), self.dir))
         self.assertEqual(self.problems(), [])
         self.assertEqual(
             self.refused(),
@@ -412,6 +425,7 @@ class TestGenerateRefusal(Case):
 
     def test_a_model_with_no_id_refuses_generate(self):
         self.edit("manifest.json", lambda m: m["models"]["evaluator"].update(model_id=None))
+        self.approve(spec_eval.protocol_digest(json.loads(self.path.read_text()), self.dir))
         self.assertEqual(self.refused(), ["evaluator model is not confirmed by a live preflight"])
 
     def test_a_failed_check_refuses_generate(self):
@@ -486,6 +500,12 @@ class TestApprovalDoesNotSurviveAChange(Case):
                 lambda: self.edit("manifest.json", lambda m: m["design"].update(seed="another")),
             ),
             (
+                "a pin",
+                lambda: self.edit(
+                    "manifest.json", lambda m: m["pins"]["upstream"].update(files={"f": "0"})
+                ),
+            ),
+            (
                 "the revision",
                 lambda: self.edit(
                     "manifest.json", lambda m: m["protocol_freeze"].update(protocol_revision=2)
@@ -507,6 +527,50 @@ class TestApprovalDoesNotSurviveAChange(Case):
         self.edit("manifest.json", lambda m: m["protocol_freeze"].update(protocol_revision=2))
         self.assertEqual(self.problems(), ["protocol digest is not the frozen one (run freeze)"])
         self.assertEqual(self.main("check")[0], 1)
+
+
+class TestApprovalIsForOneRuntimeConfiguration(Case):
+    """An execution approval also names the runtime configuration it verified:
+    model ids, reasoning settings, CLI versions."""
+
+    CHANGES = (
+        ("a model id", lambda m: m["models"]["evaluator"].update(model_id="another")),
+        ("a reasoning setting", lambda m: m["models"]["candidate"].update(reasoning="high")),
+        ("a role's CLI", lambda m: m["models"]["candidate"].update(cli="another")),
+        ("a CLI version", lambda m: m["cli"]["codex"].update(version="another")),
+    )
+
+    def test_each_part_moves_the_runtime_digest_and_not_the_protocol_digest(self):
+        for what, change in self.CHANGES:
+            with self.subTest(what):
+                before = json.loads(self.path.read_text())
+                after = json.loads(self.path.read_text())
+                change(after)
+                self.assertNotEqual(
+                    spec_eval.runtime_digest(after), spec_eval.runtime_digest(before)
+                )
+                self.assertEqual(
+                    spec_eval.protocol_digest(after, self.dir),
+                    spec_eval.protocol_digest(before, self.dir),
+                )
+
+    def test_a_configuration_changed_after_the_approval_refuses_generate(self):
+        for what, change in self.CHANGES:
+            with self.subTest(what):
+                self.setUp()
+                self.edit("manifest.json", change)
+                self.assertEqual(self.problems(), [])
+                self.assertIn(
+                    "execution manifest freeze is for another runtime configuration",
+                    self.refused(),
+                )
+                self.assertEqual(self.main("generate")[0], 1)
+
+    def test_an_approval_that_names_no_runtime_configuration_refuses_generate(self):
+        self.edit("manifest.json", lambda m: m["execution_freeze"].update(runtime_digest=None))
+        self.assertEqual(
+            self.refused(), ["execution manifest freeze is for another runtime configuration"]
+        )
 
 
 class TestCommittedManifest(unittest.TestCase):
@@ -541,7 +605,7 @@ class TestCommittedManifest(unittest.TestCase):
 
     def test_the_protocol_is_frozen_and_the_execution_manifest_is_not(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
-        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 1)
+        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 2)
         execution = self.manifest["execution_freeze"]
         self.assertEqual(
             (
@@ -549,8 +613,9 @@ class TestCommittedManifest(unittest.TestCase):
                 execution["approved_by"],
                 execution["protocol_revision"],
                 execution["protocol_digest"],
+                execution["runtime_digest"],
             ),
-            ("not_established", "", None, None),
+            ("not_established", "", None, None, None),
         )
 
     def test_the_task_selection_is_approved_and_frozen_over(self):

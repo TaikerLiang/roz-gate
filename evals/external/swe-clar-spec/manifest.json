@@ -1,33 +1,38 @@
 {
   "issue": 479,
   "title": "SWE-Clar specification-artifact pilot, execution manifest",
-  "status": "PROTOCOL FROZEN at revision 1; EXECUTION MANIFEST FREEZE NOT ESTABLISHED. No model has been called. The pilot is NOT approved: the limits are proposals with an empty approved_by, no model id or reasoning setting is confirmed until the live preflight (Phase 7), and both the live preflight and the pilot need their own approval.",
+  "status": "PROTOCOL FROZEN at revision 2; EXECUTION MANIFEST FREEZE NOT ESTABLISHED. No model has been called. The pilot is NOT approved: the limits are proposals with an empty approved_by, no model id or reasoning setting is confirmed until the live preflight (Phase 7), and both the live preflight and the pilot need their own approval.",
   "protocol_freeze": {
     "state": "established",
-    "protocol_revision": 1,
-    "protocol_digest": "50e605d271ef6cd5bae3f99cbd32b234be402b82fa3df9358cb18ef583ddbbeb",
+    "protocol_revision": 2,
+    "protocol_digest": "dd2c706fca6f7590dfee1997832e524119df3e4a644fb523f5b156c12a17519b",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
+      "the pins: the plugin, the upstream commit and the sha256 of the upstream files the Client/Supervisor adapter reads or re-implements (pins)",
       "the frozen files (frozen_files)",
       "the limits other than approved_by (limits.sha256_without_approved_by)",
       "one digest over all of the above and protocol_revision (protocol_digest)"
     ],
     "rule": "Written by `spec_eval.py freeze`, verified by `check`. A later PR that changes a frozen file, the selection or the limits raises protocol_revision and runs freeze again. freeze refuses while any approval stands (execution_freeze, or the limits' approved_by): it never keeps an approval over a changed protocol and never withdraws one itself.",
-    "regenerated": "2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid. 2026-12-16, again, after the maintainer's review of the PR (P2-1 to P2-3: the protocol digest and the freeze refusal; no reported model identity; a conflicting session id): spec_eval.py, cli_claude.py, cli_codex.py and README.md changed, the revision stays 1 for the same reason, and protocol_digest is new."
+    "revisions": {
+      "1": "PR #480 (merged 2026-12-16): the protocol and the CLI adapters. 2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid. 2026-12-16, again, after the maintainer's review of the PR (P2-1 to P2-3: the protocol digest and the freeze refusal; no reported model identity; a conflicting session id): spec_eval.py, cli_claude.py, cli_codex.py and README.md changed, the revision stays 1 for the same reason, and protocol_digest is new.",
+      "2": "2026-12-16, PR 2 of #479: the shared Client/Supervisor adapter, the decision policy and arm C's holder join the frozen files; the pins join the protocol digest; spec_eval.py binds an execution approval to the runtime configuration as well. No execution manifest freeze existed and nothing had run."
+    }
   },
   "execution_freeze": {
     "state": "not_established",
     "approved_by": "",
     "protocol_revision": null,
     "protocol_digest": null,
+    "runtime_digest": null,
     "requires": [
       "model-free preparation complete (all four PRs of #479 merged)",
       "a live preflight, separately approved, that verified the model identifiers, the effective models where observable, the reasoning settings, both CLIs' event schemas and authentication",
       "every limit proposed with a value and approved (limits.json approved_by)",
-      "the maintainer's formal approval of this manifest at a named protocol_revision and protocol_digest"
+      "the maintainer's formal approval of this manifest at a named protocol_revision, protocol_digest and runtime_digest"
     ],
-    "rule": "No command in this directory sets it. generate refuses while state is not `established`, approved_by is empty, protocol_revision is not the protocol freeze's, or protocol_digest is not the digest the current files give. The approval names both, so it does not survive any change of what the protocol freeze fixes."
+    "rule": "No command in this directory sets it. generate refuses while state is not `established`, approved_by is empty, protocol_revision is not the protocol freeze's, protocol_digest is not the digest the current files give, or runtime_digest is not the digest of the runtime configuration this manifest records (each role's CLI, model id and reasoning setting, and both CLI versions); it also refuses when an installed CLI is at another version. `check` prints both digests. The approval names all three, so it survives neither a change of the protocol nor one of the runtime configuration."
   },
   "design": {
     "task_selection": {
@@ -72,7 +77,12 @@
   "pins": {
     "upstream": {
       "name": "SWE-Clar",
-      "commit": "6de08a3cf1a2c1e0e8ee4effe75346a92ebef712"
+      "commit": "6de08a3cf1a2c1e0e8ee4effe75346a92ebef712",
+      "files": {
+        "harness/prompts.py": "3e8333b53860eaaae184aacf4e420b83e021e41f40b8e0869640e858560cff37",
+        "harness/runtime/role_adapters.py": "2253ffb5c984e39b372b3bb3f34b413c5ed315726d8f05ba29fec40d57e36087",
+        "harness/runtime/client.py": "39ac1dbd1abfdbee0ced3e1025c0c98ebc78087af142f0cf095219758ae969e4"
+      }
     },
     "plugin": {
       "name": "roz-gate",
@@ -126,11 +136,15 @@
     "sha256_without_approved_by": "a54c1d1e37cda9fcf725083c787268ed93a03ed16e3f79f889e6df8f79f319b4"
   },
   "frozen_files": {
-    "README.md": "cab946995341708de5c4c9787d0930796b0adf27a319acfb2a19059934282686",
+    "README.md": "a34557fc49d505980628b1669af92b3c4a4efa9a14972c5e1d50228243cbe874",
     "proc.py": "c0dee57bfe9a7b1866018e4e6b01f8a63e701aa19833f84d6edccccd1bcff36a",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "b6301381235460352985e06e603a906cbbe0ca2023dd584ccaf967ee2cc71308",
-    "spec_eval.py": "8b45827c1ee9816ad0146ec8df0c14e6c8ffece80d968bd6ec36c2572d00bfbd"
+    "spec_eval.py": "3837a567b306419707955ccbf9965bdc620750bc3cc250e4cd4f1daa7f769ed3",
+    "client_adapter.py": "5c50e68ce4b94a73f336733e5c3891a71791ebbd8dc11191f4bb8c026dbfb292",
+    "decision_policy.py": "18c15ea46a7baa909d923d00d480e05b81c1c0c140e18f30e4ddee52227bab69",
+    "holder.py": "07121271a9fe4a5b84f891ae5d35f36f12b9f5404ee8a1a3a478834110d82638",
+    "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54"
   },
   "rulings": {
     "by": "the maintainer, 2026-12-15 and 2026-12-16 (#479)",
