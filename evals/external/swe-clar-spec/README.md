@@ -395,7 +395,11 @@ there); wiring arm C to it is PR 3's.
 
 If the loop asks an item again under another question id while a
 recommendation is awaited, the first item stays open and the run ends
-`blocked`.
+`blocked`. A question id used twice in one comment is two items.
+
+The run's time limit is checked before each item, not inside one: an exchange
+under way may outlive it by its remaining calls, each bounded by
+`process_timeout_seconds`. Ending a run at its limit is the driver's (PR 3).
 
 ## Fake-CLI contract tests, and real CLI integration
 

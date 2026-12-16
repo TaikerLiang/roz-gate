@@ -117,6 +117,19 @@ class TestRecommendation(HolderCase):
         self.assertIsInstance(forge.step(), Blocked)
         self.assertEqual(self.calls(), 2)
 
+    def test_a_question_id_used_twice_in_one_comment_is_two_items(self):
+        twice = "**[intake]**\n\n**Q1 · Lid**\n- (a) on\n- (b) off\n\n**Q1 · Colour**\n"
+        twice += "- (a) red\n- (b) blue ← ✅ recommended"
+        forge = self.forge([*not_defined(), *answered("Red.")], labels=(), comments=[twice])
+        forge.step()
+        self.assertEqual(
+            [r["decision"] for r in forge.records("question")],
+            ["recommendation_requested", "client_answer"],
+        )
+        forge.comment(SUMMARY)
+        self.assertIsInstance(forge.step(), Blocked)
+        self.assertEqual(forge.labels(), [])
+
 
 class TestApprovals(HolderCase):
     def test_ready_for_dev_when_every_condition_holds(self):

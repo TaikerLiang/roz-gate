@@ -73,10 +73,13 @@ class Holder(hil.Holder):
             self._budget()
             self._record({"kind": "asking", "key": key})
             # the item this message belongs to: its review thread, its intake
-            # question, or the CR's top-level conversation
+            # question, or the CR's top-level conversation. A question id used
+            # again in one comment is another item, not an answer to the first
+            twins = [r for r in answered.values() if r["comment"] == where["comment"]]
+            again = sum(r["q_id"] == q_id for r in twins)
             item = {
                 "thread": "thread:%s:%s" % (where.get("cr"), where.get("thread")),
-                "intake": "intake:%s:%s" % (self.issue, q_id),
+                "intake": "intake:%s:%s%s" % (self.issue, q_id, "+" * again),
                 "cr-comment": "cr-comment:%s" % where.get("cr"),
             }[where["channel"]]
             out = self.dialogue.ask(key, text, item, dict(where, by="holder"))

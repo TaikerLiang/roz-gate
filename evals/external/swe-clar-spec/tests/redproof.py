@@ -1290,6 +1290,14 @@ MUTANTS = [
     ),
     (
         "holder.py",
+        "a question id used twice in one comment is one item",
+        '"+" * again',
+        '""',
+        "test_holder",
+        ["TestRecommendation.test_a_question_id_used_twice_in_one_comment_is_two_items"],
+    ),
+    (
+        "holder.py",
         "an unresolved decision does not stop the holder",
         'STOPPED = ("unresolved", "terminal_error")',
         'STOPPED = ("terminal_error",)',
