@@ -123,11 +123,11 @@ class TestRecommendation(HolderCase):
     def test_a_question_id_used_twice_in_one_comment_is_two_items(self):
         twice = "**[intake]**\n\n**Q1 · Lid**\n- (a) on\n- (b) off\n\n**Q1 · Colour**\n"
         twice += "- (a) red\n- (b) blue ← ✅ recommended"
-        forge = self.forge([*not_defined(), *answered("Red.")], labels=(), comments=[twice])
+        forge = self.forge(not_defined() * 2, labels=(), comments=[twice])
         forge.step()
         self.assertEqual(
             [r["decision"] for r in forge.records("question")],
-            ["recommendation_requested", "client_answer"],
+            ["recommendation_requested", "delegated_recommendation"],
         )
         forge.comment(SUMMARY)
         self.assertIsInstance(forge.step(), Blocked)
@@ -148,10 +148,12 @@ class TestApprovals(HolderCase):
         self.assertEqual(gate["rests_on"], {"thread:101:T1": "client_answer"})
 
     def test_no_approval_over_an_unresolved_decision(self):
-        forge = self.forge(not_defined() * 2)
-        for _ in range(2):
-            forge.ask_on_thread("T1", NONE)
-            forge.step()
+        # no request allowed: the unresolved decision alone has to stop the holder
+        dialogue = self.dialogue(not_defined(), recommendation_requests_per_question=0)
+        forge = Forge(self.tmp / "forge", dialogue)
+        forge.ask_on_thread("T1", NONE)
+        forge.step()
+        self.assertEqual(forge.records("question")[0]["decision"], "unresolved")
         forge.resolve("T1")  # the candidate resolves threads itself
         self.assertIsInstance(forge.step(), Blocked)
         self.assertNotIn(READY, forge.labels())

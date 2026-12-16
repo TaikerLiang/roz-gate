@@ -98,7 +98,6 @@ revision, protocol digest and runtime digest. Until then `generate` refuses.
   the ground truth is judged correct on that requirement, and one that omits
   or misstates it is judged by the normal rubric. The judge receives neither
   the clarification history nor the arm identity.
-
 - **Client/Supervisor and policy** (2026-12-16): the Supervisor's
   `client_answer` field is the policy's trigger; only a message that is
   nothing but the requested line skips the Client after a recommendation
