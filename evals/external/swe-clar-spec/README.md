@@ -318,9 +318,14 @@ read from there.
 - Every call is a new session that carries the whole approved conversation,
   as upstream's calls do. The conversation is what the candidate was sent, so
   it holds the policy's sentences too.
-- The roles get no read tool. Upstream offers one over the task's files, the
-  acceptance tests included. Whether the evaluator's working directory holds
-  any of these is decided with PR 3.
+- The roles are offered no task files. Upstream gives them a read tool over
+  the task, the acceptance tests included. Here they get none of the
+  acceptance tests, unless the maintainer rules otherwise; whether the
+  working directory holds anything else is decided with PR 3. **This is not
+  enforced yet**: `codex exec -s read-only` stops writes, not reads, so a
+  role could open any host file its user can read, an upstream checkout
+  included. PR 3 has to keep those files out of its reach, and PR 4's probes
+  have to show it.
 - The review envelope has **one field upstream's has not**, `client_answer`:
   `substantive`, or `not_defined` when the draft says that the authoritative
   requirements do not decide the point. It is the policy's trigger. Upstream
