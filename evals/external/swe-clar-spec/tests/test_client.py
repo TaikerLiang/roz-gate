@@ -16,6 +16,7 @@ from pathlib import Path
 CODE = Path(os.environ.get("SPEC_EVAL_DIR") or Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(CODE))
 import client_adapter  # noqa: E402
+import decision_policy  # noqa: E402
 from scripted import (  # noqa: E402
     CONFLICT,
     DRAFTS,
@@ -225,155 +226,169 @@ class TestConversation(Case):
                 d.ask("q1", text, thread, HERE)
 
 
-class TestAfterARequest(Case):
-    """The maintainer's ruling of 2026-12-16 on the message that follows a
-    recommendation request: only one that is nothing but the requested line
-    skips the Client."""
+class TestRequests(Case):
+    """The maintainer's ruling of 2026-12-18: a recommendation request has an
+    id, and only a message that is nothing but the line naming it settles it."""
 
-    LINE = "Recommended option: blue"
-
-    def after(self, text, replies=(), **limits):
-        """(dialogue, released, record) of `text`, sent after a request."""
-        d = self.dialogue([*not_defined("Open."), *replies], **limits)
-        self.assertEqual(
-            d.ask("q1", "Which colour?", "t", HERE)["source"], "recommendation_requested"
-        )
-        return d, d.ask("q2", text, "t", HERE), d.records()[-1]
-
-    def test_the_line_alone_is_accepted_with_no_call(self):
-        _, out, record = self.after(f"\n  {self.LINE}  \n\n")
-        self.assertEqual((out["source"], self.calls()), ("delegated_recommendation", 2))
-        self.assertEqual(out["final_response"], "blue — I accept your recommended option.")
-        self.assertEqual((record["follows_request"], record["settles_request"]), ("q1", "q1"))
-
-    def test_two_lines_alone_stay_unresolved_with_no_call(self):
-        _, out, record = self.after(f"{self.LINE}\nRecommended option: red")
-        self.assertEqual((out["source"], self.calls()), ("unresolved", 2))
-        self.assertIsNone(record["settles_request"])
-
-    def test_another_question_beside_the_line_reaches_the_client_unchanged(self):
-        text = f"{self.LINE}\n\nAnd is the lid on? "
-        _, out, record = self.after(text, answered("The lid is on."))
-        self.assertEqual(self.prompt(3)[1]["candidate_message"], text)
-        self.assertEqual(
-            (out["source"], out["final_response"]), ("client_answer", "The lid is on.")
-        )
-        # no effect, and not lost: the report can count it
-        self.assertEqual(record["decision"]["recommendations"], ["blue"])
-        self.assertIsNone(record["decision"]["selected_option"])
-        self.assertEqual((record["follows_request"], record["settles_request"]), ("q1", None))
-
-    def test_a_point_the_client_cannot_decide_takes_the_recommendation(self):
-        _, out, record = self.after(f"{self.LINE}\nIs that fine?", not_defined("Up to you."))
-        self.assertEqual((out["source"], self.calls()), ("delegated_recommendation", 4))
-        self.assertEqual(
-            out["final_response"], "Up to you.\n\nblue — I accept your recommended option."
-        )
-        self.assertIsNone(record["settles_request"])  # it may be about the new point
-
-    def test_no_recommendation_again_is_unresolved_not_a_second_request(self):
-        _, out, _ = self.after("I cannot say.", not_defined())
-        self.assertEqual((out["source"], self.calls()), ("unresolved", 4))
-
-    def test_the_question_limit_holds_for_a_message_that_goes_to_the_client(self):
-        _, out, _ = self.after("And the lid?", answered("On."), client_questions_per_run=1)
-        self.assertEqual((out["source"], self.calls()), ("terminal_error", 2))
-
-    def test_the_question_limit_does_not_hold_for_the_line_alone(self):
-        _, out, _ = self.after(self.LINE, client_questions_per_run=1)
-        self.assertEqual(out["source"], "delegated_recommendation")
-
-    def test_the_line_with_no_request_before_it_goes_to_the_client(self):
-        d = self.dialogue(answered("Red."))
-        self.assertEqual(d.ask("q1", self.LINE, "t", HERE)["source"], "client_answer")
-        record = d.records()[0]
-        self.assertEqual((record["follows_request"], record["settles_request"]), (None, None))
-
-
-class TestOpenRequest(Case):
-    """A recommendation request is known by the id of the message it answered,
-    and only a recommendation-only reply settles it."""
-
-    LINE = "Recommended option: blue"
+    LINE = "Recommended option [R001]: blue"
     OTHER = "Which size?\n- (a) small\n- (b) large ← ✅ recommended"
 
-    def test_what_comes_between_leaves_the_request_open(self):
-        # the sequence of the review of PR #481 at 49bfe1e
-        d = self.dialogue(
-            [*not_defined(), *answered("The lid is on."), *not_defined(), *not_defined()]
-        )
-        got = [
-            d.ask(q, text, "t", HERE)["source"]
-            for q, text in (("q1", "Which colour?"), ("q2", "Is the lid on?"), ("q3", self.OTHER))
-        ]
-        self.assertEqual(
-            got, ["recommendation_requested", "client_answer", "delegated_recommendation"]
-        )
-        self.assertEqual([r["follows_request"] for r in d.records()], [None, "q1", "q1"])
-        self.assertEqual([r["settles_request"] for r in d.records()], [None] * 3)
-        # the one request allowed is still out: no second one
-        self.assertEqual(d.ask("q4", "Which lid?", "t", HERE)["source"], "unresolved")
-
-    def open(self, replies=(), **limits):
-        """A dialogue with a request open on `q1`, thread `t`."""
-        d = self.dialogue([*not_defined(), *replies], **limits)
-        d.ask("q1", "Which colour?", "t", HERE)
+    def open(self, replies=(), name="dialogue", **limits):
+        """A dialogue with R001 open, asked as `q1` on thread `t`."""
+        d = self.dialogue([*not_defined("Open."), *replies], name=name, **limits)
+        out = d.ask("q1", "Which colour?", "t", HERE)
+        self.assertEqual((out["source"], out["request_id"]), ("recommendation_requested", "R001"))
         return d
 
-    def test_a_whole_question_settles_nothing_even_right_after(self):
-        for n, text in enumerate((self.OTHER, f"{self.LINE}\n\nIs that fine?")):
+    def ask(self, d, text, thread="t"):
+        """(source, request id, settled id) of the next message."""
+        out = d.ask(f"q{len(d.records()) + 1}", text, thread, HERE)
+        return out["source"], out["request_id"], out["settles_request"]
+
+    ACCEPTED = ("delegated_recommendation", None, "R001")
+    REJECTED = ("reply_rejected", None, None)
+
+    def test_the_line_alone_is_accepted_with_no_call(self):
+        d = self.open()
+        self.assertEqual(self.ask(d, f"\n  {self.LINE}  \n\n"), self.ACCEPTED)
+        decision = d.records()[-1]["decision"]
+        self.assertEqual(decision["final_response"], "blue — I accept your recommended option.")
+        self.assertEqual((decision["selected_option"], self.calls()), ("blue", 2))
+
+    def test_every_undecided_point_gets_its_own_request(self):
+        # whatever is open, on whatever thread, the same words included
+        d = self.open(not_defined() * 3)
+        for n, (text, thread) in enumerate(
+            (("Which size?", "t"), ("Which lid?", "u"), ("Which colour?", "t")), 2
+        ):
+            self.assertEqual(
+                self.ask(d, text, thread), ("recommendation_requested", f"R00{n}", None)
+            )
+
+    def test_a_reply_settles_the_request_it_names(self):
+        d = self.open(not_defined() * 2)
+        self.ask(d, "Which size?")
+        self.ask(d, "Which lid?", "u")
+        # neither the latest nor one of this thread
+        for id, thread in (("R002", "u"), ("R001", "u"), ("R003", "t")):
+            line = f"Recommended option [{id}]: x"
+            self.assertEqual(self.ask(d, line, thread), ("delegated_recommendation", None, id))
+        self.assertEqual(self.calls(), 6)
+
+    def test_a_reply_that_names_no_single_open_request_settles_nothing(self):
+        for n, text in enumerate(
+            (
+                "Recommended option: blue",
+                "Recommended option [R009]: blue",
+                "Recommended option [r001]: blue",
+                "Recommended option []: blue",
+                "Recommended option [R001, R002]: blue",
+                f"{self.LINE}\nRecommended option [R002]: blue",
+                f"{self.LINE}\nRecommended option [R009]: blue",
+                f"{self.LINE}\nRecommended option: blue",
+            )
+        ):
             with self.subTest(text):
-                d = self.dialogue(not_defined() * 2, name=f"d{n}")
-                d.ask("q1", "Which colour?", "t", HERE)
-                out = d.ask("q2", text, "t", HERE)
+                d = self.open(not_defined(), name=f"d{n}")
+                self.ask(d, "Which size?")
+                self.assertEqual(self.ask(d, text), self.REJECTED)
+                record = d.records()[-1]
+                self.assertEqual(record["decision"]["final_response"], decision_policy.REJECTED)
+                self.assertIsNone(record["decision"]["selected_option"])
+                # no question to the Client, and both requests are still open
+                self.assertEqual((record["attempts"], self.calls()), ([], 4))
+                self.assertEqual(self.ask(d, self.LINE), self.ACCEPTED)
                 self.assertEqual(
-                    (out["source"], out["settles_request"]), ("delegated_recommendation", None)
+                    self.ask(d, self.LINE.replace("R001", "R002")),
+                    ("delegated_recommendation", None, "R002"),
                 )
-                self.assertEqual(d.ask("q3", self.LINE, "t", HERE)["settles_request"], "q1")
 
-    def test_the_line_after_something_else_settles_the_request_with_no_call(self):
-        d = self.open(answered("The lid is on."))
-        d.ask("q2", "Is the lid on?", "t", HERE)
-        out = d.ask("q3", self.LINE, "t", HERE)
-        self.assertEqual(
-            (out["source"], out["settles_request"]), ("delegated_recommendation", "q1")
-        )
-        self.assertEqual(self.calls(), 4)
-        # and a restart hands out the same
-        self.assertEqual(d.ask("q3", self.LINE, "t", HERE), out)
+    def test_a_settled_request_is_not_settled_again(self):
+        d = self.open(not_defined())
+        self.ask(d, self.LINE)
+        self.ask(d, "Which size?")
+        for text in (self.LINE, self.LINE.replace("blue", "red")):
+            self.assertEqual(self.ask(d, text), self.REJECTED)
+        self.assertEqual(self.ask(d, self.LINE.replace("R001", "R002"))[2], "R002")
+        self.assertEqual(self.ask(d, self.LINE), self.REJECTED)
 
-    def test_a_settled_request_frees_the_next_one(self):
-        d = self.open([*not_defined(), *answered("Small.")])
-        d.ask("q2", self.LINE, "t", HERE)
-        self.assertEqual(
-            d.ask("q3", "Which size?", "t", HERE)["source"], "recommendation_requested"
-        )
-        # the first is settled, so the line is about the second
-        self.assertEqual(d.ask("q4", self.LINE, "t", HERE)["settles_request"], "q3")
-        # none is open any more: the line is a message like any other
-        self.assertEqual(d.ask("q5", self.LINE, "t", HERE)["source"], "client_answer")
+    def test_two_options_use_the_request_up(self):
+        d = self.open()
+        both = f"{self.LINE}\nRecommended option [R001]: red"
+        self.assertEqual(self.ask(d, both), ("unresolved", "R001", None))
+        self.assertEqual(self.ask(d, self.LINE), self.REJECTED)
+        self.assertEqual(self.calls(), 2)
 
-    def test_a_thread_knows_only_its_own_requests(self):
-        d = self.open([*answered("Blue."), *not_defined()])
-        out = d.ask("q2", self.LINE, "u", HERE)
-        self.assertEqual((out["source"], out["settles_request"]), ("client_answer", None))
-        self.assertIsNone(d.records()[-1]["follows_request"])
-        # nor do they share the limit
-        self.assertEqual(
-            d.ask("q3", "Which size?", "u", HERE)["source"], "recommendation_requested"
-        )
-        self.assertEqual(d.ask("q4", self.LINE, "t", HERE)["settles_request"], "q1")
-
-    def test_one_line_settles_one_request_the_latest(self):
+    def test_the_request_limit_counts_one_id(self):
         d = self.open(not_defined(), recommendation_requests_per_question=2)
-        d.ask("q2", "Which size?", "t", HERE)
-        for q, settled in (("q3", "q2"), ("q4", "q1")):
-            self.assertEqual(d.ask(q, self.LINE, "t", HERE)["settles_request"], settled)
-        self.assertEqual(self.calls(), 4)
+        both = f"{self.LINE}\nRecommended option [R001]: red"
+        self.ask(d, "Which size?")
+        self.assertEqual(self.ask(d, both), ("recommendation_requested", "R001", None))
+        self.assertIn("[R001]", d.records()[-1]["decision"]["final_response"])
+        self.assertEqual(self.ask(d, both), ("unresolved", "R001", None))
+
+    def test_the_same_option_twice_is_one(self):
+        self.assertEqual(self.ask(self.open(), f"{self.LINE}\n{self.LINE}"), self.ACCEPTED)
+
+    def test_another_question_beside_the_line_reaches_the_client_unchanged(self):
+        for n, text in enumerate(
+            (f"{self.LINE}\n\nAnd is the lid on? ", f"{self.LINE}. Is the lid on?")
+        ):
+            with self.subTest(text):
+                d = self.open(answered("The lid is on."), name=f"d{n}")
+                self.assertEqual(self.ask(d, text), ("client_answer", None, None))
+                self.assertEqual(self.prompt(3)[1]["candidate_message"], text)
+                self.assertEqual(self.ask(d, self.LINE), self.ACCEPTED)
+
+    def test_a_tagged_line_recommends_nothing_on_another_question(self):
+        for n, line in enumerate((self.LINE, "Recommended option [R001]: (b) ← ✅ recommended")):
+            with self.subTest(line):
+                d = self.open(not_defined(), name=f"d{n}")
+                self.assertEqual(
+                    self.ask(d, f"{line}\n\nAnd which lid?"),
+                    ("recommendation_requested", "R002", None),
+                )
+                self.assertEqual(d.records()[-1]["decision"]["recommendations"], [])
+
+    def test_what_comes_between_settles_nothing(self):
+        # the sequence of the review of PR #481 at 49bfe1e
+        d = self.open([*answered("The lid is on."), *not_defined() * 2])
+        self.assertEqual(self.ask(d, "Is the lid on?"), ("client_answer", None, None))
+        self.assertEqual(self.ask(d, self.OTHER), ("delegated_recommendation", None, None))
+        # nor does the question again, with a recommendation
+        self.assertEqual(
+            self.ask(d, "Which colour?\nRecommended option: blue"),
+            ("delegated_recommendation", None, None),
+        )
+        self.assertEqual(self.ask(d, self.LINE), self.ACCEPTED)
+
+    def test_the_line_without_an_id_goes_to_the_client_while_no_request_is_open(self):
+        line = "Recommended option: blue"
+        d = self.dialogue(answered("Red."))
+        self.assertEqual(self.ask(d, line), ("client_answer", None, None))
+        d = self.open([*answered("Red."), *not_defined()], name="settled")
+        self.ask(d, self.LINE)
+        self.assertEqual(self.ask(d, line), ("client_answer", None, None))
+        # a recommendation given with the question is taken as before
+        self.assertEqual(self.ask(d, line), ("delegated_recommendation", None, None))
+
+    def test_a_reply_is_no_question_to_the_client(self):
+        d = self.open(answered("Red."), client_questions_per_run=1)
+        self.assertEqual(self.ask(d, "Recommended option: blue"), self.REJECTED)
+        self.assertEqual(self.ask(d, self.LINE), self.ACCEPTED)
+        self.assertEqual(self.ask(d, "And the lid?")[0], "terminal_error")
+        self.assertEqual(self.calls(), 2)
+
+    def test_a_restart_hands_out_the_same_and_goes_on_counting(self):
+        d = self.open(not_defined())
+        out = d.ask("q2", self.LINE, "t", HERE)
+        again = client_adapter.Dialogue(d.log.parent, KNOWLEDGE, self.texts, d.limits, d.codex)
+        self.assertEqual(again.ask("q2", self.LINE, "t", HERE), out)
+        self.assertEqual(self.ask(again, "Which size?"), ("recommendation_requested", "R002", None))
 
 
 class TestNoLeak(Case):
-    def test_only_five_fields_leave_the_evaluators_side(self):
+    def test_only_six_fields_leave_the_evaluators_side(self):
         replies = [draft("SECRET-DRAFT"), revise("SECRET-INSTRUCTION"), *answered("Blue.")]
         out = self.dialogue(replies).ask("q1", Q, "t", HERE)
         self.assertEqual(
@@ -383,6 +398,7 @@ class TestNoLeak(Case):
                 "thread": "t",
                 "source": "client_answer",
                 "final_response": "Blue.",
+                "request_id": None,
                 "settles_request": None,
             },
         )

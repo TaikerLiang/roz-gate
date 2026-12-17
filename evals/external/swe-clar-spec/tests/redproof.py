@@ -1116,7 +1116,7 @@ MUTANTS = [
         "        return record\n",
         "test_client",
         [
-            "TestNoLeak.test_only_five_fields_leave_the_evaluators_side",
+            "TestNoLeak.test_only_six_fields_leave_the_evaluators_side",
             "TestNoLeak.test_a_conflict_report_is_never_released",
         ],
     ),
@@ -1147,17 +1147,25 @@ MUTANTS = [
     # ---- decision_policy.py ----
     (
         "decision_policy.py",
+        "policy: the client response is replaced by the final one",
+        '"client_response": reply,',
+        '"client_response": final,',
+        "test_policy",
+        ["TestDecide.test_the_parts_of_a_decision_are_recorded_apart"],
+    ),
+    (
+        "decision_policy.py",
         "policy: a recommendation overrides the client's answer",
-        'elif status == "answered":',
-        'elif status == "answered" and not found:',
+        '    if status == "answered":',
+        '    if status == "answered" and not found:',
         "test_policy",
         ["TestDecide.test_a_client_answer_wins_over_the_recommendation"],
     ),
     (
         "decision_policy.py",
         "policy: a recommendation fills in a terminal error",
-        '    if status == "terminal":\n        source',
-        '    if status == "terminal" and not found:\n        source',
+        '    if status == "terminal":',
+        '    if status == "terminal" and not found:',
         "test_policy",
         [
             "TestDecide.test_a_terminal_error_is_never_filled_in",
@@ -1167,50 +1175,465 @@ MUTANTS = [
     (
         "decision_policy.py",
         "policy: a delegated decision is recorded as a client answer",
-        'source, selected, added = "delegated_recommendation"',
-        'source, selected, added = "client_answer"',
+        'return _decision("delegated_recommendation", reply,',
+        'return _decision("client_answer", reply,',
         "test_policy",
         ["TestDecide.test_one_recommended_option_is_accepted_as_delegated"],
     ),
     (
         "decision_policy.py",
-        "policy: the client response is replaced by the final one",
-        '"client_response": reply,',
-        '"client_response": final,',
-        "test_policy",
-        ["TestDecide.test_the_parts_of_a_decision_are_recorded_apart"],
-    ),
-    (
-        "decision_policy.py",
         "policy: the first of several recommendations is taken",
-        "elif len(found) == 1:",
-        "elif found:",
+        (
+            "    if len(found) == 1:\n"
+            "        added = ACCEPT % found[0]\n"
+            '        return _decision("delegated_recommendation", reply'
+        ),
+        (
+            "    if found:\n"
+            "        added = ACCEPT % found[0]\n"
+            '        return _decision("delegated_recommendation", reply'
+        ),
         "test_policy",
-        ["TestDecide.test_two_recommended_options_are_never_chosen_between"],
+        [
+            "TestDecide.test_two_recommended_options_are_never_chosen_between",
+            "TestArmsShareOnePath.test_both_arms_decide_alike",
+        ],
     ),
     (
         "decision_policy.py",
-        "policy: requests for a recommendation are unlimited",
-        "elif requests < limit:",
-        "elif True:",
+        "policy: a request is made where none is allowed",
+        "    if limit > 0:",
+        "    if True:",
         "test_policy",
-        ["TestDecide.test_a_missing_recommendation_is_asked_for_once"],
+        ["TestDecide.test_a_missing_recommendation_is_asked_for_under_its_id"],
     ),
     (
         "decision_policy.py",
-        "policy: the requested form is not read",
-        "found + LINE.findall(text)",
+        "policy: the line in a question is not read",
+        'found + LINE.findall("\\n".join(lines))',
         "found",
         "test_policy",
-        ["TestDecide.test_the_requested_form_is_the_one_read"],
+        ["TestDecide.test_a_recommendation_line_in_a_question_is_read"],
     ),
     (
         "decision_policy.py",
         "policy: an unknown status is treated as not answered",
-        'if status not in ("answered", "not_answered", "terminal"):',
-        "if False:",
+        '    if status != "not_answered":',
+        "    if False:",
         "test_policy",
         ["TestDecide.test_an_unknown_client_status_decides_nothing"],
+    ),
+    (
+        "decision_policy.py",
+        "title: none is passed over",
+        "if lines and _is_title(lines[0], requests)",
+        "if False",
+        "test_policy",
+        [
+            "TestDecide.test_a_title_that_adds_nothing_is_passed_over",
+            "TestArmsShareOnePath.test_both_arms_decide_alike",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "title: none is passed over in arm C",
+        "if lines and _is_title(lines[0], requests)",
+        "if False",
+        "test_holder",
+        ["TestRecommendation.test_a_titled_recommendation_line_is_read_and_skips_the_client"],
+    ),
+    (
+        "decision_policy.py",
+        "title: any first line the plugin could write is passed over",
+        'repeated = line in [r["opening"] for r in requests.values()]',
+        "repeated = True",
+        "test_policy",
+        ["TestDecide.test_a_title_that_says_something_is_content"],
+    ),
+    (
+        "decision_policy.py",
+        "title: any repeated first line is passed over",
+        "repeated and (ITEM.match(line) or TITLE.match(line))",
+        "repeated",
+        "test_policy",
+        ["TestDecide.test_a_title_that_says_something_is_content"],
+    ),
+    (
+        "decision_policy.py",
+        "title: every title line is passed over",
+        "    title = lines.pop(0) if lines and _is_title(lines[0], requests) else None\n",
+        (
+            "    title = None\n"
+            "    while lines and _is_title(lines[0], requests):\n"
+            "        title = lines.pop(0)\n"
+        ),
+        "test_policy",
+        ["TestDecide.test_a_title_that_says_something_is_content"],
+    ),
+    (
+        "decision_policy.py",
+        "title: a title alone is a reply",
+        "if not named or None in named:",
+        "if None in named:",
+        "test_policy",
+        ["TestDecide.test_a_title_that_says_something_is_content"],
+    ),
+    (
+        "decision_policy.py",
+        "title: one that contradicts the id is ignored",
+        '    if title and not MARKER.fullmatch(title) and title != request["opening"]:',
+        "    if False:",
+        "test_policy",
+        ["TestDecide.test_a_title_that_names_another_request_contradicts_the_id"],
+    ),
+    (
+        "decision_policy.py",
+        "title: a marker contradicts the id",
+        "if title and not MARKER.fullmatch(title) and",
+        "if title and",
+        "test_policy",
+        [
+            "TestDecide.test_a_title_that_adds_nothing_is_passed_over",
+            "TestArmsShareOnePath.test_both_arms_decide_alike",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "reply: a message with the line and more is one",
+        "    if not named or None in named:\n        return None\n",
+        "    named = [x for x in named if x]\n    if not named:\n        return None\n",
+        "test_policy",
+        [
+            "TestDecide.test_the_request_asks_for_a_message_with_only_the_line",
+            "TestArmsShareOnePath.test_both_arms_decide_alike",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "reply: a question on the line never reaches the Client",
+        'if re.search("[?？]", line):',
+        "if False:",
+        "test_policy",
+        [
+            "TestDecide.test_the_request_asks_for_a_message_with_only_the_line",
+            "TestArmsShareOnePath.test_both_arms_decide_alike",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "reply: a tagged line goes to the Client",
+        "    if m := TAGGED.fullmatch(line):",
+        "    if False:",
+        "test_client",
+        [
+            "TestRequests.test_the_line_alone_is_accepted_with_no_call",
+            "TestRequests.test_a_reply_is_no_question_to_the_client",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "reply: a tagged line recommends on another question",
+        "if not TAGGED.search(x)]",
+        "]",
+        "test_client",
+        ["TestRequests.test_a_tagged_line_recommends_nothing_on_another_question"],
+    ),
+    (
+        "decision_policy.py",
+        "id: the latest open request is settled, not the one named",
+        "    request = requests.get(one)\n",
+        (
+            '    one = [i for i, r in requests.items() if r["open"]][-1:]\n'
+            "    one = one[0] if one else None\n"
+            "    request = requests.get(one)\n"
+        ),
+        "test_client",
+        ["TestRequests.test_a_reply_settles_the_request_it_names"],
+    ),
+    (
+        "decision_policy.py",
+        "id: the latest open request is settled, in both arms",
+        "    request = requests.get(one)\n",
+        (
+            '    one = [i for i, r in requests.items() if r["open"]][-1:]\n'
+            "    one = one[0] if one else None\n"
+            "    request = requests.get(one)\n"
+        ),
+        "test_policy",
+        ["TestArmsShareOnePath.test_both_arms_decide_alike"],
+    ),
+    (
+        "decision_policy.py",
+        "id: an unknown one settles the open request",
+        "    request = requests.get(one)\n",
+        (
+            "    if one and one not in requests:\n"
+            '        one = [*[i for i, r in requests.items() if r["open"]], one][0]\n'
+            "    request = requests.get(one)\n"
+        ),
+        "test_holder",
+        ["TestGates.test_a_reply_that_settles_nothing_opens_no_gate"],
+    ),
+    (
+        "decision_policy.py",
+        "id: an unknown one settles, seen by the adapter",
+        "    request = requests.get(one)\n",
+        (
+            "    if one and one not in requests:\n"
+            '        one = [*[i for i, r in requests.items() if r["open"]], one][0]\n'
+            "    request = requests.get(one)\n"
+        ),
+        "test_client",
+        ["TestRequests.test_a_reply_that_names_no_single_open_request_settles_nothing"],
+    ),
+    (
+        "decision_policy.py",
+        "id: a missing one settles the open request",
+        "    request = requests.get(one)\n",
+        (
+            "    if ids == set() and named[0][0] is None:\n"
+            '        one = [i for i, r in requests.items() if r["open"]][-1]\n'
+            "    request = requests.get(one)\n"
+        ),
+        "test_client",
+        ["TestRequests.test_a_reply_that_names_no_single_open_request_settles_nothing"],
+    ),
+    (
+        "decision_policy.py",
+        "id: a missing one settles, and the gate passes",
+        "    request = requests.get(one)\n",
+        (
+            "    if ids == set() and named[0][0] is None:\n"
+            '        one = [i for i, r in requests.items() if r["open"]][-1]\n'
+            "    request = requests.get(one)\n"
+        ),
+        "test_holder",
+        ["TestGates.test_a_reply_that_settles_nothing_opens_no_gate"],
+    ),
+    (
+        "decision_policy.py",
+        "id: a settled one is accepted again",
+        'if not request or not request["open"]:',
+        "if not request:",
+        "test_client",
+        [
+            "TestRequests.test_a_settled_request_is_not_settled_again",
+            "TestRequests.test_two_options_use_the_request_up",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "id: one of several is settled",
+        "one = ids.pop() if len(ids) == 1 else None",
+        "one = named[0][0]",
+        "test_client",
+        ["TestRequests.test_a_reply_that_names_no_single_open_request_settles_nothing"],
+    ),
+    (
+        "decision_policy.py",
+        "id: several options settle one",
+        (
+            "    if len(found) == 1:\n"
+            "        added = ACCEPT % found[0]\n"
+            '        return _decision("delegated_recommendation", None'
+        ),
+        (
+            "    if found:\n"
+            "        added = ACCEPT % found[0]\n"
+            '        return _decision("delegated_recommendation", None'
+        ),
+        "test_client",
+        ["TestRequests.test_two_options_use_the_request_up"],
+    ),
+    (
+        "decision_policy.py",
+        "id: several options settle one, and the gate passes",
+        (
+            "    if len(found) == 1:\n"
+            "        added = ACCEPT % found[0]\n"
+            '        return _decision("delegated_recommendation", None'
+        ),
+        (
+            "    if found:\n"
+            "        added = ACCEPT % found[0]\n"
+            '        return _decision("delegated_recommendation", None'
+        ),
+        "test_holder",
+        [
+            "TestGates.test_an_ambiguous_reply_opens_no_gate_for_good",
+            (
+                "TestRecommendation.test_an_ambiguous_reply_leaves_the_item_unresolved_"
+                "and_stops_the_holder"
+            ),
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "id: the limit of requests under one is not enforced",
+        'if request["made"] < limit:',
+        "if True:",
+        "test_client",
+        [
+            "TestRequests.test_two_options_use_the_request_up",
+            "TestRequests.test_the_request_limit_counts_one_id",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "id: a plain line is refused while no request is open",
+        "    if ids == {None} and not any(",
+        "    if False and not any(",
+        "test_client",
+        ["TestRequests.test_the_line_without_an_id_goes_to_the_client_while_no_request_is_open"],
+    ),
+    (
+        "decision_policy.py",
+        "id: one option written twice is two",
+        "list(dict.fromkeys(option for _, option in named))",
+        "[option for _, option in named]",
+        "test_client",
+        ["TestRequests.test_the_same_option_twice_is_one"],
+    ),
+    (
+        "client_adapter.py",
+        "id: one is used again for a new question",
+        '"R%03d" % (len(requests) + 1)',
+        '"R001"',
+        "test_client",
+        [
+            "TestRequests.test_every_undecided_point_gets_its_own_request",
+            "TestRequests.test_a_restart_hands_out_the_same_and_goes_on_counting",
+        ],
+    ),
+    (
+        "client_adapter.py",
+        "id: one is used again for a new question, in both arms",
+        '"R%03d" % (len(requests) + 1)',
+        '"R001"',
+        "test_policy",
+        ["TestArmsShareOnePath.test_both_arms_decide_alike"],
+    ),
+    (
+        "client_adapter.py",
+        "id: the requests of each thread are its own",
+        "            if made:",
+        '            if made and r["thread"] == thread:',
+        "test_client",
+        ["TestRequests.test_every_undecided_point_gets_its_own_request"],
+    ),
+    (
+        "client_adapter.py",
+        "id: one is settled on its own thread only",
+        "decision_policy.decide_reply(text, requests, limit)",
+        (
+            "decision_policy.decide_reply(text, {i: q for i, q in requests.items() if "
+            'any(r["thread"] == thread for r in past if r["decision"]["request_id"] == i)}, '
+            "limit)"
+        ),
+        "test_client",
+        ["TestRequests.test_a_reply_settles_the_request_it_names"],
+    ),
+    (
+        "client_adapter.py",
+        "id: the limit of requests counts a thread's",
+        '"R%03d" % (len(requests) + 1), limit',
+        (
+            '"R%03d" % (len(requests) + 1), limit - any(r["thread"] == thread and '
+            'r["decision"]["request_id"] for r in past)'
+        ),
+        "test_policy",
+        ["TestArmsShareOnePath.test_both_arms_decide_alike"],
+    ),
+    (
+        "client_adapter.py",
+        "id: a settled request stays open",
+        'requests[settled]["open"] = False',
+        "pass",
+        "test_client",
+        [
+            "TestRequests.test_a_settled_request_is_not_settled_again",
+            "TestRequests.test_the_line_without_an_id_goes_to_the_client_while_no_request_is_open",
+        ],
+    ),
+    (
+        "client_adapter.py",
+        "id: an answer in between closes the request",
+        "            if settled:\n",
+        (
+            '            if r["decision"]["source"] == "client_answer":\n'
+            "                for q in requests.values():\n"
+            '                    q["open"] = False\n'
+            "            if settled:\n"
+        ),
+        "test_client",
+        ["TestRequests.test_what_comes_between_settles_nothing"],
+    ),
+    (
+        "client_adapter.py",
+        "id: a delegation in between closes the request",
+        "            if settled:\n",
+        (
+            '            if r["decision"]["source"] == "delegated_recommendation":\n'
+            "                for q in requests.values():\n"
+            '                    q["open"] = False\n'
+            "            if settled:\n"
+        ),
+        "test_client",
+        [
+            "TestRequests.test_what_comes_between_settles_nothing",
+            "TestRequests.test_a_reply_settles_the_request_it_names",
+        ],
+    ),
+    (
+        "client_adapter.py",
+        "another question beside the line is trimmed",
+        "client = self._respond(len(past) + 1, text, history)",
+        "client = self._respond(len(past) + 1, text.strip(), history)",
+        "test_client",
+        ["TestRequests.test_another_question_beside_the_line_reaches_the_client_unchanged"],
+    ),
+    (
+        "holder.py",
+        "awaited: no id is read",
+        "return [x for x in made if x not in settled]",
+        "return []",
+        "test_holder",
+        [
+            "TestGates.test_a_gate_waits_for_every_request_by_its_id",
+            "TestGates.test_a_reply_that_settles_nothing_opens_no_gate",
+            "TestGates.test_a_replay_opens_no_gate",
+            "TestApprovals.test_ready_for_dev_waits_for_the_request_whatever_came_between",
+            "TestApprovals.test_ready_for_spec_waits_for_the_request_whatever_came_between",
+            "TestApprovals.test_a_whole_question_delegated_after_the_request_does_not_settle_it",
+            "TestApprovals.test_a_client_answer_does_not_settle_the_request",
+        ],
+    ),
+    (
+        "holder.py",
+        "awaited: one settled settles them all",
+        "return [x for x in made if x not in settled]",
+        "return [] if settled - {None} else list(made)",
+        "test_holder",
+        [
+            "TestGates.test_a_gate_waits_for_every_request_by_its_id",
+            "TestGates.test_a_replay_opens_no_gate",
+        ],
+    ),
+    (
+        "holder.py",
+        "awaited: a rejected reply blocks",
+        "return [x for x in made if x not in settled]",
+        'return [x for x in made if x not in settled or asked[-1]["decision"] == "reply_rejected"]',
+        "test_holder",
+        ["TestGates.test_a_replay_blocks_nothing_once_every_request_is_settled"],
+    ),
+    (
+        "holder.py",
+        "awaited: the holder loses what a message asked for",
+        'request_id=out["request_id"]',
+        "request_id=None",
+        "test_holder",
+        ["TestApprovals.test_no_approval_while_a_recommendation_is_awaited"],
     ),
     (
         "decision_policy.py",
@@ -1281,73 +1704,6 @@ MUTANTS = [
         ["TestAnswers.test_the_holder_never_holds_a_draft_or_a_review"],
     ),
     (
-        "client_adapter.py",
-        "after a request: the line alone goes to the Client",
-        "        if bare:",
-        "        if False:",
-        "test_client",
-        [
-            "TestAfterARequest.test_the_line_alone_is_accepted_with_no_call",
-            "TestAfterARequest.test_two_lines_alone_stay_unresolved_with_no_call",
-            "TestAfterARequest.test_the_question_limit_does_not_hold_for_the_line_alone",
-        ],
-    ),
-    (
-        "client_adapter.py",
-        "after a request: no message goes to the Client",
-        "        if bare:",
-        "        if pending:",
-        "test_client",
-        [
-            "TestAfterARequest.test_another_question_beside_the_line_reaches_the_client_unchanged",
-            "TestAfterARequest.test_a_point_the_client_cannot_decide_takes_the_recommendation",
-            "TestAfterARequest.test_the_question_limit_holds_for_a_message_that_goes_to_the_client",
-        ],
-    ),
-    (
-        "client_adapter.py",
-        "the line alone skips the Client with no request before it",
-        "        if bare:",
-        "        if bare or decision_policy.only_recommendations(text, text):",
-        "test_client",
-        ["TestAfterARequest.test_the_line_with_no_request_before_it_goes_to_the_client"],
-    ),
-    (
-        "decision_policy.py",
-        "title: none is passed over",
-        "if lines and _is_title(lines[0], asked):",
-        "if False:",
-        "test_policy",
-        [
-            "TestDecide.test_a_title_that_adds_nothing_is_passed_over",
-            "TestArmsShareOnePath.test_both_arms_decide_alike",
-        ],
-    ),
-    (
-        "decision_policy.py",
-        "title: none is passed over in arm C",
-        "if lines and _is_title(lines[0], asked):",
-        "if False:",
-        "test_holder",
-        ["TestRecommendation.test_a_titled_recommendation_line_is_read_and_skips_the_client"],
-    ),
-    (
-        "decision_policy.py",
-        "title: any first line the plugin could write is passed over",
-        "repeated = line == first and (",
-        "repeated = (",
-        "test_policy",
-        ["TestDecide.test_a_title_that_says_something_is_content"],
-    ),
-    (
-        "decision_policy.py",
-        "title: any repeated first line is passed over",
-        "line == first and (ITEM.match(line) or TITLE.match(line))",
-        "line == first",
-        "test_policy",
-        ["TestDecide.test_a_title_that_says_something_is_content"],
-    ),
-    (
         "decision_policy.py",
         "title: text after a marker is passed over",
         "MARKER.fullmatch(line)",
@@ -1365,22 +1721,6 @@ MUTANTS = [
     ),
     (
         "decision_policy.py",
-        "title: every title line is passed over",
-        "    if lines and _is_title(",
-        "    while lines and _is_title(",
-        "test_policy",
-        ["TestDecide.test_a_title_that_says_something_is_content"],
-    ),
-    (
-        "decision_policy.py",
-        "title: a title alone is a recommendation",
-        "return bool(lines) and all(",
-        "return all(",
-        "test_policy",
-        ["TestDecide.test_a_title_that_says_something_is_content"],
-    ),
-    (
-        "decision_policy.py",
         "title: #439 reads a title the policy does not",
         'ITEM = re.compile(r"^\\*\\*(?:%s · )?',
         'ITEM = re.compile(r"^\\*\\*(?:%s · )',
@@ -1388,171 +1728,6 @@ MUTANTS = [
         [
             "TestDecide.test_the_plugins_format_is_read_as_439_reads_it",
             "TestDecide.test_a_title_that_adds_nothing_is_passed_over",
-        ],
-    ),
-    (
-        "decision_policy.py",
-        "a message with the line and more counts as the line alone",
-        "all(LINE.fullmatch(x) and",
-        "any(LINE.fullmatch(x) and",
-        "test_policy",
-        [
-            "TestDecide.test_the_request_asks_for_a_message_with_only_the_line",
-            "TestArmsShareOnePath.test_both_arms_decide_alike",
-        ],
-    ),
-    (
-        "decision_policy.py",
-        "a question on the recommendation line itself never reaches the Client",
-        ' and not re.search("[?？]", x)',
-        "",
-        "test_policy",
-        [
-            "TestDecide.test_the_request_asks_for_a_message_with_only_the_line",
-            "TestArmsShareOnePath.test_both_arms_decide_alike",
-        ],
-    ),
-    (
-        "decision_policy.py",
-        "a recommendation on record is not accepted after a request",
-        "elif len(found) == 1:",
-        "elif len(found) == 1 and not requests:",
-        "test_holder",
-        ["TestRecommendation.test_a_missing_recommendation_is_asked_for_once_then_accepted"],
-    ),
-    (
-        "client_adapter.py",
-        "requests: one already open is not counted",
-        "            len(requests),",
-        "            0,",
-        "test_client",
-        [
-            "TestAfterARequest.test_no_recommendation_again_is_unresolved_not_a_second_request",
-            "TestOpenRequest.test_what_comes_between_leaves_the_request_open",
-        ],
-    ),
-    (
-        "client_adapter.py",
-        "requests: an answer in between resets the count",
-        "            len(requests),",
-        "            len(requests) if past and past[-1] is pending else 0,",
-        "test_client",
-        ["TestOpenRequest.test_what_comes_between_leaves_the_request_open"],
-    ),
-    (
-        "client_adapter.py",
-        "requests: one is open only until the next message",
-        "pending = requests[-1] if requests else None",
-        "pending = requests[-1] if requests and requests[-1] is past[-1] else None",
-        "test_client",
-        [
-            "TestOpenRequest.test_what_comes_between_leaves_the_request_open",
-            "TestOpenRequest.test_the_line_after_something_else_settles_the_request_with_no_call",
-        ],
-    ),
-    (
-        "client_adapter.py",
-        "requests: a settled one stays open",
-        'settled = {r["settles_request"] for r in past}',
-        "settled = set()",
-        "test_client",
-        [
-            "TestOpenRequest.test_a_settled_request_frees_the_next_one",
-            "TestOpenRequest.test_one_line_settles_one_request_the_latest",
-        ],
-    ),
-    (
-        "client_adapter.py",
-        "requests: one settled settles them all",
-        'r["question_id"] not in settled',
-        "settled == {None}",
-        "test_client",
-        [
-            "TestOpenRequest.test_one_line_settles_one_request_the_latest",
-            "TestOpenRequest.test_a_settled_request_frees_the_next_one",
-        ],
-    ),
-    (
-        "client_adapter.py",
-        "requests: every thread shares them",
-        'if r["thread"] == thread\n            and ',
-        "if ",
-        "test_client",
-        ["TestOpenRequest.test_a_thread_knows_only_its_own_requests"],
-    ),
-    (
-        "client_adapter.py",
-        "requests: a reply settles the first, not the latest",
-        "pending = requests[-1] if requests else None",
-        "pending = requests[0] if requests else None",
-        "test_client",
-        ["TestOpenRequest.test_one_line_settles_one_request_the_latest"],
-    ),
-    (
-        "client_adapter.py",
-        "requests: any delegation settles one",
-        'if bare and decision["source"]',
-        'if pending and decision["source"]',
-        "test_client",
-        [
-            "TestOpenRequest.test_what_comes_between_leaves_the_request_open",
-            "TestOpenRequest.test_a_whole_question_settles_nothing_even_right_after",
-            "TestAfterARequest.test_a_point_the_client_cannot_decide_takes_the_recommendation",
-        ],
-    ),
-    (
-        "client_adapter.py",
-        "requests: any delegation settles one, and the gates pass",
-        'if bare and decision["source"]',
-        'if pending and decision["source"]',
-        "test_holder",
-        [
-            "TestApprovals.test_ready_for_dev_waits_for_the_request_whatever_came_between",
-            "TestApprovals.test_ready_for_spec_waits_for_the_request_whatever_came_between",
-            "TestApprovals.test_a_whole_question_delegated_after_the_request_does_not_settle_it",
-        ],
-    ),
-    (
-        "client_adapter.py",
-        "requests: two options settle one",
-        'if bare and decision["source"] == "delegated_recommendation"',
-        "if bare",
-        "test_client",
-        ["TestAfterARequest.test_two_lines_alone_stay_unresolved_with_no_call"],
-    ),
-    (
-        "client_adapter.py",
-        "requests: a client answer settles one",
-        'if bare and decision["source"] == "delegated_recommendation"',
-        'if pending and decision["source"] == "client_answer"',
-        "test_client",
-        ["TestAfterARequest.test_another_question_beside_the_line_reaches_the_client_unchanged"],
-    ),
-    (
-        "client_adapter.py",
-        "requests: a client answer settles one, and the gate passes",
-        'if bare and decision["source"] == "delegated_recommendation"',
-        'if pending and decision["source"] == "client_answer"',
-        "test_holder",
-        ["TestApprovals.test_a_client_answer_does_not_settle_the_request"],
-    ),
-    (
-        "holder.py",
-        "requests: settled by item, not by id",
-        'r["key"] not in settled',
-        'r["item"] not in {x["item"] for x in asked if x["settles_request"]}',
-        "test_holder",
-        ["TestApprovals.test_each_request_on_a_thread_is_settled_by_itself"],
-    ),
-    (
-        "holder.py",
-        "requests: settled by any later delegation on the item",
-        'r["key"] not in settled',
-        'r["item"] not in {x["item"] for x in asked if x["decision"].startswith("delegated")}',
-        "test_holder",
-        [
-            "TestApprovals.test_ready_for_dev_waits_for_the_request_whatever_came_between",
-            "TestApprovals.test_ready_for_spec_waits_for_the_request_whatever_came_between",
         ],
     ),
     (
@@ -1582,7 +1757,10 @@ MUTANTS = [
         'STOPPED = ("terminal_error",)',
         "test_holder",
         [
-            "TestRecommendation.test_a_second_miss_leaves_the_item_unresolved_and_stops_the_holder",
+            (
+                "TestRecommendation.test_an_ambiguous_reply_leaves_the_item_unresolved_"
+                "and_stops_the_holder"
+            ),
             "TestApprovals.test_no_approval_over_an_unresolved_decision",
         ],
     ),
@@ -1728,8 +1906,14 @@ MUTANTS = [
         "elif False:",
         "test_manifest",
         [
-            "TestApprovalIsForOneRuntimeConfiguration.test_a_configuration_changed_after_the_approval_refuses_generate",
-            "TestApprovalIsForOneRuntimeConfiguration.test_an_approval_that_names_no_runtime_configuration_refuses_generate",
+            (
+                "TestApprovalIsForOneRuntimeConfiguration.test_a_configuration_changed_"
+                "after_the_approval_refuses_generate"
+            ),
+            (
+                "TestApprovalIsForOneRuntimeConfiguration.test_an_approval_that_names_n"
+                "o_runtime_configuration_refuses_generate"
+            ),
         ],
     ),
     (
@@ -1749,7 +1933,10 @@ GUARDS = [
     "test_manifest.TestCommittedManifest.test_frozen_files_and_limits_match",
     "test_manifest.TestCommittedManifest.test_design_is_three_tasks_four_arms_once",
     "test_manifest.TestCommittedManifest.test_nothing_in_it_is_approved_or_confirmed",
-    "test_manifest.TestCommittedManifest.test_the_protocol_is_frozen_and_the_execution_manifest_is_not",
+    (
+        "test_manifest.TestCommittedManifest.test_the_protocol_is_frozen_and_th"
+        "e_execution_manifest_is_not"
+    ),
     "test_manifest.TestCommittedManifest.test_the_task_selection_is_approved_and_frozen_over",
 ]
 

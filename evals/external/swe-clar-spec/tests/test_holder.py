@@ -24,6 +24,7 @@ TITLE = "**[em] · Q1 · Colour**\n\n"
 ONE = TITLE + "Which colour?\n- (a) red\n- (b) blue ← ✅ recommended"
 NONE = TITLE + "Which colour?\n- (a) red\n- (b) blue"
 SIZE = "**[em] · Q1 · Size**\n\nWhich size?\n- (a) small\n- (b) large ← ✅ recommended"
+LINE = "Recommended option [R001]: blue"
 READY = "status: ready-for-dev"
 INTAKE = (
     "**[intake]**\n\n**Q1 · Colour**\n- (a) red\n- (b) blue ← ✅ recommended\n\n"
@@ -105,7 +106,7 @@ class TestRecommendation(HolderCase):
         forge.ask_on_thread("T1", NONE)
         forge.step()
         self.assertIn("Which one option do you recommend?", forge.replies("T1")[0])
-        forge.ask_on_thread("T1", TITLE + "Recommended option: blue")
+        forge.ask_on_thread("T1", TITLE + LINE)
         forge.step()
         self.assertEqual(forge.replies("T1")[1], "blue — I accept your recommended option.")
         forge.resolve("T1")
@@ -113,7 +114,7 @@ class TestRecommendation(HolderCase):
         self.assertIn(READY, forge.labels())
 
     def test_a_titled_recommendation_line_is_read_and_skips_the_client(self):
-        reply = "**[em] · follow-up**\n\nRecommended option: blue"
+        reply = "**[em] · follow-up**\n\n" + LINE
         forge = self.forge([*not_defined("Open."), *answered("On.")])
         for text in (NONE, reply):
             forge.ask_on_thread("T1", text)
@@ -127,16 +128,16 @@ class TestRecommendation(HolderCase):
         history = self.prompt(3)[1]["conversation"]
         self.assertIn(reply, [m["content"] for m in history])
 
-    def test_a_second_miss_leaves_the_item_unresolved_and_stops_the_holder(self):
-        forge = self.forge([*not_defined(), *not_defined(), *answered("On.")])
-        for _ in range(2):
-            forge.ask_on_thread("T1", NONE)
+    def test_an_ambiguous_reply_leaves_the_item_unresolved_and_stops_the_holder(self):
+        forge = self.forge([*not_defined(), *answered("On.")])
+        for text in (NONE, f"{TITLE}{LINE}\n{LINE.replace('blue', 'red')}"):
+            forge.ask_on_thread("T1", text)
             forge.step()
         self.assertEqual(forge.records("question")[-1]["decision"], "unresolved")
         self.assertEqual(len(forge.replies("T1")), 2)
         forge.ask_on_thread("T2", ONE.replace("Q1", "Q2"))
         self.assertIsInstance(forge.step(), Blocked)
-        self.assertEqual(self.calls(), 4)
+        self.assertEqual(self.calls(), 2)
 
     def test_a_question_id_used_twice_in_one_comment_is_two_items(self):
         twice = "**[intake]**\n\n**Q1 · Lid**\n- (a) on\n- (b) off\n\n**Q1 · Colour**\n"
@@ -144,8 +145,8 @@ class TestRecommendation(HolderCase):
         forge = self.forge(not_defined() * 2, labels=(), comments=[twice])
         forge.step()
         self.assertEqual(
-            [r["decision"] for r in forge.records("question")],
-            ["recommendation_requested", "recommendation_requested"],
+            [(r["item"], r["request_id"]) for r in forge.records("question")],
+            [("intake:5:Q1", "R001"), ("intake:5:Q1+", "R002")],
         )
         forge.comment(SUMMARY)
         self.assertIsInstance(forge.step(), Blocked)
@@ -199,10 +200,10 @@ class TestApprovals(HolderCase):
                 self.assertIsInstance(forge.step(), Blocked)
                 self.assertNotIn(READY, forge.labels())
                 # the report can count the block
-                self.assertEqual(forge.holder.awaited(), ["thread:101:T1:9000"])
-                # a reply that is the recommendation alone does
+                self.assertEqual(forge.holder.awaited(), ["R001"])
+                # a reply that is the recommendation alone, by its id, does
                 forge.edit(lambda s: s["prs"]["101"]["threads"][0].update(isResolved=False))
-                forge.ask_on_thread("T1", TITLE + "Recommended option: blue")
+                forge.ask_on_thread("T1", TITLE + LINE)
                 forge.step()
                 forge.resolve("T1")
                 forge.step()
@@ -217,20 +218,6 @@ class TestApprovals(HolderCase):
         forge.resolve("T1")
         self.assertIsInstance(forge.step(), Blocked)
         self.assertNotIn(READY, forge.labels())
-
-    def test_each_request_on_a_thread_is_settled_by_itself(self):
-        dialogue = self.dialogue(not_defined() * 2, recommendation_requests_per_question=2)
-        forge = Forge(self.tmp / "forge", dialogue)
-        line = "**[em] · follow-up**\n\nRecommended option: blue"
-        for text in (NONE, NONE.replace("colour", "size"), line):
-            forge.ask_on_thread("T1", text)
-            forge.step()
-        self.assertEqual(forge.holder.awaited(), ["thread:101:T1:9000"])
-        with self.assertRaises(Blocked):
-            forge.holder._gh("issue", "edit", "5", "--add-label", READY)
-        forge.ask_on_thread("T1", line)
-        forge.step()
-        self.assertEqual(forge.holder.awaited(), [])
 
     def test_ready_for_dev_waits_for_the_request_whatever_came_between(self):
         # the sequence of the review of PR #481 at 49bfe1e
@@ -247,7 +234,7 @@ class TestApprovals(HolderCase):
         self.assertNotIn(READY, forge.labels())
         # the reply the request asked for settles it
         forge.edit(lambda s: s["prs"]["101"]["threads"][0].update(isResolved=False))
-        forge.ask_on_thread("T1", "**[em] · follow-up**\n\nRecommended option: blue")
+        forge.ask_on_thread("T1", "**[em] · follow-up**\n\n" + LINE)
         forge.step()
         forge.resolve("T1")
         forge.step()
@@ -272,7 +259,7 @@ class TestApprovals(HolderCase):
         forge.comment(SUMMARY)
         self.assertIsInstance(forge.step(), Blocked)
         self.assertEqual(forge.labels(), [])
-        forge.comment(ask % "Recommended option: blue")
+        forge.comment(ask % LINE)
         forge.step()
         forge.comment(SUMMARY)
         forge.step()
@@ -314,6 +301,103 @@ class TestApprovals(HolderCase):
         forge = self.forge([], labels=["track: spec", "status: in-user-review"])
         self.assertIsInstance(forge.step(), Blocked)
         self.assertEqual(forge.state()["prs"]["101"]["state"], "OPEN")
+
+
+class TestGates(HolderCase):
+    """Both gates, over requests settled one by one. `say(n, text)` is the
+    loop's message on question `n`; `approved` asks for the gate."""
+
+    BLUE, LARGE = LINE, "Recommended option [R002]: large"
+
+    def spec(self, replies):
+        forge = Forge(self.tmp / "forge spec", self.dialogue(replies, name="spec"), labels=())
+
+        def say(n, text):
+            forge.comment(f"**[intake]**\n\n**Q{n} · Question {n}**\n\n{text}")
+            forge.step()
+
+        def approved():
+            forge.comment(SUMMARY)
+            forge.step()
+            return forge.labels() == ["status: ready-for-spec"]
+
+        return forge, say, approved
+
+    def dev(self, replies):
+        forge = Forge(self.tmp / "forge dev", self.dialogue(replies, name="dev"))
+
+        def resolved(value):
+            forge.edit(lambda s: [t.update(isResolved=value) for t in s["prs"]["101"]["threads"]])
+
+        def say(n, text):
+            resolved(False)
+            forge.ask_on_thread(f"T{n}", f"**[em] · Q{n} · Question {n}**\n\n{text}")
+            forge.step()
+
+        def approved():
+            resolved(True)
+            forge.step()
+            return READY in forge.labels()
+
+        return forge, say, approved
+
+    def both(self, replies, first, steps):
+        """`first` is said with no gate asked for; then each step's message,
+        the open requests after it, and whether the gate is granted."""
+        for gate in (self.spec, self.dev):
+            forge, say, approved = gate(replies)
+            for message in first:
+                say(*message)
+            for message, awaited, granted in steps:
+                with self.subTest(gate.__name__, message=message):
+                    say(*message)
+                    self.assertEqual(forge.holder.awaited(), awaited)
+                    self.assertIs(approved(), granted)
+                    self.assertEqual(bool(forge.records("gate")), granted)
+
+    def test_a_gate_waits_for_every_request_by_its_id(self):
+        self.both(
+            not_defined() * 2,
+            [(1, "Which colour?"), (2, "Which size?")],
+            [((2, self.LARGE), ["R001"], False), ((1, self.BLUE), [], True)],
+        )
+
+    def test_a_reply_that_settles_nothing_opens_no_gate(self):
+        self.both(
+            not_defined(),
+            [(1, "Which colour?")],
+            [
+                ((1, self.LARGE), ["R001"], False),
+                ((1, "Recommended option: blue"), ["R001"], False),
+                ((1, f"{self.BLUE}\n{self.LARGE}"), ["R001"], False),
+                ((1, self.BLUE), [], True),
+            ],
+        )
+
+    def test_an_ambiguous_reply_opens_no_gate_for_good(self):
+        self.both(
+            not_defined(),
+            [(1, "Which colour?")],
+            [
+                ((1, f"{self.BLUE}\n{self.BLUE.replace('blue', 'red')}"), ["R001"], False),
+                ((1, self.BLUE), ["R001"], False),
+            ],
+        )
+
+    def test_a_replay_opens_no_gate(self):
+        self.both(
+            not_defined() * 2,
+            [(1, "Which colour?"), (2, "Which size?"), (1, self.BLUE)],
+            [((1, self.BLUE), ["R002"], False), ((2, self.LARGE), [], True)],
+        )
+
+    def test_a_replay_blocks_nothing_once_every_request_is_settled(self):
+        red = self.BLUE.replace("blue", "red")
+        self.both(
+            not_defined(),
+            [(1, "Which colour?"), (1, self.BLUE), (1, self.BLUE)],
+            [((1, red), [], True)],
+        )
 
 
 class TestStop(HolderCase):

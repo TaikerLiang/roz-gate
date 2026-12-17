@@ -75,7 +75,7 @@ verified the models and both CLIs; every limit has a value and is approved;
 and the maintainer formally approves the manifest at a named protocol
 revision, protocol digest and runtime digest. Until then `generate` refuses.
 
-## Rulings (the maintainer, 2026-12-15 and 2026-12-16)
+## Rulings (the maintainer, 2026-12-15 to 2026-12-18)
 
 - The tasks are SWECLAR-013, SWECLAR-005 and SWECLAR-020; the fallback order
   is SWECLAR-083, then SWECLAR-011, used only on the maintainer's ruling.
@@ -99,10 +99,16 @@ revision, protocol digest and runtime digest. Until then `generate` refuses.
   or misstates it is judged by the normal rubric. The judge receives neither
   the clarification history nor the arm identity.
 - **Client/Supervisor and policy** (2026-12-16): the Supervisor's
-  `client_answer` field is the policy's trigger; only a message that is
-  nothing but the requested line skips the Client after a recommendation
-  request, a title that adds nothing aside (2026-12-17); an invalid envelope
+  `client_answer` field is the policy's trigger; after a recommendation
+  request, only a message that is nothing but the requested line skips the
+  Client, a title that adds nothing aside (2026-12-17); an invalid envelope
   ends the dialogue, with no repair turn.
+- **Recommendation request ids** (2026-12-18): every request has an explicit
+  id, shared by arms B and C, and is settled by that id and nothing else. The
+  limit of one request holds per request, not per thread. An id that is
+  missing, unknown, ambiguous or already settled settles nothing. False
+  blocks on mixed or restated questions are accepted for the pilot, rather
+  than false approvals.
 - **Evaluator isolation** (2026-12-16): the evaluator roles run in their own
   container (§ Execution placement).
 
@@ -291,10 +297,10 @@ violations, instruction and reason, and each call's error class, models and
 requested and reported session ids), the Client's approved reply or the
 terminal error, and the decision (§ Decision policy).
 
-**What may leave it.** `ask` returns five fields: the question id, the
-thread, the decision's source, the final response, and the question id of the
-recommendation request the message settled, if it did. The knowledge, the
-drafts, the reviews, a rejected reply and a conflict report stay in the
+**What may leave it.** `ask` returns six fields: the question id, the
+thread, the decision's source, the final response, and the ids of the
+recommendation request the message made and of the one it settled, if any. The
+knowledge, the drafts, the reviews, a rejected reply and a conflict report stay in the
 dialogue's directory, on the evaluator's side. The Client is not given the
 requirement units' ids or their visibility, as upstream does not give them.
 
@@ -363,8 +369,9 @@ so arms B and C cannot differ in it.
 |---|---|---|
 | `client_answer` | the Client answered, corrected or contradicted; the candidate's recommendation is recorded and has no effect | the Client's reply, unchanged |
 | `delegated_recommendation` | the requirements do not decide the point, and the candidate recommended exactly one option | the Client's reply, and the acceptance of that option |
-| `recommendation_requested` | the same, with no single recommended option | the Client's reply, and a request for one; at most `recommendation_requests_per_question` (1) open on a thread |
-| `unresolved` | the same, with the requests used up | the Client's reply, if there is one, and a notice that the decision stays unresolved |
+| `recommendation_requested` | the same, with no single recommended option | the Client's reply, and a request for one under a new id |
+| `reply_rejected` | the message answers a recommendation request, but not exactly one open one by its id | a fixed notice that nothing was accepted |
+| `unresolved` | an answer to a request gives several options, and the request may not be made again | a notice that the decision stays unresolved |
 | `terminal_error` | the dialogue ended on one | none |
 
 - A delegated decision is an authorization, not a requirement: it is recorded
@@ -374,45 +381,52 @@ so arms B and C cannot differ in it.
   the source and the final response are separate fields.
 - Several recommended options are none: nothing is chosen between them.
 - A recommendation is read in two forms, in both arms: the plugin's own
-  (`(b) … ← ✅ recommended`) and the line the request asks for
-  (`Recommended option: …`). A recommendation in free prose is not read, so
+  (`(b) … ← ✅ recommended`) and a line `Recommended option: …`.
+  A recommendation in free prose is not read, so
   arm B's candidate will usually be asked once. That is a difference in
   wording, not in policy, and it is to be reported with the delegation
   counts.
-- **The message after a request** (ruling, 2026-12-16). It skips the Client
-  only when, blank lines and one title aside, it is nothing but `Recommended
-  option:` lines, none with a question mark in it. Any other message goes to the Client whole and unchanged, and counts
+- **A request has an id** (ruling, 2026-12-18): `R001` on, numbered over the
+  whole dialogue. Every undecided point with no single recommended option gets
+  a request of its own, whatever else is open and on whatever thread. So arm
+  B, with one thread, and arm C, with many, are entitled to the same requests.
+  `client_questions_per_run` bounds them.
+  `recommendation_requests_per_question` (1) is how often a request may be
+  made under one id. Threads are recorded and decide nothing.
+- **The answer to a request** is a message that, blank lines and one title
+  aside, is only recommendation lines, none with a question mark in it. The
+  line the request asks for is `Recommended option [R001]: <option>`. Such a
+  message never goes to the Client and does not count as a question:
+  - all its lines name one open request and give one option: the option is
+    accepted, and that request is settled, no other;
+  - they name one open request and give several options: the request is used
+    up, and the point is `unresolved`;
+  - anything else (no id, an unknown one, one already settled or used up,
+    several ids, lines with and without one): `reply_rejected`. It settles
+    nothing, makes no request and does not end the run.
+
+  A line with no id, while no request is open, is a message like any other.
+- **Any other message** goes to the Client whole and unchanged, and counts
   toward `client_questions_per_run`. If the Client answers, the answer stands
-  and a recommendation in the message has no effect. If the point is not
-  defined, the policy applies as to any message.
+  and a recommendation in the message has no effect. A line with an id in it
+  recommends nothing there and settles nothing.
 - **The title** (ruling, 2026-12-17). Arm C's holder reads a comment only under
   a title line of the plugin's, and arm B's candidate writes none. So that the
-  same reply costs the same in both arms, one opening title is passed over when
-  it adds nothing: exactly `**[<role>] · follow-up**` (one or more one-word
-  roles) or `**[review] · question**`, or a plugin title identical to the first
-  line of the message the request answered. Another question id, another name,
-  text after the title, a second title, or a bold line that is no plugin title
-  is content, and the message goes to the Client. A title is passed over for
-  this one test only: the record, the conversation and what the Client and the
-  Supervisor get keep the message as it was written.
-- **What settles a request.** A request is known by the question id of the
-  message it answered. One thing settles it: a message on its thread that is
-  the recommendation alone, as above, and is accepted. That settles the latest
-  open request on the thread and no other. A client answer, a delegation on a
-  whole question, or anything else in between settles none, even right after
-  the request: which decision it was about cannot be shown. **What remains**:
-  the line does not name its question. If a candidate sends it about a later
-  point while an older request is open on the thread, it settles the older
-  one; the exchanges in between show where that is possible. The exchange
-  records `follows_request` (the latest request open when the message came)
-  and `settles_request` (the request it settled), both question ids or null.
-- **What counts against the limit.** `recommendation_requests_per_question`
-  bounds the requests open at once on a thread. An answer in between does not
-  reset the count; settling a request frees it. So, with the limit of 1,
-  another undecided point with no recommendation is `unresolved` while a
-  request is open on its thread. In arm B one thread carries every question;
-  in arm C, each review thread and each intake question id has its own. The
-  count can therefore fill up sooner in arm B.
+  same answer costs the same in both arms, one opening title is passed over
+  when it adds nothing: exactly `**[<role>] · follow-up**` (one or more
+  one-word roles) or `**[review] · question**`, or a plugin title identical to
+  the first line of a message some request answered. If that is not the request
+  the line names, the two contradict each other: `reply_rejected`. Another
+  question id, another name, text after the title, a second title, or a bold
+  line that is no plugin title is content, and the message goes to the Client.
+  A title is passed over for this one test only: the record, the conversation
+  and what the Client and the Supervisor get keep the message as it was
+  written.
+- Each decision records `request_id`, the request it made, made again or used
+  up, and `settles_request`, the one it settled; both are ids or null.
+- **What the id does not show**: that the option is about the point of the
+  request it names. A candidate that writes the wrong open id settles that
+  request. The message and the request are both on record.
 
 ## Trusted holder
 
@@ -429,12 +443,13 @@ in three rules:
 3. Approvals are refused over an open decision. While a recommendation
    request is not settled (§ Decision policy), neither `ready-for-spec` nor
    `ready-for-dev` is granted, even if the candidate has resolved the thread.
-   `awaited()` lists the open ones by question id, from the holder's log; which
-   request a reply settles is the adapter's finding, and is only read there.
+   `awaited()` lists them by request id, from the holder's log; which request
+   a message settles is the policy's finding, and is only read there.
    **Accepted false blocks**: the run stays blocked when, after a request, the
-   Client answers the original point after all, or the loop asks the whole
-   question again with a recommendation and gets it accepted, and no message
-   with the recommendation alone follows. A false block is preferred to a
+   Client answers the original point after all, or the loop asks the question
+   again (with a recommendation that is accepted, or without one, which makes
+   a second request), and no message that settles the first by its id
+   follows. A false block is preferred to a
    false approval. The report can count the runs that end with an open request;
    which of them are false, the messages show.
    An `unresolved` item or a terminal error ends the run as `blocked` in the
@@ -451,9 +466,9 @@ nothing. That the candidate cannot write as the holder, or add a gate label,
 is the trusted forge's property (`../hil-bench/forge_server.py`, tested
 there); wiring arm C to it is PR 3's.
 
-If the loop asks an item again under another question id while a
-recommendation is awaited, the first item stays open and the run ends
-`blocked`. A question id used twice in one comment is two items.
+If the loop asks an item again while its request is open, that request stays
+open and the run ends `blocked`. A question id used twice in one comment is
+two items.
 
 The run's time limit is checked before each item, not inside one: an exchange
 under way may outlive it by its remaining calls, each bounded by

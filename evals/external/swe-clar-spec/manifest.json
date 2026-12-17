@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 2,
-    "protocol_digest": "f81a3c3279e1692478f1ba2063c0f4ca012e93fc093f39cfed91c9f7349eacb8",
+    "protocol_digest": "6c17f7ddced8b026499525c235e9dc29a5d9bd0db240dea5892d662a118348c7",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -17,7 +17,7 @@
     "rule": "Written by `spec_eval.py freeze`, verified by `check`. A later PR that changes a frozen file, the selection or the limits raises protocol_revision and runs freeze again. freeze refuses while any approval stands (execution_freeze, or the limits' approved_by): it never keeps an approval over a changed protocol and never withdraws one itself.",
     "revisions": {
       "1": "PR #480 (merged 2026-12-16): the protocol and the CLI adapters. 2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid. 2026-12-16, again, after the maintainer's review of the PR (P2-1 to P2-3: the protocol digest and the freeze refusal; no reported model identity; a conflicting session id): spec_eval.py, cli_claude.py, cli_codex.py and README.md changed, the revision stays 1 for the same reason, and protocol_digest is new.",
-      "2": "2026-12-16, PR 2 of #479: the shared Client/Supervisor adapter, the decision policy and arm C's holder join the frozen files; the pins join the protocol digest; spec_eval.py binds an execution approval to the runtime configuration as well. No execution manifest freeze existed and nothing had run. Frozen again on 2026-12-16 after the maintainer's four rulings on PR #481 (rulings, *_2026_12_16: client_answer, message_after_a_request, invalid_envelope, evaluator_isolation); the revision stays 2, as the PR was not merged. Hashes from earlier commits of the PR are not valid. Frozen again on 2026-12-17 after the maintainer's review of the PR at 49bfe1e (the identity of a recommendation request, and rulings.title_markers_2026_12_17); the revision stays 2 for the same reason."
+      "2": "2026-12-16, PR 2 of #479: the shared Client/Supervisor adapter, the decision policy and arm C's holder join the frozen files; the pins join the protocol digest; spec_eval.py binds an execution approval to the runtime configuration as well. No execution manifest freeze existed and nothing had run. Frozen again on 2026-12-16 after the maintainer's four rulings on PR #481 (rulings, *_2026_12_16: client_answer, message_after_a_request, invalid_envelope, evaluator_isolation); the revision stays 2, as the PR was not merged. Hashes from earlier commits of the PR are not valid. Frozen again on 2026-12-17 after the maintainer's review of the PR at 49bfe1e (the identity of a recommendation request, and rulings.title_markers_2026_12_17); the revision stays 2 for the same reason. Frozen again on 2026-12-18 after the ruling on explicit request ids (rulings.recommendation_request_id_2026_12_18); the revision stays 2 for the same reason."
     }
   },
   "execution_freeze": {
@@ -136,14 +136,14 @@
     "sha256_without_approved_by": "a54c1d1e37cda9fcf725083c787268ed93a03ed16e3f79f889e6df8f79f319b4"
   },
   "frozen_files": {
-    "README.md": "dad8063354967b6858b5eb1ab63dc77ae30eacabfe6341b5adcce9825c89df74",
+    "README.md": "c0fb54db78d68a1cac6f6096ee4a01d7ac256c9af002d10c8c540cb152ef9ae9",
     "proc.py": "c0dee57bfe9a7b1866018e4e6b01f8a63e701aa19833f84d6edccccd1bcff36a",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "b6301381235460352985e06e603a906cbbe0ca2023dd584ccaf967ee2cc71308",
     "spec_eval.py": "3837a567b306419707955ccbf9965bdc620750bc3cc250e4cd4f1daa7f769ed3",
-    "client_adapter.py": "3248522701c261aee9b4dc4533cd224762fba65d74bc9ec096663a2c32d485ee",
-    "decision_policy.py": "ba823ea374559ea0572a1357159ef4a7d2f0d5cbb00314caa45f6cbb32dda0af",
-    "holder.py": "3cfbc5ce15b31ef105df664a92137f1ce04ad845c27d78c5a7ee6a47ec5e3fc4",
+    "client_adapter.py": "5c24ac256285f3620a5e72e598371b01bc69b532b72cd273bb40d39da38b31d4",
+    "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
+    "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
     "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54"
   },
   "rulings": {
@@ -163,6 +163,7 @@
     "message_after_a_request_2026_12_16": "only a message that, blank lines aside, is nothing but `Recommended option:` lines skips the Client; any other goes through the Client/Supervisor loop unchanged, a client answer outranks a recommendation in it, and the request already made is counted",
     "invalid_envelope_2026_12_16": "an invalid Client or Supervisor envelope ends the dialogue, with no repair turn; the frequency is looked at in the live preflight",
     "evaluator_isolation_2026_12_16": "the evaluator roles (Client, Supervisor, Judge) run in their own container with only their own working directory mounted, ground truth in the prompt, no upstream checkout and no acceptance tests. Supersedes the 2026-12-14 ruling that they run on the host. Built in PR 3, probed in PR 4; how the codex credential enters the container is an item of the live-preflight proposal",
-    "title_markers_2026_12_17": "approved, for recommendation-only detection alone: one validated Roz Gate title line that adds nothing is ignored when message_after_a_request_2026_12_16 is applied. Raw messages are preserved, no substantive content is removed, and a mixed question goes to the Client and the Supervisor unaltered"
+    "title_markers_2026_12_17": "approved, for recommendation-only detection alone: one validated Roz Gate title line that adds nothing is ignored when message_after_a_request_2026_12_16 is applied. Raw messages are preserved, no substantive content is removed, and a mixed question goes to the Client and the Supervisor unaltered",
+    "recommendation_request_id_2026_12_18": "every recommendation request has an explicit id shared by arms B and C (`Recommended option [R001]: Blue`), and is tracked and settled by that id, never by thread or by which is the latest. The limit of one request holds per identified request, not per thread; an independent new question may get its own, within the global limits. A missing, unknown, ambiguous or already settled id settles nothing. Raw messages, the handling of substantive questions and an initial question's own recommendation are unchanged. For the pilot, false blocks on mixed or restated questions are accepted over false approvals"
   }
 }

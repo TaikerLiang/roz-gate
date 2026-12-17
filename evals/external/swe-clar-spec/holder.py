@@ -16,7 +16,7 @@ for `ready-for-spec` and `ready-for-dev`. Three things differ:
 3. **No approval over an open decision** (`Blocked`). After an item ends
    `unresolved`, or the dialogue ends on a terminal error, the holder posts
    that item's notice, if it has one, and makes no further move, in the same
-   step or later. While a recommendation request is not settled by one it
+   step or later. While a recommendation request is not settled, by its id, it
    grants no gate, whatever the forge shows. It never merges: the pilot stops at
    `ready-for-dev`.
 
@@ -67,16 +67,13 @@ class Holder(hil.Holder):
             raise Blocked("%s is %s" % (stop["item"], stop["decision"]))
 
     def awaited(self):
-        """The keys of the questions a recommendation was requested on and not
-        settled since. Which request a reply settles is the adapter's finding
-        (`settles_request`); it is only read here."""
+        """The ids of the recommendation requests not settled, from its log.
+        Which request a message makes or settles is the policy's finding; it is
+        only read here."""
         asked = [r for r in self.records() if r["kind"] == "question"]
         settled = {r["settles_request"] for r in asked}
-        return [
-            r["key"]
-            for r in asked
-            if r["decision"] == "recommendation_requested" and r["key"] not in settled
-        ]
+        made = dict.fromkeys(r["request_id"] for r in asked if r["request_id"])
+        return [x for x in made if x not in settled]
 
     def _record(self, rec):
         """An approval is recorded as the holder's own, with the decisions on
@@ -119,6 +116,7 @@ class Holder(hil.Holder):
                     sent=text,
                     decision=out["source"],
                     posted=out["final_response"],
+                    request_id=out["request_id"],
                     settles_request=out["settles_request"],
                 )
             )
