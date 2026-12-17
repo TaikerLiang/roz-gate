@@ -189,6 +189,24 @@ SCENARIOS = [
         {"client_questions_per_run": 2},
     ),
     (
+        "asked, answered, then the line",
+        [NONE, "And the lid?", LINE],
+        [*not_defined(), *answered("On.")],
+        "delegated_recommendation",
+    ),
+    (
+        "asked, delegated, then the line",
+        [NONE, ONE, LINE],
+        not_defined() * 2,
+        "delegated_recommendation",
+    ),
+    (
+        "asked, answered, then no recommendation",
+        [NONE, "And the lid?", NONE],
+        [*not_defined(), *answered("On."), *not_defined()],
+        "unresolved",
+    ),
+    (
         "a question past the limit",
         [NONE, LINE, ONE],
         not_defined(),
@@ -204,15 +222,15 @@ class TestArmsShareOnePath(Case):
     def seen(self, dialogue):
         """What must not differ between the arms: each exchange without its ids
         and its wording, and whether it counted as a question to the Client."""
-        records, n = dialogue.records(), {}
+        records, n = dialogue.records(), {None: None}
         for i, r in enumerate(records):
             n[r["question_id"]] = i
         return [
             {
                 "client": r["client"],
                 "decision": r["decision"],
-                "follows": n.get(r["follows_request"]),
-                "settles": r["settles_request"],
+                "follows": n[r["follows_request"]],
+                "settles": n[r["settles_request"]],
                 "counted": bool(r["attempts"]),
             }
             for r in records

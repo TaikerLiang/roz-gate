@@ -67,16 +67,16 @@ class Holder(hil.Holder):
             raise Blocked("%s is %s" % (stop["item"], stop["decision"]))
 
     def awaited(self):
-        """The items with a recommendation request that no recommendation has
-        settled. A client answer does not settle one: it may be to something
-        else asked in the same message."""
-        items = set()
-        for r in self.records():
-            if r["kind"] == "question" and r["decision"] == "recommendation_requested":
-                items.add(r["item"])
-            elif r["kind"] == "question" and r["decision"] == "delegated_recommendation":
-                items.discard(r["item"])
-        return sorted(items)
+        """The keys of the questions a recommendation was requested on and not
+        settled since. Which request a reply settles is the adapter's finding
+        (`settles_request`); it is only read here."""
+        asked = [r for r in self.records() if r["kind"] == "question"]
+        settled = {r["settles_request"] for r in asked}
+        return [
+            r["key"]
+            for r in asked
+            if r["decision"] == "recommendation_requested" and r["key"] not in settled
+        ]
 
     def _record(self, rec):
         """An approval is recorded as the holder's own, with the decisions on
@@ -119,6 +119,7 @@ class Holder(hil.Holder):
                     sent=text,
                     decision=out["source"],
                     posted=out["final_response"],
+                    settles_request=out["settles_request"],
                 )
             )
         if answered[key]["posted"] is None:

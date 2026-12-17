@@ -8,7 +8,8 @@ code path for arms B and C.
 
 `ask` takes one candidate message, unchanged, and returns the only thing that
 may leave the evaluator's side: `question_id`, `thread`, the decision's
-`source` and the `final_response`. Everything else (the Client's knowledge,
+`source`, the `final_response`, and in `settles_request` the question id of
+the recommendation request this message settled. Everything else (the Client's knowledge,
 each draft, each review, a rejected reply, a conflict report, the calls'
 session ids) stays in `directory`, which the caller keeps where no candidate
 can read it. One exchange is one line of `exchanges.jsonl`, written once.
@@ -218,6 +219,7 @@ def released(record):
         "thread": record["thread"],
         "source": decision["source"],
         "final_response": decision["final_response"],
+        "settles_request": record["settles_request"],
     }
 
 
@@ -356,11 +358,15 @@ class Dialogue:
         """One candidate message, unchanged, on one thread. `origin` says where
         it was asked (the candidate's session, or the forge comment) and is
         kept as given. A question id on record is answered from the record,
-        with no call. A message on a thread whose last decision asked for a
-        recommendation skips the Client only when it is nothing but the line
-        the request asked for, a repeated or empty title aside
-        (`decision_policy.only_recommendations`); any other goes to the Client like every
-        message, and the policy counts the request already made."""
+        with no call.
+
+        A recommendation request is known by the id of the message it answered.
+        It stays open, and counts against the limit of requests on its thread,
+        until a message there that is nothing but the line it asked for
+        (`decision_policy.only_recommendations`) is accepted. Such a message
+        skips the Client and settles the latest open request, that one only.
+        An answer or a delegation in between settles none: which decision it
+        was about cannot be shown."""
         past = self.records()
         for r in past:
             if r["question_id"] == question_id:
@@ -369,12 +375,17 @@ class Dialogue:
                 return released(r)
         if any(r["decision"]["source"] == "terminal_error" for r in past):
             raise Terminated("the dialogue ended on a terminal error")
-        requests, pending = 0, None
-        for r in reversed([r for r in past if r["thread"] == thread]):
-            if r["decision"]["source"] != "recommendation_requested":
-                break
-            requests, pending = requests + 1, r
-        if pending and decision_policy.only_recommendations(text, pending["asked"]):
+        settled = {r["settles_request"] for r in past}
+        requests = [
+            r
+            for r in past
+            if r["thread"] == thread
+            and r["decision"]["source"] == "recommendation_requested"
+            and r["question_id"] not in settled
+        ]
+        pending = requests[-1] if requests else None
+        bare = pending and decision_policy.only_recommendations(text, pending["asked"])
+        if bare:
             client = {"status": "not_answered", "reply": None, "error": None, "attempts": []}
         elif sum(bool(r["attempts"]) for r in past) >= self.limits["client_questions_per_run"]:
             client = {
@@ -398,7 +409,7 @@ class Dialogue:
             text,
             client["status"],
             client["reply"],
-            requests,
+            len(requests),
             self.limits["recommendation_requests_per_question"],
         )
         record = {
@@ -406,11 +417,13 @@ class Dialogue:
             "thread": thread,
             "origin": origin,
             "asked": text,
-            # the request this message came after, and whether a recommendation
-            # settled it (False: a client answer, unresolved or a terminal error)
+            # the latest request open on the thread when this message came, and
+            # the one it settled
             "follows_request": pending["question_id"] if pending else None,
             "settles_request": (
-                decision["source"] == "delegated_recommendation" if pending else None
+                pending["question_id"]
+                if bare and decision["source"] == "delegated_recommendation"
+                else None
             ),
             "client": {x: client[x] for x in ("status", "reply", "error")},
             "attempts": client["attempts"],

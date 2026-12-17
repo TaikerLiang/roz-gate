@@ -23,6 +23,7 @@ from scripted import CONFLICT, Case, answered, draft, not_defined, revise  # noq
 TITLE = "**[em] · Q1 · Colour**\n\n"
 ONE = TITLE + "Which colour?\n- (a) red\n- (b) blue ← ✅ recommended"
 NONE = TITLE + "Which colour?\n- (a) red\n- (b) blue"
+SIZE = "**[em] · Q1 · Size**\n\nWhich size?\n- (a) small\n- (b) large ← ✅ recommended"
 READY = "status: ready-for-dev"
 INTAKE = (
     "**[intake]**\n\n**Q1 · Colour**\n- (a) red\n- (b) blue ← ✅ recommended\n\n"
@@ -100,15 +101,13 @@ class TestAnswers(HolderCase):
 
 class TestRecommendation(HolderCase):
     def test_a_missing_recommendation_is_asked_for_once_then_accepted(self):
-        forge = self.forge([*not_defined("Open."), *not_defined("Still open.")])
+        forge = self.forge(not_defined("Open."))
         forge.ask_on_thread("T1", NONE)
         forge.step()
         self.assertIn("Which one option do you recommend?", forge.replies("T1")[0])
-        forge.ask_on_thread("T1", ONE)
+        forge.ask_on_thread("T1", TITLE + "Recommended option: blue")
         forge.step()
-        self.assertEqual(
-            forge.replies("T1")[1], "Still open.\n\n(b) — I accept your recommended option."
-        )
+        self.assertEqual(forge.replies("T1")[1], "blue — I accept your recommended option.")
         forge.resolve("T1")
         forge.step()
         self.assertIn(READY, forge.labels())
@@ -141,12 +140,12 @@ class TestRecommendation(HolderCase):
 
     def test_a_question_id_used_twice_in_one_comment_is_two_items(self):
         twice = "**[intake]**\n\n**Q1 · Lid**\n- (a) on\n- (b) off\n\n**Q1 · Colour**\n"
-        twice += "- (a) red\n- (b) blue ← ✅ recommended"
+        twice += "- (a) red\n- (b) blue"
         forge = self.forge(not_defined() * 2, labels=(), comments=[twice])
         forge.step()
         self.assertEqual(
             [r["decision"] for r in forge.records("question")],
-            ["recommendation_requested", "delegated_recommendation"],
+            ["recommendation_requested", "recommendation_requested"],
         )
         forge.comment(SUMMARY)
         self.assertIsInstance(forge.step(), Blocked)
@@ -190,7 +189,7 @@ class TestApprovals(HolderCase):
         lid = "**[em] · follow-up**\n\nIs the lid on?"
         for n, text in enumerate((lid, lid + "\n\nRecommended option: blue")):
             with self.subTest(text):
-                replies = [*not_defined(), *answered("The lid is on."), *not_defined()]
+                replies = [*not_defined(), *answered("The lid is on.")]
                 forge = Forge(self.tmp / f"forge {n}", self.dialogue(replies, name=f"d{n}"))
                 for body in (NONE, text):
                     forge.ask_on_thread("T1", body)
@@ -200,14 +199,84 @@ class TestApprovals(HolderCase):
                 self.assertIsInstance(forge.step(), Blocked)
                 self.assertNotIn(READY, forge.labels())
                 # the report can count the block
-                self.assertEqual(forge.holder.awaited(), ["thread:101:T1"])
-                # a recommendation given later on the thread does
+                self.assertEqual(forge.holder.awaited(), ["thread:101:T1:9000"])
+                # a reply that is the recommendation alone does
                 forge.edit(lambda s: s["prs"]["101"]["threads"][0].update(isResolved=False))
-                forge.ask_on_thread("T1", ONE)
+                forge.ask_on_thread("T1", TITLE + "Recommended option: blue")
                 forge.step()
                 forge.resolve("T1")
                 forge.step()
                 self.assertIn(READY, forge.labels())
+
+    def test_a_whole_question_delegated_after_the_request_does_not_settle_it(self):
+        forge = self.forge(not_defined() * 2)
+        for text in (NONE, ONE):
+            forge.ask_on_thread("T1", text)
+            forge.step()
+        self.assertEqual(forge.records("question")[-1]["decision"], "delegated_recommendation")
+        forge.resolve("T1")
+        self.assertIsInstance(forge.step(), Blocked)
+        self.assertNotIn(READY, forge.labels())
+
+    def test_each_request_on_a_thread_is_settled_by_itself(self):
+        dialogue = self.dialogue(not_defined() * 2, recommendation_requests_per_question=2)
+        forge = Forge(self.tmp / "forge", dialogue)
+        line = "**[em] · follow-up**\n\nRecommended option: blue"
+        for text in (NONE, NONE.replace("colour", "size"), line):
+            forge.ask_on_thread("T1", text)
+            forge.step()
+        self.assertEqual(forge.holder.awaited(), ["thread:101:T1:9000"])
+        with self.assertRaises(Blocked):
+            forge.holder._gh("issue", "edit", "5", "--add-label", READY)
+        forge.ask_on_thread("T1", line)
+        forge.step()
+        self.assertEqual(forge.holder.awaited(), [])
+
+    def test_ready_for_dev_waits_for_the_request_whatever_came_between(self):
+        # the sequence of the review of PR #481 at 49bfe1e
+        forge = self.forge([*not_defined(), *answered("The lid is on."), *not_defined()])
+        for text in (NONE, "**[em] · follow-up**\n\nIs the lid on?", SIZE):
+            forge.ask_on_thread("T1", text)
+            forge.step()
+        self.assertEqual(
+            [r["decision"] for r in forge.records("question")],
+            ["recommendation_requested", "client_answer", "delegated_recommendation"],
+        )
+        forge.resolve("T1")
+        self.assertIsInstance(forge.step(), Blocked)
+        self.assertNotIn(READY, forge.labels())
+        # the reply the request asked for settles it
+        forge.edit(lambda s: s["prs"]["101"]["threads"][0].update(isResolved=False))
+        forge.ask_on_thread("T1", "**[em] · follow-up**\n\nRecommended option: blue")
+        forge.step()
+        forge.resolve("T1")
+        forge.step()
+        self.assertIn(READY, forge.labels())
+
+    def test_ready_for_spec_waits_for_the_request_whatever_came_between(self):
+        ask = "**[intake]**\n\n**Q1 · Colour**\n\n%s"
+        replies = [*not_defined(), *answered("The lid is on."), *not_defined()]
+        forge = self.forge(replies, labels=(), comments=[ask % "Red or blue?"])
+        forge.step()
+        for text in (ask % "Is the lid on?", "**[intake]**\n\n" + SIZE.replace("[em] · ", "")):
+            forge.comment(text)
+            forge.step()
+        self.assertEqual(
+            [(r["decision"], r["item"]) for r in forge.records("question")],
+            [
+                ("recommendation_requested", "intake:5:Q1"),
+                ("client_answer", "intake:5:Q1"),
+                ("delegated_recommendation", "intake:5:Q1"),
+            ],
+        )
+        forge.comment(SUMMARY)
+        self.assertIsInstance(forge.step(), Blocked)
+        self.assertEqual(forge.labels(), [])
+        forge.comment(ask % "Recommended option: blue")
+        forge.step()
+        forge.comment(SUMMARY)
+        forge.step()
+        self.assertEqual(forge.labels(), ["status: ready-for-spec"])
 
     def test_no_ready_for_spec_while_a_recommendation_is_awaited(self):
         forge = self.forge([*answered("Blue."), *not_defined()], labels=(), comments=[INTAKE])

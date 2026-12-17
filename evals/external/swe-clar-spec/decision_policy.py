@@ -18,7 +18,7 @@ Only `not_answered` reaches the fallback, first match:
 1. the text names exactly one recommended option: it is accepted, and the
    decision is recorded as a *delegated* one (`delegated_recommendation`),
    never as a client answer or a reference requirement;
-2. fewer than `limit` requests were made for this item: the candidate is asked
+2. fewer than `limit` requests are open on the thread: the candidate is asked
    for its recommendation (`recommendation_requested`);
 3. otherwise the item stays `unresolved`.
 
@@ -87,8 +87,8 @@ def only_recommendations(text, asked):
 
 def decide(text, status, reply, requests, limit):
     """The decision on one candidate message. `reply` is the Client's approved
-    reply (None when there is none), `requests` the recommendation requests
-    already made for this item. The record keeps the client response, the
+    reply (None when there is none), `requests` how many recommendation
+    requests are open on the thread. The record keeps the client response, the
     candidate's recommendations, the selected option, the decision's source and
     the final response apart."""
     if status not in ("answered", "not_answered", "terminal"):

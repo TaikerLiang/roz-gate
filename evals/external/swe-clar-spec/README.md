@@ -290,8 +290,9 @@ violations, instruction and reason, and each call's error class, models and
 requested and reported session ids), the Client's approved reply or the
 terminal error, and the decision (§ Decision policy).
 
-**What may leave it.** `ask` returns four fields: the question id, the
-thread, the decision's source and the final response. The knowledge, the
+**What may leave it.** `ask` returns five fields: the question id, the
+thread, the decision's source, the final response, and the question id of the
+recommendation request the message settled, if it did. The knowledge, the
 drafts, the reviews, a rejected reply and a conflict report stay in the
 dialogue's directory, on the evaluator's side. The Client is not given the
 requirement units' ids or their visibility, as upstream does not give them.
@@ -361,7 +362,7 @@ so arms B and C cannot differ in it.
 |---|---|---|
 | `client_answer` | the Client answered, corrected or contradicted; the candidate's recommendation is recorded and has no effect | the Client's reply, unchanged |
 | `delegated_recommendation` | the requirements do not decide the point, and the candidate recommended exactly one option | the Client's reply, and the acceptance of that option |
-| `recommendation_requested` | the same, with no single recommended option | the Client's reply, and a request for one; at most `recommendation_requests_per_question` (1) per item |
+| `recommendation_requested` | the same, with no single recommended option | the Client's reply, and a request for one; at most `recommendation_requests_per_question` (1) open on a thread |
 | `unresolved` | the same, with the requests used up | the Client's reply, if there is one, and a notice that the decision stays unresolved |
 | `terminal_error` | the dialogue ended on one | none |
 
@@ -382,10 +383,7 @@ so arms B and C cannot differ in it.
   option:` lines. Any other message goes to the Client whole and unchanged, and counts
   toward `client_questions_per_run`. If the Client answers, the answer stands
   and a recommendation in the message has no effect. If the point is not
-  defined, the policy applies with the request already counted. The exchange
-  records `follows_request` (the request's question id) and `settles_request`
-  (whether a recommendation settled it), so that the report can count the
-  requests that were not settled.
+  defined, the policy applies as to any message.
 - **The title** (ruling, 2026-12-17). Arm C's holder reads a comment only under
   a title line of the plugin's, and arm B's candidate writes none. So that the
   same reply costs the same in both arms, one opening title is passed over when
@@ -396,13 +394,21 @@ so arms B and C cannot differ in it.
   is content, and the message goes to the Client. A title is passed over for
   this one test only: the record, the conversation and what the Client and the
   Supervisor get keep the message as it was written.
-- Requests are counted over an unbroken run of them on a thread. After a
-  client answer the count starts again: in arm B one thread carries every
-  question, and the next message may be about another one. So a second request
-  on the same point is possible; the question limit bounds it. The report
-  counts it from the exchanges: more than one `recommendation_requested` on a
-  `thread`. In arm B that is an upper bound, as the second request may be on
-  another point; the messages show which.
+- **What settles a request.** A request is known by the question id of the
+  message it answered. One thing settles it: a message on its thread that is
+  the recommendation alone, as above, and is accepted. That settles the latest
+  open request on the thread and no other. A client answer, a delegation on a
+  whole question, or anything else in between settles none, even right after
+  the request: which decision it was about cannot be shown. The exchange
+  records `follows_request` (the latest request open when the message came)
+  and `settles_request` (the request it settled), both question ids or null.
+- **What counts against the limit.** `recommendation_requests_per_question`
+  bounds the requests open at once on a thread. An answer in between does not
+  reset the count; settling a request frees it. So, with the limit of 1,
+  another undecided point with no recommendation is `unresolved` while a
+  request is open on its thread. In arm B one thread carries every question;
+  in arm C, each review thread and each intake question id has its own. The
+  count can therefore fill up sooner in arm B.
 
 ## Trusted holder
 
@@ -416,16 +422,17 @@ in three rules:
    gets back. It never holds a draft, a review or the Client's knowledge, and
    makes no product decision.
 2. A missing recommendation is asked for once; #439 ended the run.
-3. Approvals are refused over an open decision. Once a recommendation
-   was requested on an item it grants no gate until a recommendation settles
-   it, even if the candidate has resolved the thread. A client answer does
-   not settle it: the holder cannot tell whether it answered that item or
-   another question in the same message. So if the Client does answer the
-   original item after a request, the run stays blocked until a recommendation
-   on it is accepted: a false block rather than a false approval. The report
-   counts these from the holder's log: an item `awaited()` still lists, with
-   a `client_answer` after its request. That too is an upper bound: the
-   answer may have been to something else.
+3. Approvals are refused over an open decision. While a recommendation
+   request is not settled (§ Decision policy), neither `ready-for-spec` nor
+   `ready-for-dev` is granted, even if the candidate has resolved the thread.
+   `awaited()` lists the open ones by question id, from the holder's log; which
+   request a reply settles is the adapter's finding, and is only read there.
+   **Accepted false blocks**: the run stays blocked when, after a request, the
+   Client answers the original point after all, or the loop asks the whole
+   question again with a recommendation and gets it accepted, and no message
+   with the recommendation alone follows. A false block is preferred to a
+   false approval. The report can count the runs that end with an open request;
+   which of them are false, the messages show.
    An `unresolved` item or a terminal error ends the run as `blocked` in the
    step it happens in: no other item of that step is asked, and no gate is
    granted. The one thing still posted is the stopped item's own notice, also
