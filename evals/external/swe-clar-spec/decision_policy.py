@@ -76,13 +76,14 @@ def _is_title(line, asked):
 
 def only_recommendations(text, asked):
     """Whether `text`, blank lines aside, is nothing but `LINE`s, under at most
-    one title line that adds nothing (`_is_title`). `asked` is the message the
+    one title line that adds nothing (`_is_title`). A line that asks something
+    too is not the recommendation alone. `asked` is the message the
     recommendation request answered. The title is passed over here only: the
     message itself is never changed."""
     lines = [x.strip() for x in text.splitlines() if x.strip()]
     if lines and _is_title(lines[0], asked):
         del lines[0]
-    return bool(lines) and all(LINE.fullmatch(x) for x in lines)
+    return bool(lines) and all(LINE.fullmatch(x) and not re.search("[?？]", x) for x in lines)
 
 
 def decide(text, status, reply, requests, limit):

@@ -101,7 +101,8 @@ revision, protocol digest and runtime digest. Until then `generate` refuses.
 - **Client/Supervisor and policy** (2026-12-16): the Supervisor's
   `client_answer` field is the policy's trigger; only a message that is
   nothing but the requested line skips the Client after a recommendation
-  request, a title that adds nothing aside (2026-12-17); an invalid envelope ends the dialogue, with no repair turn.
+  request, a title that adds nothing aside (2026-12-17); an invalid envelope
+  ends the dialogue, with no repair turn.
 - **Evaluator isolation** (2026-12-16): the evaluator roles run in their own
   container (§ Execution placement).
 
@@ -380,7 +381,7 @@ so arms B and C cannot differ in it.
   counts.
 - **The message after a request** (ruling, 2026-12-16). It skips the Client
   only when, blank lines and one title aside, it is nothing but `Recommended
-  option:` lines. Any other message goes to the Client whole and unchanged, and counts
+  option:` lines, none with a question mark in it. Any other message goes to the Client whole and unchanged, and counts
   toward `client_questions_per_run`. If the Client answers, the answer stands
   and a recommendation in the message has no effect. If the point is not
   defined, the policy applies as to any message.
@@ -399,7 +400,10 @@ so arms B and C cannot differ in it.
   the recommendation alone, as above, and is accepted. That settles the latest
   open request on the thread and no other. A client answer, a delegation on a
   whole question, or anything else in between settles none, even right after
-  the request: which decision it was about cannot be shown. The exchange
+  the request: which decision it was about cannot be shown. **What remains**:
+  the line does not name its question. If a candidate sends it about a later
+  point while an older request is open on the thread, it settles the older
+  one; the exchanges in between show where that is possible. The exchange
   records `follows_request` (the latest request open when the message came)
   and `settles_request` (the request it settled), both question ids or null.
 - **What counts against the limit.** `recommendation_requests_per_question`

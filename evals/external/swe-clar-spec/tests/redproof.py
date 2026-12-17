@@ -1393,8 +1393,19 @@ MUTANTS = [
     (
         "decision_policy.py",
         "a message with the line and more counts as the line alone",
-        "all(LINE.fullmatch(x) for x in lines)",
-        "any(LINE.fullmatch(x) for x in lines)",
+        "all(LINE.fullmatch(x) and",
+        "any(LINE.fullmatch(x) and",
+        "test_policy",
+        [
+            "TestDecide.test_the_request_asks_for_a_message_with_only_the_line",
+            "TestArmsShareOnePath.test_both_arms_decide_alike",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "a question on the recommendation line itself never reaches the Client",
+        ' and not re.search("[?？]", x)',
+        "",
         "test_policy",
         [
             "TestDecide.test_the_request_asks_for_a_message_with_only_the_line",

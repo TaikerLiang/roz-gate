@@ -85,6 +85,8 @@ class TestDecide(unittest.TestCase):
             ("Recommended option: blue", True),
             ("\n recommended option: a\n\nRecommended option: b\n", True),
             ("Recommended option: blue\nAnd the lid?", False),
+            ("Recommended option: blue. Is the lid on?", False),
+            ("Recommended option: blue。蓋子呢？", False),
             (ONE, False),
             ("Recommended option:\nblue", False),
             ("\n", False),
@@ -193,6 +195,12 @@ SCENARIOS = [
         [NONE, "And the lid?", LINE],
         [*not_defined(), *answered("On.")],
         "delegated_recommendation",
+    ),
+    (
+        "asked, then a question on the line itself",
+        [NONE, LINE + ". Is the lid on?"],
+        [*not_defined(), *answered("On.")],
+        "client_answer",
     ),
     (
         "asked, delegated, then the line",
