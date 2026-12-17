@@ -113,19 +113,20 @@ class TestRecommendation(HolderCase):
         forge.step()
         self.assertIn(READY, forge.labels())
 
-    def test_a_titled_recommendation_line_is_read_and_goes_to_the_client(self):
-        forge = self.forge(not_defined("Open.") * 2)
-        forge.ask_on_thread("T1", NONE)
-        forge.step()
+    def test_a_titled_recommendation_line_is_read_and_skips_the_client(self):
         reply = "**[em] · follow-up**\n\nRecommended option: blue"
-        forge.ask_on_thread("T1", reply)
-        forge.step()
+        forge = self.forge([*not_defined("Open."), *answered("On.")])
+        for text in (NONE, reply):
+            forge.ask_on_thread("T1", text)
+            forge.step()
         self.assertEqual(forge.records("question")[-1]["decision"], "delegated_recommendation")
-        self.assertEqual(
-            forge.replies("T1")[1], "Open.\n\nblue — I accept your recommended option."
-        )
-        # the title makes it more than the line alone, so it costs an exchange
-        self.assertEqual((self.calls(), self.prompt(3)[1]["candidate_message"]), (4, reply))
+        self.assertEqual(forge.replies("T1")[1], "blue — I accept your recommended option.")
+        self.assertEqual(self.calls(), 2)
+        # the title is passed over, never taken off: the Client reads it later
+        forge.ask_on_thread("T2", ONE)
+        forge.step()
+        history = self.prompt(3)[1]["conversation"]
+        self.assertIn(reply, [m["content"] for m in history])
 
     def test_a_second_miss_leaves_the_item_unresolved_and_stops_the_holder(self):
         forge = self.forge([*not_defined(), *not_defined(), *answered("On.")])

@@ -24,6 +24,8 @@ from scripted import CONFLICT, Case, answered, not_defined  # noqa: E402
 ONE = "Which colour?\n- (a) red\n- (b) blue ← ✅ recommended"
 TWO = "Which colour?\n- (a) red ← ✅ recommended\n- (b) blue ← ✅ recommended"
 NONE = "Which colour?\n- (a) red\n- (b) blue"
+TITLE = "**[em] · Q1 · Colour**"
+LINE = "Recommended option: blue"
 
 
 def decide(text, status="not_answered", reply="Not written down.", requests=0, limit=1):
@@ -84,25 +86,68 @@ class TestDecide(unittest.TestCase):
             ("\n recommended option: a\n\nRecommended option: b\n", True),
             ("Recommended option: blue\nAnd the lid?", False),
             (ONE, False),
-            ("**[em] · follow-up**\n\nRecommended option: blue", False),
             ("Recommended option:\nblue", False),
             ("\n", False),
         ):
             with self.subTest(text):
-                self.assertIs(decision_policy.only_recommendations(text), only)
+                self.assertIs(decision_policy.only_recommendations(text, NONE), only)
+
+    def test_a_title_that_adds_nothing_is_passed_over(self):
+        line = "\n\nRecommended option: blue"
+        for title, asked in (
+            ("**[em] · follow-up**", NONE),
+            ("**[product][em] · follow-up**", NONE),
+            ("**[review] · question**", NONE),
+            (TITLE, TITLE + "\n\n" + NONE),
+            ("**Q1 · Colour**", "\n**Q1 · Colour**\n" + NONE),
+            (TITLE + " (story-level)", TITLE + " (story-level)\n\n" + NONE),
+            ("**[em] · question · Colour**", "**[em] · question · Colour**\n" + NONE),
+        ):
+            with self.subTest(title):
+                self.assertTrue(decision_policy.only_recommendations(title + line, asked))
+
+    def test_a_title_that_says_something_is_content(self):
+        line = "\n\nRecommended option: blue"
+        follow_up, asked = "**[em] · follow-up**", TITLE + "\n\n" + NONE
+        for text in (
+            TITLE.replace("Q1", "Q2") + line,
+            TITLE.replace("Colour", "Is the lid on?") + line,
+            TITLE.replace("[em]", "[qa]") + line,
+            TITLE + " Is the lid on?" + line,
+            follow_up + " Is the lid on?" + line,
+            "**[em] · follow-up · Is the lid on?**" + line,
+            "**[is the lid on?] · follow-up**" + line,
+            "**[em] · question**" + line,
+            "**[review] · question · Is the lid on?**" + line,
+            "**Colour**" + line,
+            follow_up + "\n" + follow_up + line,
+            TITLE + "\n" + follow_up + line,
+            line + "\n" + follow_up,
+            TITLE,
+            follow_up,
+        ):
+            with self.subTest(text):
+                self.assertFalse(decision_policy.only_recommendations(text, asked))
+        # a repeated line that is no title of the plugin's
+        self.assertFalse(
+            decision_policy.only_recommendations("**Colour**" + line, "**Colour**\n" + NONE)
+        )
 
     def test_an_unknown_client_status_decides_nothing(self):
         with self.assertRaises(ValueError):
             decide(ONE, "maybe")
 
     def test_the_plugins_format_is_read_as_439_reads_it(self):
+        for name in ("ITEM", "TITLE"):
+            self.assertEqual(getattr(decision_policy, name), getattr(hil, name))
         for text in (ONE, TWO, NONE, "(a) x ← ✅ recommended (b) y", "← ✅ recommended"):
             found = decision_policy.recommendations(text)
             theirs = hil.recommended(text)
             self.assertEqual(found[0] if len(found) == 1 else None, theirs and f"({theirs})")
 
 
-# (name, the candidate's messages on one item, the roles' replies, the last source)
+# (name, the candidate's messages on one item, the roles' replies, the last
+# source), and limits other than scripted.LIMITS
 SCENARIOS = [
     ("the client answers", [ONE], answered("Red."), "client_answer"),
     ("delegated", [ONE], not_defined(), "delegated_recommendation"),
@@ -122,37 +167,85 @@ SCENARIOS = [
         not_defined() * 2,
         "delegated_recommendation",
     ),
+    ("asked, then the line", [NONE, LINE], not_defined(), "delegated_recommendation"),
+    (
+        "asked, then two lines",
+        [NONE, LINE + "\n" + LINE.replace("blue", "red")],
+        not_defined(),
+        "unresolved",
+    ),
+    (
+        "the line at the question limit",
+        [NONE, LINE],
+        not_defined(),
+        "delegated_recommendation",
+        {"client_questions_per_run": 1},
+    ),
+    (
+        "the line costs no question",
+        [NONE, LINE, ONE],
+        [*not_defined(), *answered("Red.")],
+        "client_answer",
+        {"client_questions_per_run": 2},
+    ),
+    (
+        "a question past the limit",
+        [NONE, LINE, ONE],
+        not_defined(),
+        "terminal_error",
+        {"client_questions_per_run": 1},
+    ),
     ("asked, then a contract conflict", [NONE, ONE], [*not_defined(), *CONFLICT], "terminal_error"),
     ("a contract conflict", [ONE], CONFLICT, "terminal_error"),
 ]
 
 
 class TestArmsShareOnePath(Case):
+    def seen(self, dialogue):
+        """What must not differ between the arms: each exchange without its ids
+        and its wording, and whether it counted as a question to the Client."""
+        records, n = dialogue.records(), {}
+        for i, r in enumerate(records):
+            n[r["question_id"]] = i
+        return [
+            {
+                "client": r["client"],
+                "decision": r["decision"],
+                "follows": n.get(r["follows_request"]),
+                "settles": r["settles_request"],
+                "counted": bool(r["attempts"]),
+            }
+            for r in records
+        ]
+
     def test_both_arms_decide_alike(self):
-        for name, messages, replies, source in SCENARIOS:
-            with self.subTest(name):
-                b = self.dialogue(replies, name=f"b {name}")
-                # what the plugin's loop posts: an item title, then the text
-                posted = ["**[em] · Q1 · Colour**\n\n" + m for m in messages]
-                for n, text in enumerate(posted):
-                    b.ask(f"q{n}", text, "candidate", {"session_id": "s"})
-                c = self.dialogue(replies, name=f"c {name}")
-                forge = Forge(self.tmp / f"forge {name}", c)
-                for text in posted:
-                    forge.ask_on_thread("T1", text)
-                    forge.step()
-                both = [
-                    [
-                        {k: r[k] for k in ("asked", "client", "decision", "settles_request")}
-                        for r in d.records()
-                    ]
-                    for d in (b, c)
-                ]
-                self.assertEqual(*both)
-                self.assertEqual(both[0][-1]["decision"]["source"], source)
-                # and what each candidate reads is the decision's final response
-                sent = [r["decision"]["final_response"] for r in b.records()]
-                self.assertEqual(forge.replies("T1"), [x for x in sent if x is not None])
+        for name, messages, replies, source, *limits in SCENARIOS:
+            limits = limits[0] if limits else {}
+            for title in (TITLE, "**[em] · follow-up**"):
+                with self.subTest(name, title=title):
+                    # arm C's loop titles every message, arm B's candidate none
+                    titled = [(title if n else TITLE) + "\n\n" + m
+                              for n, m in enumerate(messages)]  # fmt: skip
+                    tag = f"{name} {title[-11:-2]}"
+                    b = self.dialogue(replies, name=f"b {tag}", **limits)
+                    for n, text in enumerate(messages):
+                        b.ask(f"q{n}", text, "candidate", {"session_id": "s"})
+                    calls = self.calls()
+                    c = self.dialogue(replies, name=f"c {tag}", **limits)
+                    forge = Forge(self.tmp / f"forge {tag}", c)
+                    for text in titled:
+                        forge.ask_on_thread("T1", text)
+                        forge.step()
+                    self.assertEqual(self.seen(b), self.seen(c))
+                    self.assertEqual(calls, self.calls())
+                    self.assertEqual(self.seen(b)[-1]["decision"]["source"], source)
+                    # both keep the candidate's words, title and all
+                    self.assertEqual([r["asked"] for r in b.records()], messages)
+                    self.assertEqual([r["asked"] for r in c.records()], titled)
+                    self.assertEqual([r["sent"] for r in forge.records("question")], titled)
+                    # and what each candidate reads is the decision's final response
+                    sent = [r["decision"]["final_response"] for r in b.records()]
+                    self.assertEqual(forge.replies("T1"), [x for x in sent if x is not None])
 
     def test_both_arms_give_the_roles_the_same_payload(self):
         b = self.dialogue(answered("Red."), name="b")

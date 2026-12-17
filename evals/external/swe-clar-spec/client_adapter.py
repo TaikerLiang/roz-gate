@@ -358,7 +358,8 @@ class Dialogue:
         kept as given. A question id on record is answered from the record,
         with no call. A message on a thread whose last decision asked for a
         recommendation skips the Client only when it is nothing but the line
-        the request asked for; any other goes to the Client like every
+        the request asked for, a repeated or empty title aside
+        (`decision_policy.only_recommendations`); any other goes to the Client like every
         message, and the policy counts the request already made."""
         past = self.records()
         for r in past:
@@ -372,8 +373,8 @@ class Dialogue:
         for r in reversed([r for r in past if r["thread"] == thread]):
             if r["decision"]["source"] != "recommendation_requested":
                 break
-            requests, pending = requests + 1, r["question_id"]
-        if pending and decision_policy.only_recommendations(text):
+            requests, pending = requests + 1, r
+        if pending and decision_policy.only_recommendations(text, pending["asked"]):
             client = {"status": "not_answered", "reply": None, "error": None, "attempts": []}
         elif sum(bool(r["attempts"]) for r in past) >= self.limits["client_questions_per_run"]:
             client = {
@@ -407,7 +408,7 @@ class Dialogue:
             "asked": text,
             # the request this message came after, and whether a recommendation
             # settled it (False: a client answer, unresolved or a terminal error)
-            "follows_request": pending,
+            "follows_request": pending["question_id"] if pending else None,
             "settles_request": (
                 decision["source"] == "delegated_recommendation" if pending else None
             ),

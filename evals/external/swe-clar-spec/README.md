@@ -101,7 +101,7 @@ revision, protocol digest and runtime digest. Until then `generate` refuses.
 - **Client/Supervisor and policy** (2026-12-16): the Supervisor's
   `client_answer` field is the policy's trigger; only a message that is
   nothing but the requested line skips the Client after a recommendation
-  request; an invalid envelope ends the dialogue, with no repair turn.
+  request, a title that adds nothing aside (2026-12-17); an invalid envelope ends the dialogue, with no repair turn.
 - **Evaluator isolation** (2026-12-16): the evaluator roles run in their own
   container (§ Execution placement).
 
@@ -378,17 +378,24 @@ so arms B and C cannot differ in it.
   wording, not in policy, and it is to be reported with the delegation
   counts.
 - **The message after a request** (ruling, 2026-12-16). It skips the Client
-  only when, blank lines aside, it is nothing but `Recommended option:`
-  lines. Any other message goes to the Client whole and unchanged, and counts
+  only when, blank lines and one title aside, it is nothing but `Recommended
+  option:` lines. Any other message goes to the Client whole and unchanged, and counts
   toward `client_questions_per_run`. If the Client answers, the answer stands
   and a recommendation in the message has no effect. If the point is not
   defined, the policy applies with the request already counted. The exchange
   records `follows_request` (the request's question id) and `settles_request`
   (whether a recommendation settled it), so that the report can count the
-  requests that were not settled. **This differs between the arms**: in arm C
-  the holder reads a comment only under the plugin's title line, so the reply
-  to a request is never the line alone. It goes to the Client, costs an
-  exchange, and counts toward the limit. In arm B the line alone does neither.
+  requests that were not settled.
+- **The title** (ruling, 2026-12-17). Arm C's holder reads a comment only under
+  a title line of the plugin's, and arm B's candidate writes none. So that the
+  same reply costs the same in both arms, one opening title is passed over when
+  it adds nothing: exactly `**[<role>] · follow-up**` (one or more one-word
+  roles) or `**[review] · question**`, or a plugin title identical to the first
+  line of the message the request answered. Another question id, another name,
+  text after the title, a second title, or a bold line that is no plugin title
+  is content, and the message goes to the Client. A title is passed over for
+  this one test only: the record, the conversation and what the Client and the
+  Supervisor get keep the message as it was written.
 - Requests are counted over an unbroken run of them on a thread. After a
   client answer the count starts again: in arm B one thread carries every
   question, and the next message may be about another one. So a second request

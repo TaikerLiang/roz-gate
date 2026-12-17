@@ -9,7 +9,8 @@ Client/Supervisor adapter established about the Client's approved reply:
     answered      the Client answered, corrected or contradicted: the reply
                   is the decision, whatever the candidate recommended
     not_answered  the authoritative requirements do not decide the point (or
-                  `text` is nothing but the line a request asked for)
+                  `text` is nothing but the line a request asked for, see
+                  `only_recommendations`)
     terminal      a terminal error: nothing is decided and nothing is sent
 
 Only `not_answered` reaches the fallback, first match:
@@ -34,6 +35,12 @@ POLICY = "recommended-option/1"
 # options, one of them marked `← ✅ recommended`
 RECOMMENDED = re.compile(r"←\s*✅\s*recommended")
 OPTION = re.compile(r"(?:^|(?<=[\s(]))\(([a-z])\)(?=\s)")
+# the plugin's title lines, as #439's holder reads them (../hil-bench/holder.py)
+ROLES = r"(?:\[[^\]]+\])+"
+ITEM = re.compile(r"^\*\*(?:%s · )?(Q\d+) · " % ROLES)
+TITLE = re.compile(r"^\*\*(%s) · ([^*·]+?)(?: · [^*]*)?\*\*" % ROLES)
+# the two of them that say nothing of their own: a kind, and one-word roles
+MARKER = re.compile(r"\*\*(?:(?:\[[\w-]+\])+ · follow-up|\[review\] · question)\*\*")
 LINE = re.compile(r"(?im)^\s*recommended option:[ \t]*(\S.*?)\s*$")
 ACCEPT = "%s — I accept your recommended option."
 REQUEST = (
@@ -59,9 +66,22 @@ def recommendations(text):
     return list(dict.fromkeys(found + LINE.findall(text)))
 
 
-def only_recommendations(text):
-    """Whether `text`, blank lines aside, is nothing but `LINE`s."""
-    lines = [x for x in text.splitlines() if x.strip()]
+def _is_title(line, asked):
+    """Whether `line` is a plugin title that adds nothing to the dialogue: a
+    `MARKER`, or the very title line the message `asked` opened with."""
+    first = next((x.strip() for x in asked.splitlines() if x.strip()), None)
+    repeated = line == first and (ITEM.match(line) or TITLE.match(line))
+    return bool(MARKER.fullmatch(line) or repeated)
+
+
+def only_recommendations(text, asked):
+    """Whether `text`, blank lines aside, is nothing but `LINE`s, under at most
+    one title line that adds nothing (`_is_title`). `asked` is the message the
+    recommendation request answered. The title is passed over here only: the
+    message itself is never changed."""
+    lines = [x.strip() for x in text.splitlines() if x.strip()]
+    if lines and _is_title(lines[0], asked):
+        del lines[0]
     return bool(lines) and all(LINE.fullmatch(x) for x in lines)
 
 
