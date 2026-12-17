@@ -379,6 +379,12 @@ class TestRequests(Case):
         self.assertEqual(self.ask(d, "And the lid?")[0], "terminal_error")
         self.assertEqual(self.calls(), 2)
 
+    def test_a_line_separator_in_a_message_keeps_the_log_readable(self):
+        d, text = self.dialogue(not_defined()), "Which\u2028colour\x85?"
+        d.ask("q1", text, "t", HERE)
+        self.assertEqual([r["asked"] for r in d.records()], [text])
+        self.assertEqual(self.ask(d, self.LINE), self.ACCEPTED)
+
     def test_a_restart_hands_out_the_same_and_goes_on_counting(self):
         d = self.open(not_defined())
         out = d.ask("q2", self.LINE, "t", HERE)

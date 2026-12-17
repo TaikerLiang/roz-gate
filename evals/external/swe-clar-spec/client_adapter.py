@@ -252,7 +252,8 @@ class Dialogue:
     def records(self):
         if not self.log.exists():
             return []
-        return [json.loads(line) for line in self.log.read_text().splitlines() if line.strip()]
+        # not splitlines(): a message may hold U+2028, which JSON leaves as it is
+        return [json.loads(line) for line in self.log.read_text().split("\n") if line]
 
     def _call(self, role, n, attempt, payload):
         """One role's call: its system text, a blank line, the payload as JSON."""

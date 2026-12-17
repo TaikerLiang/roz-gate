@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 2,
-    "protocol_digest": "6c17f7ddced8b026499525c235e9dc29a5d9bd0db240dea5892d662a118348c7",
+    "protocol_digest": "bca318a264168abd410fe0ce12c686c92976b4a10eb471b3397766ef833187f4",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -141,7 +141,7 @@
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "b6301381235460352985e06e603a906cbbe0ca2023dd584ccaf967ee2cc71308",
     "spec_eval.py": "3837a567b306419707955ccbf9965bdc620750bc3cc250e4cd4f1daa7f769ed3",
-    "client_adapter.py": "5c24ac256285f3620a5e72e598371b01bc69b532b72cd273bb40d39da38b31d4",
+    "client_adapter.py": "1c95ca232e8cd7d10549c58e7382110b1452687afa0ed9caa19258144399ca4f",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
     "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54"

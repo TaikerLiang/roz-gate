@@ -1593,6 +1593,14 @@ MUTANTS = [
         ["TestRequests.test_another_question_beside_the_line_reaches_the_client_unchanged"],
     ),
     (
+        "client_adapter.py",
+        "record: a line separator in a message splits its record",
+        'self.log.read_text().split("\\n") if line]',
+        "self.log.read_text().splitlines() if line]",
+        "test_client",
+        ["TestRequests.test_a_line_separator_in_a_message_keeps_the_log_readable"],
+    ),
+    (
         "holder.py",
         "awaited: no id is read",
         "return [x for x in made if x not in settled]",
