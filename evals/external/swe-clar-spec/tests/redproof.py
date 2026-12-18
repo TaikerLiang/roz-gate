@@ -833,8 +833,8 @@ MUTANTS = [
     (
         "spec_eval.py",
         "generate: an approved, confirmed manifest starts without the pinned checkout",
-        "    late = None if problems or refused else upstream(args, manifest)",
-        "    late = None",
+        "        late = upstream(args, manifest, tasks)",
+        "        late = None",
         "test_manifest",
         ["TestGenerateRefusal.test_approved_and_confirmed_still_needs_the_pinned_checkout"],
     ),
@@ -2949,7 +2949,7 @@ MUTANTS = [
     (
         "spec_eval.py",
         "any checkout is taken for the pinned one",
-        '    if head.stdout.strip() != manifest["pins"]["upstream"]["commit"]:',
+        '    if git("rev-parse", "HEAD").stdout.strip() != manifest["pins"]["upstream"]["commit"]:',
         "    if False:",
         "test_manifest",
         ["TestGenerateRefusal.test_approved_and_confirmed_still_needs_the_pinned_checkout"],
@@ -3222,6 +3222,47 @@ MUTANTS = [
         "untracked = list(untracked)",
         "test_arms",
         ["TestStopBoundary.test_a_product_file_edited_in_another_worktree_is_a_violation"],
+    ),
+    # ---- spec_eval.py: the selected tasks' directories are the pinned tree ----
+    (
+        "spec_eval.py",
+        "a changed task directory is taken",
+        "if status.returncode or status.stdout.strip() or not entries.stdout or flagged:",
+        "if not entries.stdout or flagged:",
+        "test_manifest",
+        ["TestGenerateRefusal.test_a_task_that_differs_from_the_pin_is_refused_by_its_name_only"],
+    ),
+    (
+        "spec_eval.py",
+        "an index flag hides a changed task file",
+        "or not entries.stdout or flagged:",
+        "or not entries.stdout:",
+        "test_manifest",
+        ["TestGenerateRefusal.test_a_task_that_differs_from_the_pin_is_refused_by_its_name_only"],
+    ),
+    (
+        "spec_eval.py",
+        "a task directory that is not there is taken",
+        "or not entries.stdout or flagged:",
+        "or flagged:",
+        "test_manifest",
+        ["TestGenerateRefusal.test_a_task_the_checkout_does_not_have_is_refused"],
+    ),
+    (
+        "spec_eval.py",
+        "an ignored file in a task directory is not looked for",
+        '"--untracked-files=all", "--ignored", "--", path)',
+        '"--untracked-files=all", "--", path)',
+        "test_manifest",
+        ["TestGenerateRefusal.test_a_task_that_differs_from_the_pin_is_refused_by_its_name_only"],
+    ),
+    (
+        "spec_eval.py",
+        "the whole checkout must be clean, not the tasks",
+        '"--untracked-files=all", "--ignored", "--", path)',
+        '"--untracked-files=all", "--ignored")',
+        "test_manifest",
+        ["TestGenerateRefusal.test_a_checkout_whose_tasks_are_the_pinned_tree_is_taken"],
     ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are

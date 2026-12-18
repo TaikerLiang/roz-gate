@@ -415,15 +415,30 @@ def prepare(entry, manifest, base, limits, digest, ctx, texts, out, environ):
     return made
 
 
-def upstream(args, manifest):
-    """The checkout's problem, or None: it must be at the pinned commit."""
+def upstream(args, manifest, tasks):
+    """The checkout's problem, or None: it must be at the pinned commit, and
+    the directory of each of `tasks` must be exactly the pinned tree: no
+    changed, added, untracked or ignored file, and no index entry flagged
+    assume-unchanged or skip-worktree, which would hide a change from git.
+    The problem names the task and never a path: a path there may be the
+    name of an acceptance test, and nothing here lists those."""
     if not (args.upstream and args.out):
         return f"{args.cmd} needs --upstream and --out"
-    head = subprocess.run(
-        ["git", "-C", str(args.upstream), "rev-parse", "HEAD"], capture_output=True, text=True
-    )
-    if head.stdout.strip() != manifest["pins"]["upstream"]["commit"]:
+
+    def git(*argv):
+        return subprocess.run(
+            ["git", "-C", str(args.upstream), *argv], capture_output=True, text=True
+        )
+
+    if git("rev-parse", "HEAD").stdout.strip() != manifest["pins"]["upstream"]["commit"]:
         return "the upstream checkout is not at the pinned commit"
+    for task in tasks:
+        path = f"{task_context.TASKS}/{task}"
+        status = git("status", "--porcelain", "--untracked-files=all", "--ignored", "--", path)
+        entries = git("ls-files", "-v", "--", path)
+        flagged = [line for line in entries.stdout.splitlines() if not line.startswith("H ")]
+        if status.returncode or status.stdout.strip() or not entries.stdout or flagged:
+            return f"the upstream checkout's task {task} is not the pinned tree"
 
 
 def generate(args, manifest, limits, digest):
@@ -549,7 +564,11 @@ def main():
         }
         print(json.dumps(report, indent=2))
         return 1 if problems else 0
-    late = None if problems or refused else upstream(args, manifest)
+    late = None
+    if not (problems or refused):
+        path = args.manifest.parent / manifest["design"]["task_selection"]["file"]
+        tasks = [t["id"] for t in json.loads(path.read_text())["tasks"]]
+        late = upstream(args, manifest, tasks)
     for line in problems + refused + ([late] if late else []):
         print(f"{args.cmd} refused: {line}", file=sys.stderr)
     if problems or refused or late:

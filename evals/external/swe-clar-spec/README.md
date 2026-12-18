@@ -849,7 +849,10 @@ protocol digest or runtime configuration, the limits' `approved_by` is empty,
 a limit has no value, a model is not confirmed, an installed CLI is not at
 the recorded version, or a container setting has no value. Past that they
 need the upstream checkout at the pinned commit (`--upstream`) and a place to
-write (`--out`). Neither has an option that selects a scripted CLI or a
+write (`--out`). The directory of every selected task must be exactly the
+pinned tree: a changed, added, untracked or ignored file there, or an index
+entry git is told not to compare (assume-unchanged, skip-worktree), refuses
+the command, by the task's name and never by a path. Neither has an option that selects a scripted CLI or a
 sandbox other than a container: the tests drive `arms.run` and `judge.judge`
 directly, on `fake_cli/` and `sandbox.Local`. Merging this directory approves
 nothing.

@@ -381,6 +381,69 @@ class TestGenerateRefusal(Case):
             )
         self.assertFalse(out.exists())
 
+    def checkout(self):
+        """An invented checkout at the fixture's pin, with two invented tasks."""
+        repo = self.tmp / "checkout"
+        for task in ("FIXTURE-1", "FIXTURE-2"):
+            (repo / "SWE-Clar/tasks" / task / "workspace").mkdir(parents=True)
+            (repo / "SWE-Clar/tasks" / task / "request.md").write_text("A request.\n")
+            (repo / "SWE-Clar/tasks" / task / "workspace/app.py").write_text("pass\n")
+        (repo / ".gitignore").write_text("*.log\n")
+        git(repo, "init", "-q")
+        git(repo, "add", ".")
+        git(repo, "commit", "-q", "-m", "the pin")
+        manifest = {"pins": {"upstream": {"commit": git(repo, "rev-parse", "HEAD")}}}
+        args = mock.Mock(cmd="generate", upstream=repo, out=self.tmp / "out")
+        tasks = ["FIXTURE-1", "FIXTURE-2"]
+        return repo, lambda tasks=tasks: spec_eval.upstream(args, manifest, tasks)
+
+    def test_a_task_the_checkout_does_not_have_is_refused(self):
+        _, problem = self.checkout()
+        self.assertEqual(
+            problem(["FIXTURE-1", "FIXTURE-9"]),
+            "the upstream checkout's task FIXTURE-9 is not the pinned tree",
+        )
+
+    def test_a_checkout_whose_tasks_are_the_pinned_tree_is_taken(self):
+        repo, problem = self.checkout()
+        self.assertIsNone(problem())
+        # what changes outside the selected tasks is not this check's
+        (repo / "notes.txt").write_text("x\n")
+        (repo / "SWE-Clar/tasks/OTHER").mkdir()
+        (repo / "SWE-Clar/tasks/OTHER/request.md").write_text("x\n")
+        self.assertIsNone(problem())
+
+    def test_a_task_that_differs_from_the_pin_is_refused_by_its_name_only(self):
+        task = "SWE-Clar/tasks/FIXTURE-2"
+        changes = {
+            "a changed file": lambda r: (r / task / "request.md").write_text("Another.\n"),
+            "a staged change": lambda r: (
+                (r / task / "request.md").write_text("Another.\n"),
+                git(r, "add", "."),
+            ),
+            "an untracked file": lambda r: (r / task / "workspace/secret-name.py").write_text("x"),
+            "an ignored file": lambda r: (r / task / "workspace/secret-name.log").write_text("x"),
+            "a deleted file": lambda r: (r / task / "workspace/app.py").unlink(),
+            "a change git is told to assume away": lambda r: (
+                git(r, "update-index", "--assume-unchanged", task + "/request.md"),
+                (r / task / "request.md").write_text("Another.\n"),
+            ),
+            "a change outside the sparse set": lambda r: (
+                git(r, "update-index", "--skip-worktree", task + "/request.md"),
+                (r / task / "request.md").write_text("Another.\n"),
+            ),
+        }
+        for what, change in changes.items():
+            with self.subTest(what):
+                self.setUp()
+                repo, problem = self.checkout()
+                change(repo)
+                said = problem()
+                self.assertEqual(
+                    said, "the upstream checkout's task FIXTURE-2 is not the pinned tree"
+                )
+                self.assertNotIn("secret-name", said)
+
     def test_judge_refuses_as_generate_does(self):
         self.withdraw()
         code, _, err = self.main("judge")

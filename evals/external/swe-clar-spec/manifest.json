@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 3,
-    "protocol_digest": "78e10ed37b5e388833335cd03a88c6b8108e1e0cbdbc267c855fd2d5f9fb8068",
+    "protocol_digest": "1191d7b64ec436bf66796cb5f90a49d9bc4c79285e0877e778826505a1526924",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -153,17 +153,17 @@
     "sha256_without_approved_by": "4d4ae802ab2c5c2948806681eaaa1a60b413d3bd4029c81a7769beaa1438401a"
   },
   "frozen_files": {
-    "README.md": "a62bd350bb6a1fd55cab159525676aa8d5064289faf166c4efddca07ba13f12c",
+    "README.md": "8a490144a583f72d34ea602cfa96f70f01297af6e1b59ff02f27b8f63c1eff80",
     "proc.py": "c0dee57bfe9a7b1866018e4e6b01f8a63e701aa19833f84d6edccccd1bcff36a",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "b6301381235460352985e06e603a906cbbe0ca2023dd584ccaf967ee2cc71308",
-    "spec_eval.py": "09ef5e74c7c05476ca282431dba54e25f7fdeefd5c85603ac39cb73dea849d79",
+    "spec_eval.py": "499ce33f0604cc774aaa9ebcaa5aac4f4fda4c58c46d92e5e600fd8509471040",
     "client_adapter.py": "912808d1c0cee14632034cb1d75834924b9d1f4b6117055e85c774883fd88133",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
     "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54",
     "arms.py": "94cf13f0228e30960cde4e69a00aebb0ddbc396dd7b4d838ea252a0b44146ad3",
-    "drive_c.py": "61aec35f1e7287a7778756d296787db1cb831fb000b9bbe8df3328e433b9f85c",
+    "drive_c.py": "493677bd312ef7c13634f9182abf6bd37199124db2d0026f4a24f05558912a17",
     "arm_c_config.json": "8180e93fe6a918122a0fb82c974c538787bd45274c23d9d97e0488fb65afb818",
     "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",
     "sandbox.py": "bbd00b517381f01561649cf6b8c168ea65f0fc1a1d0ef5985492a621a6fbc898",
