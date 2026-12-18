@@ -10,6 +10,9 @@ the only "model" in this directory's tests. No model, no network.
     {"env": true}              one event listing the names of its environment
     {"record": "path"}         its argv and stdin, as JSON, into that file
     {"last_message": "text"}   text into the file its `-o` flag names (codex)
+    {"write": {"path": "p", "text": "t"}}   a file under its working directory
+    {"sh": "script"}           a shell script in its working directory; a
+                               failure ends the call with exit code 1
     {"sleep": seconds}
     {"spawn": "pidfile"}       a child that sleeps; its pid into that file
     {"ignore_sigterm": true}
@@ -62,6 +65,13 @@ def main(name):
         elif kind == "last_message":
             with open(argv[argv.index("-o") + 1], "w") as f:
                 f.write(arg)
+        elif kind == "write":
+            os.makedirs(os.path.dirname(os.path.abspath(arg["path"])), exist_ok=True)
+            with open(arg["path"], "w") as f:
+                f.write(arg["text"])
+        elif kind == "sh":
+            if subprocess.run(["sh", "-c", arg], stdout=sys.stderr).returncode:
+                return 1
         elif kind == "sleep":
             time.sleep(arg)
         elif kind == "spawn":
