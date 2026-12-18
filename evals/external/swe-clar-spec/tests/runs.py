@@ -15,6 +15,7 @@ import arms  # noqa: E402
 import bundle  # noqa: E402, F401
 import client_adapter  # noqa: E402
 import drive_c  # noqa: E402
+import judge  # noqa: E402, F401
 import sandbox  # noqa: E402
 from scripted import KNOWLEDGE, LIMITS, MODEL, Case  # noqa: E402
 

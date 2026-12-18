@@ -1943,6 +1943,7 @@ MUTANTS = [
         "test_context",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestAcceptanceTests.test_an_acceptance_test_path_is_refused_whatever_the_list_says"],
     ),
     (
@@ -1953,6 +1954,7 @@ MUTANTS = [
         "test_context",
         "test_bundle",
         "test_arms",
+        "test_judge",
         [
             "TestAcceptanceTests.test_a_file_outside_the_list_is_refused",
             "TestAcceptanceTests.test_an_input_file_cannot_name_another_file",
@@ -1966,6 +1968,7 @@ MUTANTS = [
         "test_context",
         "test_bundle",
         "test_arms",
+        "test_judge",
         [
             "TestAcceptanceTests.test_a_link_to_an_acceptance_test_is_refused",
             "TestAcceptanceTests.test_a_linked_directory_is_refused",
@@ -1979,6 +1982,7 @@ MUTANTS = [
         "test_context",
         "test_bundle",
         "test_arms",
+        "test_judge",
         [
             "TestAcceptanceTests.test_nothing_of_the_acceptance_tests_is_returned",
             "TestContext.test_a_unit_keeps_the_wire_fields_only",
@@ -1992,6 +1996,7 @@ MUTANTS = [
         "test_context",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestAcceptanceTests.test_a_link_in_the_workspace_is_not_listed"],
     ),
     (
@@ -2002,6 +2007,7 @@ MUTANTS = [
         "test_context",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestAcceptanceTests.test_a_linked_workspace_is_refused"],
     ),
     (
@@ -2012,6 +2018,7 @@ MUTANTS = [
         "test_context",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestContext.test_a_task_outside_the_selection_is_refused"],
     ),
     (
@@ -2022,6 +2029,7 @@ MUTANTS = [
         "test_context",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestContext.test_the_task_text_is_the_request_and_the_starter_list"],
     ),
     (
@@ -2032,6 +2040,7 @@ MUTANTS = [
         "test_context",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestContext.test_a_long_starter_list_is_cut_as_upstream_cuts_it"],
     ),
     (
@@ -2042,6 +2051,7 @@ MUTANTS = [
         "test_context",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestContext.test_a_starter_selection_is_applied"],
     ),
     (
@@ -2052,6 +2062,7 @@ MUTANTS = [
         "test_context",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestContext.test_the_scope_is_the_tasks_own"],
     ),
     (
@@ -2062,6 +2073,7 @@ MUTANTS = [
         "test_context",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestContext.test_the_reference_is_id_name_and_content"],
     ),
     (
@@ -2072,6 +2084,7 @@ MUTANTS = [
         "test_context",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestContext.test_the_roles_get_the_units_and_the_project_documents"],
     ),
     # ---- bundle.py, anonymize.py: the files as written, the seal, the judge's view ----
@@ -2082,6 +2095,7 @@ MUTANTS = [
         "return sorted(found, key=lambda f: f[0].encode(), reverse=True)",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestCollect.test_the_files_are_listed_in_the_order_of_their_paths"],
     ),
     (
@@ -2091,6 +2105,7 @@ MUTANTS = [
         'data = (source / rel).read_bytes().replace(b"\\r\\n", b"\\n")',
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestCollect.test_every_file_is_kept_byte_for_byte_with_its_hash"],
     ),
     (
@@ -2100,6 +2115,7 @@ MUTANTS = [
         "f\"{f['sha256']}\\n\"",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestCollect.test_the_bundle_digest_moves_with_a_path_and_with_a_byte"],
     ),
     (
@@ -2109,6 +2125,7 @@ MUTANTS = [
         "plain = path.is_file()",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestCollect.test_a_link_is_named_and_not_followed"],
     ),
     (
@@ -2118,6 +2135,7 @@ MUTANTS = [
         "",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestCollect.test_no_source_is_an_empty_bundle"],
     ),
     (
@@ -2127,6 +2145,7 @@ MUTANTS = [
         "pass",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestSeal.test_a_sealed_file_and_directory_refuse_a_write"],
     ),
     (
@@ -2136,6 +2155,7 @@ MUTANTS = [
         "pass",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestSeal.test_a_sealed_file_and_directory_refuse_a_write"],
     ),
     (
@@ -2145,6 +2165,7 @@ MUTANTS = [
         "elif False:",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestSeal.test_a_changed_byte_is_found"],
     ),
     (
@@ -2154,6 +2175,7 @@ MUTANTS = [
         "if not path.is_file():",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestSeal.test_a_changed_artifact_is_found"],
     ),
     (
@@ -2163,6 +2185,7 @@ MUTANTS = [
         "problems = []",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestSeal.test_an_added_and_a_missing_file_are_found"],
     ),
     (
@@ -2172,6 +2195,7 @@ MUTANTS = [
         "    if False:",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestSeal.test_a_directory_with_no_seal_does_not_verify"],
     ),
     (
@@ -2181,6 +2205,7 @@ MUTANTS = [
         'open(directory / SEAL, "w")',
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestSeal.test_a_seal_is_written_once"],
     ),
     (
@@ -2190,6 +2215,7 @@ MUTANTS = [
         "    if False:",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestSeal.test_a_link_cannot_be_sealed"],
     ),
     (
@@ -2199,6 +2225,7 @@ MUTANTS = [
         " for rel, plain in walk(directory)}",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestSeal.test_a_sealed_directory_verifies"],
     ),
     (
@@ -2208,6 +2235,7 @@ MUTANTS = [
         '"doc-%02d-%s" % (n, f["path"].replace("/", "-"))',
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestView.test_the_names_say_nothing_of_the_paths"],
     ),
     (
@@ -2217,6 +2245,7 @@ MUTANTS = [
         '(run_dir / bundle.ARTIFACTS / f["path"]).read_bytes().strip()}',
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestView.test_the_content_is_the_artifacts"],
     ),
     (
@@ -2226,6 +2255,7 @@ MUTANTS = [
         "mapping[name] = name",
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestView.test_the_mapping_leads_back_to_every_file"],
     ),
     (
@@ -2235,6 +2265,7 @@ MUTANTS = [
         'b"\\n".join(d["bytes"] for d in docs)',
         "test_bundle",
         "test_arms",
+        "test_judge",
         ["TestView.test_mentions_are_counted_and_nothing_is_altered"],
     ),
     # ---- arms.py, sandbox.py: arms A, B and O, the outcomes, the containers' command lines ----
@@ -2244,6 +2275,7 @@ MUTANTS = [
         'return ctx["public_task"] + "\\n\\n" + DELIVER',
         'return ctx["public_task"]',
         "test_arms",
+        "test_judge",
         [
             "TestDirectArms.test_arm_a_gets_the_request_and_the_delivery_sentence",
             "TestClarify.test_only_arm_b_is_told_of_the_relay",
@@ -2255,6 +2287,7 @@ MUTANTS = [
         '    if arm == "A":',
         '    if arm == "Z":',
         "test_arms",
+        "test_judge",
         ["TestDirectArms.test_arm_a_gets_nothing_of_the_reference"],
     ),
     (
@@ -2263,6 +2296,7 @@ MUTANTS = [
         'reference = json.dumps(ctx["reference"],',
         'reference = json.dumps(ctx["knowledge"]["requirement_units"],',
         "test_arms",
+        "test_judge",
         ["TestDirectArms.test_arm_o_gets_the_reference_requirements_and_only_those"],
     ),
     (
@@ -2271,6 +2305,7 @@ MUTANTS = [
         '            box.put(ctx["workspace"], ".")\n',
         "",
         "test_arms",
+        "test_judge",
         ["TestDirectArms.test_the_workspace_is_the_tasks"],
     ),
     (
@@ -2279,6 +2314,7 @@ MUTANTS = [
         'if artifact["files"] else ("no_artifact", None)',
         'if True else ("no_artifact", None)',
         "test_arms",
+        "test_judge",
         ["TestDirectArms.test_a_run_that_leaves_no_specification_is_no_artifact"],
     ),
     (
@@ -2287,6 +2323,7 @@ MUTANTS = [
         "{RELAY} {DELIVER}",
         "{DELIVER}",
         "test_arms",
+        "test_judge",
         ["TestClarify.test_arm_b_starts_from_upstreams_prompt_the_relay_and_the_delivery_sentence"],
     ),
     (
@@ -2295,6 +2332,7 @@ MUTANTS = [
         'dialogue.ask("B%03d" % turn, said, "session",',
         'dialogue.ask("B%03d" % turn, said.replace("\\n", " "), "session",',
         "test_arms",
+        "test_judge",
         ["TestClarify.test_a_turn_goes_to_the_client_unchanged_and_the_reply_resumes_the_session"],
     ),
     (
@@ -2303,6 +2341,7 @@ MUTANTS = [
         'record = call(out["final_response"], resume=record["session_id"])',
         'record = call(out["final_response"])',
         "test_arms",
+        "test_judge",
         ["TestClarify.test_a_turn_goes_to_the_client_unchanged_and_the_reply_resumes_the_session"],
     ),
     (
@@ -2311,6 +2350,7 @@ MUTANTS = [
         'return bool(lines) and lines[-1].strip("`") == FINISHED',
         "return FINISHED in text",
         "test_arms",
+        "test_judge",
         ["TestClarify.test_the_last_line_ends_clarification"],
     ),
     (
@@ -2319,6 +2359,7 @@ MUTANTS = [
         '"open_requests": [k for k, still in requests.items() if still],',
         '"open_requests": [],',
         "test_arms",
+        "test_judge",
         ["TestClarify.test_an_open_request_does_not_end_arm_b_and_is_recorded"],
     ),
     (
@@ -2327,6 +2368,7 @@ MUTANTS = [
         '        if out["final_response"] is None:',
         '        if out["final_response"] is None or out["request_id"]:',
         "test_arms",
+        "test_judge",
         ["TestClarify.test_an_open_request_does_not_end_arm_b_and_is_recorded"],
     ),
     (
@@ -2335,6 +2377,7 @@ MUTANTS = [
         '            requests[d["settles_request"]] = False\n',
         "            pass\n",
         "test_arms",
+        "test_judge",
         ["TestClarify.test_a_settled_request_is_not_open"],
     ),
     (
@@ -2343,6 +2386,7 @@ MUTANTS = [
         'for r in records if r["decision"]["source"] == "unresolved"',
         'for r in records if r["decision"]["source"] == "none"',
         "test_arms",
+        "test_judge",
         ["TestClarify.test_an_unresolved_item_does_not_end_arm_b_and_is_recorded"],
     ),
     (
@@ -2351,6 +2395,7 @@ MUTANTS = [
         '        if out["final_response"] is None:',
         '        if out["final_response"] is None or out["source"] == "unresolved":',
         "test_arms",
+        "test_judge",
         ["TestClarify.test_an_unresolved_item_does_not_end_arm_b_and_is_recorded"],
     ),
     (
@@ -2359,6 +2404,7 @@ MUTANTS = [
         '        if out["final_response"] is None:',
         "        if False:",
         "test_arms",
+        "test_judge",
         ["TestClarify.test_arm_b_ends_when_the_dialogue_does_and_keeps_what_was_written"],
     ),
     (
@@ -2367,6 +2413,7 @@ MUTANTS = [
         "        if not said.strip():",
         "        if False:",
         "test_arms",
+        "test_judge",
         ["TestClarify.test_a_turn_that_says_nothing_fails_the_run"],
     ),
     (
@@ -2375,6 +2422,7 @@ MUTANTS = [
         '    if record["error"]:\n        return "agent_failed"',
         '    if False:\n        return "agent_failed"',
         "test_arms",
+        "test_judge",
         ["TestOutcomes.test_a_failed_call_is_an_outcome_with_its_history"],
     ),
     (
@@ -2383,6 +2431,7 @@ MUTANTS = [
         '    if record["error"] == "timeout":',
         "    if False:",
         "test_arms",
+        "test_judge",
         ["TestOutcomes.test_a_timed_out_call_ends_the_run"],
     ),
     (
@@ -2391,6 +2440,7 @@ MUTANTS = [
         'timeout=min(self.limits["process_timeout_seconds"], left),',
         'timeout=self.limits["process_timeout_seconds"],',
         "test_arms",
+        "test_judge",
         ["TestOutcomes.test_the_wall_limit_bounds_a_call_and_ends_the_run"],
     ),
     (
@@ -2399,6 +2449,7 @@ MUTANTS = [
         "        if left <= 0:\n            raise OutOfTime()",
         "        if False:\n            raise OutOfTime()",
         "test_arms",
+        "test_judge",
         ["TestOutcomes.test_the_wall_limit_bounds_a_call_and_ends_the_run"],
     ),
     (
@@ -2407,6 +2458,7 @@ MUTANTS = [
         "FAILED = (subprocess.SubprocessError, OSError, RuntimeError)",
         "FAILED = ()",
         "test_arms",
+        "test_judge",
         [
             "TestOutcomes.test_a_sandbox_that_fails_is_infrastructure_and_nothing_is_retried",
             "TestArmCOutcomes.test_a_plugin_that_cannot_be_installed_is_infrastructure",
@@ -2419,6 +2471,7 @@ MUTANTS = [
         "        finally:\n            box.stop()",
         "        finally:\n            pass",
         "test_arms",
+        "test_judge",
         [
             "TestOutcomes.test_the_sandbox_is_removed_after_a_good_run_too",
             "TestOutcomes.test_a_failed_call_is_an_outcome_with_its_history",
@@ -2430,6 +2483,7 @@ MUTANTS = [
         "    bundle.seal(run_dir)\n    return record",
         "    return record",
         "test_arms",
+        "test_judge",
         ["TestOutcomes.test_a_finished_run_is_sealed"],
     ),
     (
@@ -2438,6 +2492,7 @@ MUTANTS = [
         '(run_dir / "raw" / "claude").mkdir(parents=True)',
         '(run_dir / "raw" / "claude").mkdir(parents=True, exist_ok=True)',
         "test_arms",
+        "test_judge",
         ["TestOutcomes.test_a_run_directory_is_never_written_twice"],
     ),
     (
@@ -2446,6 +2501,7 @@ MUTANTS = [
         "        if missing:\n            raise ValueError",
         "        if False:\n            raise ValueError",
         "test_arms",
+        "test_judge",
         ["TestOutcomes.test_a_limit_without_a_value_refuses_the_run"],
     ),
     (
@@ -2454,6 +2510,7 @@ MUTANTS = [
         "            **(meta or {}),\n",
         "",
         "test_arms",
+        "test_judge",
         ["TestOutcomes.test_what_the_run_belongs_to_is_recorded_as_given"],
     ),
     (
@@ -2462,6 +2519,7 @@ MUTANTS = [
         "        self.records.append(record)",
         '        self.records.append({**record, "env": self.env})',
         "test_arms",
+        "test_judge",
         ["TestOutcomes.test_a_variables_value_is_in_no_file_of_the_run"],
     ),
     (
@@ -2470,6 +2528,7 @@ MUTANTS = [
         '"--network", network, "-w", workdir,',
         '"--network", network, "-v", "/:/host", "-w", workdir,',
         "test_arms",
+        "test_judge",
         ["TestCommandLines.test_a_candidate_container_has_no_mount_and_no_variable"],
     ),
     (
@@ -2478,6 +2537,7 @@ MUTANTS = [
         '"--memory", "%dm" % resources["memory_mb"],',
         "",
         "test_arms",
+        "test_judge",
         ["TestCommandLines.test_a_candidate_container_takes_the_tasks_limits_and_one_network"],
     ),
     (
@@ -2486,6 +2546,7 @@ MUTANTS = [
         '    if not IMAGE_ID.fullmatch(image or ""):',
         "    if False:",
         "test_arms",
+        "test_judge",
         ["TestCommandLines.test_an_image_is_named_by_its_id"],
     ),
     (
@@ -2494,6 +2555,7 @@ MUTANTS = [
         '"-v", f"{d}:{d}", "-w", d,',
         '"-v", f"{d}:{d}", "-v", "/:/host", "-w", d,',
         "test_arms",
+        "test_judge",
         ["TestCommandLines.test_the_evaluator_container_mounts_its_own_directory_and_nothing_else"],
     ),
     (
@@ -2502,6 +2564,7 @@ MUTANTS = [
         'for x in ("-e", n)]',
         'for x in ("-e", n + "=value")]',
         "test_arms",
+        "test_judge",
         ["TestCommandLines.test_a_variable_reaches_a_process_by_name_only"],
     ),
     (
@@ -2510,6 +2573,7 @@ MUTANTS = [
         'self._docker("rm", "-f", PREFIX + self.name, check=False)',
         'self._docker("stop", PREFIX + self.name, check=False)',
         "test_arms",
+        "test_judge",
         ["TestCommandLines.test_the_docker_sandbox_runs_these_command_lines"],
     ),
     (
@@ -2518,6 +2582,7 @@ MUTANTS = [
         "        return done.returncode == 0",
         "        return True",
         "test_arms",
+        "test_judge",
         ["TestCommandLines.test_a_directory_the_container_lacks_is_not_fetched"],
     ),
     # ---- drive_c.py: arm C, the stop boundary and its outcomes ----
@@ -2527,6 +2592,7 @@ MUTANTS = [
         "            if ready(holder):",
         "            if False:",
         "test_arms",
+        "test_judge",
         ["TestArmC.test_the_run_ends_at_ready_for_dev_and_starts_no_further_pass"],
     ),
     (
@@ -2535,6 +2601,7 @@ MUTANTS = [
         "                if trusted.hil.STATUS + READY in labels:",
         "                if True:",
         "test_arms",
+        "test_judge",
         ["TestArmCOutcomes.test_a_gate_the_forge_does_not_show_is_no_end"],
     ),
     (
@@ -2543,6 +2610,7 @@ MUTANTS = [
         'git(origin, "archive", "-o", str(tar), detail["spec_head"], specs_dir)',
         'git(origin, "archive", "-o", str(tar), detail["spec_head"])',
         "test_arms",
+        "test_judge",
         ["TestArmC.test_the_specification_is_the_spec_branchs_files"],
     ),
     (
@@ -2551,6 +2619,7 @@ MUTANTS = [
         'PASS = "/roz-gate:patrol"',
         'PASS = "/roz-gate:next-stage"',
         "test_arms",
+        "test_judge",
         ["TestArmC.test_each_pass_is_a_new_patrol_session_with_the_plugin"],
     ),
     (
@@ -2559,6 +2628,7 @@ MUTANTS = [
         'EXTRA = ("--plugin-dir", PLUGIN_DIR)',
         "EXTRA = ()",
         "test_arms",
+        "test_judge",
         ["TestArmC.test_each_pass_is_a_new_patrol_session_with_the_plugin"],
     ),
     (
@@ -2567,6 +2637,7 @@ MUTANTS = [
         'git(repo, "archive", "-o", str(tar), commit, *PLUGIN_DIRS)',
         'git(repo, "archive", "-o", str(tar), commit)',
         "test_arms",
+        "test_judge",
         ["TestArmC.test_the_plugin_at_the_pin_and_the_initialisation_are_in_the_sandbox"],
     ),
     (
@@ -2575,6 +2646,7 @@ MUTANTS = [
         '"\\n".join("- %s: %s" % (k, config[k]) for k in KEYS),',
         '"",',
         "test_arms",
+        "test_judge",
         ["TestArmC.test_the_plugin_at_the_pin_and_the_initialisation_are_in_the_sandbox"],
     ),
     (
@@ -2583,6 +2655,7 @@ MUTANTS = [
         'forge.channel("seed", b64(ctx["public_task"]), ISSUE)',
         'forge.channel("seed", b64("a task"), ISSUE)',
         "test_arms",
+        "test_judge",
         ["TestArmC.test_the_issue_is_the_task_request_and_the_workspace_the_starter_code"],
     ),
     (
@@ -2591,6 +2664,7 @@ MUTANTS = [
         "                holder.step()\n",
         "                pass\n",
         "test_arms",
+        "test_judge",
         ["TestArmC.test_a_question_reaches_the_client_through_the_holder"],
     ),
     (
@@ -2599,6 +2673,7 @@ MUTANTS = [
         "    finally:\n        forge.stop()",
         "    finally:\n        pass",
         "test_arms",
+        "test_judge",
         ["TestArmC.test_the_forge_reaches_a_pass_by_name_and_is_stopped_at_the_end"],
     ),
     (
@@ -2607,6 +2682,7 @@ MUTANTS = [
         '        call.env["FORGE_URL"] = url\n',
         "",
         "test_arms",
+        "test_judge",
         ["TestArmC.test_the_forge_reaches_a_pass_by_name_and_is_stopped_at_the_end"],
     ),
     (
@@ -2615,6 +2691,7 @@ MUTANTS = [
         'if block.get("type") == "tool_use" and kind in (persona, "roz-gate:" + persona):',
         "if False:",
         "test_arms",
+        "test_judge",
         ["TestStopBoundary.test_a_dispatched_implementer_is_a_violation_kept_with_its_history"],
     ),
     (
@@ -2623,6 +2700,7 @@ MUTANTS = [
         'and kind in (persona, "roz-gate:" + persona):',
         "and kind:",
         "test_arms",
+        "test_judge",
         ["TestStopBoundary.test_another_seat_is_not_the_implementer"],
     ),
     (
@@ -2631,6 +2709,7 @@ MUTANTS = [
         "        violations += refs_changed(origin, base, specs_dir)\n",
         "",
         "test_arms",
+        "test_judge",
         ["TestStopBoundary.test_a_product_file_in_a_pushed_branch_is_a_violation"],
     ),
     (
@@ -2639,6 +2718,7 @@ MUTANTS = [
         "        violations += trees_changed(box, base, specs_dir)\n",
         "",
         "test_arms",
+        "test_judge",
         [
             "TestStopBoundary.test_a_product_file_edited_in_the_working_tree_is_a_violation",
             "TestStopBoundary.test_a_product_file_edited_in_another_worktree_is_a_violation",
@@ -2650,6 +2730,7 @@ MUTANTS = [
         'if not p.startswith((specs_dir + "/", ".claude/"))]',
         'if not p.startswith(specs_dir + "/")]',
         "test_arms",
+        "test_judge",
         ["TestStopBoundary.test_a_product_file_edited_in_the_working_tree_is_a_violation"],
     ),
     (
@@ -2658,6 +2739,7 @@ MUTANTS = [
         'product = [p for p in paths if not p.startswith(specs_dir + "/")]',
         "product = list(paths)",
         "test_arms",
+        "test_judge",
         ["TestArmC.test_the_run_ends_at_ready_for_dev_and_starts_no_further_pass"],
     ),
     (
@@ -2666,6 +2748,7 @@ MUTANTS = [
         "git worktree list --porcelain | sed -n 's/^worktree //p'",
         "pwd",
         "test_arms",
+        "test_judge",
         ["TestStopBoundary.test_a_product_file_edited_in_another_worktree_is_a_violation"],
     ),
     (
@@ -2674,6 +2757,7 @@ MUTANTS = [
         "        if violations:\n",
         '        if violations and not result["outcome"]:\n',
         "test_arms",
+        "test_judge",
         ["TestStopBoundary.test_a_violation_is_found_whatever_the_run_ended_as"],
     ),
     (
@@ -2682,6 +2766,7 @@ MUTANTS = [
         "    if not lists:\n",
         "    if False:\n",
         "test_arms",
+        "test_judge",
         ["TestStopBoundary.test_a_tree_that_cannot_be_read_is_not_a_clean_run"],
     ),
     (
@@ -2690,6 +2775,7 @@ MUTANTS = [
         '"outcome": "blocked", "reason": str(blocked)',
         '"outcome": None, "reason": str(blocked)',
         "test_arms",
+        "test_judge",
         ["TestArmCOutcomes.test_an_unresolved_decision_blocks_the_run_and_is_recorded"],
     ),
     (
@@ -2698,6 +2784,7 @@ MUTANTS = [
         '"dialogue": dialogue_summary(dialogue.records()) if dialogue else None,',
         '"dialogue": dialogue_summary(dialogue.records()) if arm == "B" else None,',
         "test_arms",
+        "test_judge",
         ["TestArmCOutcomes.test_an_open_request_is_recorded_in_arm_c_too"],
     ),
     (
@@ -2706,6 +2793,7 @@ MUTANTS = [
         "            if idle == 2:",
         "            if idle == 99:",
         "test_arms",
+        "test_judge",
         ["TestArmCOutcomes.test_two_rounds_that_change_nothing_stall_the_run"],
     ),
     (
@@ -2714,6 +2802,7 @@ MUTANTS = [
         "        for rnd in range(1, rounds + 1):",
         "        for rnd in range(1, 99):",
         "test_arms",
+        "test_judge",
         ["TestArmCOutcomes.test_the_round_limit_ends_the_run"],
     ),
     (
@@ -2722,6 +2811,7 @@ MUTANTS = [
         "            if failed:\n",
         "            if False:\n",
         "test_arms",
+        "test_judge",
         [
             "TestArmCOutcomes.test_a_failed_pass_ends_the_run_with_its_history",
             "TestArmCOutcomes.test_a_timed_out_pass_ends_the_run",
@@ -2733,6 +2823,7 @@ MUTANTS = [
         '            return "timeout", "run_wall_seconds"',
         '            return "agent_failed", "late"',
         "test_arms",
+        "test_judge",
         ["TestArmCOutcomes.test_the_wall_limit_ends_arm_c"],
     ),
     (
@@ -2741,6 +2832,7 @@ MUTANTS = [
         "    except trusted.hil.ProtocolFailure as e:",
         "    except ZeroDivisionError as e:",
         "test_arms",
+        "test_judge",
         [
             "TestArmCOutcomes.test_a_specification_the_loop_would_not_call_ready_is_a_protocol_failure"
         ],
@@ -2751,7 +2843,233 @@ MUTANTS = [
         'needed = NEEDED + (("arm_c_rounds_per_run",) if arm == "C" else ())',
         "needed = NEEDED",
         "test_arms",
+        "test_judge",
         ["TestArmCOutcomes.test_arm_c_needs_its_round_limit"],
+    ),
+    # ---- judge.py: validation, blindness, re-judgment, what is judged ----
+    (
+        "judge.py",
+        "the rubric's hash is not recorded",
+        '"sha256": bundle.sha256(rubric),',
+        '"sha256": "",',
+        "test_judge",
+        ["TestJudgment.test_a_valid_judgment_is_recorded_with_what_it_rests_on"],
+    ),
+    (
+        "judge.py",
+        "an excerpt must match byte for byte",
+        '            elif flat(e["excerpt"]) and flat(e["excerpt"]) in flat(texts[e["doc"]]):',
+        "            elif False:",
+        "test_judge",
+        ["TestJudgment.test_an_excerpt_may_differ_in_white_space_only"],
+    ),
+    (
+        "judge.py",
+        "an excerpt that occurs nowhere is accepted",
+        '                problems.append({"code": "excerpt_not_in_bundle", "where": unit["ru_id"]})',
+        "                pass",
+        "test_judge",
+        ["TestJudgment.test_an_excerpt_that_is_not_in_the_bundle_is_invalid_and_kept"],
+    ),
+    (
+        "judge.py",
+        "an excerpt may come from any document",
+        'e["excerpt"].strip() and e["excerpt"] in texts[e["doc"]]:',
+        'e["excerpt"].strip() and any(e["excerpt"] in t for t in texts.values()):',
+        "test_judge",
+        ["TestJudgment.test_an_excerpt_must_be_in_the_document_it_names"],
+    ),
+    (
+        "judge.py",
+        "a unit may be left out or judged twice",
+        "    if sorted(given) != sorted(expected):",
+        "    if set(given) - set(expected):",
+        "test_judge",
+        ["TestJudgment.test_the_units_judged_are_the_tasks_each_once"],
+    ),
+    (
+        "judge.py",
+        "a verdict needs no evidence",
+        '        if not missing and not unit["evidence"]:',
+        "        if False:",
+        "test_judge",
+        ["TestJudgment.test_evidence_goes_with_every_verdict_but_missing"],
+    ),
+    (
+        "judge.py",
+        "a missing unit may carry evidence",
+        '        if missing and unit["evidence"]:',
+        "        if False:",
+        "test_judge",
+        ["TestJudgment.test_evidence_goes_with_every_verdict_but_missing"],
+    ),
+    (
+        "judge.py",
+        "a score field is accepted",
+        'if not isinstance(obj, dict) or set(obj) != {"units", "observations"}:',
+        'if not isinstance(obj, dict) or not {"units", "observations"} <= set(obj):',
+        "test_judge",
+        ["TestJudgment.test_an_output_outside_the_schema_is_invalid"],
+    ),
+    (
+        "judge.py",
+        "a reply that is not JSON is a failed call",
+        '    if call["error"] == "malformed_output" and call["output"]["text"] is not None:\n        status',
+        "    if False:\n        status",
+        "test_judge",
+        ["TestJudgment.test_a_reply_that_is_not_json_is_invalid"],
+    ),
+    (
+        "judge.py",
+        "a failed call is an invalid judgment",
+        '        status = "failed"',
+        '        status = "invalid"',
+        "test_judge",
+        ["TestJudgment.test_a_failed_call_is_failed_and_never_a_judgment"],
+    ),
+    (
+        "judge.py",
+        "nothing that could tell the arm is counted",
+        '"content_mentions": anonymize.mentions(docs, TELLS),',
+        '"content_mentions": anonymize.mentions(docs, ()),',
+        "test_judge",
+        ["TestJudgment.test_what_could_tell_the_arm_is_counted_and_left_in_place"],
+    ),
+    (
+        "judge.py",
+        "the rubric is not in the prompt",
+        "        rubric.strip(),\n",
+        '        "",\n',
+        "test_judge",
+        ["TestBlindness.test_the_prompt_is_the_rubric_the_task_the_reference_and_the_documents"],
+    ),
+    (
+        "judge.py",
+        "the run's outcome is in the prompt",
+        "    text = prompt(ctx, docs, rubric.decode(), boundary)\n",
+        "    text = prompt(ctx, docs, rubric.decode(), boundary) + json.dumps(outcome)\n",
+        "test_judge",
+        ["TestBlindness.test_the_prompt_names_nothing_of_the_run"],
+    ),
+    (
+        "judge.py",
+        "the starter code is in the prompt",
+        '+ "\\n".join(f"- {path}" for path in ctx["materials"]),',
+        '+ "\\n".join(Path(ctx["workspace"], path).read_text() for path in ctx["materials"]),',
+        "test_judge",
+        ["TestBlindness.test_the_judge_is_not_shown_the_starter_code"],
+    ),
+    (
+        "judge.py",
+        "a scope note carries its reason",
+        'for k in ("unit", "kind", "judgment", "scope")}',
+        'for k in ("unit", "kind", "judgment", "scope", "reason")}',
+        "test_judge",
+        ["TestBlindness.test_a_scope_note_reaches_the_judge_as_declared_and_no_more"],
+    ),
+    (
+        "judge.py",
+        "the prompt is kept in the judge's directory",
+        '    write(record / "prompt.txt", text)',
+        '    write(work / "prompt.txt", text)',
+        "test_judge",
+        ["TestBlindness.test_the_judges_directory_holds_its_schema_and_its_own_output"],
+    ),
+    (
+        "judge.py",
+        "earlier judgments are named in the prompt",
+        "    text = prompt(ctx, docs, rubric.decode(), boundary)\n",
+        '    text = prompt(ctx, docs, rubric.decode(), boundary) + " ".join(p.name for p in Path(out_root).glob("J-*"))\n',
+        "test_judge",
+        ["TestBlindness.test_an_earlier_judgment_is_not_shown_to_a_later_one"],
+    ),
+    (
+        "judge.py",
+        "the boundary is a fixed word",
+        "    boundary = secrets.token_hex(16)\n    while",
+        '    boundary = "0" * 32\n    while',
+        "test_judge",
+        ["TestBlindness.test_a_document_cannot_close_its_own_block"],
+    ),
+    (
+        "judge.py",
+        "a judgment is written inside the run",
+        "    directory = Path(out_root) / name\n",
+        "    directory = run_dir / name\n",
+        "test_judge",
+        ["TestRejudgment.test_judging_again_leaves_the_first_judgment_and_the_run_byte_identical"],
+    ),
+    (
+        "judge.py",
+        "an existing judgment directory is entered",
+        "    os.mkdir(directory)\n",
+        "    os.makedirs(directory, exist_ok=True)\n",
+        "test_judge",
+        ["TestRejudgment.test_a_judgment_directory_is_never_written_again"],
+    ),
+    (
+        "judge.py",
+        "a judgment's file is overwritten",
+        '    with open(path, "x") as f:',
+        '    with open(path, "w") as f:',
+        "test_judge",
+        ["TestRejudgment.test_a_file_of_a_judgment_is_written_once"],
+    ),
+    (
+        "judge.py",
+        "a judgment is not sealed",
+        "    bundle.seal(directory)\n    return directory",
+        "    return directory",
+        "test_judge",
+        ["TestRejudgment.test_a_judgment_is_sealed"],
+    ),
+    (
+        "judge.py",
+        "judging imports the arms",
+        "import anonymize\n",
+        "import anonymize\nimport arms  # noqa: F401\n",
+        "test_judge",
+        ["TestRejudgment.test_judging_imports_nothing_that_generates"],
+    ),
+    (
+        "judge.py",
+        "a changed run is judged",
+        "    if changed:\n",
+        "    if False:\n",
+        "test_judge",
+        ["TestWhatIsJudged.test_a_run_that_changed_after_its_seal_is_refused"],
+    ),
+    (
+        "judge.py",
+        "any run with a specification is judged",
+        '    if outcome["outcome"] != "completed" and not explicit:',
+        "    if False:",
+        "test_judge",
+        ["TestWhatIsJudged.test_a_run_that_did_not_complete_is_judged_only_when_named"],
+    ),
+    (
+        "judge.py",
+        "a run with no specification is judged",
+        '    if not outcome["artifact_files"]:',
+        "    if False:",
+        "test_judge",
+        ["TestWhatIsJudged.test_a_run_with_no_specification_is_never_judged"],
+    ),
+    (
+        "judge.py",
+        "a boundary violation is judged",
+        '    if outcome["outcome"] == "boundary_violation":',
+        "    if False:",
+        "test_judge",
+        ["TestWhatIsJudged.test_a_boundary_violation_is_never_judged"],
+    ),
+    (
+        "judge.py",
+        "a judgment runs with no time limit",
+        '    if limits.get("judgment_timeout_seconds") is None:',
+        "    if False:",
+        "test_judge",
+        ["TestWhatIsJudged.test_the_judgment_limit_must_have_a_value"],
     ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
@@ -2782,6 +3100,7 @@ def all_tests():
         "test_context",
         "test_bundle",
         "test_arms",
+        "test_judge",
     ]
     return sorted(walk(unittest.defaultTestLoader.loadTestsFromNames(names)))
 
