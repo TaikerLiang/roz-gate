@@ -6,12 +6,13 @@ against the task's reference requirements. Nothing is implemented and no
 acceptance test is run.
 
 **No model has been called. No result exists and none is claimed. The pilot is
-not approved.** The protocol is frozen at revision 1; the execution manifest
+not approved.** The protocol is frozen at revision 2; the execution manifest
 freeze does not exist (§ Two freezes). This page is the protocol; the files
-beside it are its model-free parts, built in four PRs. This is the first: the protocol, the
-manifest and the two CLI adapters. The Client/Supervisor adapter, the four
-arms, the judgment, the history and the report are not built yet, and the
-sections on them say what they will be held to.
+beside it are its model-free parts, built in four PRs. The first two are
+here: the protocol, the manifest and the two CLI adapters; the shared
+Client/Supervisor adapter, the decision policy and arm C's trusted holder.
+The four arms, the judgment, the history and the report are not built yet,
+and the sections on them say what they will be held to.
 
 Upstream, pinned: SWE-Clar `6de08a3cf1a2c1e0e8ee4effe75346a92ebef712`, used
 unmodified, as in `../swe-clar/` (#464). Nothing here changes Roz Gate, or the
@@ -42,33 +43,39 @@ frozen `../hil-bench/` (#439) and `../swe-clar/` (#464).
 
 | freeze | state | what it fixes | who makes it |
 |---|---|---|---|
-| **protocol freeze** | established, `protocol_revision` 1 | the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, `spec_eval.py`), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision | `spec_eval.py freeze` writes the hashes; `check` verifies them |
-| **execution manifest freeze** | **not established** | the protocol revision and digest the pilot runs on, the verified model identifiers and CLI versions, the approved limits | the maintainer, and nobody else: no command here sets it |
+| **protocol freeze** | established, `protocol_revision` 2 | the pins, the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the holder and the #439 holder it imports, `spec_eval.py`), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision | `spec_eval.py freeze` writes the hashes; `check` verifies them |
+| **execution manifest freeze** | **not established** | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions), the approved limits | the maintainer, and nobody else: no command here sets it |
 
 The protocol freeze says what would be run. It authorizes nothing. A later PR
 that changes a frozen file, the selection or the limits raises
 `protocol_revision` and runs `freeze` again.
 
-**An approval never survives a change of the protocol.** Two guards hold
-that, each alone:
+**An approval never survives a change of the protocol, or of the runtime
+configuration.** Two guards hold that, each alone:
 
 - `freeze` refuses while any approval stands: an established execution
   freeze, an `approved_by` on it, or an `approved_by` on the limits. It says
   to withdraw the approval and raise `protocol_revision`; it never withdraws
   one itself.
-- The approval names what it approves: `execution_freeze.protocol_revision`
-  and `execution_freeze.protocol_digest`. `generate` recomputes the digest
-  from the files as they are and refuses unless both match. `check` prints
-  the current digest.
+- The approval names what it approves, in `execution_freeze`:
+  `protocol_revision`, `protocol_digest` and `runtime_digest`. `generate`
+  recomputes both digests and refuses unless all three match. `check` prints
+  the current digests.
+
+`runtime_digest` is one sha256 over what the manifest records of each role
+(CLI, model id, reasoning setting) and over both CLI versions. The protocol
+digest does not cover these, so the live preflight can fill them in without
+a new protocol revision; the approval then names the values it verified. An
+installed CLI at another version than the recorded one is refused besides.
 
 The execution manifest freeze comes into being only when all of these hold
 (`manifest.json`, `execution_freeze.requires`): model-free preparation is
 complete (all four PRs); a live preflight, itself separately approved, has
 verified the models and both CLIs; every limit has a value and is approved;
 and the maintainer formally approves the manifest at a named protocol
-revision and digest. Until then `generate` refuses.
+revision, protocol digest and runtime digest. Until then `generate` refuses.
 
-## Rulings (the maintainer, 2026-12-15 and 2026-12-16)
+## Rulings (the maintainer, 2026-12-15 to 2026-12-18)
 
 - The tasks are SWECLAR-013, SWECLAR-005 and SWECLAR-020; the fallback order
   is SWECLAR-083, then SWECLAR-011, used only on the maintainer's ruling.
@@ -91,6 +98,19 @@ revision and digest. Until then `generate` refuses.
   the ground truth is judged correct on that requirement, and one that omits
   or misstates it is judged by the normal rubric. The judge receives neither
   the clarification history nor the arm identity.
+- **Client/Supervisor and policy** (2026-12-16): the Supervisor's
+  `client_answer` field is the policy's trigger; after a recommendation
+  request, only a message that is nothing but the requested line skips the
+  Client, a title that adds nothing aside (2026-12-17); an invalid envelope
+  ends the dialogue, with no repair turn.
+- **Recommendation request ids** (2026-12-18): every request has an explicit
+  id, shared by arms B and C, and is settled by that id and nothing else. The
+  limit of one request holds per request, not per thread. An id that is
+  missing, unknown, ambiguous or already settled settles nothing. False
+  blocks on mixed or restated questions are accepted for the pilot, rather
+  than false approvals.
+- **Evaluator isolation** (2026-12-16): the evaluator roles run in their own
+  container (§ Execution placement).
 
 ## Tasks and judgment scope
 
@@ -162,9 +182,12 @@ conditions. It does not isolate any Roz Gate component.
 
 - **Candidate** (`claude -p`, arms A, B, C, O): each run in its own Docker
   container, workspace and session.
-- **Evaluator roles** (`codex exec`: Client, Supervisor, Judge): on the host,
-  each call in a read-only sandbox (`-s read-only`) and its own working
-  directory.
+- **Evaluator roles** (`codex exec`: Client, Supervisor, Judge): in a container
+  of their own, with only their own working directory mounted. Ground truth
+  reaches them in the prompt. No upstream checkout and no acceptance test is
+  in the container. This ruling of 2026-12-16 replaces the one of 2026-12-14,
+  which ran these roles on the host: `codex exec -s read-only` stops writes,
+  not reads. **Not built yet**: PR 3 builds it, PR 4 probes it.
 - **Ground truth** (reference requirements, hidden tests, reference
   implementation) is never mounted into a candidate container. Arm O's
   reference requirements are the one exception, and only those.
@@ -253,6 +276,204 @@ Every usage and timing field in a record carries how it was obtained:
 A missing token count is never inferred, and hidden reasoning is never
 reconstructed.
 
+## The shared Client/Supervisor adapter
+
+`client_adapter.py` is upstream's supervised Client loop (draft, review,
+revise: `harness/runtime/client.py` at the pin), written again over
+`cli_codex.py`. `Dialogue.ask(question_id, text, thread, origin)` is the one
+code path for arms B and C. Arm B calls it with the candidate's message; arm
+C's holder calls it with the forge comment's item. The text is sent as it is:
+never trimmed, split, reworded or improved.
+
+**One exchange.** The Client drafts; the Supervisor approves or asks for a
+revision; the draft and the instruction go back to the Client, at most
+`supervisor_revisions_per_reply` times (upstream's six drafts are five
+revisions). Only an approved draft becomes the Client's reply.
+
+**What it records**, one line of `exchanges.jsonl` per question: the question
+id, the thread, where it was asked (`origin`), the original wording, every
+attempt (the draft, the Client's conflict report, the review's decision,
+violations, instruction and reason, and each call's error class, models and
+requested and reported session ids), the Client's approved reply or the
+terminal error, and the decision (§ Decision policy).
+
+**What may leave it.** `ask` returns six fields: the question id, the
+thread, the decision's source, the final response, and the ids of the
+recommendation request the message made and of the one it settled, if any. The
+knowledge, the drafts, the reviews, a rejected reply and a conflict report stay in the
+dialogue's directory, on the evaluator's side. The Client is not given the
+requirement units' ids or their visibility, as upstream does not give them.
+
+**Terminal errors.** Nothing is released, no policy fills the gap, and no
+later question is asked:
+
+| error | when | upstream |
+|---|---|---|
+| `client.contract_conflict` | the Supervisor confirms that authoritative sources contradict each other; the Client's own report is only a claim | the same |
+| `client.supervision_exhausted` | the revision limit is reached | the same |
+| `client.supervisor_exhausted` | the review is not a valid envelope | after one repair turn |
+| `client.invalid_client_output` | the draft is not a valid envelope | a new draft, counted |
+| `client.supervision_failed` | a call ended in an adapter error class, `session_mismatch` and `model_mismatch` included: its output is never used | retryable |
+| `client.question_limit` | `client_questions_per_run` is reached | no such limit |
+
+**Prompts.** None is kept here. `upstream_texts` reads them from the checkout
+at run time, from files whose sha256 the manifest pins
+(`pins.upstream.files`), and refuses any other. Not all of the text in effect
+upstream is in `prompts.py`: the Client's output-format suffix and the
+Supervisor's visibility notice are literals in `role_adapters.py`, and are
+read from there.
+
+**Transport adaptations.** What differs from upstream's API runner:
+
+- The system text and the JSON payload are one prompt on stdin, a blank line
+  between them: `codex exec` has no separate system prompt.
+- The envelope is enforced by `--output-schema`, then validated by the same
+  rules as upstream's models. There is no repair turn: an envelope that still
+  fails ends the dialogue. Stricter than upstream, and kept by ruling
+  (2026-12-16); the live preflight looks at how often it happens.
+- RU annotations are not requested. Upstream uses them for its disclosure
+  metric, never for approval.
+- Every call is a new session that carries the whole approved conversation,
+  as upstream's calls do. The conversation is what the candidate was sent, so
+  it holds the policy's sentences too.
+- The roles are offered no task files. Upstream gives them a read tool over
+  the task, the acceptance tests included. Here what they know is in the
+  prompt, and their container holds neither the checkout nor the acceptance
+  tests (§ Execution placement). Until PR 3 builds that container, nothing
+  enforces it.
+- The review envelope has **one field upstream's has not**, `client_answer`:
+  `substantive`, or `not_defined` when the draft says that the authoritative
+  requirements do not decide the point. It is the policy's trigger. Upstream
+  gives no such signal; the field is stated only in the output schema, and
+  upstream's prompt is not edited. A declared deviation, approved by the
+  maintainer (2026-12-16). A reply that answers part of a question is `substantive`, so no
+  delegation is recorded for the rest.
+
+**What was checked against upstream.** `tests/contract_upstream.py` asks the
+checkout's own `ClientDraft` and `SupervisorReview` about the same envelopes
+CI runs on, and checks the protocol names, the conflict code and the draft
+limit. It needs the checkout, so it is run by hand, not in CI; it opens no
+task and calls no model. It shows that the contracts agree. It does not show
+that a model behaves the same through `codex exec`.
+
+**The task context** (`knowledge`: the public task, the requirement units,
+the project context) is given by the caller. The loader is PR 3's, with arm
+O, which needs the same units. Nothing here opens a task directory.
+
+## Decision policy
+
+`decision_policy.py` is one pure function, used by `ask` and by nothing else,
+so arms B and C cannot differ in it.
+
+| `source` | when | final response |
+|---|---|---|
+| `client_answer` | the Client answered, corrected or contradicted; the candidate's recommendation is recorded and has no effect | the Client's reply, unchanged |
+| `delegated_recommendation` | the requirements do not decide the point, and the candidate recommended exactly one option | the Client's reply, and the acceptance of that option |
+| `recommendation_requested` | the same, with no single recommended option | the Client's reply, and a request for one under a new id |
+| `reply_rejected` | the message answers a recommendation request, but not exactly one open one by its id | a fixed notice that nothing was accepted |
+| `unresolved` | an answer to a request gives several options, and the request may not be made again | a notice that the decision stays unresolved |
+| `terminal_error` | the dialogue ended on one | none |
+
+- A delegated decision is an authorization, not a requirement: it is recorded
+  as `delegated_recommendation`, never as a client answer, and is not ground
+  truth. Its quality stays part of the specification's evaluation.
+- The client response, the candidate's recommendations, the selected option,
+  the source and the final response are separate fields.
+- Several recommended options are none: nothing is chosen between them.
+- A recommendation is read in two forms, in both arms: the plugin's own
+  (`(b) … ← ✅ recommended`) and a line `Recommended option: …`.
+  A recommendation in free prose is not read, so
+  arm B's candidate will usually be asked once. That is a difference in
+  wording, not in policy, and it is to be reported with the delegation
+  counts.
+- **A request has an id** (ruling, 2026-12-18): `R001` on, numbered over the
+  whole dialogue. Every undecided point with no single recommended option gets
+  a request of its own, whatever else is open and on whatever thread. So arm
+  B, with one thread, and arm C, with many, are entitled to the same requests.
+  `client_questions_per_run` bounds them.
+  `recommendation_requests_per_question` (1) is how often a request may be
+  made under one id. Threads are recorded and decide nothing.
+- **The answer to a request** is a message that, blank lines and one title
+  aside, is only recommendation lines, none with a question mark in it. The
+  line the request asks for is `Recommended option [R001]: <option>`. Such a
+  message never goes to the Client and does not count as a question:
+  - all its lines name one open request and give one option: the option is
+    accepted, and that request is settled, no other;
+  - they name one open request and give several options: the request is used
+    up, and the point is `unresolved`;
+  - anything else (no id, an unknown one, one already settled or used up,
+    several ids, lines with and without one): `reply_rejected`. It settles
+    nothing, makes no request and does not end the run.
+
+  A line with no id, while no request is open, is a message like any other.
+- **Any other message** goes to the Client whole and unchanged, and counts
+  toward `client_questions_per_run`. If the Client answers, the answer stands
+  and a recommendation in the message has no effect. A line with an id in it
+  recommends nothing there and settles nothing.
+- **The title** (ruling, 2026-12-17). Arm C's holder reads a comment only under
+  a title line of the plugin's, and arm B's candidate writes none. So that the
+  same answer costs the same in both arms, one opening title is passed over
+  when it adds nothing: exactly `**[<role>] · follow-up**` (one or more
+  one-word roles) or `**[review] · question**`, or a plugin title identical to
+  the first line of a message some request answered. If that is not the request
+  the line names, the two contradict each other: `reply_rejected`. Another
+  question id, another name, text after the title, a second title, or a bold
+  line that is no plugin title is content, and the message goes to the Client.
+  A title is passed over for this one test only: the record, the conversation
+  and what the Client and the Supervisor get keep the message as it was
+  written.
+- Each decision records `request_id`, the request it made, made again or used
+  up, and `settles_request`, the one it settled; both are ids or null.
+- **What the id does not show**: that the option is about the point of the
+  request it names. A candidate that writes the wrong open id settles that
+  request. The message and the request are both on record.
+
+## Trusted holder
+
+`holder.py` is arm C's human: deterministic, with no model. It subclasses
+#439's holder, imported unchanged from `../hil-bench/holder.py`, whose hash is
+frozen here: the same reading of the forge, the same three question
+channels, one call per item, the reply on the thread that asked. It differs
+in three rules:
+
+1. The item goes to `Dialogue.ask`, and the holder posts the final response it
+   gets back. It never holds a draft, a review or the Client's knowledge, and
+   makes no product decision.
+2. A missing recommendation is asked for once; #439 ended the run.
+3. Approvals are refused over an open decision. While a recommendation
+   request is not settled (§ Decision policy), neither `ready-for-spec` nor
+   `ready-for-dev` is granted, even if the candidate has resolved the thread.
+   `awaited()` lists them by request id, from the holder's log; which request
+   a message settles is the policy's finding, and is only read there.
+   **Accepted false blocks**: the run stays blocked when, after a request, the
+   Client answers the original point after all, or the loop asks the question
+   again (with a recommendation that is accepted, or without one, which makes
+   a second request), and no message that settles the first by its id
+   follows. A false block is preferred to a
+   false approval. The report can count the runs that end with an open request;
+   which of them are false, the messages show.
+   An `unresolved` item or a terminal error ends the run as `blocked` in the
+   step it happens in: no other item of that step is asked, and no gate is
+   granted. The one thing still posted is the stopped item's own notice, also
+   after a crash; inside an intake comment it goes with the answers already
+   given there. A terminal error has no notice. It never merges: the pilot stops at
+   `ready-for-dev`.
+
+An approval is logged as `holder_workflow_approval` with the decisions on
+record when it was given. What was decided is read from the holder's own log,
+never from the forge: an acceptance the candidate writes there counts for
+nothing. That the candidate cannot write as the holder, or add a gate label,
+is the trusted forge's property (`../hil-bench/forge_server.py`, tested
+there); wiring arm C to it is PR 3's.
+
+If the loop asks an item again while its request is open, that request stays
+open and the run ends `blocked`. A question id used twice in one comment is
+two items.
+
+The run's time limit is checked before each item, not inside one: an exchange
+under way may outlive it by its remaining calls, each bounded by
+`process_timeout_seconds`. Ending a run at its limit is the driver's (PR 3).
+
 ## Fake-CLI contract tests, and real CLI integration
 
 **What the tests here prove.** `tests/test_cli.py` runs each adapter against
@@ -301,7 +522,9 @@ The pilot cannot be proposed for execution while these stand:
   a resumed session a new id by design, every resume ends that way until a
   ruling says otherwise.
 - **Structured output**: that `claude --json-schema` puts the object in the
-  result event's `structured_output`.
+  result event's `structured_output`; that `codex exec --output-schema`
+  accepts the two schemas of `client_adapter.py`, and that the model follows
+  a field's `description` (`client_answer`).
 - **Authentication**: which credential each CLI uses unattended, the variable
   that carries it, and the wording of an authentication failure (the `AUTH`
   patterns in both adapters are guesses).
@@ -315,6 +538,10 @@ The pilot cannot be proposed for execution while these stand:
 - **Reasoning**: the ruling is each CLI's default, so nothing is passed. The
   adapters can pass `claude --effort` and the codex config key
   `model_reasoning_effort`; the second is not in the installed help.
+- **Evaluator credentials**: how the codex credential enters the evaluator's
+  container. The live-preflight proposal (PR 4) has to say.
+- **Invalid envelopes**: how often a role's output fails validation under
+  `--output-schema`.
 - **Docker**: the adapters run a local process. How `claude` runs inside a
   candidate container, and that a timeout ends the container's processes, is
   PR 3's.
@@ -395,12 +622,15 @@ written against, the frozen files' hashes and the limits' hash.
 H=evals/external/swe-clar-spec
 python3 $H/spec_eval.py check --manifest $H/manifest.json     # the protocol freeze holds; needs the git history
 python3 $H/spec_eval.py generate --manifest $H/manifest.json  # refuses
-python3 $H/tests/test_cli.py && python3 $H/tests/test_manifest.py && python3 $H/tests/redproof.py
+for t in cli manifest client policy holder; do python3 $H/tests/test_$t.py || break; done
+python3 $H/tests/redproof.py
+# by hand, with the pinned checkout and a Python that has upstream's requirements:
+python $H/tests/contract_upstream.py --upstream <checkout>
 ```
 
 `generate` refuses while `check` reports a problem, the execution manifest
-freeze is not established or is for another protocol revision or digest, the
-limits' `approved_by` is empty, a limit has no
+freeze is not established or is for another protocol revision, protocol
+digest or runtime configuration, the limits' `approved_by` is empty, a limit has no
 value, a model is not confirmed, or an installed CLI is not at the recorded
 version. Merging this directory approves nothing.
 
@@ -414,9 +644,12 @@ version. Merging this directory approves nothing.
 | `spec_eval.py` | `check` (model-free preflight), `freeze` (the protocol freeze), `generate` (the refusal only, in this PR) |
 | `cli_claude.py` | the adapter over `claude -p` |
 | `cli_codex.py` | the adapter over `codex exec`; `parse_events` holds its assumed event schema |
+| `client_adapter.py` | the shared Client/Supervisor loop and the dialogue's record, for arms B and C |
+| `decision_policy.py` | the recommended-option policy, one function for both arms |
+| `holder.py` | arm C's trusted holder, on #439's |
 | `proc.py` | what the two share: the child's environment, the bounded process, the raw event file, the telemetry labels |
 | `fake_cli/` | `claude` and `codex` stand-ins that play a script file (`fake.py`): the only "model" in any test here |
-| `tests/` | `test_cli.py` (the adapters on the fakes), `test_manifest.py` (preflight and refusal, on the made-up manifest in `fixtures/`), `redproof.py` (each test fails on a seeded mutant) |
+| `tests/` | `test_cli.py` (the adapters on the fakes), `test_manifest.py` (preflight and refusal, on the made-up manifest in `fixtures/`), `test_client.py`, `test_policy.py` and `test_holder.py` (on the scripted replies of `scripted.py`, an invented task, and the replay forge stub in `forge.py`), `contract_upstream.py` (by hand, against the pinned checkout), `redproof.py` (each test fails on a seeded mutant) |
 
 ## What is not claimed
 
@@ -425,6 +658,7 @@ version. Merging this directory approves nothing.
 - No overall specification-quality score, no final rubric, no calibrated
   judge.
 - That running through a CLI behaves like upstream's API runner. It is a
-  different transport, to be checked against upstream's contracts (PR 2).
+  different transport; what was checked is the contract (§ The shared
+  Client/Supervisor adapter), not the behaviour.
 - Any budget guarantee the CLIs cannot enforce.
 - That a green test here says anything about a model: the tests run fakes.

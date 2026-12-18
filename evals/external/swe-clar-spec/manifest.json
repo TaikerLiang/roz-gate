@@ -1,33 +1,38 @@
 {
   "issue": 479,
   "title": "SWE-Clar specification-artifact pilot, execution manifest",
-  "status": "PROTOCOL FROZEN at revision 1; EXECUTION MANIFEST FREEZE NOT ESTABLISHED. No model has been called. The pilot is NOT approved: the limits are proposals with an empty approved_by, no model id or reasoning setting is confirmed until the live preflight (Phase 7), and both the live preflight and the pilot need their own approval.",
+  "status": "PROTOCOL FROZEN at revision 2; EXECUTION MANIFEST FREEZE NOT ESTABLISHED. No model has been called. The pilot is NOT approved: the limits are proposals with an empty approved_by, no model id or reasoning setting is confirmed until the live preflight (Phase 7), and both the live preflight and the pilot need their own approval.",
   "protocol_freeze": {
     "state": "established",
-    "protocol_revision": 1,
-    "protocol_digest": "50e605d271ef6cd5bae3f99cbd32b234be402b82fa3df9358cb18ef583ddbbeb",
+    "protocol_revision": 2,
+    "protocol_digest": "bca318a264168abd410fe0ce12c686c92976b4a10eb471b3397766ef833187f4",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
+      "the pins: the plugin, the upstream commit and the sha256 of the upstream files the Client/Supervisor adapter reads or re-implements (pins)",
       "the frozen files (frozen_files)",
       "the limits other than approved_by (limits.sha256_without_approved_by)",
       "one digest over all of the above and protocol_revision (protocol_digest)"
     ],
     "rule": "Written by `spec_eval.py freeze`, verified by `check`. A later PR that changes a frozen file, the selection or the limits raises protocol_revision and runs freeze again. freeze refuses while any approval stands (execution_freeze, or the limits' approved_by): it never keeps an approval over a changed protocol and never withdraws one itself.",
-    "regenerated": "2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid. 2026-12-16, again, after the maintainer's review of the PR (P2-1 to P2-3: the protocol digest and the freeze refusal; no reported model identity; a conflicting session id): spec_eval.py, cli_claude.py, cli_codex.py and README.md changed, the revision stays 1 for the same reason, and protocol_digest is new."
+    "revisions": {
+      "1": "PR #480 (merged 2026-12-16): the protocol and the CLI adapters. 2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid. 2026-12-16, again, after the maintainer's review of the PR (P2-1 to P2-3: the protocol digest and the freeze refusal; no reported model identity; a conflicting session id): spec_eval.py, cli_claude.py, cli_codex.py and README.md changed, the revision stays 1 for the same reason, and protocol_digest is new.",
+      "2": "2026-12-16, PR 2 of #479: the shared Client/Supervisor adapter, the decision policy and arm C's holder join the frozen files; the pins join the protocol digest; spec_eval.py binds an execution approval to the runtime configuration as well. No execution manifest freeze existed and nothing had run. Frozen again on 2026-12-16 after the maintainer's four rulings on PR #481 (rulings, *_2026_12_16: client_answer, message_after_a_request, invalid_envelope, evaluator_isolation); the revision stays 2, as the PR was not merged. Hashes from earlier commits of the PR are not valid. Frozen again on 2026-12-17 after the maintainer's review of the PR at 49bfe1e (the identity of a recommendation request, and rulings.title_markers_2026_12_17); the revision stays 2 for the same reason. Frozen again on 2026-12-18 after the ruling on explicit request ids (rulings.recommendation_request_id_2026_12_18); the revision stays 2 for the same reason."
+    }
   },
   "execution_freeze": {
     "state": "not_established",
     "approved_by": "",
     "protocol_revision": null,
     "protocol_digest": null,
+    "runtime_digest": null,
     "requires": [
       "model-free preparation complete (all four PRs of #479 merged)",
       "a live preflight, separately approved, that verified the model identifiers, the effective models where observable, the reasoning settings, both CLIs' event schemas and authentication",
       "every limit proposed with a value and approved (limits.json approved_by)",
-      "the maintainer's formal approval of this manifest at a named protocol_revision and protocol_digest"
+      "the maintainer's formal approval of this manifest at a named protocol_revision, protocol_digest and runtime_digest"
     ],
-    "rule": "No command in this directory sets it. generate refuses while state is not `established`, approved_by is empty, protocol_revision is not the protocol freeze's, or protocol_digest is not the digest the current files give. The approval names both, so it does not survive any change of what the protocol freeze fixes."
+    "rule": "No command in this directory sets it. generate refuses while state is not `established`, approved_by is empty, protocol_revision is not the protocol freeze's, protocol_digest is not the digest the current files give, or runtime_digest is not the digest of the runtime configuration this manifest records (each role's CLI, model id and reasoning setting, and both CLI versions); it also refuses when an installed CLI is at another version. `check` prints both digests. The approval names all three, so it survives neither a change of the protocol nor one of the runtime configuration."
   },
   "design": {
     "task_selection": {
@@ -72,7 +77,12 @@
   "pins": {
     "upstream": {
       "name": "SWE-Clar",
-      "commit": "6de08a3cf1a2c1e0e8ee4effe75346a92ebef712"
+      "commit": "6de08a3cf1a2c1e0e8ee4effe75346a92ebef712",
+      "files": {
+        "harness/prompts.py": "3e8333b53860eaaae184aacf4e420b83e021e41f40b8e0869640e858560cff37",
+        "harness/runtime/role_adapters.py": "2253ffb5c984e39b372b3bb3f34b413c5ed315726d8f05ba29fec40d57e36087",
+        "harness/runtime/client.py": "39ac1dbd1abfdbee0ced3e1025c0c98ebc78087af142f0cf095219758ae969e4"
+      }
     },
     "plugin": {
       "name": "roz-gate",
@@ -126,11 +136,15 @@
     "sha256_without_approved_by": "a54c1d1e37cda9fcf725083c787268ed93a03ed16e3f79f889e6df8f79f319b4"
   },
   "frozen_files": {
-    "README.md": "cab946995341708de5c4c9787d0930796b0adf27a319acfb2a19059934282686",
+    "README.md": "c0fb54db78d68a1cac6f6096ee4a01d7ac256c9af002d10c8c540cb152ef9ae9",
     "proc.py": "c0dee57bfe9a7b1866018e4e6b01f8a63e701aa19833f84d6edccccd1bcff36a",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "b6301381235460352985e06e603a906cbbe0ca2023dd584ccaf967ee2cc71308",
-    "spec_eval.py": "8b45827c1ee9816ad0146ec8df0c14e6c8ffece80d968bd6ec36c2572d00bfbd"
+    "spec_eval.py": "3837a567b306419707955ccbf9965bdc620750bc3cc250e4cd4f1daa7f769ed3",
+    "client_adapter.py": "1c95ca232e8cd7d10549c58e7382110b1452687afa0ed9caa19258144399ca4f",
+    "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
+    "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
+    "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54"
   },
   "rulings": {
     "by": "the maintainer, 2026-12-15 and 2026-12-16 (#479)",
@@ -144,6 +158,12 @@
     "telemetry": "an effective model or a usage figure that was not observed is recorded as unavailable, never inferred",
     "freeze_stages": "two: the protocol freeze (established here) and the execution manifest freeze (not established)",
     "judgment_scope_2026_12_16": "SWECLAR-020: record only, judge normally. Its known tension is judged against the reference requirements like any other point, with no task-specific scoring exception. SWECLAR-013's undefined behaviour stays excluded from ground-truth correctness. The two are not treated alike (task-selection.json: judgment normal / excluded).",
-    "process_versus_artifact": "The run records whether the candidate noticed an ambiguity, whether it asked the client, the option it recommended and how the specification finally defines the point. Not asking the client never lowers the correctness verdict of the specification artifact by itself: a specification that guessed and matches the ground truth is judged correct on that requirement; one that omits or misstates it is judged by the normal rubric. The judge receives neither the clarification history nor the arm identity."
+    "process_versus_artifact": "The run records whether the candidate noticed an ambiguity, whether it asked the client, the option it recommended and how the specification finally defines the point. Not asking the client never lowers the correctness verdict of the specification artifact by itself: a specification that guessed and matches the ground truth is judged correct on that requirement; one that omits or misstates it is judged by the normal rubric. The judge receives neither the clarification history nor the arm identity.",
+    "client_answer_2026_12_16": "approved: the Supervisor's review envelope has one field upstream's has not, client_answer (substantive / not_defined), the decision policy's trigger; a declared deviation from upstream",
+    "message_after_a_request_2026_12_16": "only a message that, blank lines aside, is nothing but `Recommended option:` lines skips the Client; any other goes through the Client/Supervisor loop unchanged, a client answer outranks a recommendation in it, and the request already made is counted",
+    "invalid_envelope_2026_12_16": "an invalid Client or Supervisor envelope ends the dialogue, with no repair turn; the frequency is looked at in the live preflight",
+    "evaluator_isolation_2026_12_16": "the evaluator roles (Client, Supervisor, Judge) run in their own container with only their own working directory mounted, ground truth in the prompt, no upstream checkout and no acceptance tests. Supersedes the 2026-12-14 ruling that they run on the host. Built in PR 3, probed in PR 4; how the codex credential enters the container is an item of the live-preflight proposal",
+    "title_markers_2026_12_17": "approved, for recommendation-only detection alone: one validated Roz Gate title line that adds nothing is ignored when message_after_a_request_2026_12_16 is applied. Raw messages are preserved, no substantive content is removed, and a mixed question goes to the Client and the Supervisor unaltered",
+    "recommendation_request_id_2026_12_18": "every recommendation request has an explicit id shared by arms B and C (`Recommended option [R001]: Blue`), and is tracked and settled by that id, never by thread or by which is the latest. The limit of one request holds per identified request, not per thread; an independent new question may get its own, within the global limits. A missing, unknown, ambiguous or already settled id settles nothing. Raw messages, the handling of substantive questions and an initial question's own recommendation are unchanged. For the pilot, false blocks on mixed or restated questions are accepted over false approvals"
   }
 }

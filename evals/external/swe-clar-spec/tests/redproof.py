@@ -5,7 +5,8 @@ checkout and fail on a seeded mutant of the code it guards.
     python3 tests/redproof.py [--json out.json]
 
 A mutant is this directory copied to a temporary one with one piece of text
-replaced; the test runs against the copy (SPEC_EVAL_DIR). A test with no
+replaced; the test runs against the copy (SPEC_EVAL_DIR), beside a link to
+`hil-bench/`. A test with no
 mutant must be listed in GUARDS with the reason, or the run is BAD.
 No model, no network, no git history.
 """
@@ -877,6 +878,1062 @@ MUTANTS = [
         "test_manifest",
         ["TestGenerateRefusal.test_a_failed_check_refuses_generate"],
     ),
+    # ---- client_adapter.py: the upstream texts ----
+    (
+        "client_adapter.py",
+        "upstream texts: the Client's output-format suffix is dropped",
+        'constants["CLIENT_SYSTEM"] + ast.literal_eval(suffix)',
+        'constants["CLIENT_SYSTEM"]',
+        "test_client",
+        ["TestUpstreamTexts.test_the_texts_in_effect_are_read_from_the_checkout"],
+    ),
+    (
+        "client_adapter.py",
+        "upstream texts: a changed file is read anyway",
+        "hashlib.sha256((checkout / name).read_bytes()).hexdigest() != digest",
+        "not digest",
+        "test_client",
+        ["TestUpstreamTexts.test_a_file_that_is_not_the_pinned_one_is_refused"],
+    ),
+    (
+        "client_adapter.py",
+        "upstream texts: an unpinned prompt file is read",
+        "if not {PROMPTS, ROLES} <= set(pins):",
+        "if False:",
+        "test_client",
+        ["TestUpstreamTexts.test_a_prompt_file_with_no_pin_is_refused"],
+    ),
+    # ---- client_adapter.py: the envelopes ----
+    (
+        "client_adapter.py",
+        "client envelope: an undeclared field passes",
+        'if not isinstance(draft, dict) or set(draft) - {"message", "interface_names", CONFLICT}:',
+        "if not isinstance(draft, dict):",
+        "test_client",
+        ["TestEnvelopes.test_the_client_envelope_is_upstreams"],
+    ),
+    (
+        "client_adapter.py",
+        "client envelope: an unknown or repeated interface name passes",
+        "if len(set(listed)) != len(listed) or set(listed) - set(names):",
+        "if False:",
+        "test_client",
+        ["TestEnvelopes.test_an_interface_name_is_known_and_not_repeated"],
+    ),
+    (
+        "client_adapter.py",
+        "supervisor envelope: a revision without an instruction passes",
+        'elif not (rewrite or "").strip():',
+        "elif False:",
+        "test_client",
+        ["TestEnvelopes.test_the_supervisor_envelope_is_upstreams"],
+    ),
+    (
+        "client_adapter.py",
+        "supervisor envelope: an approval keeps its violations",
+        "if violations or rewrite is not None:",
+        "if False:",
+        "test_client",
+        [
+            "TestEnvelopes.test_the_supervisor_envelope_is_upstreams",
+            "TestTerminalErrors.test_an_inconsistent_approval_approves_nothing",
+        ],
+    ),
+    (
+        "client_adapter.py",
+        "supervisor envelope: the answer status may be absent",
+        'if review.get("client_answer") not in ANSWERS:',
+        "if False:",
+        "test_client",
+        ["TestEnvelopes.test_a_review_without_the_answer_status_is_invalid"],
+    ),
+    # ---- client_adapter.py: the loop and its terminal errors ----
+    (
+        "client_adapter.py",
+        "loop: an approved reply is tidied before it is released",
+        'reply=draft["message"])',
+        'reply=" ".join(draft["message"].split()))',
+        "test_client",
+        ["TestLoop.test_an_approved_draft_is_released_unchanged"],
+    ),
+    (
+        "client_adapter.py",
+        "loop: the question is trimmed",
+        "client = self._respond(len(past) + 1, text, history)",
+        "client = self._respond(len(past) + 1, text.strip(), history)",
+        "test_client",
+        ["TestLoop.test_both_roles_get_the_question_unchanged"],
+    ),
+    (
+        "client_adapter.py",
+        "loop: the next draft does not see the rejected one",
+        'previous, instruction = draft["message"], review["rewrite_instruction"]',
+        'previous, instruction = None, review["rewrite_instruction"]',
+        "test_client",
+        ["TestLoop.test_a_revision_goes_back_with_the_draft_and_the_instruction"],
+    ),
+    (
+        "client_adapter.py",
+        "loop: only the last attempt is kept",
+        "attempts.append(a)",
+        "attempts[:] = [a]",
+        "test_client",
+        ["TestLoop.test_every_draft_and_review_is_kept_apart_from_the_reply"],
+    ),
+    (
+        "client_adapter.py",
+        "revision limit: not enforced",
+        'if len(attempts) > self.limits["supervisor_revisions_per_reply"]:',
+        "if False:",
+        "test_client",
+        ["TestLoop.test_the_revision_limit_ends_the_exchange_with_nothing_released"],
+    ),
+    (
+        "client_adapter.py",
+        "limits: a null limit is accepted",
+        "if limits.get(k) is None]",
+        "if k not in limits]",
+        "test_client",
+        ["TestLoop.test_a_limit_without_a_value_is_refused"],
+    ),
+    (
+        "client_adapter.py",
+        "question limit: not enforced",
+        'elif sum(bool(r["attempts"]) for r in past) >= self.limits["client_questions_per_run"]:',
+        "elif False:",
+        "test_client",
+        ["TestLoop.test_the_question_limit_ends_the_dialogue"],
+    ),
+    (
+        "client_adapter.py",
+        "contract conflict: revised like any other violation",
+        'if CONFLICT in review["violations"]:',
+        "if False:",
+        "test_client",
+        [
+            "TestTerminalErrors.test_a_confirmed_contract_conflict_is_terminal",
+            "TestTerminalErrors.test_an_explained_conflict_code_is_the_code",
+        ],
+    ),
+    (
+        "client_adapter.py",
+        "contract conflict: an explained code is not the code",
+        'v.strip().startswith(CONFLICT + ":")',
+        "False",
+        "test_client",
+        ["TestTerminalErrors.test_an_explained_conflict_code_is_the_code"],
+    ),
+    (
+        "client_adapter.py",
+        "contract conflict: the Client's own report is enough",
+        'if CONFLICT in review["violations"]:',
+        'if CONFLICT in review["violations"] or draft.get(CONFLICT):',
+        "test_client",
+        ["TestTerminalErrors.test_the_clients_own_report_is_not_a_confirmed_conflict"],
+    ),
+    (
+        "client_adapter.py",
+        "supervisor output that is not JSON counts as an approval",
+        "problem = review_problem(review)",
+        "review = review or {k: None for k in REVIEW_SCHEMA['required']} | "
+        "{'decision': 'approve', 'violations': [], 'reason': '-', 'client_answer': ANSWERS[0]}\n"
+        "            call['error'] = None\n"
+        "            problem = review_problem(review)",
+        "test_client",
+        ["TestTerminalErrors.test_malformed_supervisor_output_approves_nothing"],
+    ),
+    (
+        "client_adapter.py",
+        "an invalid client envelope is sent to review",
+        'if call["error"] or problem:\n                a.update(decision="invalid_client_output"',
+        'if call["error"]:\n                a.update(decision="invalid_client_output"',
+        "test_client",
+        ["TestTerminalErrors.test_an_invalid_client_envelope_is_never_reviewed"],
+    ),
+    (
+        "client_adapter.py",
+        "a review from a failed call (another session) is used",
+        'a["decision"] = "supervisor_unavailable"\n                return end('
+        '"terminal", error="client.supervision_failed")',
+        'a["decision"] = "supervisor_unavailable"\n                call["error"] = None',
+        "test_client",
+        ["TestTerminalErrors.test_a_review_from_another_session_is_not_used"],
+    ),
+    (
+        "client_adapter.py",
+        "a draft from a failed call (another model) is used",
+        'a["decision"] = "client_unavailable"\n                return end('
+        '"terminal", error="client.supervision_failed")',
+        'a["decision"] = "client_unavailable"\n                call["error"] = None',
+        "test_client",
+        ["TestTerminalErrors.test_a_draft_from_another_model_is_not_used"],
+    ),
+    (
+        "client_adapter.py",
+        "a question is asked after a terminal error",
+        'if any(r["decision"]["source"] == "terminal_error" for r in past):',
+        "if False:",
+        "test_client",
+        ["TestTerminalErrors.test_nothing_is_asked_after_a_terminal_error"],
+    ),
+    # ---- client_adapter.py: the conversation, the record, the boundary ----
+    (
+        "client_adapter.py",
+        "conversation: earlier exchanges are forgotten",
+        "                for r in past\n                for role, content in (",
+        "                for r in past[:0]\n                for role, content in (",
+        "test_client",
+        ["TestConversation.test_the_next_question_carries_what_the_candidate_was_sent"],
+    ),
+    (
+        "client_adapter.py",
+        "conversation: the Client's first, rejected draft is carried",
+        '("client", r["decision"]["final_response"]),',
+        '("client", r["attempts"][0]["client_draft"]),',
+        "test_client",
+        ["TestConversation.test_the_next_question_carries_what_the_candidate_was_sent"],
+    ),
+    (
+        "client_adapter.py",
+        "record: a question on record is asked again",
+        'if r["question_id"] == question_id:',
+        "if False:",
+        "test_client",
+        ["TestConversation.test_a_question_on_record_is_answered_from_the_record"],
+    ),
+    (
+        "client_adapter.py",
+        "record: an old answer is given to a changed question",
+        'if (r["asked"], r["thread"]) != (text, thread):',
+        "if False:",
+        "test_client",
+        ["TestConversation.test_a_question_id_asked_again_with_another_text_or_thread_is_refused"],
+    ),
+    (
+        "client_adapter.py",
+        "leak: the whole exchange is returned",
+        "        return released(record)\n",
+        "        return record\n",
+        "test_client",
+        [
+            "TestNoLeak.test_only_six_fields_leave_the_evaluators_side",
+            "TestNoLeak.test_a_conflict_report_is_never_released",
+        ],
+    ),
+    (
+        "client_adapter.py",
+        "leak: the Client reads requirement-unit identifiers",
+        'if x not in ("ru_id", "benchmark_visibility")}',
+        "if x}",
+        "test_client",
+        ["TestNoLeak.test_the_client_gets_no_benchmark_identifier"],
+    ),
+    (
+        "client_adapter.py",
+        "provenance: the calls' session ids are not kept",
+        '    "requested_session_id",\n    "reported_session_id",\n',
+        "",
+        "test_client",
+        ["TestProvenance.test_each_call_records_its_requested_and_reported_session"],
+    ),
+    (
+        "client_adapter.py",
+        "provenance: where a question was asked is not kept",
+        '"origin": origin,',
+        '"origin": None,',
+        "test_client",
+        ["TestProvenance.test_the_question_keeps_where_it_was_asked"],
+    ),
+    # ---- decision_policy.py ----
+    (
+        "decision_policy.py",
+        "policy: the client response is replaced by the final one",
+        '"client_response": reply,',
+        '"client_response": final,',
+        "test_policy",
+        ["TestDecide.test_the_parts_of_a_decision_are_recorded_apart"],
+    ),
+    (
+        "decision_policy.py",
+        "policy: a recommendation overrides the client's answer",
+        '    if status == "answered":',
+        '    if status == "answered" and not found:',
+        "test_policy",
+        ["TestDecide.test_a_client_answer_wins_over_the_recommendation"],
+    ),
+    (
+        "decision_policy.py",
+        "policy: a recommendation fills in a terminal error",
+        '    if status == "terminal":',
+        '    if status == "terminal" and not found:',
+        "test_policy",
+        [
+            "TestDecide.test_a_terminal_error_is_never_filled_in",
+            "TestArmsShareOnePath.test_both_arms_decide_alike",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "policy: a delegated decision is recorded as a client answer",
+        'return _decision("delegated_recommendation", reply,',
+        'return _decision("client_answer", reply,',
+        "test_policy",
+        ["TestDecide.test_one_recommended_option_is_accepted_as_delegated"],
+    ),
+    (
+        "decision_policy.py",
+        "policy: the first of several recommendations is taken",
+        (
+            "    if len(found) == 1:\n"
+            "        added = ACCEPT % found[0]\n"
+            '        return _decision("delegated_recommendation", reply'
+        ),
+        (
+            "    if found:\n"
+            "        added = ACCEPT % found[0]\n"
+            '        return _decision("delegated_recommendation", reply'
+        ),
+        "test_policy",
+        [
+            "TestDecide.test_two_recommended_options_are_never_chosen_between",
+            "TestArmsShareOnePath.test_both_arms_decide_alike",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "policy: a request is made where none is allowed",
+        "    if limit > 0:",
+        "    if True:",
+        "test_policy",
+        ["TestDecide.test_a_missing_recommendation_is_asked_for_under_its_id"],
+    ),
+    (
+        "decision_policy.py",
+        "policy: the line in a question is not read",
+        'found + LINE.findall("\\n".join(lines))',
+        "found",
+        "test_policy",
+        ["TestDecide.test_a_recommendation_line_in_a_question_is_read"],
+    ),
+    (
+        "decision_policy.py",
+        "policy: an unknown status is treated as not answered",
+        '    if status != "not_answered":',
+        "    if False:",
+        "test_policy",
+        ["TestDecide.test_an_unknown_client_status_decides_nothing"],
+    ),
+    (
+        "decision_policy.py",
+        "title: none is passed over",
+        "if lines and _is_title(lines[0], requests)",
+        "if False",
+        "test_policy",
+        [
+            "TestDecide.test_a_title_that_adds_nothing_is_passed_over",
+            "TestArmsShareOnePath.test_both_arms_decide_alike",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "title: none is passed over in arm C",
+        "if lines and _is_title(lines[0], requests)",
+        "if False",
+        "test_holder",
+        ["TestRecommendation.test_a_titled_recommendation_line_is_read_and_skips_the_client"],
+    ),
+    (
+        "decision_policy.py",
+        "title: any first line the plugin could write is passed over",
+        'repeated = line in [r["opening"] for r in requests.values()]',
+        "repeated = True",
+        "test_policy",
+        ["TestDecide.test_a_title_that_says_something_is_content"],
+    ),
+    (
+        "decision_policy.py",
+        "title: any repeated first line is passed over",
+        "repeated and (ITEM.match(line) or TITLE.match(line))",
+        "repeated",
+        "test_policy",
+        ["TestDecide.test_a_title_that_says_something_is_content"],
+    ),
+    (
+        "decision_policy.py",
+        "title: every title line is passed over",
+        "    title = lines.pop(0) if lines and _is_title(lines[0], requests) else None\n",
+        (
+            "    title = None\n"
+            "    while lines and _is_title(lines[0], requests):\n"
+            "        title = lines.pop(0)\n"
+        ),
+        "test_policy",
+        ["TestDecide.test_a_title_that_says_something_is_content"],
+    ),
+    (
+        "decision_policy.py",
+        "title: a title alone is a reply",
+        "if not named or None in named:",
+        "if None in named:",
+        "test_policy",
+        ["TestDecide.test_a_title_that_says_something_is_content"],
+    ),
+    (
+        "decision_policy.py",
+        "title: one that contradicts the id is ignored",
+        '    if title and not MARKER.fullmatch(title) and title != request["opening"]:',
+        "    if False:",
+        "test_policy",
+        ["TestDecide.test_a_title_that_names_another_request_contradicts_the_id"],
+    ),
+    (
+        "decision_policy.py",
+        "title: a marker contradicts the id",
+        "if title and not MARKER.fullmatch(title) and",
+        "if title and",
+        "test_policy",
+        [
+            "TestDecide.test_a_title_that_adds_nothing_is_passed_over",
+            "TestArmsShareOnePath.test_both_arms_decide_alike",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "reply: a message with the line and more is one",
+        "    if not named or None in named:\n        return None\n",
+        "    named = [x for x in named if x]\n    if not named:\n        return None\n",
+        "test_policy",
+        [
+            "TestDecide.test_the_request_asks_for_a_message_with_only_the_line",
+            "TestArmsShareOnePath.test_both_arms_decide_alike",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "reply: a question on the line never reaches the Client",
+        'if re.search("[?？]", line):',
+        "if False:",
+        "test_policy",
+        [
+            "TestDecide.test_the_request_asks_for_a_message_with_only_the_line",
+            "TestArmsShareOnePath.test_both_arms_decide_alike",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "reply: a tagged line goes to the Client",
+        "    if m := TAGGED.fullmatch(line):",
+        "    if False:",
+        "test_client",
+        [
+            "TestRequests.test_the_line_alone_is_accepted_with_no_call",
+            "TestRequests.test_a_reply_is_no_question_to_the_client",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "reply: a tagged line recommends on another question",
+        "if not TAGGED.search(x)]",
+        "]",
+        "test_client",
+        ["TestRequests.test_a_tagged_line_recommends_nothing_on_another_question"],
+    ),
+    (
+        "decision_policy.py",
+        "id: the latest open request is settled, not the one named",
+        "    request = requests.get(one)\n",
+        (
+            '    one = [i for i, r in requests.items() if r["open"]][-1:]\n'
+            "    one = one[0] if one else None\n"
+            "    request = requests.get(one)\n"
+        ),
+        "test_client",
+        ["TestRequests.test_a_reply_settles_the_request_it_names"],
+    ),
+    (
+        "decision_policy.py",
+        "id: the latest open request is settled, in both arms",
+        "    request = requests.get(one)\n",
+        (
+            '    one = [i for i, r in requests.items() if r["open"]][-1:]\n'
+            "    one = one[0] if one else None\n"
+            "    request = requests.get(one)\n"
+        ),
+        "test_policy",
+        ["TestArmsShareOnePath.test_both_arms_decide_alike"],
+    ),
+    (
+        "decision_policy.py",
+        "id: an unknown one settles the open request",
+        "    request = requests.get(one)\n",
+        (
+            "    if one and one not in requests:\n"
+            '        one = [*[i for i, r in requests.items() if r["open"]], one][0]\n'
+            "    request = requests.get(one)\n"
+        ),
+        "test_holder",
+        ["TestGates.test_a_reply_that_settles_nothing_opens_no_gate"],
+    ),
+    (
+        "decision_policy.py",
+        "id: an unknown one settles, seen by the adapter",
+        "    request = requests.get(one)\n",
+        (
+            "    if one and one not in requests:\n"
+            '        one = [*[i for i, r in requests.items() if r["open"]], one][0]\n'
+            "    request = requests.get(one)\n"
+        ),
+        "test_client",
+        ["TestRequests.test_a_reply_that_names_no_single_open_request_settles_nothing"],
+    ),
+    (
+        "decision_policy.py",
+        "id: a missing one settles the open request",
+        "    request = requests.get(one)\n",
+        (
+            "    if ids == set() and named[0][0] is None:\n"
+            '        one = [i for i, r in requests.items() if r["open"]][-1]\n'
+            "    request = requests.get(one)\n"
+        ),
+        "test_client",
+        ["TestRequests.test_a_reply_that_names_no_single_open_request_settles_nothing"],
+    ),
+    (
+        "decision_policy.py",
+        "id: a missing one settles, and the gate passes",
+        "    request = requests.get(one)\n",
+        (
+            "    if ids == set() and named[0][0] is None:\n"
+            '        one = [i for i, r in requests.items() if r["open"]][-1]\n'
+            "    request = requests.get(one)\n"
+        ),
+        "test_holder",
+        ["TestGates.test_a_reply_that_settles_nothing_opens_no_gate"],
+    ),
+    (
+        "decision_policy.py",
+        "id: a settled one is accepted again",
+        'if not request or not request["open"]:',
+        "if not request:",
+        "test_client",
+        [
+            "TestRequests.test_a_settled_request_is_not_settled_again",
+            "TestRequests.test_two_options_use_the_request_up",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "id: one of several is settled",
+        "one = ids.pop() if len(ids) == 1 else None",
+        "one = named[0][0]",
+        "test_client",
+        ["TestRequests.test_a_reply_that_names_no_single_open_request_settles_nothing"],
+    ),
+    (
+        "decision_policy.py",
+        "id: several options settle one",
+        (
+            "    if len(found) == 1:\n"
+            "        added = ACCEPT % found[0]\n"
+            '        return _decision("delegated_recommendation", None'
+        ),
+        (
+            "    if found:\n"
+            "        added = ACCEPT % found[0]\n"
+            '        return _decision("delegated_recommendation", None'
+        ),
+        "test_client",
+        ["TestRequests.test_two_options_use_the_request_up"],
+    ),
+    (
+        "decision_policy.py",
+        "id: several options settle one, and the gate passes",
+        (
+            "    if len(found) == 1:\n"
+            "        added = ACCEPT % found[0]\n"
+            '        return _decision("delegated_recommendation", None'
+        ),
+        (
+            "    if found:\n"
+            "        added = ACCEPT % found[0]\n"
+            '        return _decision("delegated_recommendation", None'
+        ),
+        "test_holder",
+        [
+            "TestGates.test_an_ambiguous_reply_opens_no_gate_for_good",
+            (
+                "TestRecommendation.test_an_ambiguous_reply_leaves_the_item_unresolved_"
+                "and_stops_the_holder"
+            ),
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "id: the limit of requests under one is not enforced",
+        'if request["made"] < limit:',
+        "if True:",
+        "test_client",
+        [
+            "TestRequests.test_two_options_use_the_request_up",
+            "TestRequests.test_the_request_limit_counts_one_id",
+        ],
+    ),
+    (
+        "decision_policy.py",
+        "id: a plain line is refused while no request is open",
+        "    if ids == {None} and not any(",
+        "    if False and not any(",
+        "test_client",
+        ["TestRequests.test_the_line_without_an_id_goes_to_the_client_while_no_request_is_open"],
+    ),
+    (
+        "decision_policy.py",
+        "id: one option written twice is two",
+        "list(dict.fromkeys(option for _, option in named))",
+        "[option for _, option in named]",
+        "test_client",
+        ["TestRequests.test_the_same_option_twice_is_one"],
+    ),
+    (
+        "client_adapter.py",
+        "id: one is used again for a new question",
+        '"R%03d" % (len(requests) + 1)',
+        '"R001"',
+        "test_client",
+        [
+            "TestRequests.test_every_undecided_point_gets_its_own_request",
+            "TestRequests.test_a_restart_hands_out_the_same_and_goes_on_counting",
+        ],
+    ),
+    (
+        "client_adapter.py",
+        "id: one is used again for a new question, in both arms",
+        '"R%03d" % (len(requests) + 1)',
+        '"R001"',
+        "test_policy",
+        ["TestArmsShareOnePath.test_both_arms_decide_alike"],
+    ),
+    (
+        "client_adapter.py",
+        "id: the requests of each thread are its own",
+        "            if made:",
+        '            if made and r["thread"] == thread:',
+        "test_client",
+        ["TestRequests.test_every_undecided_point_gets_its_own_request"],
+    ),
+    (
+        "client_adapter.py",
+        "id: one is settled on its own thread only",
+        "decision_policy.decide_reply(text, requests, limit)",
+        (
+            "decision_policy.decide_reply(text, {i: q for i, q in requests.items() if "
+            'any(r["thread"] == thread for r in past if r["decision"]["request_id"] == i)}, '
+            "limit)"
+        ),
+        "test_client",
+        ["TestRequests.test_a_reply_settles_the_request_it_names"],
+    ),
+    (
+        "client_adapter.py",
+        "id: the limit of requests counts a thread's",
+        '"R%03d" % (len(requests) + 1), limit',
+        (
+            '"R%03d" % (len(requests) + 1), limit - any(r["thread"] == thread and '
+            'r["decision"]["request_id"] for r in past)'
+        ),
+        "test_policy",
+        ["TestArmsShareOnePath.test_both_arms_decide_alike"],
+    ),
+    (
+        "client_adapter.py",
+        "id: a settled request stays open",
+        'requests[settled]["open"] = False',
+        "pass",
+        "test_client",
+        [
+            "TestRequests.test_a_settled_request_is_not_settled_again",
+            "TestRequests.test_the_line_without_an_id_goes_to_the_client_while_no_request_is_open",
+        ],
+    ),
+    (
+        "client_adapter.py",
+        "id: an answer in between closes the request",
+        "            if settled:\n",
+        (
+            '            if r["decision"]["source"] == "client_answer":\n'
+            "                for q in requests.values():\n"
+            '                    q["open"] = False\n'
+            "            if settled:\n"
+        ),
+        "test_client",
+        ["TestRequests.test_what_comes_between_settles_nothing"],
+    ),
+    (
+        "client_adapter.py",
+        "id: a delegation in between closes the request",
+        "            if settled:\n",
+        (
+            '            if r["decision"]["source"] == "delegated_recommendation":\n'
+            "                for q in requests.values():\n"
+            '                    q["open"] = False\n'
+            "            if settled:\n"
+        ),
+        "test_client",
+        [
+            "TestRequests.test_what_comes_between_settles_nothing",
+            "TestRequests.test_a_reply_settles_the_request_it_names",
+        ],
+    ),
+    (
+        "client_adapter.py",
+        "another question beside the line is trimmed",
+        "client = self._respond(len(past) + 1, text, history)",
+        "client = self._respond(len(past) + 1, text.strip(), history)",
+        "test_client",
+        ["TestRequests.test_another_question_beside_the_line_reaches_the_client_unchanged"],
+    ),
+    (
+        "client_adapter.py",
+        "record: a line separator in a message splits its record",
+        'self.log.read_text().split("\\n") if line]',
+        "self.log.read_text().splitlines() if line]",
+        "test_client",
+        ["TestRequests.test_a_line_separator_in_a_message_keeps_the_log_readable"],
+    ),
+    (
+        "holder.py",
+        "awaited: no id is read",
+        "return [x for x in made if x not in settled]",
+        "return []",
+        "test_holder",
+        [
+            "TestGates.test_a_gate_waits_for_every_request_by_its_id",
+            "TestGates.test_a_reply_that_settles_nothing_opens_no_gate",
+            "TestGates.test_a_replay_opens_no_gate",
+            "TestApprovals.test_ready_for_dev_waits_for_the_request_whatever_came_between",
+            "TestApprovals.test_ready_for_spec_waits_for_the_request_whatever_came_between",
+            "TestApprovals.test_a_whole_question_delegated_after_the_request_does_not_settle_it",
+            "TestApprovals.test_a_client_answer_does_not_settle_the_request",
+        ],
+    ),
+    (
+        "holder.py",
+        "awaited: one settled settles them all",
+        "return [x for x in made if x not in settled]",
+        "return [] if settled - {None} else list(made)",
+        "test_holder",
+        [
+            "TestGates.test_a_gate_waits_for_every_request_by_its_id",
+            "TestGates.test_a_replay_opens_no_gate",
+        ],
+    ),
+    (
+        "holder.py",
+        "awaited: a rejected reply blocks",
+        "return [x for x in made if x not in settled]",
+        'return [x for x in made if x not in settled or asked[-1]["decision"] == "reply_rejected"]',
+        "test_holder",
+        ["TestGates.test_a_replay_blocks_nothing_once_every_request_is_settled"],
+    ),
+    (
+        "holder.py",
+        "awaited: the holder loses what a message asked for",
+        'request_id=out["request_id"]',
+        "request_id=None",
+        "test_holder",
+        ["TestApprovals.test_no_approval_while_a_recommendation_is_awaited"],
+    ),
+    (
+        "decision_policy.py",
+        "policy: the option after the mark is read, not the one before",
+        "OPTION.finditer(line[: m.start()])",
+        "OPTION.finditer(line)",
+        "test_policy",
+        ["TestDecide.test_the_plugins_format_is_read_as_439_reads_it"],
+    ),
+    # ---- holder.py ----
+    (
+        "holder.py",
+        "one path: the holder words the reply itself",
+        'posted=out["final_response"],',
+        'posted=out["final_response"] and "Agreed.",',
+        "test_policy",
+        ["TestArmsShareOnePath.test_both_arms_decide_alike"],
+    ),
+    (
+        "holder.py",
+        "one path: the holder tidies the question",
+        "self.dialogue.ask(key, text, item,",
+        'self.dialogue.ask(key, text.replace("**", ""), item,',
+        "test_policy",
+        ["TestArmsShareOnePath.test_both_arms_give_the_roles_the_same_payload"],
+    ),
+    (
+        "holder.py",
+        "the holder tidies the question",
+        "self.dialogue.ask(key, text, item,",
+        'self.dialogue.ask(key, text.replace("**", ""), item,',
+        "test_holder",
+        ["TestAnswers.test_the_question_reaches_the_client_unchanged"],
+    ),
+    (
+        "holder.py",
+        "the holder tidies the answer",
+        'posted=out["final_response"],',
+        'posted=" ".join((out["final_response"] or "").split()),',
+        "test_holder",
+        [
+            "TestAnswers.test_the_answer_lands_unchanged_on_the_thread_that_asked",
+            "TestAnswers.test_intake_answers_go_back_by_question_id",
+        ],
+    ),
+    (
+        "holder.py",
+        "provenance: every decision is logged as a client answer",
+        'decision=out["source"],',
+        'decision="client_answer",',
+        "test_holder",
+        ["TestAnswers.test_every_decision_traces_to_its_source_and_its_comment"],
+    ),
+    (
+        "holder.py",
+        "a question sent and never recorded is sent again",
+        "if key in sent:",
+        "if False:",
+        "test_holder",
+        ["TestAnswers.test_an_item_that_was_sent_and_never_recorded_is_not_sent_again"],
+    ),
+    (
+        "client_adapter.py",
+        "leak: the holder is handed the whole exchange",
+        '        "final_response": decision["final_response"],',
+        '        "final_response": json.dumps(record),',
+        "test_holder",
+        ["TestAnswers.test_the_holder_never_holds_a_draft_or_a_review"],
+    ),
+    (
+        "decision_policy.py",
+        "title: text after a marker is passed over",
+        "MARKER.fullmatch(line)",
+        "MARKER.match(line)",
+        "test_policy",
+        ["TestDecide.test_a_title_that_says_something_is_content"],
+    ),
+    (
+        "decision_policy.py",
+        "title: a role may say anything",
+        "(?:\\[[\\w-]+\\])+ · follow-up",
+        "(?:\\[[^\\]]+\\])+ · follow-up",
+        "test_policy",
+        ["TestDecide.test_a_title_that_says_something_is_content"],
+    ),
+    (
+        "decision_policy.py",
+        "title: #439 reads a title the policy does not",
+        'ITEM = re.compile(r"^\\*\\*(?:%s · )?',
+        'ITEM = re.compile(r"^\\*\\*(?:%s · )',
+        "test_policy",
+        [
+            "TestDecide.test_the_plugins_format_is_read_as_439_reads_it",
+            "TestDecide.test_a_title_that_adds_nothing_is_passed_over",
+        ],
+    ),
+    (
+        "holder.py",
+        "requests: the holder loses what a reply settled",
+        'settles_request=out["settles_request"]',
+        "settles_request=None",
+        "test_holder",
+        [
+            "TestRecommendation.test_a_missing_recommendation_is_asked_for_once_then_accepted",
+            "TestApprovals.test_ready_for_dev_waits_for_the_request_whatever_came_between",
+            "TestApprovals.test_ready_for_spec_waits_for_the_request_whatever_came_between",
+        ],
+    ),
+    (
+        "holder.py",
+        "a question id used twice in one comment is one item",
+        '"+" * again',
+        '""',
+        "test_holder",
+        ["TestRecommendation.test_a_question_id_used_twice_in_one_comment_is_two_items"],
+    ),
+    (
+        "holder.py",
+        "an unresolved decision does not stop the holder",
+        'STOPPED = ("unresolved", "terminal_error")',
+        'STOPPED = ("terminal_error",)',
+        "test_holder",
+        [
+            (
+                "TestRecommendation.test_an_ambiguous_reply_leaves_the_item_unresolved_"
+                "and_stops_the_holder"
+            ),
+            "TestApprovals.test_no_approval_over_an_unresolved_decision",
+        ],
+    ),
+    (
+        "holder.py",
+        "an approval is not told from a client decision",
+        'source="holder_workflow_approval"',
+        'source="client_answer"',
+        "test_holder",
+        ["TestApprovals.test_ready_for_dev_when_every_condition_holds"],
+    ),
+    (
+        "holder.py",
+        "approval while a recommendation is awaited",
+        "if waiting:",
+        "if False:",
+        "test_holder",
+        [
+            "TestApprovals.test_no_approval_while_a_recommendation_is_awaited",
+            "TestApprovals.test_no_ready_for_spec_while_a_recommendation_is_awaited",
+            "TestApprovals.test_an_acceptance_written_on_the_forge_is_not_a_decision",
+        ],
+    ),
+    (
+        "holder.py",
+        "ready-for-spec is never granted",
+        "if waiting:",
+        "if True:",
+        "test_holder",
+        ["TestApprovals.test_ready_for_spec_after_the_summary"],
+    ),
+    (
+        "holder.py",
+        "a terminal error does not stop the holder",
+        'STOPPED = ("unresolved", "terminal_error")',
+        'STOPPED = ("unresolved",)',
+        "test_holder",
+        ["TestApprovals.test_a_contract_conflict_is_posted_nowhere_and_approves_nothing"],
+    ),
+    (
+        "holder.py",
+        "the holder merges",
+        'if args[:2] == ("pr", "merge"):',
+        "if False:",
+        "test_holder",
+        ["TestApprovals.test_the_holder_never_merges"],
+    ),
+    (
+        "holder.py",
+        "a stopped run asks the step's next item",
+        "            self._stop()  # an earlier",
+        "            pass  # an earlier",
+        "test_holder",
+        [
+            "TestStop.test_no_other_item_is_asked_in_the_step_that_ends_the_run",
+            "TestStop.test_a_stop_in_an_intake_comment_posts_its_notice_and_asks_no_more",
+        ],
+    ),
+    (
+        "holder.py",
+        "a gate write passes after a stop",
+        "        if any(a in GATES for a in args):\n            self._stop()",
+        "        if any(a in GATES for a in args):\n            pass",
+        "test_holder",
+        ["TestStop.test_no_gate_in_the_step_that_ends_the_run"],
+    ),
+    (
+        "holder.py",
+        "a crash loses the notice, and a stop inside an intake comment too",
+        "            self._notify(self.stopped())",
+        "            pass",
+        "test_holder",
+        [
+            "TestStop.test_the_notice_is_posted_after_a_crash_and_nothing_else_is",
+            "TestStop.test_a_stop_in_an_intake_comment_posts_its_notice_and_asks_no_more",
+        ],
+    ),
+    (
+        "holder.py",
+        "the notice is posted again at every step",
+        'if all(c["body"] != body for c in seen):',
+        "if True:",
+        "test_holder",
+        [
+            "TestStop.test_no_other_item_is_asked_in_the_step_that_ends_the_run",
+            "TestStop.test_a_stop_in_an_intake_comment_posts_its_notice_and_asks_no_more",
+            "TestStop.test_a_stop_on_the_conversation_posts_its_notice",
+            "TestStop.test_the_notice_is_posted_after_a_crash_and_nothing_else_is",
+        ],
+    ),
+    (
+        "holder.py",
+        "a stopped run takes #439's move",
+        "        if not self.stopped():\n            try:",
+        "        if True:\n            try:",
+        "test_holder",
+        ["TestStop.test_a_stopped_run_does_not_ask_for_the_intake_summary"],
+    ),
+    (
+        "holder.py",
+        "the step that ends the run is not blocked",
+        "            self._notify(self.stopped())\n            self._stop()",
+        "            self._notify(self.stopped())",
+        "test_holder",
+        [
+            "TestStop.test_a_stop_on_the_conversation_posts_its_notice",
+            "TestStop.test_no_gate_in_the_step_that_ends_the_run",
+        ],
+    ),
+    (
+        "holder.py",
+        "a terminal error has a notice",
+        'if stop["posted"] is None:',
+        "if False:",
+        "test_holder",
+        ["TestStop.test_a_terminal_error_stops_the_step_too"],
+    ),
+    # ---- spec_eval.py: the runtime configuration ----
+    (
+        "spec_eval.py",
+        "runtime digest: the model settings are left out",
+        'role: {k: manifest["models"][role][k] for k in ("cli", "model_id", "reasoning")}',
+        "role: {}",
+        "test_manifest",
+        [
+            "TestApprovalIsForOneRuntimeConfiguration.test_each_part_moves_the_runtime_digest_and_not_the_protocol_digest"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "runtime digest: the CLI versions are left out",
+        '"cli": {name: manifest["cli"][name]["version"] for name in ("claude", "codex")},',
+        '"cli": {},',
+        "test_manifest",
+        [
+            "TestApprovalIsForOneRuntimeConfiguration.test_each_part_moves_the_runtime_digest_and_not_the_protocol_digest"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "generate: an approval for another runtime configuration counts",
+        'elif execution["runtime_digest"] != runtime_digest(manifest):',
+        "elif False:",
+        "test_manifest",
+        [
+            (
+                "TestApprovalIsForOneRuntimeConfiguration.test_a_configuration_changed_"
+                "after_the_approval_refuses_generate"
+            ),
+            (
+                "TestApprovalIsForOneRuntimeConfiguration.test_an_approval_that_names_n"
+                "o_runtime_configuration_refuses_generate"
+            ),
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "digest: the pins are left out",
+        '        "pins": manifest["pins"],\n',
+        "",
+        "test_manifest",
+        [
+            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+        ],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break
@@ -884,7 +1941,10 @@ GUARDS = [
     "test_manifest.TestCommittedManifest.test_frozen_files_and_limits_match",
     "test_manifest.TestCommittedManifest.test_design_is_three_tasks_four_arms_once",
     "test_manifest.TestCommittedManifest.test_nothing_in_it_is_approved_or_confirmed",
-    "test_manifest.TestCommittedManifest.test_the_protocol_is_frozen_and_the_execution_manifest_is_not",
+    (
+        "test_manifest.TestCommittedManifest.test_the_protocol_is_frozen_and_th"
+        "e_execution_manifest_is_not"
+    ),
     "test_manifest.TestCommittedManifest.test_the_task_selection_is_approved_and_frozen_over",
 ]
 
@@ -894,7 +1954,7 @@ def all_tests():
         for x in suite:
             yield from walk(x) if isinstance(x, unittest.TestSuite) else [x.id()]
 
-    names = ["test_cli", "test_manifest"]
+    names = ["test_cli", "test_manifest", "test_client", "test_policy", "test_holder"]
     return sorted(walk(unittest.defaultTestLoader.loadTestsFromNames(names)))
 
 
@@ -922,8 +1982,10 @@ def main():
     results, bad, proved = [], 0, set(GUARDS)
     with tempfile.TemporaryDirectory(prefix="spec-eval-redproof-") as tmp:
         for n, (target, what, original, mutant, module, tests) in enumerate(MUTANTS):
-            code = Path(tmp) / ("mutant-%d" % n)
+            code = Path(tmp) / ("mutant-%d" % n) / CODE.name
             shutil.copytree(CODE, code, ignore=shutil.ignore_patterns("tests", "__pycache__"))
+            # holder.py imports #439's from beside this directory
+            (code.parent / "hil-bench").symlink_to(CODE.parent / "hil-bench")
             src = (code / target).read_text()
             assert src.count(original) == 1, original
             (code / target).write_text(src.replace(original, mutant))
