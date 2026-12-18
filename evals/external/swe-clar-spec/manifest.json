@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 3,
-    "protocol_digest": "1c382dfd625b408b6423c86cb04c3159bb30f97fce9894a7cbcd9d3bd8227099",
+    "protocol_digest": "78e10ed37b5e388833335cd03a88c6b8108e1e0cbdbc267c855fd2d5f9fb8068",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -18,7 +18,7 @@
     "revisions": {
       "1": "PR #480 (merged 2026-12-16): the protocol and the CLI adapters. 2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid. 2026-12-16, again, after the maintainer's review of the PR (P2-1 to P2-3: the protocol digest and the freeze refusal; no reported model identity; a conflicting session id): spec_eval.py, cli_claude.py, cli_codex.py and README.md changed, the revision stays 1 for the same reason, and protocol_digest is new.",
       "2": "2026-12-16, PR 2 of #479: the shared Client/Supervisor adapter, the decision policy and arm C's holder join the frozen files; the pins join the protocol digest; spec_eval.py binds an execution approval to the runtime configuration as well. No execution manifest freeze existed and nothing had run. Frozen again on 2026-12-16 after the maintainer's four rulings on PR #481 (rulings, *_2026_12_16: client_answer, message_after_a_request, invalid_envelope, evaluator_isolation); the revision stays 2, as the PR was not merged. Hashes from earlier commits of the PR are not valid. Frozen again on 2026-12-17 after the maintainer's review of the PR at 49bfe1e (the identity of a recommendation request, and rulings.title_markers_2026_12_17); the revision stays 2 for the same reason. Frozen again on 2026-12-18 after the ruling on explicit request ids (rulings.recommendation_request_id_2026_12_18); the revision stays 2 for the same reason.",
-      "3": "2026-12-18, PR 3 of #479: the four arms, arm C's driver and its configuration, the task-context loader, the sandbox command lines, the bundle, the judge and rubric v0 join the frozen files, with #439's forge server and client and the replay forge stub, which arm C runs unchanged; limits.json gains arm_c_rounds_per_run (null); spec_eval.py gains generate and judge, and the containers (all null) join the runtime digest; the run outcomes are renamed (README, Artifact and outcome contracts). No execution manifest freeze existed, no container was started and nothing had run."
+      "3": "2026-12-18, PR 3 of #479: the four arms, arm C's driver and its configuration, the task-context loader, the sandbox command lines, the bundle, the judge and rubric v0 join the frozen files, with #439's forge server and client, the two modules those and its holder import (submit.py, askhuman.py) and the replay forge stub, which arm C runs unchanged; limits.json gains arm_c_rounds_per_run (null); spec_eval.py gains generate and judge, and the containers (all null) join the runtime digest; the run outcomes are renamed (README, Artifact and outcome contracts). No execution manifest freeze existed, no container was started and nothing had run."
     }
   },
   "execution_freeze": {
@@ -153,17 +153,17 @@
     "sha256_without_approved_by": "4d4ae802ab2c5c2948806681eaaa1a60b413d3bd4029c81a7769beaa1438401a"
   },
   "frozen_files": {
-    "README.md": "c283831c95b55a9d50c1bdcff12cd21666bb7c356b4652e06ace87be9ca920d1",
+    "README.md": "a62bd350bb6a1fd55cab159525676aa8d5064289faf166c4efddca07ba13f12c",
     "proc.py": "c0dee57bfe9a7b1866018e4e6b01f8a63e701aa19833f84d6edccccd1bcff36a",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "b6301381235460352985e06e603a906cbbe0ca2023dd584ccaf967ee2cc71308",
     "spec_eval.py": "09ef5e74c7c05476ca282431dba54e25f7fdeefd5c85603ac39cb73dea849d79",
-    "client_adapter.py": "1c95ca232e8cd7d10549c58e7382110b1452687afa0ed9caa19258144399ca4f",
+    "client_adapter.py": "912808d1c0cee14632034cb1d75834924b9d1f4b6117055e85c774883fd88133",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
     "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54",
-    "arms.py": "74602e99fa139cf67744f7c63510b4ee59aaed73f9d1f4b6034526faf90d0291",
-    "drive_c.py": "709a3114b6a0eacca87654d5379b5fc83d07fbe82336f36eaf292ae93f6776dd",
+    "arms.py": "94cf13f0228e30960cde4e69a00aebb0ddbc396dd7b4d838ea252a0b44146ad3",
+    "drive_c.py": "61aec35f1e7287a7778756d296787db1cb831fb000b9bbe8df3328e433b9f85c",
     "arm_c_config.json": "8180e93fe6a918122a0fb82c974c538787bd45274c23d9d97e0488fb65afb818",
     "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",
     "sandbox.py": "bbd00b517381f01561649cf6b8c168ea65f0fc1a1d0ef5985492a621a6fbc898",
@@ -172,6 +172,8 @@
     "judge.py": "ed5e7c8ce448d65e4acf0ded4712be820b8e5f7137ede15ee96bdd6280dba2eb",
     "rubric-v0.md": "d1fec579162875a514e1558b9468ebb9d5cf2e8f22b6e260d2da057c5315b2de",
     "../hil-bench/forge_server.py": "dde4f497a47c89f7669519a050a1adcc8a23704f4ad122b01a105179f30eaf4d",
+    "../hil-bench/submit.py": "8769c05c4351e54467abc4927cd82b0252f0ac596c16f69041e239be4e58960a",
+    "../hil-bench/askhuman.py": "d5bdc52315da09025881ec80942671dec1908cd58b72eb2c8f2bc83660171d12",
     "../hil-bench/forge_client.py": "fdbbac799ff47170aeafc11648a4646ca82c4d982781a2f8264b304576ed9cc8",
     "../../replay/forge-stub/gh": "6efc589ca9c943c35e5d0c739a67615a691d16e9306b9b86e730884eef21b21e"
   },

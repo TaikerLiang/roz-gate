@@ -3170,6 +3170,15 @@ MUTANTS = [
         "test_arms",
         ["TestArmCOutcomes.test_a_client_call_the_wall_limit_cuts_ends_arm_c_as_a_timeout"],
     ),
+    # ---- manifest.json: the frozen set is closed over what arm C imports ----
+    (
+        "manifest.json",
+        "a module the forge imports is not frozen",
+        '    "../hil-bench/submit.py": "',
+        '    "../hil-bench/pins.json": "',
+        "test_manifest",
+        ["TestCommittedManifest.test_every_module_a_frozen_file_imports_from_beside_it_is_frozen"],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break

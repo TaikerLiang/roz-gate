@@ -10,6 +10,7 @@ CLIs are the scripted fakes; the plugin pin is a commit of a throwaway
 repository.
 """
 
+import ast
 import hashlib
 import io
 import json
@@ -923,6 +924,19 @@ class TestCommittedManifest(unittest.TestCase):
         self.assertEqual(config["common"]["forge"], "github")
         for name in ("arm_c_config.json", "rubric-v0.md", "judge.py", "arms.py", "drive_c.py"):
             self.assertIn(name, self.manifest["frozen_files"])
+
+    def test_every_module_a_frozen_file_imports_from_beside_it_is_frozen(self):
+        frozen = self.manifest["frozen_files"]
+        for name in ("submit.py", "askhuman.py", "forge_server.py", "forge_client.py"):
+            self.assertIn("../hil-bench/" + name, frozen)
+        for rel in [f for f in frozen if f.endswith(".py")]:
+            tree = ast.parse((CODE / rel).read_text())
+            names = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+            names |= {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+            for module in sorted(names):
+                beside = Path(rel).parent / f"{module}.py"
+                if (CODE / beside).is_file():
+                    self.assertIn(beside.as_posix(), frozen, f"{rel} imports {module}")
 
     def test_the_protocol_is_frozen_and_the_execution_manifest_is_not(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
