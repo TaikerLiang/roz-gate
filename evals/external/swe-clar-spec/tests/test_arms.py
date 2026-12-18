@@ -11,10 +11,12 @@ one, which is `sandbox.Docker` and is checked here as command lines only.
 """
 
 import json
+import os
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from runs import (  # noqa: E402
@@ -344,6 +346,19 @@ class TestArmC(ArmCCase):
         self.assertEqual(state["issues"]["1"]["body"], self.ctx["public_task"])
         shown = box.sh(f"git show {out['base']}:app.py").stdout
         self.assertEqual(shown, "print('boxes')\n")
+
+    def test_the_workspaces_branch_is_main_whatever_the_host_calls_it(self):
+        host = {
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "init.defaultBranch",
+            "GIT_CONFIG_VALUE_0": "the-hosts-name",
+        }
+        with mock.patch.dict(os.environ, host):
+            out, _, box = self.good()
+        self.assertEqual(out["outcome"], "completed")
+        heads = box.sh("git rev-parse refs/heads/main").stdout.strip()
+        self.assertEqual(heads, out["base"])
+        self.assertNotIn("the-hosts-name", box.sh("git branch --list").stdout)
 
     def test_a_question_reaches_the_client_through_the_holder(self):
         out, run_dir, _ = self.run_c(

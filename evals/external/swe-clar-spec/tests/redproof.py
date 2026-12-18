@@ -3093,6 +3093,15 @@ MUTANTS = [
         "test_manifest",
         ["TestCommittedManifest.test_arm_c_is_configured_for_the_three_tasks_and_frozen"],
     ),
+    # ---- drive_c.py: the sandbox's branch is not the host's choice ----
+    (
+        "drive_c.py",
+        "the workspace's branch name is left to the host",
+        '"git init -q -b main . &&',
+        '"git init -q . &&',
+        "test_arms",
+        ["TestArmC.test_the_workspaces_branch_is_main_whatever_the_host_calls_it"],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break

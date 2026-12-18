@@ -225,7 +225,7 @@ def setup(box, forge, ctx, plugin, tmp):
     box.put(Path(tmp) / "bin", BIN)
     url = "http://%s:%d" % (box.host, forge.port)
     head = box.sh(
-        "git init -q . && git remote add origin %s/git/origin.git && git fetch -q origin && "
+        "git init -q -b main . && git remote add origin %s/git/origin.git && git fetch -q origin && "
         "git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main && "
         "git reset -q --hard origin/main && git rev-parse HEAD" % url
     ).stdout.split()[-1]
