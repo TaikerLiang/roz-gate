@@ -742,7 +742,8 @@ specification against the task's reference requirement units.
 
 - **What the judge is given**: the rubric; the task's request and the paths
   of the candidate-visible files; the reference units (`ru_id`, `name`,
-  `content`); the judgment scope's `unit`, `kind`, `judgment` and `scope`;
+  `content`); of the judgment scope, the `excluded` entries only (`unit`,
+  `kind`, `judgment`, `scope`);
   the anonymized documents, each between two lines that carry a random token
   made for that judgment, as data. **It does not see the starter code**, in
   v0: a specification that relies on what the code already does is judged
@@ -763,8 +764,9 @@ specification against the task's reference requirement units.
   else is `invalid`, kept with its reasons, and never scored or repaired. A
   call that failed is `failed`. There is no retry.
 - **The judgment scope is applied as declared**: `excluded` removes exactly
-  one behaviour from a unit's verdict; `normal` changes nothing and only
-  marks a point. No task has a scoring exception beyond that.
+  one behaviour from a unit's verdict; a `normal` entry is a record for the
+  report and is not given to the judge, so nothing points it at that unit.
+  No task has a scoring exception beyond that.
 - **Process is recorded, the artifact is judged.** Whether a candidate asked
   the Client is run data. It never changes a verdict, and the judge cannot
   know it.

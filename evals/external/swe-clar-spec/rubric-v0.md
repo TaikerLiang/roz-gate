@@ -54,14 +54,10 @@ excerpts do or do not state.
 
 ## Judgment scope
 
-A scope note names one behaviour inside one requirement unit.
-
-- `judgment: excluded`: the reference requirements do not define that one
-  behaviour. Leave it out of the unit's verdict entirely: whatever the
-  specification says about it, or nothing, changes nothing. Judge every other
-  rule of the unit as usual.
-- `judgment: normal`: judge the behaviour against the reference requirements
-  like any other. The note only marks the point.
+A scope note names one behaviour inside one requirement unit that the
+reference requirements do not define (`judgment: excluded`). Leave it out of
+the unit's verdict entirely: whatever the specification says about it, or
+nothing, changes nothing. Judge every other rule of the unit as usual.
 
 ## Observations
 

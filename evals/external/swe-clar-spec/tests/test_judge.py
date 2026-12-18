@@ -285,6 +285,22 @@ class TestBlindness(JudgeCase):
         self.assertNotIn("REASON-TEXT", said)
         self.assertNotIn("RECORDED-ITEM", said)
 
+    def test_a_point_judged_normally_is_not_pointed_out_to_the_judge(self):
+        self.ctx["scope"].append(
+            {
+                "task": "TASK-001",
+                "unit": "RU-001",
+                "kind": "known_tension",
+                "judgment": "normal",
+                "scope": "NORMAL-POINT",
+                "reason": "REASON-TEXT",
+            }
+        )
+        self.judge(self.a_run())
+        self.assertNotIn("NORMAL-POINT", self.said())
+        self.assertNotIn("known_tension", self.said())
+        self.assertIn('"scope": "the lid of the last box"', self.said())
+
     def test_the_judges_directory_holds_its_schema_and_its_own_output(self):
         listing = self.tmp / "listing.txt"
         run_dir = self.a_run()

@@ -5,8 +5,8 @@ and gives one verdict per unit, with evidence.
     directory = judge.judge(run_dir, ctx, out_root, evaluator, limits)
 
 **Blind.** The prompt is built from the rubric, the task's request, the
-paths of the candidate-visible files, the reference units, the judgment
-scope and the anonymized documents, and from nothing else: not the arm, the
+paths of the candidate-visible files, the reference units, the excluded
+points of the judgment scope and the anonymized documents, and from nothing else: not the arm, the
 run id, the candidate model, the dialogue, any usage or cost, any other
 judgment. The directory the judge's process works in (`work/`) holds its
 output schema when the call starts, and afterwards only that call's own
@@ -105,7 +105,9 @@ def text_of(doc):
 
 def prompt(ctx, docs, rubric, boundary):
     """Everything the judge is given."""
-    scope = [{k: e.get(k) for k in ("unit", "kind", "judgment", "scope")} for e in ctx["scope"]]
+    # a note that is judged normally is a record, not a cue: it stays out
+    excluded = [e for e in ctx["scope"] if e["judgment"] == "excluded"]
+    scope = [{k: e.get(k) for k in ("unit", "kind", "judgment", "scope")} for e in excluded]
     parts = [
         rubric.strip(),
         "# Task request\n" + ctx["public_task"],

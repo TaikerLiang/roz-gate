@@ -2834,6 +2834,14 @@ MUTANTS = [
     ),
     (
         "judge.py",
+        "a point judged normally is pointed out to the judge",
+        'excluded = [e for e in ctx["scope"] if e["judgment"] == "excluded"]',
+        'excluded = ctx["scope"]',
+        "test_judge",
+        ["TestBlindness.test_a_point_judged_normally_is_not_pointed_out_to_the_judge"],
+    ),
+    (
+        "judge.py",
         "the prompt is kept in the judge's directory",
         '    write(record / "prompt.txt", text)',
         '    write(work / "prompt.txt", text)',
