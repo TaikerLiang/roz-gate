@@ -1934,6 +1934,120 @@ MUTANTS = [
             "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
         ],
     ),
+    # ---- task_context.py: what is read of a task, and what never is ----
+    (
+        "task_context.py",
+        "acceptance tests: the refusal by name is gone",
+        "    if any(parts[i : i + 2] == ACCEPTANCE for i in range(len(parts))):",
+        "    if False:",
+        "test_context",
+        ["TestAcceptanceTests.test_an_acceptance_test_path_is_refused_whatever_the_list_says"],
+    ),
+    (
+        "task_context.py",
+        "any file of the task may be read",
+        "    if str(rel) not in ALLOWED:",
+        "    if False:",
+        "test_context",
+        [
+            "TestAcceptanceTests.test_a_file_outside_the_list_is_refused",
+            "TestAcceptanceTests.test_an_input_file_cannot_name_another_file",
+        ],
+    ),
+    (
+        "task_context.py",
+        "a link is followed",
+        "path.resolve() != Path(task_dir).resolve() / rel or ",
+        "",
+        "test_context",
+        [
+            "TestAcceptanceTests.test_a_link_to_an_acceptance_test_is_refused",
+            "TestAcceptanceTests.test_a_linked_directory_is_refused",
+        ],
+    ),
+    (
+        "task_context.py",
+        "a unit keeps what it records of its tests",
+        '"benchmark_visibility", "test_interface")',
+        '"benchmark_visibility", "test_interface", "tests", "notes")',
+        "test_context",
+        [
+            "TestAcceptanceTests.test_nothing_of_the_acceptance_tests_is_returned",
+            "TestContext.test_a_unit_keeps_the_wire_fields_only",
+        ],
+    ),
+    (
+        "task_context.py",
+        "a link in the workspace is listed",
+        "if p.is_file() and not p.is_symlink())",
+        "if p.is_file())",
+        "test_context",
+        ["TestAcceptanceTests.test_a_link_in_the_workspace_is_not_listed"],
+    ),
+    (
+        "task_context.py",
+        "a linked workspace is walked",
+        "root.resolve() != Path(task_dir).resolve() / WORKSPACE or ",
+        "",
+        "test_context",
+        ["TestAcceptanceTests.test_a_linked_workspace_is_refused"],
+    ),
+    (
+        "task_context.py",
+        "any task directory is loaded",
+        '    if task not in [t["id"] for t in selection["tasks"]]:',
+        "    if False:",
+        "test_context",
+        ["TestContext.test_a_task_outside_the_selection_is_refused"],
+    ),
+    (
+        "task_context.py",
+        "the task text loses upstream's heading",
+        'lines = ["# Job Description", request]',
+        "lines = [request]",
+        "test_context",
+        ["TestContext.test_the_task_text_is_the_request_and_the_starter_list"],
+    ),
+    (
+        "task_context.py",
+        "the starter list is not cut",
+        "shown = starter[:PATH_LIMIT]",
+        "shown = starter",
+        "test_context",
+        ["TestContext.test_a_long_starter_list_is_cut_as_upstream_cuts_it"],
+    ),
+    (
+        "task_context.py",
+        "the starter selection is ignored",
+        "        starter = list(chosen)\n",
+        "",
+        "test_context",
+        ["TestContext.test_a_starter_selection_is_applied"],
+    ),
+    (
+        "task_context.py",
+        "every task's scope is returned",
+        ' if e["task"] == task]',
+        "]",
+        "test_context",
+        ["TestContext.test_the_scope_is_the_tasks_own"],
+    ),
+    (
+        "task_context.py",
+        "the reference carries the test interface",
+        'REFERENCE_FIELDS = ("ru_id", "name", "content")',
+        'REFERENCE_FIELDS = ("ru_id", "name", "content", "test_interface")',
+        "test_context",
+        ["TestContext.test_the_reference_is_id_name_and_content"],
+    ),
+    (
+        "task_context.py",
+        "the project README is not given to the roles",
+        '"project_readme": read(task_dir, "evaluation/project/README.md"),',
+        '"project_readme": "",',
+        "test_context",
+        ["TestContext.test_the_roles_get_the_units_and_the_project_documents"],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break
@@ -1954,7 +2068,14 @@ def all_tests():
         for x in suite:
             yield from walk(x) if isinstance(x, unittest.TestSuite) else [x.id()]
 
-    names = ["test_cli", "test_manifest", "test_client", "test_policy", "test_holder"]
+    names = [
+        "test_cli",
+        "test_manifest",
+        "test_client",
+        "test_policy",
+        "test_holder",
+        "test_context",
+    ]
     return sorted(walk(unittest.defaultTestLoader.loadTestsFromNames(names)))
 
 
