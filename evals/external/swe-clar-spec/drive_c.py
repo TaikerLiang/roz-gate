@@ -225,7 +225,8 @@ def setup(box, forge, ctx, plugin, tmp):
     box.put(Path(tmp) / "bin", BIN)
     url = "http://%s:%d" % (box.host, forge.port)
     head = box.sh(
-        "git init -q -b main . && git remote add origin %s/git/origin.git && git fetch -q origin && "
+        "git init -q -b main . && git remote add origin %s/git/origin.git && "
+        "git fetch -q origin && "
         "git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main && "
         "git reset -q --hard origin/main && git rev-parse HEAD" % url
     ).stdout.split()[-1]
@@ -240,6 +241,15 @@ def ready(holder):
 
 def digest(holder):
     return hashlib.sha256(json.dumps(holder.state(), sort_keys=True).encode()).hexdigest()
+
+
+def cut(holder, deadline):
+    """The wall limit cut an evaluator call short: the dialogue's last line
+    is a terminal error and the limit has passed."""
+    last = holder.dialogue.records()[-1:]
+    return time.monotonic() >= deadline and any(
+        r["decision"]["source"] == "terminal_error" for r in last
+    )
 
 
 def drive(holder, agent_pass, rounds, deadline):
@@ -257,6 +267,8 @@ def drive(holder, agent_pass, rounds, deadline):
             try:
                 holder.step()
             except trusted.Blocked as blocked:
+                if cut(holder, deadline):
+                    raise client_adapter.OutOfTime() from None
                 return {"outcome": "blocked", "reason": str(blocked), "rounds": rnd}
             if ready(holder):
                 labels = holder.state()["issues"][ISSUE].get("labels", [])
@@ -268,7 +280,7 @@ def drive(holder, agent_pass, rounds, deadline):
             idle = idle + 1 if digest(holder) == before else 0
             if idle == 2:
                 return {"outcome": "stalled", "reason": None, "rounds": rnd}
-    except trusted.hil.DeadlineExceeded:
+    except (trusted.hil.DeadlineExceeded, client_adapter.OutOfTime):
         return {"outcome": "timeout", "reason": "run_wall_seconds", "rounds": rnd}
     except (trusted.hil.AmbiguousCall, trusted.hil.ScopeError, client_adapter.QuestionChanged) as e:
         return {"outcome": "invalid", "reason": type(e).__name__, "rounds": rnd}

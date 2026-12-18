@@ -10,8 +10,10 @@ one, and `fake_cli/codex` plays the Client and the Supervisor.
 import json
 import os
 import sys
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 CODE = Path(os.environ.get("SPEC_EVAL_DIR") or Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(CODE))
@@ -199,6 +201,57 @@ class TestTerminalErrors(Case):
         with self.assertRaises(client_adapter.Terminated):
             d.ask("q2", "And the lid?", "t", HERE)
         self.assertEqual(self.calls(), 2)
+
+
+class Clock:
+    """Stands where `time` does in the adapter: each reading is the next value."""
+
+    def __init__(self, *readings):
+        self.readings = list(readings)
+
+    def monotonic(self):
+        return self.readings.pop(0)
+
+
+class TestRunLimit(Case):
+    def test_no_call_starts_after_the_runs_limit(self):
+        d = self.dialogue(answered("Blue."))
+        d.deadline = time.monotonic() - 1
+        with self.assertRaises(client_adapter.OutOfTime):
+            d.ask("Q1", "Which colour?", "t", {})
+        self.assertEqual((self.calls(), d.records()), (0, []))
+
+    def test_a_supervisor_is_not_started_after_the_limit_and_nothing_is_logged(self):
+        d = self.dialogue(answered("Blue."))
+        d.deadline = 10
+        with mock.patch.object(client_adapter, "time", Clock(0, 100)):
+            with self.assertRaises(client_adapter.OutOfTime):
+                d.ask("Q1", "Which colour?", "t", {})
+        self.assertEqual(self.calls(), 1)  # the Client's; no Supervisor
+        self.assertEqual(d.records(), [])
+        self.assertTrue((d.dir / "raw" / "001-01-client.jsonl").is_file())
+
+    def test_a_call_gets_the_time_that_is_left_when_that_is_less(self):
+        slow = [{"sleep": 20}]
+        d = self.dialogue([slow], process_timeout_seconds=60)
+        d.deadline = time.monotonic() + 1
+        started = time.monotonic()
+        out = d.ask("Q1", "Which colour?", "t", {})
+        self.assertLess(time.monotonic() - started, 15)
+        self.assertEqual(out["source"], "terminal_error")
+        self.assertEqual(d.records()[0]["attempts"][0]["client_call"]["error"], "timeout")
+
+    def test_a_call_keeps_its_own_limit_when_more_is_left(self):
+        d = self.dialogue([[{"sleep": 20}]], process_timeout_seconds=1)
+        d.deadline = time.monotonic() + 600
+        started = time.monotonic()
+        d.ask("Q1", "Which colour?", "t", {})
+        self.assertLess(time.monotonic() - started, 15)
+
+    def test_with_no_run_limit_a_call_has_its_own(self):
+        d = self.dialogue(answered("Blue."))
+        self.assertIsNone(d.deadline)
+        self.assertEqual(d.ask("Q1", "Which colour?", "t", {})["source"], "client_answer")
 
 
 class TestConversation(Case):

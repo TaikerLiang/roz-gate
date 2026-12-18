@@ -710,6 +710,15 @@ extension, and its bytes are unchanged.
 | `boundary_violation` | C: an implementer was dispatched, or a product file changed (§ The stop boundary) |
 | `infrastructure` | the sandbox or the forge failed |
 
+**The run's wall limit bounds the evaluator's calls too**, in B and through
+C's holder: past it no Client or Supervisor call starts, and one that starts
+before it gets the time that is left when that is less than
+`process_timeout_seconds`. Either way the run ends `timeout`
+(`run_wall_seconds`), not `dialogue_ended` or `blocked`. An exchange stopped
+between two calls leaves no line in `exchanges.jsonl` (the raw output of the
+calls it made stays under `dialogue/raw/`); a call the limit cut short is
+logged as that exchange's terminal error.
+
 These names replace the six this page gave at revision 2, which were written
 before the arms existed. A failed run keeps its history and its reason and
 is never run again to get a specification: `generate` skips a sealed run and

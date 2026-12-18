@@ -69,8 +69,7 @@ NEEDED = ("process_timeout_seconds", "run_wall_seconds")
 FAILED = (subprocess.SubprocessError, OSError, RuntimeError)
 
 
-class OutOfTime(Exception):
-    """The run's wall limit passed before a call could start."""
+OutOfTime = client_adapter.OutOfTime  # the run's wall limit passed before a call could start
 
 
 def clarification_system(checkout, pins):
@@ -157,6 +156,9 @@ def clarify(call, text, dialogue):
         except client_adapter.Terminated:
             return "dialogue_ended", "terminal_error"
         if out["final_response"] is None:
+            # an evaluator call the wall limit cut short reads as a terminal error
+            if time.monotonic() >= call.deadline:
+                raise OutOfTime()
             return "dialogue_ended", out["source"]
         record = call(out["final_response"], resume=record["session_id"])
 
@@ -200,6 +202,8 @@ def run(
     (run_dir / "raw" / "claude").mkdir(parents=True)
     needed = NEEDED + (("arm_c_rounds_per_run",) if arm == "C" else ())
     call = Calls(box, candidate, limits, run_dir, needed)
+    if dialogue:
+        dialogue.deadline = call.deadline
 
     def agent_pass():
         try:

@@ -14,6 +14,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -26,11 +27,12 @@ from runs import (  # noqa: E402
     RunCase,
     arms,
     bundle,
+    client_adapter,
     drive_c,
     sandbox,
     wrote,
 )
-from scripted import answered, not_defined  # noqa: E402
+from scripted import answered, not_defined, review  # noqa: E402
 
 DONE = "That is all.\n" + arms.FINISHED
 SECRETS = ("SECRET-CONTENT", "SECRET-INTERFACE", "SECRET-README")
@@ -187,6 +189,32 @@ class TestOutcomes(RunCase):
         self.assertEqual(
             (out["outcome"], out["reason"], out["calls"]), ("timeout", "run_wall_seconds", 0)
         )
+
+    def test_the_wall_limit_bounds_the_clients_call_in_arm_b(self):
+        calls = [self.turn("Which colour?", wrote())]
+        out, run_dir, _ = self.generate(
+            "B", calls, [[{"sleep": 30}], review()], limits={"run_wall_seconds": 3}
+        )
+        self.assertEqual((out["outcome"], out["reason"]), ("timeout", "run_wall_seconds"))
+        # the Client's call was cut, and no Supervisor was started after it
+        self.assertEqual((self.tmp / "run.codex.json.count").read_text(), "1")
+        self.assertEqual(out["dialogue"]["decisions_by_source"], {"terminal_error": 1})
+        self.assertEqual(out["artifact_files"], 1)
+
+    def test_the_dialogue_has_the_runs_deadline(self):
+        seen = []
+
+        class Seen(client_adapter.Dialogue):
+            def ask(self, *a):
+                seen.append(self.deadline)
+                return super().ask(*a)
+
+        calls = [self.turn("Which colour?"), self.turn("CLARIFICATION FINISHED", wrote())]
+        with mock.patch.object(client_adapter, "Dialogue", Seen):
+            before = time.monotonic()
+            out, _, _ = self.generate("B", calls, answered("Blue."))
+        self.assertEqual(out["outcome"], "completed")
+        self.assertTrue(before + 59 < seen[0] < time.monotonic() + 60)
 
     def test_a_sandbox_that_fails_is_infrastructure_and_nothing_is_retried(self):
         class Broken(sandbox.Local):
@@ -489,6 +517,33 @@ class TestArmCOutcomes(ArmCCase):
     def test_the_wall_limit_ends_arm_c(self):
         out, _, _ = self.run_c([], limits={"run_wall_seconds": 0})
         self.assertEqual((out["outcome"], out["reason"]), ("timeout", "run_wall_seconds"))
+
+    def test_an_exchange_the_wall_limit_stops_ends_arm_c_as_a_timeout(self):
+        class Holder:
+            deadline = None
+
+            def state(self):
+                return {}
+
+            def note_scope(self):
+                pass
+
+            def step(self):
+                raise client_adapter.OutOfTime()
+
+        result = drive_c.drive(Holder(), lambda: None, 3, time.monotonic() + 60)
+        self.assertEqual(result, {"outcome": "timeout", "reason": "run_wall_seconds", "rounds": 1})
+
+    def test_a_client_call_the_wall_limit_cuts_ends_arm_c_as_a_timeout(self):
+        out, run_dir, _ = self.run_c(
+            [{"sh": QUESTION % " ← ✅ recommended"}],
+            [{"sh": SUMMARY}],
+            replies=[[{"sleep": 60}]],
+            limits={"run_wall_seconds": 8},
+        )
+        self.assertEqual((out["outcome"], out["reason"]), ("timeout", "run_wall_seconds"))
+        self.assertEqual(out["gates"], [])
+        self.assertLessEqual(out["calls"], 1)
 
     def test_a_specification_the_loop_would_not_call_ready_is_a_protocol_failure(self):
         mark = "echo 'The lid is unverified.' >> specs/1/spec.md"
