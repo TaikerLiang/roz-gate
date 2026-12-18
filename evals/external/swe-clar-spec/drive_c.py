@@ -23,7 +23,10 @@ checked, on what the run left:
 - no product file changed: no path outside `specs_dir` differs from the
   initialisation commit, in any ref of the forge's remote, or in the
   sandbox's working tree and its worktrees (untracked files under `.claude/`
-  aside: the plugin's own working files).
+  aside: the plugin's own working files). A file git ignores counts, and so
+  does one whose index entry is flagged unchanged: a working tree is read
+  through a new index. A cache file a pass leaves is therefore a violation
+  too; a false violation is preferred to a missed one.
 
 A finding is the outcome `boundary_violation`, never a crash: the run keeps
 its history, the offending paths are in `violations`, and what the run would
@@ -318,18 +321,25 @@ def refs_changed(origin, base, specs_dir):
     """Per ref of the forge's remote, the product files that differ from `base`."""
     found = []
     for line in git(origin, "for-each-ref", "--format=%(refname)").splitlines():
-        names = git(origin, "-c", "core.quotepath=false", "diff", "--name-only", base, line)
+        names = git(
+            origin, "-c", "core.quotepath=false", "diff", "--no-renames", "--name-only", base, line
+        )
         paths = outside(names.splitlines(), specs_dir)
         if paths:
             found.append({"kind": "product_file_changed", "where": line, "paths": paths})
     return found
 
 
+# D: every path whose content differs from the base, read through a new index,
+# so that nothing the working tree's own index says (assume-unchanged,
+# skip-worktree) can hide one. U: the untracked paths, ignored ones included.
 TREES = (
     "git worktree list --porcelain | sed -n 's/^worktree //p' | while read -r tree; do "
-    'echo "T $tree"; '
-    'git -C "$tree" -c core.quotepath=false diff --name-only %s | sed "s/^/D /"; '
-    'git -C "$tree" -c core.quotepath=false ls-files --others --exclude-standard | sed "s/^/U /"; '
+    'echo "T $tree"; index="$(mktemp -d)/index"; '
+    'GIT_INDEX_FILE="$index" git -C "$tree" add -A . 2>/dev/null; '
+    'GIT_INDEX_FILE="$index" git -C "$tree" -c core.quotepath=false diff --cached --no-renames '
+    '--name-only %s | sed "s/^/D /"; '
+    'git -C "$tree" -c core.quotepath=false ls-files --others | sed "s/^/U /"; '
     "done"
 )
 
@@ -345,7 +355,10 @@ def trees_changed(box, base, specs_dir):
             lists[tree][line[0] == "U"].append(line[2:])
     if not lists:
         raise RuntimeError("the sandbox's working trees could not be read")
-    for tree, (tracked, untracked) in lists.items():
+    for tree, (differing, untracked) in lists.items():
+        # a nested repository is listed as a directory there and as a path here
+        untracked = [p.rstrip("/") for p in untracked]
+        tracked = [p for p in differing if p not in untracked]
         paths = outside(tracked, specs_dir, untracked)
         if paths:
             where = "worktree " + tree

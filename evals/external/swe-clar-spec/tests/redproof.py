@@ -3179,6 +3179,50 @@ MUTANTS = [
         "test_manifest",
         ["TestCommittedManifest.test_every_module_a_frozen_file_imports_from_beside_it_is_frozen"],
     ),
+    # ---- drive_c.py: no ignore rule, index flag or rename hides a product file ----
+    (
+        "drive_c.py",
+        "a file git ignores is not listed",
+        "ls-files --others | sed",
+        "ls-files --others --exclude-standard | sed",
+        "test_arms",
+        [
+            "TestStopBoundary.test_a_file_git_ignores_is_a_violation",
+            "TestStopBoundary.test_a_cache_file_a_pass_leaves_is_a_violation",
+        ],
+    ),
+    (
+        "drive_c.py",
+        "the working tree's own index is trusted",
+        '\'GIT_INDEX_FILE="$index" git -C "$tree" -c core.quotepath=false diff --cached --no-renames \'',  # noqa: E501
+        "'git -C \"$tree\" -c core.quotepath=false diff --no-renames '",
+        "test_arms",
+        ["TestStopBoundary.test_an_index_flag_does_not_hide_a_changed_file"],
+    ),
+    (
+        "drive_c.py",
+        "a rename in a working tree hides the old path",
+        "diff --cached --no-renames '",
+        "diff --cached '",
+        "test_arms",
+        ["TestStopBoundary.test_a_product_file_moved_under_the_specs_is_a_violation"],
+    ),
+    (
+        "drive_c.py",
+        "a rename in a ref hides the old path",
+        '"diff", "--no-renames", "--name-only", base, line',
+        '"diff", "--name-only", base, line',
+        "test_arms",
+        ["TestStopBoundary.test_a_product_file_moved_under_the_specs_is_a_violation"],
+    ),
+    (
+        "drive_c.py",
+        "another worktree's directory is a product file",
+        'untracked = [p.rstrip("/") for p in untracked]',
+        "untracked = list(untracked)",
+        "test_arms",
+        ["TestStopBoundary.test_a_product_file_edited_in_another_worktree_is_a_violation"],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break

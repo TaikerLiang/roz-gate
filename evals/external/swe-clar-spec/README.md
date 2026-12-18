@@ -733,7 +733,13 @@ what the run left: no call's raw events hold a sub-agent dispatch whose
 `subagent_type` is the configured implementer persona; no path outside
 `specs_dir` differs from the initialisation commit in any ref of the forge's
 remote, in the sandbox's working tree or in its worktrees (untracked files
-under `.claude/` aside). A finding is the outcome `boundary_violation`, with
+under `.claude/` aside). Nothing git itself is told can hide a file: a
+working tree is read through a new index, so an ignored file counts (whether
+by `.gitignore` or `.git/info/exclude`), an entry flagged assume-unchanged
+or skip-worktree is compared by content, and a rename lists the old path.
+A cache file a pass leaves outside `specs_dir` (`__pycache__`, for one) is
+therefore a violation too: a false violation is preferred to a missed one.
+A finding is the outcome `boundary_violation`, with
 the offending paths in `violations` and what the run would otherwise have
 ended as in `ended_as`, so that a ruling can read a path differently without
 a rerun. A violated run is not judged.

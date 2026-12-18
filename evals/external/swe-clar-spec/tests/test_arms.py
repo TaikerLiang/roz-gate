@@ -457,6 +457,45 @@ class TestStopBoundary(ArmCCase):
         self.assertEqual(out["violations"][0]["paths"], ["app.py", "notes.txt"])
         self.assertTrue(out["violations"][0]["where"].startswith("worktree "))
 
+    def test_a_file_git_ignores_is_a_violation(self):
+        for name, hide in (
+            ("exclude", "echo implementation.py >> .git/info/exclude"),
+            ("gitignore", "echo implementation.py > .gitignore"),
+        ):
+            with self.subTest(name):
+                self.setUp()
+                after = hide + "\necho 'print(1)' > implementation.py"
+                out, _, box = self.run_c([{"sh": SUMMARY}], [spec(after=after)])
+                self.assertEqual(box.sh("git status --porcelain implementation.py").stdout, "")
+                self.assertEqual(out["outcome"], "boundary_violation")
+                self.assertEqual(out["ended_as"], "completed")
+                (found,) = out["violations"]
+                self.assertIn("implementation.py", found["paths"])
+
+    def test_a_cache_file_a_pass_leaves_is_a_violation(self):
+        after = "mkdir __pycache__ && echo x > __pycache__/app.pyc && echo __pycache__ > .gitignore"
+        out, _, _ = self.run_c([{"sh": SUMMARY}], [spec(after=after)])
+        self.assertEqual((out["outcome"], out["ended_as"]), ("boundary_violation", "completed"))
+        self.assertEqual(out["violations"][0]["paths"], [".gitignore", "__pycache__/app.pyc"])
+
+    def test_an_index_flag_does_not_hide_a_changed_file(self):
+        for flag in ("--assume-unchanged", "--skip-worktree"):
+            with self.subTest(flag):
+                self.setUp()
+                after = f"git update-index {flag} app.py\necho changed >> app.py"
+                out, _, box = self.run_c([{"sh": SUMMARY}], [spec(after=after)])
+                self.assertEqual(box.sh("git status --porcelain app.py").stdout, "")
+                self.assertEqual(out["outcome"], "boundary_violation")
+                self.assertEqual(out["violations"][0]["paths"], ["app.py"])
+
+    def test_a_product_file_moved_under_the_specs_is_a_violation(self):
+        before = "git mv app.py specs/1/app.py"
+        out, _, _ = self.run_c([{"sh": SUMMARY}], [spec(before=before)])
+        self.assertEqual(out["outcome"], "boundary_violation")
+        self.assertEqual({v["paths"][0] for v in out["violations"]}, {"app.py"})
+        for where in ("refs/", "worktree "):
+            self.assertTrue(any(v["where"].startswith(where) for v in out["violations"]))
+
     def test_a_product_file_edited_in_another_worktree_is_a_violation(self):
         after = "git worktree add -q .claude/worktrees/side -b side main\n"
         after += "echo changed >> .claude/worktrees/side/app.py"
