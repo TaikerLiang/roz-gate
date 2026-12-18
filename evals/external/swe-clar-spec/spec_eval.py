@@ -501,11 +501,10 @@ def judge_run(args, manifest, limits, digest):
     """The live path. Reached only past `refusal`."""
     base = args.manifest.parent
     selection = json.loads((base / manifest["design"]["task_selection"]["file"]).read_text())
-    task = json.loads((args.run_dir / "outcome.json").read_text())["task"]
-    ctx = task_context.load(args.upstream, task, selection)
     try:
         directory = judge.judge(
-            args.run_dir, ctx, Path(args.out).resolve() / "judgments",
+            args.run_dir, lambda task: task_context.load(args.upstream, task, selection),
+            manifest["pins"]["upstream"], Path(args.out).resolve() / "judgments",
             judge_evaluator(manifest, os.environ), limits, explicit=args.explicit,
             meta=meta(manifest, digest),
         )  # fmt: skip

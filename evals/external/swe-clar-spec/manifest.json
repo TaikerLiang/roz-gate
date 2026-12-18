@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 3,
-    "protocol_digest": "1191d7b64ec436bf66796cb5f90a49d9bc4c79285e0877e778826505a1526924",
+    "protocol_digest": "194e155bb7a5f772e752f00f22d2dd03b9aeb92a3270411c785f2a20d298f75c",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -153,11 +153,11 @@
     "sha256_without_approved_by": "4d4ae802ab2c5c2948806681eaaa1a60b413d3bd4029c81a7769beaa1438401a"
   },
   "frozen_files": {
-    "README.md": "8a490144a583f72d34ea602cfa96f70f01297af6e1b59ff02f27b8f63c1eff80",
+    "README.md": "8639b02ea731314e6e1dee8e7009fa69271c0149e7ad6a5ed2a4d708719a1cce",
     "proc.py": "c0dee57bfe9a7b1866018e4e6b01f8a63e701aa19833f84d6edccccd1bcff36a",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "b6301381235460352985e06e603a906cbbe0ca2023dd584ccaf967ee2cc71308",
-    "spec_eval.py": "499ce33f0604cc774aaa9ebcaa5aac4f4fda4c58c46d92e5e600fd8509471040",
+    "spec_eval.py": "069cb341824328cd65e1aa28a89cdb6432544f2c0a535a37688798b0f076e204",
     "client_adapter.py": "912808d1c0cee14632034cb1d75834924b9d1f4b6117055e85c774883fd88133",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
@@ -169,7 +169,7 @@
     "sandbox.py": "bbd00b517381f01561649cf6b8c168ea65f0fc1a1d0ef5985492a621a6fbc898",
     "bundle.py": "58efb837437eaae33ee8a3aeaf9ef543ec8acfd61704a689326caa397efced42",
     "anonymize.py": "55913debdf5bb513a278d167232f2c54cde16df06083f047d61688fcdf090dfc",
-    "judge.py": "ed5e7c8ce448d65e4acf0ded4712be820b8e5f7137ede15ee96bdd6280dba2eb",
+    "judge.py": "80bd68334163e36a1fb0fd4ee26ff030f8f7d4f091179248839dbd8e31f10ffc",
     "rubric-v0.md": "d1fec579162875a514e1558b9468ebb9d5cf2e8f22b6e260d2da057c5315b2de",
     "../hil-bench/forge_server.py": "dde4f497a47c89f7669519a050a1adcc8a23704f4ad122b01a105179f30eaf4d",
     "../hil-bench/submit.py": "8769c05c4351e54467abc4927cd82b0252f0ac596c16f69041e239be4e58960a",

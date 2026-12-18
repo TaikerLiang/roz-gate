@@ -17,6 +17,7 @@ import sys
 import unittest
 from contextlib import contextmanager
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from runs import CODE, RUN_LIMITS, RunCase, bundle, judge, wrote  # noqa: E402
@@ -26,6 +27,7 @@ LIMITS = {**RUN_LIMITS, "judgment_timeout_seconds": 30}
 SPEC = "# Specification\n\nBoxes are stacked by colour.\nLids stay off.\n"
 NOTES = "# Notes\n\nAn assumption: every box has a colour.\n"
 RUN_ID = "07-TASK-001-B-r1"
+PIN = {"commit": "a" * 40, "files": {"prompts.py": "b" * 64}}
 
 
 def unit(ru_id, verdict="correct", doc="doc-02.md", excerpt="Boxes are stacked by colour."):
@@ -66,6 +68,10 @@ class JudgeCase(RunCase):
         ]
         self.judged = 0
 
+    def generate(self, *a, **kw):
+        kw.setdefault("meta", {"pins": {"upstream": PIN, "plugin": {"commit": "c" * 40}}})
+        return super().generate(*a, **kw)
+
     def a_run(self, spec=SPEC, name="run"):
         """A completed run of arm B with one answered question and two documents."""
         calls = [
@@ -99,7 +105,10 @@ class JudgeCase(RunCase):
 
         kw.setdefault("limits", LIMITS)
         out_root = kw.pop("out_root", self.tmp / "judgments")
-        return judge.judge(run_dir, self.ctx, out_root, evaluator, **kw)
+        upstream = kw.pop("upstream", PIN)
+        self.loaded = []
+        context = lambda task: self.loaded.append(task) or self.ctx  # noqa: E731
+        return judge.judge(run_dir, context, upstream, out_root, evaluator, **kw)
 
     def manifest(self, directory):
         return json.loads((directory / "record" / "manifest.json").read_text())
@@ -443,6 +452,51 @@ class TestWhatIsJudged(JudgeCase):
         bundle.seal(other)
         with self.assertRaises(judge.Refused):
             self.judge(other, explicit=True)
+
+    def test_a_run_generated_under_another_upstream_pin_is_refused(self):
+        run_dir = self.a_run()
+        for other in (
+            {**PIN, "commit": "d" * 40},
+            {**PIN, "files": {"prompts.py": "e" * 64}},
+            None,
+        ):
+            with self.assertRaises(judge.Refused) as refused:
+                self.judge(run_dir, upstream=other)
+            self.assertEqual(
+                str(refused.exception), "the run was generated under another upstream pin"
+            )
+            self.assertEqual(self.loaded, [])  # no task context was read
+        self.assertFalse((self.tmp / "judgments").exists())
+        self.judge(run_dir)
+        self.assertEqual(self.loaded, ["TASK-001"])
+
+    def test_a_run_that_records_no_pin_is_refused(self):
+        calls = [self.turn("Done.", wrote())]
+        for name, meta in (("none", {}), ("plugin-only", {"pins": {"plugin": {}}})):
+            out, run_dir, _ = self.generate("A", calls, name=name, meta=meta)
+            self.assertEqual(out["outcome"], "completed")
+            for upstream in (PIN, None):  # no pin given does not match no pin recorded
+                with self.assertRaises(judge.Refused):
+                    self.judge(run_dir, upstream=upstream)
+                self.assertEqual(self.loaded, [])
+
+    def test_another_rubric_model_or_revision_is_no_reason_to_refuse(self):
+        run_dir = self.a_run()
+        meta = {"protocol_revision": 99, "pins": {"upstream": PIN, "plugin": {"commit": "f" * 40}}}
+        with mock.patch.object(judge, "RUBRIC_VERSION", "v9"):
+            m = self.manifest(self.judge(run_dir, meta=meta))
+        self.assertEqual(
+            (m["status"], m["rubric"]["version"], m["protocol_revision"]), ("valid", "v9", 99)
+        )
+
+    def test_a_run_that_changed_is_refused_before_its_pin_or_task_is_read(self):
+        run_dir = self.a_run()
+        os.chmod(run_dir / "manifest.json", 0o644)
+        (run_dir / "manifest.json").write_text("{}")
+        with self.assertRaises(judge.Refused) as refused:
+            self.judge(run_dir)
+        self.assertIn("not as it was sealed", str(refused.exception))
+        self.assertEqual(self.loaded, [])
 
     def test_the_judgment_limit_must_have_a_value(self):
         with self.assertRaises(ValueError):

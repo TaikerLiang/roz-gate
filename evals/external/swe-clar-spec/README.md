@@ -789,7 +789,11 @@ specification against the task's reference requirement units.
   still left a specification is judged only when the caller names it
   (`judge --explicit`); a `boundary_violation` and a run with no
   specification never are. A run whose files differ from its seal is
-  refused.
+  refused, and so is one generated under another upstream pin (the commit
+  or a pinned file's hash in its sealed `manifest.json`), or one that
+  records none: its reference requirements are not the ones at hand. The
+  task's context is read only after both checks. Another rubric, evaluator
+  model, CLI version or protocol revision is no reason to refuse.
 - **Each judgment is new**: `<out>/judgments/J-<utc>-<8 hex>/`, created
   exclusively, sealed. `record/` (host only) holds `manifest.json` (the
   status and its reasons, the run, the bundle's hash, the rubric's version

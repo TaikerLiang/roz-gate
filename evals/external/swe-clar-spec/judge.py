@@ -2,7 +2,7 @@
 model reads the specification bundle against the reference requirement units
 and gives one verdict per unit, with evidence.
 
-    directory = judge.judge(run_dir, ctx, out_root, evaluator, limits)
+    directory = judge.judge(run_dir, context, upstream, out_root, evaluator, limits)
 
 **Blind.** The prompt is built from the rubric, the task's request, the
 paths of the candidate-visible files, the reference units, the excluded
@@ -203,8 +203,13 @@ def write(path, content):
         f.write(content if isinstance(content, str) else json.dumps(content, indent=2) + "\n")
 
 
-def judge(run_dir, ctx, out_root, evaluator, limits, explicit=False, meta=None):
-    """Judge one sealed run once. `evaluator(work)` is a context manager that
+def judge(run_dir, context, upstream, out_root, evaluator, limits, explicit=False, meta=None):
+    """Judge one sealed run once. `upstream` is the upstream pin in force (the
+    manifest's `pins.upstream`): a run generated under another one, or one
+    that records none, is refused, since its reference requirements are not
+    the ones at hand. `context(task)` returns the task's context
+    (`task_context.load`) and is called only after the run has verified
+    against its seal and its pin has matched. `evaluator(work)` is a context manager that
     yields the arguments of the judge's `cli_codex.run` call (the model, the
     CLI, its variables) for a process working in `work`: the live path starts
     the evaluator's container there and removes it afterwards. Returns the new
@@ -222,6 +227,10 @@ def judge(run_dir, ctx, out_root, evaluator, limits, explicit=False, meta=None):
         raise Refused("the run left no specification")
     if outcome["outcome"] != "completed" and not explicit:
         raise Refused(f"the run ended as {outcome['outcome']}: judged only when named")
+    generated = json.loads((run_dir / "manifest.json").read_text()).get("pins") or {}
+    if not upstream or generated.get("upstream") != upstream:
+        raise Refused("the run was generated under another upstream pin")
+    ctx = context(outcome["task"])
     docs, mapping = anonymize.view(run_dir)
     rubric = (Path(__file__).resolve().parent / RUBRIC).read_bytes()
     boundary = secrets.token_hex(16)

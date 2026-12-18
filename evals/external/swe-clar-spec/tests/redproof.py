@@ -3264,6 +3264,58 @@ MUTANTS = [
         "test_manifest",
         ["TestGenerateRefusal.test_a_checkout_whose_tasks_are_the_pinned_tree_is_taken"],
     ),
+    # ---- judge.py: a run is judged under the upstream pin it was generated under ----
+    (
+        "judge.py",
+        "a run of another upstream pin is judged",
+        '    if not upstream or generated.get("upstream") != upstream:',
+        "    if not upstream:",
+        "test_judge",
+        ["TestWhatIsJudged.test_a_run_generated_under_another_upstream_pin_is_refused"],
+    ),
+    (
+        "judge.py",
+        "a run with no pin is judged when none is given",
+        '    if not upstream or generated.get("upstream") != upstream:',
+        '    if generated.get("upstream") != upstream:',
+        "test_judge",
+        ["TestWhatIsJudged.test_a_run_that_records_no_pin_is_refused"],
+    ),
+    (
+        "judge.py",
+        "only the commit of the pin is compared",
+        '    if not upstream or generated.get("upstream") != upstream:',
+        '    if not upstream or (generated.get("upstream") or {}).get("commit") != upstream["commit"]:',  # noqa: E501
+        "test_judge",
+        ["TestWhatIsJudged.test_a_run_generated_under_another_upstream_pin_is_refused"],
+    ),
+    (
+        "judge.py",
+        "the plugin's pin must match too",
+        'generated.get("upstream") != upstream:',
+        'generated != (meta or {}).get("pins"):',
+        "test_judge",
+        ["TestWhatIsJudged.test_another_rubric_model_or_revision_is_no_reason_to_refuse"],
+    ),
+    (
+        "judge.py",
+        "the task's context is read before the pin is compared",
+        '    generated = json.loads((run_dir / "manifest.json").read_text()).get("pins") or {}\n',
+        '    ctx = context(outcome["task"])\n    generated = json.loads((run_dir / "manifest.json").read_text()).get("pins") or {}\n',  # noqa: E501
+        "test_judge",
+        [
+            "TestWhatIsJudged.test_a_run_generated_under_another_upstream_pin_is_refused",
+            "TestWhatIsJudged.test_a_run_that_records_no_pin_is_refused",
+        ],
+    ),
+    (
+        "judge.py",
+        "the pin is read before the seal is verified",
+        "    changed = bundle.verify(run_dir)\n    if changed:",
+        '    json.loads((run_dir / "manifest.json").read_text())["pins"]\n    changed = bundle.verify(run_dir)\n    if changed:',  # noqa: E501
+        "test_judge",
+        ["TestWhatIsJudged.test_a_run_that_changed_is_refused_before_its_pin_or_task_is_read"],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break
