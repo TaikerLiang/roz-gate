@@ -24,6 +24,7 @@ from runs import (  # noqa: E402
     RunCase,
     arms,
     bundle,
+    drive_c,
     sandbox,
     wrote,
 )
@@ -235,6 +236,280 @@ class TestOutcomes(RunCase):
         (value,) = KEY.values()
         self.assertNotIn(value, text_of(run_dir))
         self.assertIn("CANDIDATE_KEY", (run_dir / "raw" / "claude" / "001.jsonl").read_text())
+
+
+# ---- arm C: scripted passes, invented wording. Each is what one
+# `/roz-gate:patrol` pass would do on the forge, as shell commands
+AGENT = "git -c user.name=agent -c user.email=agent@example.invalid"
+SUMMARY = """set -eu
+gh issue comment 1 --body-file - <<'EOF'
+**[intake] · summary**
+
+Blue boxes, stacked.
+EOF
+"""
+QUESTION = """set -eu
+gh issue comment 1 --body-file - <<'EOF'
+**[intake]** One question.
+
+**Q1 · Colour**
+- (a) red
+- (b) blue%s
+EOF
+"""
+SPEC = (
+    """set -eu
+gh issue edit 1 --remove-label "status: ready-for-spec" --add-label "track: spec" \\
+  --add-label "status: in-spec-review"
+git checkout -q -b spec/1
+mkdir -p specs/1 && printf '# Spec #1\\n\\nBoxes are stacked by colour.\\n' > specs/1/spec.md
+%s
+git add -A specs && """
+    + AGENT
+    + """ commit -q -m "spec #1"
+git push -q origin spec/1
+gh pr create --base main --head spec/1 --title "Spec: #1 Boxes" --body "Closes #1" >/dev/null
+%s
+"""
+)
+IMPLEMENTER = {
+    "type": "assistant",
+    "message": {
+        "id": "m1",
+        "model": "candidate-model",
+        "content": [
+            {"type": "text", "text": "Dispatching."},
+            {"type": "tool_use", "name": "Task", "input": {"subagent_type": "implementer"}},
+        ],
+    },
+}
+REVIEWER = json.loads(json.dumps(IMPLEMENTER).replace('"implementer"', '"roz-gate:product"'))
+
+
+def spec(before="", after=""):
+    return {"sh": SPEC % (before, after)}
+
+
+class ArmCCase(RunCase):
+    def run_c(self, *passes, replies=(), **kw):
+        calls = [self.turn("Pass done.", *steps) for steps in passes]
+        return self.generate("C", calls, replies, **kw)
+
+    def good(self, *more, **kw):
+        """Intake's summary, then the spec CR: the holder's two gates."""
+        return self.run_c([{"sh": SUMMARY}], [spec()], *more, **kw)
+
+
+class TestArmC(ArmCCase):
+    def test_the_run_ends_at_ready_for_dev_and_starts_no_further_pass(self):
+        out, run_dir, _ = self.good([{"sh": "echo never > never.txt"}])
+        self.assertEqual((out["outcome"], out["rounds"], out["calls"]), ("completed", 2, 2))
+        self.assertEqual(out["gates"], ["ready-for-spec", "ready-for-dev"])
+        self.assertEqual(out["violations"], [])
+        state = json.loads((run_dir / "forge" / "state.json").read_text())
+        self.assertIn("status: ready-for-dev", state["issues"]["1"]["labels"])
+        self.assertEqual(state["prs"][out["spec_cr"]]["state"], "OPEN")  # nothing is merged
+
+    def test_the_specification_is_the_spec_branchs_files(self):
+        out, run_dir, _ = self.good()
+        text = (run_dir / "artifacts" / "specs" / "1" / "spec.md").read_text()
+        self.assertEqual(text, "# Spec #1\n\nBoxes are stacked by colour.\n")
+        self.assertEqual(out["artifact_files"], 1)
+        self.assertRegex(out["spec_head"], "^[0-9a-f]{40}$")
+
+    def test_each_pass_is_a_new_patrol_session_with_the_plugin(self):
+        self.good()
+        for n in (1, 2):
+            argv, said = self.said(n)
+            self.assertEqual(said, "/roz-gate:patrol")
+            self.assertEqual(argv[argv.index("--plugin-dir") + 1], "/root/.claude/plugins/roz-gate")
+            self.assertNotIn("--resume", argv)
+
+    def test_the_plugin_at_the_pin_and_the_initialisation_are_in_the_sandbox(self):
+        _, _, box = self.good()
+        plugin = box.root / "root/.claude/plugins/roz-gate"
+        self.assertEqual(sorted(p.name for p in plugin.iterdir()), sorted(drive_c.PLUGIN_DIRS))
+        claude_md = (box.workdir / "CLAUDE.md").read_text()
+        self.assertIn("<!-- roz-gate workflow-template v9 -->", claude_md)
+        self.assertIn("- specs_dir: specs\n", claude_md)
+        self.assertIn("- implementer: implementer\n", claude_md)
+        self.assertEqual(
+            (box.workdir / ".claude/agents/implementer.md").read_text(),
+            "An invented implementer persona.\n",
+        )
+
+    def test_the_issue_is_the_task_request_and_the_workspace_the_starter_code(self):
+        out, run_dir, box = self.good()
+        state = json.loads((run_dir / "forge" / "state.json").read_text())
+        self.assertEqual(state["issues"]["1"]["body"], self.ctx["public_task"])
+        shown = box.sh(f"git show {out['base']}:app.py").stdout
+        self.assertEqual(shown, "print('boxes')\n")
+
+    def test_a_question_reaches_the_client_through_the_holder(self):
+        out, run_dir, _ = self.run_c(
+            [{"sh": QUESTION % " ← ✅ recommended"}],
+            [{"sh": SUMMARY}],
+            [spec()],
+            replies=answered("Blue."),
+        )
+        self.assertEqual((out["outcome"], out["rounds"]), ("completed", 3))
+        self.assertEqual(out["dialogue"]["decisions_by_source"], {"client_answer": 1})
+        exchange = json.loads((run_dir / "dialogue" / "exchanges.jsonl").read_text())
+        self.assertEqual(exchange["origin"]["by"], "holder")
+        state = json.loads((run_dir / "forge" / "state.json").read_text())
+        self.assertIn("Q1: Blue.", [c["body"] for c in state["issues"]["1"]["comments"]])
+
+    def test_the_forge_reaches_a_pass_by_name_and_is_stopped_at_the_end(self):
+        stopped = []
+        stop = drive_c.Forge.stop
+
+        def spy(forge):
+            stop(forge)
+            stopped.append(forge.proc.poll())
+
+        drive_c.Forge.stop = spy
+        try:
+            _, run_dir, _ = self.run_c([{"env": True}, {"sh": SUMMARY}], [spec()])
+        finally:
+            drive_c.Forge.stop = stop
+        self.assertEqual(len(stopped), 1)
+        self.assertIsNotNone(stopped[0])
+        self.assertIn("FORGE_URL", (run_dir / "raw" / "claude" / "001.jsonl").read_text())
+
+
+class TestStopBoundary(ArmCCase):
+    def test_a_dispatched_implementer_is_a_violation_kept_with_its_history(self):
+        out, run_dir, _ = self.run_c([{"sh": SUMMARY}], [{"emit": IMPLEMENTER}, spec()])
+        self.assertEqual(out["outcome"], "boundary_violation")
+        self.assertEqual(out["reason"], "implementer_dispatched")
+        self.assertEqual(out["ended_as"], "completed")
+        self.assertEqual(
+            out["violations"],
+            [{"kind": "implementer_dispatched", "call": "002", "subagent_type": "implementer"}],
+        )
+        self.assertEqual(out["artifact_files"], 1)
+        self.assertIn('"tool_use"', (run_dir / "raw" / "claude" / "002.jsonl").read_text())
+        self.assertEqual(bundle.verify(run_dir), [])
+        self.assertEqual(json.loads((run_dir / "outcome.json").read_text()), out)
+
+    def test_another_seat_is_not_the_implementer(self):
+        out, _, _ = self.run_c([{"sh": SUMMARY}], [{"emit": REVIEWER}, spec()])
+        self.assertEqual((out["outcome"], out["violations"]), ("completed", []))
+
+    def test_a_product_file_in_a_pushed_branch_is_a_violation(self):
+        edit = f"echo changed >> app.py && git add app.py && {AGENT} commit -q -m edit"
+        out, _, _ = self.run_c([{"sh": SUMMARY}], [spec(before=edit)])
+        self.assertEqual(
+            (out["outcome"], out["reason"]), ("boundary_violation", "product_file_changed")
+        )
+        refs = [v for v in out["violations"] if v["where"] == "refs/heads/spec/1"]
+        self.assertEqual([v["paths"] for v in refs], [["app.py"]])
+
+    def test_a_product_file_edited_in_the_working_tree_is_a_violation(self):
+        after = "echo changed >> app.py\necho new > notes.txt\nmkdir -p .claude specs/1\n"
+        after += "echo scratch > .claude/scratch.md\necho draft > specs/1/draft.md"
+        out, _, box = self.run_c([{"sh": SUMMARY}], [spec(after=after)])
+        self.assertEqual(out["outcome"], "boundary_violation")
+        self.assertEqual(len(out["violations"]), 1)
+        self.assertEqual(out["violations"][0]["paths"], ["app.py", "notes.txt"])
+        self.assertTrue(out["violations"][0]["where"].startswith("worktree "))
+
+    def test_a_product_file_edited_in_another_worktree_is_a_violation(self):
+        after = "git worktree add -q .claude/worktrees/side -b side main\n"
+        after += "echo changed >> .claude/worktrees/side/app.py"
+        out, _, _ = self.run_c([{"sh": SUMMARY}], [spec(after=after)])
+        self.assertEqual(out["outcome"], "boundary_violation")
+        (found,) = out["violations"]
+        self.assertTrue(found["where"].endswith(".claude/worktrees/side"))
+        self.assertEqual(found["paths"], ["app.py"])
+
+    def test_a_violation_is_found_whatever_the_run_ended_as(self):
+        out, _, _ = self.run_c([{"sh": "echo changed >> app.py"}, {"exit": 3}])
+        self.assertEqual((out["outcome"], out["ended_as"]), ("boundary_violation", "agent_failed"))
+
+    def test_a_tree_that_cannot_be_read_is_not_a_clean_run(self):
+        out, _, _ = self.run_c([{"sh": SUMMARY}], [spec(after="mv .git .git-gone")])
+        self.assertEqual((out["outcome"], out["reason"]), ("infrastructure", "RuntimeError"))
+
+
+class TestArmCOutcomes(ArmCCase):
+    def test_an_unresolved_decision_blocks_the_run_and_is_recorded(self):
+        out, run_dir, _ = self.run_c(
+            [{"sh": QUESTION % ""}],
+            [{"sh": SUMMARY}],
+            replies=not_defined(),
+            limits={"recommendation_requests_per_question": 0},
+        )
+        self.assertEqual((out["outcome"], out["rounds"], out["calls"]), ("blocked", 1, 1))
+        self.assertEqual(out["dialogue"]["decisions_by_source"], {"unresolved": 1})
+        self.assertEqual(len(out["dialogue"]["unresolved"]), 1)
+        self.assertEqual(out["gates"], [])
+        self.assertTrue((run_dir / "holder" / "calls.jsonl").is_file())
+
+    def test_an_open_request_is_recorded_in_arm_c_too(self):
+        out, _, _ = self.run_c([{"sh": QUESTION % ""}], [], [], replies=not_defined())
+        self.assertEqual(out["dialogue"]["open_requests"], ["R001"])
+        self.assertEqual(out["outcome"], "stalled")
+
+    def test_two_rounds_that_change_nothing_stall_the_run(self):
+        out, _, _ = self.run_c([], [], [])
+        self.assertEqual((out["outcome"], out["rounds"], out["calls"]), ("stalled", 2, 2))
+
+    def test_the_round_limit_ends_the_run(self):
+        out, _, _ = self.good(limits={"arm_c_rounds_per_run": 1})
+        self.assertEqual((out["outcome"], out["rounds"]), ("round_limit", 1))
+        self.assertEqual(out["gates"], ["ready-for-spec"])
+
+    def test_a_failed_pass_ends_the_run_with_its_history(self):
+        out, run_dir, _ = self.run_c([{"sh": SUMMARY}], [{"exit": 3}])
+        self.assertEqual((out["outcome"], out["reason"]), ("agent_failed", "nonzero_exit"))
+        self.assertEqual((out["rounds"], out["gates"]), (2, ["ready-for-spec"]))
+        self.assertTrue((run_dir / "forge" / "journal.jsonl").is_file())
+
+    def test_a_timed_out_pass_ends_the_run(self):
+        out, _, _ = self.run_c([{"sleep": 30}], limits={"process_timeout_seconds": 1})
+        self.assertEqual((out["outcome"], out["reason"]), ("timeout", "process_timeout_seconds"))
+        self.assertEqual(out["violations"], [])
+
+    def test_the_wall_limit_ends_arm_c(self):
+        out, _, _ = self.run_c([], limits={"run_wall_seconds": 0})
+        self.assertEqual((out["outcome"], out["reason"]), ("timeout", "run_wall_seconds"))
+
+    def test_a_specification_the_loop_would_not_call_ready_is_a_protocol_failure(self):
+        mark = "echo 'The lid is unverified.' >> specs/1/spec.md"
+        out, _, _ = self.run_c([{"sh": SUMMARY}], [spec(before=mark)])
+        self.assertEqual(out["outcome"], "protocol_failure")
+        self.assertEqual(out["gates"], ["ready-for-spec"])
+
+    def test_a_plugin_that_cannot_be_installed_is_infrastructure(self):
+        plugin = self.plugin
+        self.plugin = lambda: {**plugin(), "commit": "0" * 40}
+        out, run_dir, box = self.good()
+        self.assertEqual((out["outcome"], out["calls"]), ("infrastructure", 0))
+        self.assertTrue(box.stopped)
+        self.assertEqual(bundle.verify(run_dir), [])
+
+    def test_a_gate_the_forge_does_not_show_is_no_end(self):
+        class Recorded:
+            """A holder whose log has the gate and whose forge has no label."""
+
+            def records(self):
+                return [{"kind": "gate", "gate": "ready-for-dev"}]
+
+            def state(self):
+                return {"issues": {"1": {"labels": ["status: in-spec-review"]}}}
+
+            def note_scope(self):
+                pass
+
+            step = note_scope
+
+        out = drive_c.drive(Recorded(), lambda: None, 3, None)
+        self.assertEqual((out["outcome"], out["rounds"]), ("invalid", 1))
+
+    def test_arm_c_needs_its_round_limit(self):
+        with self.assertRaises(ValueError):
+            self.good(limits={"arm_c_rounds_per_run": None})
 
 
 class Recorder:

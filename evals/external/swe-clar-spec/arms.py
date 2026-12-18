@@ -47,6 +47,7 @@ from pathlib import Path
 import bundle
 import cli_claude
 import client_adapter
+import drive_c
 
 DELIVERY_DIR = "specification"
 DELIVER = (
@@ -64,7 +65,8 @@ RELAY = (
 )
 ORACLE = "# Reference requirements\nThese are the complete requirements of this task."
 NEEDED = ("process_timeout_seconds", "run_wall_seconds")
-FAILED = (subprocess.CalledProcessError, OSError)
+# the sandbox or the forge did not do what it was asked: `infrastructure`
+FAILED = (subprocess.SubprocessError, OSError, RuntimeError)
 
 
 class OutOfTime(Exception):
@@ -100,19 +102,18 @@ def finished(text):
 class Calls:
     """The candidate's calls of one run: numbered, bounded, their records kept."""
 
-    def __init__(self, box, candidate, limits, run_dir):
-        missing = [k for k in NEEDED if limits.get(k) is None]
+    def __init__(self, box, candidate, limits, run_dir, needed=NEEDED):
+        missing = [k for k in needed if limits.get(k) is None]
         if missing:
             raise ValueError("limit has no value: " + ", ".join(missing))
         self.box, self.candidate, self.limits, self.dir = box, candidate, limits, Path(run_dir)
-        self.records = []
+        self.records, self.env = [], dict(candidate.get("env") or {})
         self.deadline = time.monotonic() + limits["run_wall_seconds"]
 
     def __call__(self, text, resume=None, extra=()):
         left = self.deadline - time.monotonic()
         if left <= 0:
             raise OutOfTime()
-        env = self.candidate.get("env") or {}
         record = cli_claude.run(
             text,
             model=self.candidate["model"],
@@ -120,9 +121,9 @@ class Calls:
             cwd=self.box.cwd,
             timeout=min(self.limits["process_timeout_seconds"], left),
             resume=resume,
-            cli=self.box.cli(sorted(env)),
+            cli=self.box.cli(sorted(self.env)),
             extra=[*self.candidate.get("extra", ()), *extra],
-            env_extra=env,
+            env_extra=self.env,
         )
         self.records.append(record)
         return record
@@ -187,25 +188,44 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def run(spec, ctx, box, candidate, limits, run_dir, meta=None, dialogue=None, clarification=None):
-    """One run, to its sealed directory. `run_dir` must not exist. `meta` is
-    recorded as given (the protocol and runtime the run belongs to)."""
+def run(
+    spec, ctx, box, candidate, limits, run_dir, meta=None, dialogue=None, clarification=None,
+    plugin=None,
+):  # fmt: skip
+    """One run, to its sealed directory. `run_dir` must not hold a run. `meta`
+    is recorded as given (the protocol and runtime the run belongs to).
+    `dialogue` is arm B's and C's, `clarification` upstream's prompt for B,
+    `plugin` arm C's (`drive_c.run`)."""
     run_dir, arm = Path(run_dir), spec["arm"]
     (run_dir / "raw" / "claude").mkdir(parents=True)
-    call = Calls(box, candidate, limits, run_dir)
+    needed = NEEDED + (("arm_c_rounds_per_run",) if arm == "C" else ())
+    call = Calls(box, candidate, limits, run_dir, needed)
+
+    def agent_pass():
+        try:
+            return failure(call(drive_c.PASS, extra=drive_c.EXTRA))
+        except OutOfTime:
+            return "timeout", "run_wall_seconds"
+
     started, failed, detail = now(), None, {}
     with tempfile.TemporaryDirectory(prefix="spec479-artifact-") as tmp:
         fetched = Path(tmp) / "fetched"
         try:
             box.start()
             box.put(ctx["workspace"], ".")
-            if arm == "B":
-                failed = clarify(call, prompt(arm, ctx, clarification), dialogue)
-            else:
-                failed = direct(call, prompt(arm, ctx))
-            box.get(DELIVERY_DIR, fetched)
-        except OutOfTime:
-            failed = ("timeout", "run_wall_seconds")
+            try:
+                if arm == "C":
+                    failed, detail = drive_c.run(
+                        call, agent_pass, box, ctx, dialogue, limits, run_dir, fetched, plugin
+                    )
+                elif arm == "B":
+                    failed = clarify(call, prompt(arm, ctx, clarification), dialogue)
+                else:
+                    failed = direct(call, prompt(arm, ctx))
+            except OutOfTime:
+                failed = ("timeout", "run_wall_seconds")
+            if arm != "C":
+                box.get(DELIVERY_DIR, fetched)
         except FAILED as error:
             failed = ("infrastructure", type(error).__name__)
         finally:

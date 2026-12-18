@@ -5,6 +5,7 @@ is a plain directory and no sandbox. No model, no network, no container.
 
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -13,9 +14,23 @@ sys.path.insert(0, str(CODE))
 import arms  # noqa: E402
 import bundle  # noqa: E402, F401
 import client_adapter  # noqa: E402
+import drive_c  # noqa: E402
 import sandbox  # noqa: E402
 from scripted import KNOWLEDGE, LIMITS, MODEL, Case  # noqa: E402
 
+# not from CODE: a mutant copy has no repository around it
+GH = Path(__file__).resolve().parents[3] / "replay" / "forge-stub" / "gh"
+CONFIG = {
+    "forge": "github",
+    "test": "run the checks",
+    "acceptance_dir": "tests/acceptance",
+    "acceptance_test": "run the acceptance checks",
+    "env_sync": "none",
+    "lockfile": "none",
+    "lockfile_regen": "none",
+    "specs_dir": "specs",
+    "personas": {"product": "roz-gate:product", "implementer": "implementer"},
+}
 CANDIDATE = "candidate-model"
 KEY = {"CANDIDATE_KEY": "sk-fake-0123456789"}
 INIT = {"type": "system", "subtype": "init", "model": CANDIDATE}
@@ -53,6 +68,27 @@ class RunCase(Case):
         }
         self.n = 0
 
+    def plugin(self):
+        """Arm C's plugin argument: a throwaway repository with the plugin's
+        directories and the two templates the initialisation reads, the replay
+        forge stub, and an invented configuration."""
+        repo = self.tmp / "plugin-repo"
+        for name in drive_c.PLUGIN_DIRS:
+            (repo / name).mkdir(parents=True)
+            (repo / name / "README.md").write_text(f"the plugin's {name}\n")
+        (repo / "templates" / "claude-workflow.md").write_text(
+            "## Development Workflow\n<!-- roz-gate workflow-template v9 -->\n"
+        )
+        (repo / "templates" / "implementer.md").write_text("An invented implementer persona.\n")
+        (repo / "not-the-plugin.md").write_text("outside the plugin's directories\n")
+        for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "plugin"]):
+            subprocess.run(
+                ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                check=True,
+                capture_output=True,
+            )
+        return {"repo": str(repo), "commit": "HEAD", "config": CONFIG, "stub": str(GH)}
+
     def turn(self, text, *steps):
         """One scripted candidate call: its argv and stdin kept, then `steps`,
         then a result whose text is `text`."""
@@ -88,6 +124,10 @@ class RunCase(Case):
         run_dir = self.tmp / "out" / name
         limits = {**RUN_LIMITS, **(limits or {})}
         box = box or sandbox.Local(self.tmp / f"{name}.box", [str(CODE / "fake_cli" / "claude")])
+        # arm C's scripted passes call `gh`, which the driver installs in the box
+        path = {"PATH": f"{box.root}{drive_c.BIN}:{os.environ['PATH']}"} if arm == "C" else {}
+        if arm == "C":
+            kw["plugin"] = self.plugin()
         dialogue = None
         if arm in "BC":
             dialogue = client_adapter.Dialogue(
@@ -97,7 +137,7 @@ class RunCase(Case):
             self.spec(arm, kw.pop("run_id", None)),
             self.ctx,
             box,
-            {"model": CANDIDATE, "env": {**KEY, "FAKE_CLI_SCRIPT": str(script)}},
+            {"model": CANDIDATE, "env": {**KEY, "FAKE_CLI_SCRIPT": str(script), **path}},
             limits,
             run_dir,
             dialogue=dialogue,
