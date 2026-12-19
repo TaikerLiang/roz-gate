@@ -1176,6 +1176,27 @@ class TestEntryPoints(Case):
         self.assertEqual((code, said), (1, ""))
         self.assertIn("history refused: runs/01-FIXTURE-2-A-r1: outcome.json: changed", err)
 
+    def test_the_export_writes_files_without_a_model_and_refuses_a_changed_run(self):
+        out = self.tmp / "out"
+        (out / "runs").mkdir(parents=True)
+        self.withdraw()
+        code, said, _ = self.main("export", "--out", str(out), "--to", str(self.tmp / "lf"))
+        self.assertEqual((code, json.loads(said)), (0, []))
+        self.assertEqual(json.loads((self.tmp / "lf" / "index.json").read_text()), [])
+        code, said, err = self.main("export", "--out", str(out), "--to", str(self.tmp / "lf"))
+        self.assertEqual((code, said), (1, ""))
+        self.assertIn("export refused:", err)
+        run_dir = out / "runs" / "01-FIXTURE-2-A-r1"
+        run_dir.mkdir()
+        (run_dir / "outcome.json").write_text("{}")
+        spec_eval.bundle.seal(run_dir)
+        os.chmod(run_dir / "outcome.json", 0o644)
+        (run_dir / "outcome.json").write_text("[]")
+        code, said, err = self.main("export", "--out", str(out), "--to", str(self.tmp / "lf2"))
+        self.assertEqual((code, said), (1, ""))
+        self.assertIn("export refused: runs/01-FIXTURE-2-A-r1: outcome.json: changed", err)
+        self.assertFalse((self.tmp / "lf2").exists())
+
     def test_only_a_usage_limit_may_be_left_unenforced(self):
         self.edit("limits.json", lambda d: d.update(pilot_evaluator_tokens="not_enforced"))
         self.freeze()

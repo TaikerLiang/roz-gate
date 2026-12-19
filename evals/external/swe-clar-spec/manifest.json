@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "518c99fd48699433292cd5826b50266504f75fb92c7df9a0f78e55322e902517",
+    "protocol_digest": "f163c63bab5917f041b5f3c5af83cb37f5ed3e4e736f45d3e790244f201bc317",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -154,11 +154,11 @@
     "sha256_without_approved_by": "027a666503d28c429358353baec237304c56e35c16900420baf05dfae671d594"
   },
   "frozen_files": {
-    "README.md": "bcec395d4b9a30613d02d40baada2bbc15e9d763bab13c75a683934a57dfa727",
+    "README.md": "1c1a070fad8e422b75fe0529eac02eeee88b4983e6e2c94ee654ddd39da62078",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "fdd29b3ccebf6b43e27c0e1b9f2ea18550c0183bd22c568b1182ca70058b3ac2",
-    "spec_eval.py": "857ed2e58b19d1f8f9905810c2d7b8fa5a9baefd6744ad82efb5af60b54c3224",
+    "spec_eval.py": "8f7edc53f7e6350ff0b42f879a16633f3c13ca36cc71da7578bc14b4efc6a6a7",
     "client_adapter.py": "ea5237f4b947b32e745b9bcfba5490550ad270e0e77d1bc51f265ec8c8586020",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
@@ -180,7 +180,8 @@
     "egress.py": "797157935deab9bcd0980e4ef44c44db1288aff799d01de386c3c7a36f03d023",
     "ledger.py": "a0aa38af6ea8179185113a6bc4e949fc028628485b43206f6957dec11fe22eb1",
     "history.py": "76724b4333ea4d7553bc8bc9bf0106f46e27a56659a4931d8e5aed541872df6e",
-    "native.py": "9808bcb617528cdd27252b7f1cbb19a6a0a095d55a5210b248ae6a3922d251e2"
+    "native.py": "9808bcb617528cdd27252b7f1cbb19a6a0a095d55a5210b248ae6a3922d251e2",
+    "langfuse_payloads.py": "08ee28b4cb0bcc48097530631044db9329d3d7c0c0db605f6b3ad92df03d5211"
   },
   "rulings": {
     "by": "the maintainer, 2026-12-15 and 2026-12-16 (#479)",

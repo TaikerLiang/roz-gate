@@ -736,7 +736,10 @@ MUTANTS = [
         '"frozen_files": None,',
         "test_manifest",
         [
-            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+            (
+                "TestApprovalDoesNotSurviveAChange.test_the_diges"
+                "t_moves_with_everything_the_protocol_freeze_fixes"
+            )
         ],
     ),
     (
@@ -746,7 +749,10 @@ MUTANTS = [
         '"limits": None,',
         "test_manifest",
         [
-            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+            (
+                "TestApprovalDoesNotSurviveAChange.test_the_diges"
+                "t_moves_with_everything_the_protocol_freeze_fixes"
+            )
         ],
     ),
     (
@@ -756,7 +762,10 @@ MUTANTS = [
         '"task_selection": None,',
         "test_manifest",
         [
-            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+            (
+                "TestApprovalDoesNotSurviveAChange.test_the_diges"
+                "t_moves_with_everything_the_protocol_freeze_fixes"
+            )
         ],
     ),
     (
@@ -766,7 +775,10 @@ MUTANTS = [
         '"schedule": None,',
         "test_manifest",
         [
-            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+            (
+                "TestApprovalDoesNotSurviveAChange.test_the_diges"
+                "t_moves_with_everything_the_protocol_freeze_fixes"
+            )
         ],
     ),
     (
@@ -776,7 +788,10 @@ MUTANTS = [
         'fixed = {\n        "protocol_revision": None,',
         "test_manifest",
         [
-            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+            (
+                "TestApprovalDoesNotSurviveAChange.test_the_diges"
+                "t_moves_with_everything_the_protocol_freeze_fixes"
+            )
         ],
     ),
     (
@@ -794,7 +809,10 @@ MUTANTS = [
         "if False:",
         "test_manifest",
         [
-            "TestApprovalDoesNotSurviveAChange.test_a_revision_raised_without_a_freeze_is_a_check_problem"
+            (
+                "TestApprovalDoesNotSurviveAChange.test_a_revis"
+                "ion_raised_without_a_freeze_is_a_check_problem"
+            )
         ],
     ),
     # ---- spec_eval.py: the generate refusal ----
@@ -821,7 +839,10 @@ MUTANTS = [
         "elif False:",
         "test_manifest",
         [
-            "TestGenerateRefusal.test_an_execution_freeze_for_another_protocol_revision_refuses_generate"
+            (
+                "TestGenerateRefusal.test_an_execution_freeze_"
+                "for_another_protocol_revision_refuses_generate"
+            )
         ],
     ),
     (
@@ -1897,7 +1918,10 @@ MUTANTS = [
         "role: {}",
         "test_manifest",
         [
-            "TestApprovalIsForOneRuntimeConfiguration.test_each_part_moves_the_runtime_digest_and_not_the_protocol_digest"
+            (
+                "TestApprovalIsForOneRuntimeConfiguration.test_each_par"
+                "t_moves_the_runtime_digest_and_not_the_protocol_digest"
+            )
         ],
     ),
     (
@@ -1907,7 +1931,10 @@ MUTANTS = [
         '"cli": {},',
         "test_manifest",
         [
-            "TestApprovalIsForOneRuntimeConfiguration.test_each_part_moves_the_runtime_digest_and_not_the_protocol_digest"
+            (
+                "TestApprovalIsForOneRuntimeConfiguration.test_each_par"
+                "t_moves_the_runtime_digest_and_not_the_protocol_digest"
+            )
         ],
     ),
     (
@@ -1934,7 +1961,10 @@ MUTANTS = [
         '        "task_selection"',
         "test_manifest",
         [
-            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+            (
+                "TestApprovalDoesNotSurviveAChange.test_the_diges"
+                "t_moves_with_everything_the_protocol_freeze_fixes"
+            )
         ],
     ),
     # ---- task_context.py: what is read of a task, and what never is ----
@@ -2431,7 +2461,10 @@ MUTANTS = [
         "test_arms",
         [
             "TestCommandLines.test_a_container_that_is_not_the_one_asked_for_is_a_mismatch",
-            "TestContainerMismatch.test_a_candidate_container_that_is_not_the_one_asked_for_makes_no_call",
+            (
+                "TestContainerMismatch.test_a_candidate_contain"
+                "er_that_is_not_the_one_asked_for_makes_no_call"
+            ),
         ],
     ),
     (
@@ -2465,8 +2498,14 @@ MUTANTS = [
         "        except ZeroDivisionError as error:",
         "test_arms",
         [
-            "TestContainerMismatch.test_a_candidate_container_that_is_not_the_one_asked_for_makes_no_call",
-            "TestContainerMismatch.test_an_evaluator_container_that_is_not_the_one_asked_for_makes_no_call",
+            (
+                "TestContainerMismatch.test_a_candidate_contain"
+                "er_that_is_not_the_one_asked_for_makes_no_call"
+            ),
+            (
+                "TestContainerMismatch.test_an_evaluator_contai"
+                "ner_that_is_not_the_one_asked_for_makes_no_call"
+            ),
         ],
     ),
     (
@@ -2476,7 +2515,10 @@ MUTANTS = [
         '"session_mismatch")',
         "test_arms",
         [
-            "TestContainerMismatch.test_a_candidate_container_that_is_not_the_one_asked_for_makes_no_call"
+            (
+                "TestContainerMismatch.test_a_candidate_contain"
+                "er_that_is_not_the_one_asked_for_makes_no_call"
+            )
         ],
     ),
     (
@@ -2536,7 +2578,10 @@ MUTANTS = [
         '"--user", EVALUATOR_USER, "-v", "/tmp/d:/work", "-w", EVALUATOR_DIR,',
         "test_arms",
         [
-            "TestCommandLines.test_the_evaluator_container_has_no_mount_and_works_in_work_as_uid_1000"
+            (
+                "TestCommandLines.test_the_evaluator_containe"
+                "r_has_no_mount_and_works_in_work_as_uid_1000"
+            )
         ],
     ),
     (
@@ -2546,7 +2591,10 @@ MUTANTS = [
         '"-w", EVALUATOR_DIR,',
         "test_arms",
         [
-            "TestCommandLines.test_the_evaluator_container_has_no_mount_and_works_in_work_as_uid_1000"
+            (
+                "TestCommandLines.test_the_evaluator_containe"
+                "r_has_no_mount_and_works_in_work_as_uid_1000"
+            )
         ],
     ),
     (
@@ -2580,7 +2628,10 @@ MUTANTS = [
         'self._docker("cp", str(source), f"{PREFIX}{self.name}:{self.path(name)}", check=False)',
         "test_arms",
         [
-            "TestCommandLines.test_a_file_that_cannot_be_copied_is_a_failure_and_an_absent_one_is_not"
+            (
+                "TestCommandLines.test_a_file_that_cannot_be_"
+                "copied_is_a_failure_and_an_absent_one_is_not"
+            )
         ],
     ),
     (
@@ -2885,7 +2936,10 @@ MUTANTS = [
         "    except ZeroDivisionError as e:",
         "test_arms",
         [
-            "TestArmCOutcomes.test_a_specification_the_loop_would_not_call_ready_is_a_protocol_failure"
+            (
+                "TestArmCOutcomes.test_a_specification_the_lo"
+                "op_would_not_call_ready_is_a_protocol_failure"
+            )
         ],
     ),
     (
@@ -3204,7 +3258,10 @@ MUTANTS = [
         "",
         "test_manifest",
         [
-            "TestApprovalIsForOneRuntimeConfiguration.test_each_part_moves_the_runtime_digest_and_not_the_protocol_digest",
+            (
+                "TestApprovalIsForOneRuntimeConfiguration.test_each_par"
+                "t_moves_the_runtime_digest_and_not_the_protocol_digest"
+            ),
         ],
     ),
     (
@@ -3325,7 +3382,10 @@ MUTANTS = [
         "test_manifest",
         [
             "TestCommittedManifest.test_arm_c_is_configured_for_the_three_tasks_and_frozen",
-            "TestCommittedManifest.test_arm_cs_test_commands_say_they_do_not_apply_and_never_succeed",
+            (
+                "TestCommittedManifest.test_arm_cs_test_comm"
+                "ands_say_they_do_not_apply_and_never_succeed"
+            ),
         ],
     ),
     (
@@ -3336,7 +3396,10 @@ MUTANTS = [
         "test_manifest",
         [
             "TestCommittedManifest.test_arm_c_is_configured_for_the_three_tasks_and_frozen",
-            "TestCommittedManifest.test_arm_cs_test_commands_say_they_do_not_apply_and_never_succeed",
+            (
+                "TestCommittedManifest.test_arm_cs_test_comm"
+                "ands_say_they_do_not_apply_and_never_succeed"
+            ),
         ],
     ),
     (
@@ -3586,9 +3649,15 @@ MUTANTS = [
         '("model_unreported", "session_mismatch", "container_mismatch")',
         "test_arms",
         [
-            "TestOutcomes.test_a_candidate_call_that_is_not_the_approved_instrument_is_an_integrity_violation",
+            (
+                "TestOutcomes.test_a_candidate_call_that_is_not_t"
+                "he_approved_instrument_is_an_integrity_violation"
+            ),
             "TestOutcomes.test_an_evaluator_call_that_is_not_the_approved_instrument_is_one_too",
-            "TestArmCOutcomes.test_an_evaluator_integrity_violation_reaches_arm_c_through_the_holder",
+            (
+                "TestArmCOutcomes.test_an_evaluator_integrit"
+                "y_violation_reaches_arm_c_through_the_holder"
+            ),
         ],
     ),
     (
@@ -3606,7 +3675,10 @@ MUTANTS = [
         '("model_mismatch", "session_mismatch", "container_mismatch")',
         "test_arms",
         [
-            "TestOutcomes.test_a_candidate_call_that_is_not_the_approved_instrument_is_an_integrity_violation"
+            (
+                "TestOutcomes.test_a_candidate_call_that_is_not_t"
+                "he_approved_instrument_is_an_integrity_violation"
+            )
         ],
     ),
     (
@@ -3636,7 +3708,10 @@ MUTANTS = [
         "test_arms",
         [
             "TestOutcomes.test_an_evaluator_call_that_is_not_the_approved_instrument_is_one_too",
-            "TestArmCOutcomes.test_an_evaluator_integrity_violation_reaches_arm_c_through_the_holder",
+            (
+                "TestArmCOutcomes.test_an_evaluator_integrit"
+                "y_violation_reaches_arm_c_through_the_holder"
+            ),
         ],
     ),
     (
@@ -3657,7 +3732,10 @@ MUTANTS = [
         '"integrity_violations": [] and integrity(',
         "test_arms",
         [
-            "TestOutcomes.test_a_candidate_call_that_is_not_the_approved_instrument_is_an_integrity_violation",
+            (
+                "TestOutcomes.test_a_candidate_call_that_is_not_t"
+                "he_approved_instrument_is_an_integrity_violation"
+            ),
             "TestOutcomes.test_an_evaluator_call_that_is_not_the_approved_instrument_is_one_too",
         ],
     ),
@@ -3725,7 +3803,10 @@ MUTANTS = [
         "box.get(DELIVERY_DIR, fetched) and False:",
         "test_arms",
         [
-            "TestOutcomes.test_a_specification_that_cannot_be_fetched_is_infrastructure_with_no_artifact"
+            (
+                "TestOutcomes.test_a_specification_that_cannot"
+                "_be_fetched_is_infrastructure_with_no_artifact"
+            )
         ],
     ),
     (
@@ -3984,7 +4065,10 @@ MUTANTS = [
         "if False:",
         "test_manifest",
         [
-            "TestEntryPoints.test_an_infrastructure_outcome_ends_the_invocation_and_a_later_one_goes_on"  # noqa: E501
+            (
+                "TestEntryPoints.test_an_infrastructure_outcom"
+                "e_ends_the_invocation_and_a_later_one_goes_on"
+            )
         ],
     ),
     (
@@ -4046,7 +4130,10 @@ MUTANTS = [
         "",
         "test_arms",
         [
-            "TestNativeWorkspace.test_the_images_workspace_is_the_pinned_starter_in_its_native_repository"
+            (
+                "TestNativeWorkspace.test_the_images_workspace_"
+                "is_the_pinned_starter_in_its_native_repository"
+            )
         ],
     ),
     (
@@ -4147,7 +4234,10 @@ MUTANTS = [
         ),
         "test_arms",
         [
-            "TestNativeWorkspace.test_the_images_workspace_is_the_pinned_starter_in_its_native_repository"
+            (
+                "TestNativeWorkspace.test_the_images_workspace_"
+                "is_the_pinned_starter_in_its_native_repository"
+            )
         ],
     ),
     (
@@ -4222,7 +4312,10 @@ MUTANTS = [
         "    if False:\n",
         "test_arms",
         [
-            "TestStopBoundary.test_a_starter_file_its_own_ignore_rule_matches_ends_the_run_before_any_call"
+            (
+                "TestStopBoundary.test_a_starter_file_its_own_i"
+                "gnore_rule_matches_ends_the_run_before_any_call"
+            )
         ],
     ),
     (
@@ -4364,6 +4457,170 @@ MUTANTS = [
         "test_arms",
         ["TestArmC.test_the_tests_stand_in_runs_a_script_only_in_its_box_under_the_temp_dir"],
     ),
+    # ---- PR 4: Langfuse payload files ----
+    (
+        "langfuse_payloads.py",
+        "a candidate call is not a generation",
+        "            spans.append(s)\n",
+        "",
+        "test_export",
+        ["TestPayloadFiles.test_a_runs_trace_holds_its_calls_and_exchanges_in_order"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the Client's and Supervisor's calls are dropped",
+        "            spans += inner\n",
+        "",
+        "test_export",
+        ["TestPayloadFiles.test_a_runs_trace_holds_its_calls_and_exchanges_in_order"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "a call under an exchange hangs from the root",
+        "g, t = generation(lf, trace_id, gid, name, t, a[role], sid, given, said)",
+        "g, t = generation(lf, trace_id, gid, name, t, a[role], root, given, said)",
+        "test_export",
+        ["TestPayloadFiles.test_a_runs_trace_holds_its_calls_and_exchanges_in_order"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "spans start at the same time",
+        "            s, t = generation(",
+        "            s, _ = generation(",
+        "test_export",
+        ["TestPayloadFiles.test_a_runs_trace_holds_its_calls_and_exchanges_in_order"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the Client's texts leave as text",
+        "                    said = json.dumps({k: sealed(v) for k, v in only.items()})",
+        "                    said = json.dumps(only)",
+        "test_export",
+        ["TestPayloadFiles.test_evaluator_only_text_leaves_as_its_hash_and_length"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the judge's prompt leaves as text",
+        'json.dumps({"prompt": sealed(only["prompt"])}),',
+        'json.dumps({"prompt": only["prompt"]}),',
+        "test_export",
+        ["TestPayloadFiles.test_evaluator_only_text_leaves_as_its_hash_and_length"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the judge's output leaves as text",
+        'json.dumps({"output": sealed(only["output"])}),',
+        'json.dumps({"output": only["output"]}),',
+        "test_export",
+        ["TestPayloadFiles.test_evaluator_only_text_leaves_as_its_hash_and_length"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the length is of characters, not bytes",
+        '    return {"sha256": hashlib.sha256(data).hexdigest(), "length": len(data)}',
+        '    return {"sha256": hashlib.sha256(data).hexdigest(), "length": len(text) + 1}',
+        "test_export",
+        ["TestPayloadFiles.test_evaluator_only_text_leaves_as_its_hash_and_length"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "a judgment is not tied to its run's trace",
+        (
+            '("langfuse.trace.metadata.run_trace_id", lf.hid(32,'
+            ' "spec479", "run", run.get("run_id"))),'
+        ),
+        '("langfuse.trace.metadata.run_trace_id", None),',
+        "test_export",
+        ["TestPayloadFiles.test_one_trace_per_run_and_per_judgment"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "judgments are not exported",
+        (
+            '    traces += [("judgment", j["judgment_id"],'
+            ' judgment_trace(lf, j)) for j in h["judgments"]]\n'
+        ),
+        "",
+        "test_export",
+        [
+            "TestPayloadFiles.test_one_trace_per_run_and_per_judgment",
+            "TestPayloadFiles.test_evaluator_only_text_leaves_as_its_hash_and_length",
+        ],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the run's scores are not given",
+        '        score(lf, trace_id, "calls", outcome.get("calls", 0), "NUMERIC"),\n',
+        "",
+        "test_export",
+        ["TestPayloadFiles.test_a_runs_trace_holds_its_calls_and_exchanges_in_order"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "an existing directory is written into",
+        "    dest.mkdir(parents=True, exist_ok=False)",
+        "    dest.mkdir(parents=True, exist_ok=True)",
+        "test_export",
+        ["TestPayloadFiles.test_a_changed_run_or_an_existing_directory_writes_nothing"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the history is read after the directory is made",
+        (
+            "    h = history.read(out, run=run)  # refuses before"
+            " anything is written\n    lf = exporter()\n"
+        ),
+        (
+            "    Path(dest).mkdir(parents=True, exist_ok=True)\n    h = history.read(out,"
+            " run=run)  # refuses before anything is written\n    lf = exporter()\n"
+        ),
+        "test_export",
+        ["TestPayloadFiles.test_a_changed_run_or_an_existing_directory_writes_nothing"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the ids are not the history's",
+        '    trace_id = lf.hid(32, "spec479", "run", run["run_id"])',
+        '    trace_id = lf.hid(32, "spec479", "run", run["run_id"], id(run))',
+        "test_export",
+        [
+            "TestPayloadFiles.test_the_same_history_gives_the_same_files",
+            "TestPayloadFiles.test_one_trace_per_run_and_per_judgment",
+        ],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the exporter's copy is not recorded",
+        "    copy = hashlib.sha256(REPLAY_EXPORTER.read_bytes()).hexdigest()",
+        '    copy = ""',
+        "test_export",
+        ["TestPayloadFiles.test_one_trace_per_run_and_per_judgment"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "a file is not what replay's exporter sends",
+        (
+            '        body = {"trace_id": trace_id, "payloads":'
+            ' lf.otlp_batches(spans), "scores": scores}'
+        ),
+        (
+            '        body = {"trace_id": trace_id, "payloads":'
+            ' lf.otlp_batches(spans[:1]) + lf.otlp_batches(spans[1:]), "scores": scores}'
+        ),
+        "test_export",
+        ["TestLoopback.test_the_files_are_what_the_replay_exporter_sends"],
+    ),
+    (
+        "spec_eval.py",
+        "a changed run is exported",
+        (
+            "        except (ledger.Unreadable, FileExistsError) as"
+            ' refused:\n            print(f"export refused'
+        ),
+        '        except FileExistsError as refused:\n            print(f"export refused',
+        "test_manifest",
+        ["TestEntryPoints.test_the_export_writes_files_without_a_model_and_refuses_a_changed_run"],
+    ),
     # ---- PR 4: the execution history ----
     (
         "history.py",
@@ -4444,7 +4701,10 @@ MUTANTS = [
         '        except ZeroDivisionError as unreadable:\n            print(f"history refused',
         "test_manifest",
         [
-            "TestEntryPoints.test_the_history_is_printed_without_a_model_and_refused_on_a_changed_run"
+            (
+                "TestEntryPoints.test_the_history_is_printed_"
+                "without_a_model_and_refused_on_a_changed_run"
+            )
         ],
     ),
     # ---- PR 4: the allow-list proxy ----
@@ -4906,6 +5166,7 @@ def all_tests():
         "test_egress",
         "test_ledger",
         "test_history",
+        "test_export",
     ]
     return sorted(walk(unittest.defaultTestLoader.loadTestsFromNames(names)))
 

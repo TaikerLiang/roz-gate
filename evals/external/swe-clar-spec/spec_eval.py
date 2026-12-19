@@ -8,6 +8,8 @@
         --run-dir <dir>/runs/<run id>
     python3 spec_eval.py ledger --manifest manifest.json --out <dir>    # model-free
     python3 spec_eval.py history --manifest manifest.json --out <dir> [--run <id>]  # model-free
+    python3 spec_eval.py export --manifest manifest.json --out <dir> --to <new dir> [--run <id>]
+        # Langfuse payload files, model-free, sent nowhere
 
 `generate` and `judge` call a model, in containers. Both refuse unless the
 execution manifest freeze stands (`refusal`); as the manifest is committed,
@@ -64,6 +66,7 @@ import bundle
 import client_adapter
 import history
 import judge
+import langfuse_payloads
 import ledger
 import proc
 import sandbox
@@ -611,7 +614,7 @@ def judge_run(args, manifest, limits, digest):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("check", "freeze", "generate", "judge", "ledger", "history"):
+    for name in ("check", "freeze", "generate", "judge", "ledger", "history", "export"):
         s = sub.add_parser(name)
         s.add_argument("--manifest", type=Path, required=True)
         if name != "freeze":
@@ -620,10 +623,12 @@ def main():
         if name in ("generate", "judge"):
             s.add_argument("--upstream", type=Path, help="the pinned upstream checkout")
             s.add_argument("--out", type=Path, help="where runs/ and judgments/ are kept")
-        if name in ("ledger", "history"):
+        if name in ("ledger", "history", "export"):
             s.add_argument("--out", type=Path, required=True, help="where runs/ is kept")
-        if name == "history":
+        if name in ("history", "export"):
             s.add_argument("--run", help="one run and its judgments")
+        if name == "export":
+            s.add_argument("--to", type=Path, required=True, help="a new directory for the files")
         if name == "generate":
             s.add_argument("--run", help="one run id of the schedule; all of them without it")
         if name == "judge":
@@ -667,6 +672,15 @@ def main():
         except ledger.Unreadable as unreadable:
             print(f"history refused: {unreadable}", file=sys.stderr)
             return 1
+        return 0
+    if args.cmd == "export":
+        # no model, no network: files a separate, approved step may send
+        try:
+            index = langfuse_payloads.write(args.out, args.to, args.run)
+        except (ledger.Unreadable, FileExistsError) as refused:
+            print(f"export refused: {refused}", file=sys.stderr)
+            return 1
+        print(json.dumps(index, indent=2))
         return 0
     if args.cmd == "ledger":
         # no model and nothing started: what stands sealed, against the limits
