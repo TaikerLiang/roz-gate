@@ -1,11 +1,11 @@
 {
   "issue": 479,
   "title": "SWE-Clar specification-artifact pilot, execution manifest",
-  "status": "PROTOCOL FROZEN at revision 3; EXECUTION MANIFEST FREEZE NOT ESTABLISHED. No model has been called. The pilot is NOT approved: the limits are proposals with an empty approved_by, no model id or reasoning setting is confirmed until the live preflight (Phase 7), and both the live preflight and the pilot need their own approval.",
+  "status": "PROTOCOL FROZEN at revision 4; EXECUTION MANIFEST FREEZE NOT ESTABLISHED. No model has been called. The pilot is NOT approved: the limits are proposals with an empty approved_by, no model id or reasoning setting is confirmed until the live preflight (Phase 7), and both the live preflight and the pilot need their own approval.",
   "protocol_freeze": {
     "state": "established",
-    "protocol_revision": 3,
-    "protocol_digest": "c1af9b8e3be22d537c147e09928f3a4e67d921be04cc0445fb74b778147fcf1a",
+    "protocol_revision": 4,
+    "protocol_digest": "b8df4186081661f614ad79bfbd4d1854d08b99df60e28c05c92068ed8fea46b0",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -18,7 +18,8 @@
     "revisions": {
       "1": "PR #480 (merged 2026-12-16): the protocol and the CLI adapters. 2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid. 2026-12-16, again, after the maintainer's review of the PR (P2-1 to P2-3: the protocol digest and the freeze refusal; no reported model identity; a conflicting session id): spec_eval.py, cli_claude.py, cli_codex.py and README.md changed, the revision stays 1 for the same reason, and protocol_digest is new.",
       "2": "2026-12-16, PR 2 of #479: the shared Client/Supervisor adapter, the decision policy and arm C's holder join the frozen files; the pins join the protocol digest; spec_eval.py binds an execution approval to the runtime configuration as well. No execution manifest freeze existed and nothing had run. Frozen again on 2026-12-16 after the maintainer's four rulings on PR #481 (rulings, *_2026_12_16: client_answer, message_after_a_request, invalid_envelope, evaluator_isolation); the revision stays 2, as the PR was not merged. Hashes from earlier commits of the PR are not valid. Frozen again on 2026-12-17 after the maintainer's review of the PR at 49bfe1e (the identity of a recommendation request, and rulings.title_markers_2026_12_17); the revision stays 2 for the same reason. Frozen again on 2026-12-18 after the ruling on explicit request ids (rulings.recommendation_request_id_2026_12_18); the revision stays 2 for the same reason.",
-      "3": "2026-12-18, PR 3 of #479: the four arms, arm C's driver and its configuration, the task-context loader, the sandbox command lines, the bundle, the judge and rubric v0 join the frozen files, with #439's forge server and client, the two modules those and its holder import (submit.py, askhuman.py) and the replay forge stub, which arm C runs unchanged; limits.json gains arm_c_rounds_per_run (null); spec_eval.py gains generate and judge, and the containers (all null) join the runtime digest; the run outcomes are renamed (README, Artifact and outcome contracts). No execution manifest freeze existed, no container was started and nothing had run."
+      "3": "2026-12-18, PR 3 of #479: the four arms, arm C's driver and its configuration, the task-context loader, the sandbox command lines, the bundle, the judge and rubric v0 join the frozen files, with #439's forge server and client, the two modules those and its holder import (submit.py, askhuman.py) and the replay forge stub, which arm C runs unchanged; limits.json gains arm_c_rounds_per_run (null); spec_eval.py gains generate and judge, and the containers (all null) join the runtime digest; the run outcomes are renamed (README, Artifact and outcome contracts). No execution manifest freeze existed, no container was started and nothing had run.",
+      "4": "2026-12-19, PR 4 of #479, frozen again with each of its commits: an exchange the run's limit stops is kept in dialogue/partial.jsonl, usage.json holds every call of a run with its role, and every run that starts is sealed, an exception ending it as infrastructure with its traceback (the setup of the evaluator's container included); an infrastructure outcome ends the invocation. No execution manifest freeze existed and no model had been called."
     }
   },
   "execution_freeze": {
@@ -153,16 +154,16 @@
     "sha256_without_approved_by": "4d4ae802ab2c5c2948806681eaaa1a60b413d3bd4029c81a7769beaa1438401a"
   },
   "frozen_files": {
-    "README.md": "5251f77ce6469061fb3abc87e8c83388ec30dba6f742562664840cbae5d12a3e",
+    "README.md": "0647489b020e345f1d7d243834a80b13a7282de3f0b9bc769b2260c0c71a176c",
     "proc.py": "44146e4ed3b567a6d4b78a234490b8c1a769b9ffe1a60f4707fe42c447c02f98",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "b6301381235460352985e06e603a906cbbe0ca2023dd584ccaf967ee2cc71308",
-    "spec_eval.py": "b06426fc9c9cb2eeb1b654bfe0b68d33e3ff2c31403114f8f8be5fe16af182b5",
-    "client_adapter.py": "912808d1c0cee14632034cb1d75834924b9d1f4b6117055e85c774883fd88133",
+    "spec_eval.py": "fd0f0a250851c8e754b8dca82185a0f4649575b420a09a16c108e43b31546895",
+    "client_adapter.py": "ea5237f4b947b32e745b9bcfba5490550ad270e0e77d1bc51f265ec8c8586020",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
     "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54",
-    "arms.py": "64f14eaa6700f0181aee303fae3fdacebb017e745dee18e9838552b9063b3f98",
+    "arms.py": "a1deecd02ca0b00068c335fd964df25cc48cd89df347efd1ef81838035d37b17",
     "drive_c.py": "f35680c9d445c3d742e9d01e38094f69a796e640a8e5f9ba8cc9f0bf09b15b44",
     "arm_c_config.json": "8180e93fe6a918122a0fb82c974c538787bd45274c23d9d97e0488fb65afb818",
     "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",

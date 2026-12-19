@@ -39,9 +39,9 @@ records both.
 import ast
 import json
 import os
-import subprocess
 import tempfile
 import time
+import traceback
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -68,8 +68,7 @@ RELAY = (
 )
 ORACLE = "# Reference requirements\nThese are the complete requirements of this task."
 NEEDED = ("process_timeout_seconds", "run_wall_seconds")
-# the sandbox or the forge did not do what it was asked: `infrastructure`
-FAILED = (subprocess.SubprocessError, OSError, RuntimeError)
+ERROR = "error.txt"  # the traceback of a run that ended on an exception
 
 
 OutOfTime = client_adapter.OutOfTime  # the run's wall limit passed before a call could start
@@ -166,9 +165,10 @@ def clarify(call, text, dialogue):
         record = call(out["final_response"], resume=record["session_id"])
 
 
-def dialogue_summary(records):
+def dialogue_summary(records, partial=()):
     """What the dialogue's own log says at the end of a run: the decisions by
-    source, and the recommendation requests nobody settled."""
+    source, the recommendation requests nobody settled, and how many
+    exchanges the run's limit stopped between two calls."""
     requests = {}
     for r in records:
         d = r["decision"]
@@ -178,6 +178,7 @@ def dialogue_summary(records):
             requests[d["settles_request"]] = False
     return {
         "exchanges": len(records),
+        "partial_exchanges": len(partial),
         "client_questions": sum(bool(r["attempts"]) for r in records),
         "decisions_by_source": dict(
             sorted(Counter(r["decision"]["source"] for r in records).items())
@@ -199,14 +200,21 @@ def integrity(calls, exchanges):
         for n, r in enumerate(calls, 1)
         if r["error"] in proc.INTEGRITY
     ]
-    for r in exchanges:
-        for a in r["attempts"]:
-            for role in ("client", "supervisor"):
-                call = a.get(f"{role}_call")
-                if call and call["error"] in proc.INTEGRITY:
-                    where = f"{r['question_id']}/{a['attempt']}"
-                    found.append({"role": role, "call": where, "class": call["error"]})
+    for role, where, call in evaluator_calls(exchanges):
+        if call["error"] in proc.INTEGRITY:
+            found.append({"role": role, "call": where, "class": call["error"]})
     return found
+
+
+def evaluator_calls(exchanges):
+    """Every Client and Supervisor call the dialogue's logs hold, in order."""
+    return [
+        (role, f"{r['question_id']}/{a['attempt']}", a[f"{role}_call"])
+        for r in exchanges
+        for a in r["attempts"]
+        for role in ("client", "supervisor")
+        if a.get(f"{role}_call")
+    ]
 
 
 def now():
@@ -215,18 +223,18 @@ def now():
 
 def run(
     spec, ctx, box, candidate, limits, run_dir, meta=None, dialogue=None, clarification=None,
-    plugin=None,
+    plugin=None, setup=None,
 ):  # fmt: skip
     """One run, to its sealed directory. `run_dir` must not hold a run. `meta`
     is recorded as given (the protocol and runtime the run belongs to).
     `dialogue` is arm B's and C's, `clarification` upstream's prompt for B,
-    `plugin` arm C's (`drive_c.run`)."""
+    `plugin` arm C's (`drive_c.run`). `setup`, when given, is called first
+    and returns the dialogue: what it raises ends the run like any other
+    failure of the sandbox, sealed."""
     run_dir, arm = Path(run_dir), spec["arm"]
     (run_dir / "raw" / "claude").mkdir(parents=True)
     needed = NEEDED + (("arm_c_rounds_per_run",) if arm == "C" else ())
     call = Calls(box, candidate, limits, run_dir, needed)
-    if dialogue:
-        dialogue.deadline = call.deadline
 
     def agent_pass():
         try:
@@ -238,6 +246,10 @@ def run(
     with tempfile.TemporaryDirectory(prefix="spec479-artifact-") as tmp:
         fetched = Path(tmp) / "fetched"
         try:
+            if setup:
+                dialogue = setup()
+            if dialogue:
+                dialogue.deadline = call.deadline
             box.start()
             box.put(ctx["workspace"], ".")
             try:
@@ -254,14 +266,23 @@ def run(
             # fetched whole or not at all: a copy that fails leaves no artifact
             if arm != "C" and box.get(DELIVERY_DIR, Path(tmp) / "partial"):
                 os.replace(Path(tmp) / "partial", fetched)
-        except FAILED as error:
+        except Exception as error:
+            # a sandbox or a forge that failed, or a defect of this code: the
+            # run ends as `infrastructure` and is sealed all the same, with
+            # the traceback beside the outcome. Nothing is retried
             failed = ("infrastructure", type(error).__name__)
+            with open(run_dir / ERROR, "x") as f:
+                f.write(traceback.format_exc())
         finally:
             box.stop()
         artifact = bundle.collect(fetched, run_dir)
     outcome, reason = failed or (
         ("completed", None) if artifact["files"] else ("no_artifact", None)
     )
+    # an exchange the run's limit stopped is no exchange, but its calls were
+    # made (each ended well, or the exchange would have ended on its error)
+    exchanges = dialogue.records() if dialogue else []
+    made = exchanges + dialogue.partial() if dialogue else []
     record = {
         **spec,
         "outcome": outcome,
@@ -269,10 +290,11 @@ def run(
         "calls": len(call.records),
         "artifact_files": len(artifact["files"]),
         "bundle_sha256": artifact["bundle_sha256"],
-        "dialogue": dialogue_summary(dialogue.records()) if dialogue else None,
-        "integrity_violations": integrity(call.records, dialogue.records() if dialogue else []),
+        "dialogue": dialogue_summary(dialogue.records(), dialogue.partial()) if dialogue else None,
+        "integrity_violations": integrity(call.records, exchanges),
         **detail,
     }
+    kept = ("error", "cli_version", "reported_model", "usage", "timing")
     files = {
         "manifest.json": {
             **spec,
@@ -285,8 +307,11 @@ def run(
         "outcome.json": record,
         "calls.json": call.records,
         "usage.json": [
-            {k: r[k] for k in ("error", "cli_version", "reported_model", "usage", "timing")}
-            for r in call.records
+            {"role": role, "call": where, **{k: r[k] for k in kept}}
+            for role, where, r in [
+                *(("candidate", n, r) for n, r in enumerate(call.records, 1)),
+                *evaluator_calls(made),
+            ]
         ],
     }
     for name, content in files.items():

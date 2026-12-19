@@ -875,6 +875,12 @@ class TestEntryPoints(Case):
                 "kw": {},
             }
 
+        def arm(spec, *a, setup=None, **kw):
+            # as `arms.run` does: the evaluator is there before anything else
+            self.dialogues.append(setup() if setup else None)
+            return run(spec, seen)
+
+        self.dialogues = []
         for run_id in sealed:
             self.sealed(run_id)
         self.edit("manifest.json", lambda m: m["pins"]["upstream"].update(files={}))
@@ -886,7 +892,7 @@ class TestEntryPoints(Case):
             mock.patch.object(spec_eval.arms, "clarification_system", lambda *a: ""),
             mock.patch.object(spec_eval.task_context, "load", lambda *a: {}),
             mock.patch.object(spec_eval.client_adapter, "Dialogue", lambda *a: "DIALOGUE"),
-            mock.patch.object(spec_eval.arms, "run", lambda spec, *a, **kw: run(spec, seen)),
+            mock.patch.object(spec_eval.arms, "run", arm),
             redirect_stdout(io.StringIO()),
             redirect_stderr(io.StringIO()) as err,
         ):
@@ -1040,6 +1046,27 @@ class TestEntryPoints(Case):
         self.assertEqual((code, self.ids()), (1, []))
         self.assertIn("was generated under another protocol or runtime configuration", err)
 
+    def test_an_infrastructure_outcome_ends_the_invocation_and_a_later_one_goes_on(self):
+        schedule = self.manifest["design"]["schedule"]
+
+        def broke(spec, seen):
+            return {**self.ran(spec, seen), "outcome": "infrastructure", "reason": "OSError"}
+
+        code, err = self.generate(broke)
+        self.assertEqual((code, self.ids()), (1, schedule[:1]))
+        self.assertEqual(
+            err, f"generate stopped: {schedule[0]} ended as infrastructure (OSError)\n"
+        )
+        # sealed and valid: the next invocation passes over it, and nothing is retried
+        self.sealed(schedule[0], outcome="infrastructure", reason="OSError")
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, err, self.ids()), (0, "", schedule[1:]))
+
+    def test_the_dialogue_is_made_by_the_runs_setup(self):
+        self.generate(self.ran)
+        arms_of = [x.split("-")[-2] for x in self.manifest["design"]["schedule"]]
+        self.assertEqual(self.dialogues, ["DIALOGUE" if a in "BC" else None for a in arms_of])
+
     def test_a_directory_that_holds_another_run_stops_the_schedule(self):
         schedule = self.manifest["design"]["schedule"]
         self.sealed(schedule[0], run_id=schedule[5])
@@ -1132,7 +1159,7 @@ class TestCommittedManifest(unittest.TestCase):
 
     def test_the_protocol_is_frozen_and_the_execution_manifest_is_not(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
-        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 3)
+        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 4)
         execution = self.manifest["execution_freeze"]
         self.assertEqual(
             (

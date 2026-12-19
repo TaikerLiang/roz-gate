@@ -231,6 +231,35 @@ class TestRunLimit(Case):
         self.assertEqual(d.records(), [])
         self.assertTrue((d.dir / "raw" / "001-01-client.jsonl").is_file())
 
+    def test_an_exchange_the_limit_stops_between_two_calls_is_kept_apart(self):
+        d = self.dialogue(answered("Blue."))
+        d.deadline = 10
+        with mock.patch.object(client_adapter, "time", Clock(0, 100)):
+            with self.assertRaises(client_adapter.OutOfTime):
+                d.ask("Q1", "Which colour?", "t", HERE)
+        (cut,) = d.partial()
+        (attempt,) = cut.pop("attempts")
+        self.assertEqual(
+            cut,
+            {
+                "question_id": "Q1",
+                "thread": "t",
+                "origin": HERE,
+                "asked": "Which colour?",
+                "ended": "run_wall_seconds",
+            },
+        )
+        self.assertEqual(attempt["client_draft"], "Blue.")
+        self.assertIsNone(attempt["client_call"]["error"])
+        self.assertNotIn("supervisor_call", attempt)
+        self.assertEqual(d.records(), [])  # no exchange: nothing numbers or answers from it
+
+    def test_a_dialogue_nothing_stopped_has_no_partial_exchange(self):
+        d = self.dialogue(answered("Blue."))
+        d.ask("Q1", "Which colour?", "t", HERE)
+        self.assertEqual(d.partial(), [])
+        self.assertFalse(d.cut.exists())
+
     def test_a_call_gets_the_time_that_is_left_when_that_is_less(self):
         slow = [{"sleep": 20}]
         d = self.dialogue([slow], process_timeout_seconds=60)

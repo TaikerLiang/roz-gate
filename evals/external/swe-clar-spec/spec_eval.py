@@ -504,15 +504,16 @@ def generate(args, manifest, limits, digest):
             return 1
         ctx = task_context.load(args.upstream, entry["task"], selection)
         made = prepare(entry, manifest, base, limits, digest, ctx, texts, args.out, os.environ)
-        dialogue = None
+
+        def evaluator(made=made):
+            made["evaluator"].start()
+            return client_adapter.Dialogue(*made["dialogue"])
+
         try:
-            if made["evaluator"]:
-                dialogue = client_adapter.Dialogue(*made["dialogue"])
-                made["evaluator"].start()
             run = {k: entry[k] for k in ("run_id", "task", "arm")}
             record = arms.run(
-                run, ctx, made["box"], made["candidate"], limits, run_dir, dialogue=dialogue,
-                **made["kw"],
+                run, ctx, made["box"], made["candidate"], limits, run_dir,
+                setup=evaluator if made["evaluator"] else None, **made["kw"],
             )  # fmt: skip
         finally:
             if made["evaluator"]:
@@ -520,6 +521,11 @@ def generate(args, manifest, limits, digest):
         print(json.dumps({k: record[k] for k in ("run_id", "outcome", "reason")}), flush=True)
         if record["integrity_violations"]:
             print(stopped(entry["run_id"], record["integrity_violations"]), file=sys.stderr)
+            return 1
+        if record["outcome"] == "infrastructure":
+            # sealed, and a later invocation passes over it: nothing is retried
+            reason = f"{entry['run_id']} ended as infrastructure ({record['reason']})"
+            print(f"generate stopped: {reason}", file=sys.stderr)
             return 1
         if args.run:
             return 0

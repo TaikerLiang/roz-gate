@@ -6,7 +6,7 @@ against the task's reference requirements. Nothing is implemented and no
 acceptance test is run.
 
 **No model has been called. No result exists and none is claimed. The pilot is
-not approved.** The protocol is frozen at revision 3; the execution manifest
+not approved.** The protocol is frozen at revision 4; the execution manifest
 freeze does not exist (§ Two freezes). This page is the protocol; the files
 beside it are its model-free parts, built in four PRs. Three are here: the
 protocol, the manifest and the two CLI adapters; the shared
@@ -690,9 +690,11 @@ extension, and its bytes are unchanged.
 |---|---|
 | `manifest.json` | the schedule entry, the protocol revision and digests, the pins, the image, the candidate model, the limits, start and end |
 | `outcome.json` | the outcome and its reason, the number of calls, the artifact's file count and `bundle_sha256`, the dialogue's summary (exchanges, questions to the Client, decisions by source, open requests, unresolved items), and for arm C the rounds, the gates, the violations |
-| `calls.json`, `usage.json` | every candidate call's record; per call the error class, CLI version, reported model, usage and timing, each with its telemetry class |
+| `calls.json` | every candidate call's record |
+| `usage.json` | one line per call of the run, the candidate's and then the Client's and Supervisor's, with its role and its place (`call`): the error class, CLI version, reported model, usage and timing, each with its telemetry class |
+| `error.txt` | only when the run ended on an exception: its traceback |
 | `raw/claude/` | the raw events of every call |
-| `dialogue/` | B and C: `exchanges.jsonl` and the roles' raw output |
+| `dialogue/` | B and C: `exchanges.jsonl`, `partial.jsonl` when the run's limit stopped an exchange, and the roles' raw output |
 | `forge/`, `holder/` | C: the forge's state and git remote; the holder's log |
 | `artifacts/`, `artifact-manifest.json` | the specification as delivered |
 
@@ -709,7 +711,7 @@ extension, and its bytes are unchanged.
 | `stalled`, `round_limit` | C: two rounds changed nothing; the rounds ran out |
 | `protocol_failure`, `invalid` | C: #439's reading of the forge (the specification is not ready by the loop's own check; an ambiguous record) |
 | `boundary_violation` | C: an implementer was dispatched, or a product file changed (§ The stop boundary) |
-| `infrastructure` | the sandbox or the forge failed, or the specification could not be fetched |
+| `infrastructure` | the sandbox or the forge failed, the specification could not be fetched, or the run ended on any other exception (`reason`: its type) |
 
 **The outcome and the artifact are recorded apart.** `outcome` says how the
 run ended; `artifact_files` and the bundle say what specification it left. A
@@ -741,9 +743,21 @@ C's holder: past it no Client or Supervisor call starts, and one that starts
 before it gets the time that is left when that is less than
 `process_timeout_seconds`. Either way the run ends `timeout`
 (`run_wall_seconds`), not `dialogue_ended` or `blocked`. An exchange stopped
-between two calls leaves no line in `exchanges.jsonl` (the raw output of the
-calls it made stays under `dialogue/raw/`); a call the limit cut short is
-logged as that exchange's terminal error.
+between two calls is no exchange and leaves no line in `exchanges.jsonl`: what
+was asked and the attempts made go to `dialogue/partial.jsonl`, which nothing
+reads to number, answer or decide. The outcome counts them
+(`dialogue.partial_exchanges`) and `usage.json` holds their calls. A call the
+limit cut short is logged as that exchange's terminal error.
+
+**Every run that starts is sealed.** Whatever is raised while a run is under
+way, by the sandbox, the forge, the evaluator's container or a defect of
+this code, ends it as `infrastructure` with the exception's type as the
+reason and its traceback in `error.txt`, and the directory is sealed with the
+history it has. `generate` then exits non-zero and starts no later run in
+that invocation. The sealed run stands: a later invocation passes over it
+and goes on with the next one. **Nothing is retried**, and the run is not
+made again. Only a driver that is killed leaves an unsealed directory, and
+`generate` stops at one until the maintainer has looked at it.
 
 These names replace the six this page gave at revision 2, which were written
 before the arms existed. A failed run keeps its history and its reason and

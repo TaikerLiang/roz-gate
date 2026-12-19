@@ -36,7 +36,7 @@ from runs import (  # noqa: E402
     sandbox,
     wrote,
 )
-from scripted import TURN, answered, draft, not_defined, review  # noqa: E402
+from scripted import KNOWLEDGE, LIMITS, TURN, answered, draft, not_defined, review  # noqa: E402
 
 
 def another_model(reply):
@@ -264,6 +264,89 @@ class TestOutcomes(RunCase):
         self.assertEqual((self.tmp / "run.codex.json.count").read_text(), "1")
         self.assertEqual(out["dialogue"]["decisions_by_source"], {"terminal_error": 1})
         self.assertEqual(out["artifact_files"], 1)
+
+    def test_an_exchange_the_wall_limit_stops_between_two_calls_is_kept(self):
+        class Late(client_adapter.Dialogue):
+            def _call(self, *a):
+                try:
+                    return super()._call(*a)
+                finally:
+                    self.deadline = time.monotonic() - 1  # the limit passes during the call
+
+        calls = [self.turn("Which colour?", wrote())]
+        with mock.patch.object(client_adapter, "Dialogue", Late):
+            out, run_dir, _ = self.generate("B", calls, answered("Blue."))
+        self.assertEqual((out["outcome"], out["reason"]), ("timeout", "run_wall_seconds"))
+        self.assertEqual(
+            (out["dialogue"]["exchanges"], out["dialogue"]["partial_exchanges"]), (0, 1)
+        )
+        (cut,) = [json.loads(x) for x in (run_dir / "dialogue" / "partial.jsonl").open()]
+        self.assertEqual((cut["question_id"], cut["asked"]), ("B001", "Which colour?"))
+        usage = json.loads((run_dir / "usage.json").read_text())
+        self.assertEqual(
+            [(u["role"], u["call"]) for u in usage], [("candidate", 1), ("client", "B001/1")]
+        )
+        self.assertEqual(bundle.verify(run_dir), [])
+
+    def test_the_usage_of_every_call_of_a_run_is_kept_with_its_role(self):
+        calls = [self.turn("Which colour?"), self.turn(DONE, wrote())]
+        _, run_dir, _ = self.generate("B", calls, answered("Blue."))
+        usage = json.loads((run_dir / "usage.json").read_text())
+        self.assertEqual(
+            [(u["role"], u["call"]) for u in usage],
+            [("candidate", 1), ("candidate", 2), ("client", "B001/1"), ("supervisor", "B001/1")],
+        )
+        for u in usage:
+            self.assertEqual(
+                sorted(u),
+                ["call", "cli_version", "error", "reported_model", "role", "timing", "usage"],
+            )
+
+    def test_a_defect_ends_the_run_sealed_with_its_traceback(self):
+        class Defect(sandbox.Local):
+            def put(self, source, dest):
+                raise KeyError("a programming error")
+
+        box = Defect(self.tmp / "defect.box", ["unused"])
+        out, run_dir, _ = self.generate("A", [self.turn("Done.")], box=box)
+        self.assertEqual((out["outcome"], out["reason"]), ("infrastructure", "KeyError"))
+        said = (run_dir / "error.txt").read_text()
+        self.assertIn("Traceback (most recent call last)", said)
+        self.assertIn("KeyError: 'a programming error'", said)
+        self.assertTrue(box.stopped)
+        self.assertEqual(bundle.verify(run_dir), [])
+
+    def test_a_run_that_ends_on_no_exception_has_no_traceback(self):
+        _, run_dir, _ = self.generate("A", [self.turn("Done.", wrote())])
+        self.assertFalse((run_dir / "error.txt").exists())
+
+    def test_a_setup_that_fails_ends_the_run_sealed_before_any_call(self):
+        def setup():
+            raise OSError("the evaluator's container did not start")
+
+        box = sandbox.Local(self.tmp / "setup.box", [str(CODE / "fake_cli" / "claude")])
+        out, run_dir, _ = self.generate("A", [self.turn("Done.")], box=box, setup=setup)
+        self.assertEqual((out["outcome"], out["reason"]), ("infrastructure", "OSError"))
+        self.assertEqual((out["calls"], box.root.exists()), (0, False))
+        self.assertTrue(box.stopped)
+        self.assertEqual(bundle.verify(run_dir), [])
+
+    def test_the_dialogue_a_setup_returns_is_the_runs(self):
+        calls = [self.turn("Which colour?"), self.turn(DONE, wrote())]
+        made = []
+
+        def setup():
+            made.append(
+                client_adapter.Dialogue(
+                    self.tmp / "made", KNOWLEDGE, self.texts, LIMITS,
+                    self.codex(answered("Blue."), "made"),
+                )
+            )  # fmt: skip
+            return made[0]
+
+        out, _, _ = self.generate("A", calls, name="made-run", setup=setup)
+        self.assertEqual(out["dialogue"]["exchanges"], 0)
+        self.assertIsNotNone(made[0].deadline)
 
     def test_the_dialogue_has_the_runs_deadline(self):
         seen = []
