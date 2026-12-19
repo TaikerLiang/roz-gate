@@ -4765,6 +4765,40 @@ MUTANTS = [
         "test_e2e",
         ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
     ),
+    # ---- PR 4: a reservation holds the grace of a call cut at its limit (Codex P2) ----
+    (
+        "ledger.py",
+        "a judgment reserves its timeout without the grace",
+        '        wall = limits["judgment_timeout_seconds"] + grace\n',
+        '        wall = limits["judgment_timeout_seconds"]\n',
+        "test_ledger",
+        [
+            "TestRefusal.test_wall_time_is_reserved_with_the_grace_of_a_call_cut_at_its_limit",
+            "TestWorstCase.test_a_judgment_is_one_call_within_its_timeout",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a run reserves its wall limit without the grace",
+        '        wall = limits["run_wall_seconds"] + grace\n',
+        '        wall = limits["run_wall_seconds"]\n',
+        "test_ledger",
+        [
+            "TestRefusal.test_wall_time_is_reserved_with_the_grace_of_a_call_cut_at_its_limit",
+            "TestWorstCase.test_a_direct_run_is_one_candidate_call_within_the_runs_wall_limit",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a refusal does not show the grace it reserved",
+        '{**{k: limits[k] for k in names}, "grace_seconds": grace}',
+        "{k: limits[k] for k in names}",
+        "test_ledger",
+        [
+            "TestWorstCase.test_arm_c_makes_one_candidate_call_a_round",
+            "TestRefusal.test_a_count_is_reserved_before_the_run",
+        ],
+    ),
     # ---- PR 4: a FIFO is never opened, a check never hangs (Codex P2) ----
     (
         "native.py",
@@ -5721,7 +5755,7 @@ MUTANTS = [
         [
             "TestRefusal.test_a_count_is_reserved_before_the_run",
             "TestRefusal.test_the_evaluators_calls_are_reserved_for_the_arms_that_have_a_client",
-            "TestRefusal.test_wall_time_is_reserved",
+            "TestRefusal.test_wall_time_is_reserved_with_the_grace_of_a_call_cut_at_its_limit",
             "TestRefusal.test_a_judgment_is_reserved",
         ],
     ),
@@ -5733,7 +5767,7 @@ MUTANTS = [
         "test_ledger",
         [
             "TestRefusal.test_a_count_is_reserved_before_the_run",
-            "TestRefusal.test_wall_time_is_reserved",
+            "TestRefusal.test_wall_time_is_reserved_with_the_grace_of_a_call_cut_at_its_limit",
         ],
     ),
     (
@@ -5801,31 +5835,31 @@ MUTANTS = [
     (
         "ledger.py",
         "a judgment reserves no time",
-        '(0, 0, 1, limits["judgment_timeout_seconds"])',
+        "(0, 0, 1, wall)",
         "(0, 0, 1, 0)",
         "test_ledger",
         [
             "TestWorstCase.test_a_judgment_is_one_call_within_its_timeout",
-            "TestRefusal.test_wall_time_is_reserved",
+            "TestRefusal.test_wall_time_is_reserved_with_the_grace_of_a_call_cut_at_its_limit",
         ],
     ),
     (
         "ledger.py",
         "a judgment is not reserved",
-        '(0, 0, 1, limits["judgment_timeout_seconds"])',
-        '(0, 0, 0, limits["judgment_timeout_seconds"])',
+        "(0, 0, 1, wall)",
+        "(0, 0, 0, wall)",
         "test_ledger",
         ["TestRefusal.test_a_judgment_is_reserved"],
     ),
     (
         "ledger.py",
         "a run reserves no time",
-        '(turns, evaluator, 0, limits["run_wall_seconds"])',
+        "(turns, evaluator, 0, wall)",
         "(turns, evaluator, 0, 0)",
         "test_ledger",
         [
             "TestWorstCase.test_a_direct_run_is_one_candidate_call_within_the_runs_wall_limit",
-            "TestRefusal.test_wall_time_is_reserved",
+            "TestRefusal.test_wall_time_is_reserved_with_the_grace_of_a_call_cut_at_its_limit",
         ],
     ),
     (

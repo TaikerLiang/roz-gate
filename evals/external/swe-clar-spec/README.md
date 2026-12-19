@@ -1045,6 +1045,15 @@ Six aggregate limits in `limits.json`, all `null` until proposed:
 `pilot_wall_seconds` are counts and time the driver measures itself, so a
 run or a judgment starts only if the most it can add still fits
 (`ledger.worst_case`, its inputs printed on a refusal): no overshoot.
+Time is the sum of the calls' `wall_seconds`, and a call that times out is
+measured through `proc.GRACE` (5 s) more, from SIGTERM to SIGKILL. So a
+judgment reserves `judgment_timeout_seconds` + 5. A run reserves
+`run_wall_seconds` + 5, its true worst case: its calls never overlap (arm
+C's evaluator calls are the holder's, between two passes), none starts
+once `run_wall_seconds` has passed since the run began, and each is given
+at most the time that is left, so only the last call can end past the
+limit, and by one grace at most, whatever `process_timeout_seconds` is
+(to within the milliseconds the SIGKILL itself takes).
 `pilot_candidate_cost_usd` and `pilot_evaluator_tokens` are usage, which no
 CLI caps in flight: they are compared after the fact, so the overshoot is
 one run, and neither is a spend guarantee. Usage that was not observed is

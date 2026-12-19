@@ -233,9 +233,9 @@ class TestWorstCase(unittest.TestCase):
                         "pilot_candidate_calls": 1,
                         "pilot_evaluator_calls": 0,
                         "pilot_judgments": 0,
-                        "pilot_wall_seconds": 600,
+                        "pilot_wall_seconds": 605,
                     },
-                    {"run_wall_seconds": 600},
+                    {"run_wall_seconds": 600, "grace_seconds": 5},
                 ),
             )
 
@@ -254,6 +254,7 @@ class TestWorstCase(unittest.TestCase):
                 "client_questions_per_run": 5,
                 "supervisor_revisions_per_reply": 2,
                 "arm_c_rounds_per_run": 8,
+                "grace_seconds": 5,
             },
         )
 
@@ -272,9 +273,9 @@ class TestWorstCase(unittest.TestCase):
                     "pilot_candidate_calls": 0,
                     "pilot_evaluator_calls": 0,
                     "pilot_judgments": 1,
-                    "pilot_wall_seconds": 300,
+                    "pilot_wall_seconds": 305,
                 },
-                {"judgment_timeout_seconds": 300},
+                {"judgment_timeout_seconds": 300, "grace_seconds": 5},
             ),
         )
 
@@ -293,7 +294,7 @@ class TestRefusal(Case):
             self.refusal("C", pilot_candidate_calls=12),
             "the budget pilot_candidate_calls would not hold: 5 used + 8 at most for the next "
             'C > 12 (from {"arm_c_rounds_per_run": 8, "client_questions_per_run": 5, '
-            '"run_wall_seconds": 600, "supervisor_revisions_per_reply": 2})',
+            '"grace_seconds": 5, "run_wall_seconds": 600, "supervisor_revisions_per_reply": 2})',
         )
         self.assertIsNone(self.refusal("A", pilot_candidate_calls=12))
 
@@ -303,15 +304,19 @@ class TestRefusal(Case):
         self.assertIsNone(self.refusal("B", pilot_evaluator_calls=40))
         self.assertIsNone(self.refusal("A", pilot_evaluator_calls=10))
 
-    def test_wall_time_is_reserved(self):
+    def test_wall_time_is_reserved_with_the_grace_of_a_call_cut_at_its_limit(self):
+        # a call that times out is measured through proc.GRACE more: what is
+        # left must hold the limit and the grace, not the limit alone
+        self.assertEqual(ledger.proc.GRACE, 5)
         self.run_of("01-T-A-r1", candidate(wall=500))
-        self.assertIn(
-            "pilot_wall_seconds would not hold: 500 used + 600 at most",
-            self.refusal("A", pilot_wall_seconds=1099),
-        )
-        self.assertIsNone(self.refusal("A", pilot_wall_seconds=1100))
-        self.assertIsNone(self.refusal("judgment", pilot_wall_seconds=800))
-        self.assertIn("+ 300 at most", self.refusal("judgment", pilot_wall_seconds=799))
+        for arm in "ABCO":
+            self.assertIn(
+                "pilot_wall_seconds would not hold: 500 used + 605 at most",
+                self.refusal(arm, pilot_wall_seconds=1100),  # left == run_wall_seconds
+            )
+            self.assertIsNone(self.refusal(arm, pilot_wall_seconds=1105))  # + the grace
+        self.assertIn("+ 305 at most", self.refusal("judgment", pilot_wall_seconds=800))
+        self.assertIsNone(self.refusal("judgment", pilot_wall_seconds=805))
 
     def test_a_judgment_is_reserved(self):
         self.judgment("J-1")

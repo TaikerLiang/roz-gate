@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "9bb5d90a7fa1ace3f65ffd0a54bf5de37f86964683c0e60d251bdc592ba5fe48",
+    "protocol_digest": "e8ad6c26a52c5b1bd178f1a42bb2dec1e5c9e04ed73dcea0b9f1fc99a451ac21",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -156,7 +156,7 @@
     "sha256_without_approved_by": "414010e5a0f068fd5f1b2232e4e074d9e8c49ac1ca98bdfd6b358aacc3992fa8"
   },
   "frozen_files": {
-    "README.md": "98f45607aa692a62a33f4021e8edebb7b05a0411292847128a03af39b733e69d",
+    "README.md": "0019aa8cc7311d264531211db199e8eefb65f1ffa3f99a838e8f8e0e044e74c4",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "f344ad2316d5f38db122ff6a894738e078135b60a385af0eb4678342d320cc60",
@@ -180,7 +180,7 @@
     "../hil-bench/forge_client.py": "fdbbac799ff47170aeafc11648a4646ca82c4d982781a2f8264b304576ed9cc8",
     "../../replay/forge-stub/gh": "6efc589ca9c943c35e5d0c739a67615a691d16e9306b9b86e730884eef21b21e",
     "egress.py": "797157935deab9bcd0980e4ef44c44db1288aff799d01de386c3c7a36f03d023",
-    "ledger.py": "071cbcc8b4c422754fdc2ae9d92b53dae3f5667629f8e75744a5dec6771e1318",
+    "ledger.py": "28fe4a749984d742f48594e9500192bbb78c2852ea108025cc834b2621facdaf",
     "history.py": "50025460337b348d03872aaf4a697888d27b4eebcb2cd8d12f503997361fa76b",
     "native.py": "1ff8f6e0621ad69f69ad2234d11725f2734d249a126ea338d18cbcc05c1360eb",
     "langfuse_payloads.py": "08ee28b4cb0bcc48097530631044db9329d3d7c0c0db605f6b3ad92df03d5211",

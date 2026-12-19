@@ -30,6 +30,7 @@ import json
 from pathlib import Path
 
 import bundle
+import proc
 
 COUNTED = ("pilot_candidate_calls", "pilot_evaluator_calls", "pilot_judgments")
 TIMED = ("pilot_wall_seconds",)
@@ -140,10 +141,23 @@ def worst_case(what, limits):
     (its candidate calls, the first one included), C one per round.
     An exchange with the Client is at most `supervisor_revisions_per_reply`
     + 1 attempts of two calls, and a run has at most
-    `client_questions_per_run` of them."""
+    `client_questions_per_run` of them.
+
+    Time is what the calls' `wall_seconds` add up to, and a call that times
+    out is measured through `proc.GRACE` more, SIGTERM to SIGKILL. A
+    judgment is one call: `judgment_timeout_seconds` + the grace. A run's
+    calls never overlap (arm C's evaluator calls are the holder's, between
+    two passes), none starts once `run_wall_seconds` has passed since the
+    run began, and each is given at most the time that is left: so every
+    call but the last ends within the run's wall limit, the last at most one
+    grace past it, and the sum is at most `run_wall_seconds` + one grace,
+    whatever each call's own `process_timeout_seconds` (to within the
+    milliseconds the SIGKILL itself takes)."""
+    grace = proc.GRACE
     if what == "judgment":
         names = ["judgment_timeout_seconds"]
-        most = dict(zip(COUNTED + TIMED, (0, 0, 1, limits["judgment_timeout_seconds"])))
+        wall = limits["judgment_timeout_seconds"] + grace
+        most = dict(zip(COUNTED + TIMED, (0, 0, 1, wall)))
     else:
         names, turns, evaluator = ["run_wall_seconds"], 1, 0
         if what in "BC":
@@ -156,8 +170,9 @@ def worst_case(what, limits):
         if what == "C":
             names.append("arm_c_rounds_per_run")
             turns = limits["arm_c_rounds_per_run"]
-        most = dict(zip(COUNTED + TIMED, (turns, evaluator, 0, limits["run_wall_seconds"])))
-    return most, {k: limits[k] for k in names}
+        wall = limits["run_wall_seconds"] + grace
+        most = dict(zip(COUNTED + TIMED, (turns, evaluator, 0, wall)))
+    return most, {**{k: limits[k] for k in names}, "grace_seconds": grace}
 
 
 def refusal(table, what, limits):
