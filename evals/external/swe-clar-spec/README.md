@@ -750,7 +750,7 @@ extension, and its bytes are unchanged.
 | `round_limit` | B: its turns ran out (`arm_b_turns_per_run`); C: its rounds ran out (`arm_c_rounds_per_run`) |
 | `protocol_failure`, `invalid` | C: #439's reading of the forge (the specification is not ready by the loop's own check; an ambiguous record) |
 | `boundary_violation` | C: an implementer was dispatched, or a product file changed (§ The stop boundary) |
-| `infrastructure` | the sandbox or the forge failed, the specification could not be fetched, or the run ended on any other exception (`reason`: its type) |
+| `infrastructure` | the sandbox or the forge failed, the specification could not be fetched, or the run ended on any other exception (`reason`: its type); a container that is not the one asked for (`reason`: `container_mismatch`, an integrity violation) |
 
 **The outcome and the artifact are recorded apart.** `outcome` says how the
 run ended; `artifact_files` and the bundle say what specification it left. A
@@ -776,6 +776,17 @@ sealing such a run `generate` starts no later run and exits non-zero, and
 it keeps refusing while that run stands in the schedule. A judge call that
 ends in one is a `failed` judgment marked `integrity_violation`, and `judge`
 exits non-zero. Nothing is retried and no other model is tried.
+
+A fourth class, `container_mismatch`, is found before any call: after
+`docker start` each container is inspected (`sandbox.Docker.start`), and one
+whose image, user, network or working directory is not what its `docker
+create` asked for, or that has any mount or privilege, raises
+`sandbox.ContainerMismatch`. The run ends as `infrastructure` with reason
+`container_mismatch`, no model call made in any container, and is sealed
+with the problems in `integrity_violations` (role `container`); `generate`
+stops as for the others. A judge's container that mismatches leaves its
+judgment directory unsealed, which stops `judge` and the ledger until the
+maintainer looks.
 
 **The run's wall limit bounds the evaluator's calls too**, in B and through
 C's holder: past it no Client or Supervisor call starts, and one that starts

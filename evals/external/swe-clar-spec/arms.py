@@ -51,6 +51,7 @@ import cli_claude
 import client_adapter
 import drive_c
 import proc
+import sandbox
 
 DELIVERY_DIR = "specification"
 DELIVER = (
@@ -248,7 +249,7 @@ def run(
         except OutOfTime:
             return "timeout", "run_wall_seconds"
 
-    started, failed, detail = now(), None, {}
+    started, failed, detail, mismatch = now(), None, {}, None
     with tempfile.TemporaryDirectory(prefix="spec479-artifact-") as tmp:
         fetched = Path(tmp) / "fetched"
         try:
@@ -272,6 +273,11 @@ def run(
             # fetched whole or not at all: a copy that fails leaves no artifact
             if arm != "C" and box.get(DELIVERY_DIR, Path(tmp) / "partial"):
                 os.replace(Path(tmp) / "partial", fetched)
+        except sandbox.ContainerMismatch as error:
+            # not the container the manifest asked for: no call is made in it
+            failed, mismatch = ("infrastructure", "container_mismatch"), error
+            with open(run_dir / ERROR, "x") as f:
+                f.write(str(error) + "\n")
         except Exception as error:
             # a sandbox or a forge that failed, or a defect of this code: the
             # run ends as `infrastructure` and is sealed all the same, with
@@ -297,7 +303,19 @@ def run(
         "artifact_files": len(artifact["files"]),
         "bundle_sha256": artifact["bundle_sha256"],
         "dialogue": dialogue_summary(dialogue.records(), dialogue.partial()) if dialogue else None,
-        "integrity_violations": integrity(call.records, exchanges),
+        "integrity_violations": integrity(call.records, exchanges)
+        + (
+            [
+                {
+                    "role": "container",
+                    "call": mismatch.name,
+                    "class": "container_mismatch",
+                    "problems": mismatch.problems,
+                }
+            ]
+            if mismatch
+            else []
+        ),  # fmt: skip
         **detail,
     }
     kept = ("error", "cli_version", "reported_model", "usage", "timing")

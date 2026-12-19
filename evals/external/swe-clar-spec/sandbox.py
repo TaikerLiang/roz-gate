@@ -29,6 +29,7 @@ container gets. Both are parameters (manifest `containers`, null until the
 live-preflight proposal). The network allow-list is PR 4's, with its probes.
 """
 
+import json
 import posixpath
 import re
 import shutil
@@ -37,10 +38,45 @@ from pathlib import Path
 
 PREFIX = "spec479-"
 EVALUATOR_DIR = "/work"
-EVALUATOR_USER = "1000:1000"
+EVALUATOR_USER = CANDIDATE_USER = "1000:1000"
 IMAGE_ID = re.compile(r"sha256:[0-9a-f]{64}")
 # how a container names the host, where arm C's forge listens
 HOST = "host.docker.internal"
+
+
+class ContainerMismatch(RuntimeError):
+    """A started container that is not what its `docker create` asked for:
+    an integrity violation (`proc.INTEGRITY`, `container_mismatch`), found
+    before any model call."""
+
+    def __init__(self, name, problems):
+        super().__init__("%s: %s" % (name, "; ".join(problems)))
+        self.name, self.problems = name, problems
+
+
+def asked(create):
+    """What a `docker create` command line asks for, as `inspect` shows it."""
+
+    def value(flag):
+        return create[create.index(flag) + 1] if flag in create else None
+
+    return {"image": create[-3], "user": value("--user"), "network": value("--network"),
+            "workdir": value("-w")}  # fmt: skip
+
+
+def mismatches(container, want):
+    """How a container, as `docker inspect` gives it, differs from `want`
+    (`asked`): its image, user, network and working directory, and any
+    mount or privilege at all."""
+    config, host = container["Config"], container["HostConfig"]
+    got = {"image": container["Image"], "user": config.get("User") or None,
+           "network": host.get("NetworkMode"), "workdir": config.get("WorkingDir")}  # fmt: skip
+    found = ["%s %r, not %r" % (k, got[k], v) for k, v in want.items() if got[k] != v]
+    if container.get("Mounts") or host.get("Binds"):
+        found.append("%d mount(s)" % len(container.get("Mounts") or host.get("Binds")))
+    if host.get("Privileged"):
+        found.append("privileged")
+    return found
 
 
 def pinned(image):
@@ -50,10 +86,11 @@ def pinned(image):
 
 
 def candidate_create(name, image, platform, resources, network, workdir):
-    """`docker create` for one candidate run: the task's own limits, one
-    network, no mount, no variable."""
+    """`docker create` for one candidate run: uid 1000 (upstream's candidate
+    uid), the task's own limits, one network, no mount, no variable."""
     return [
         "docker", "create", "--name", PREFIX + name, "--platform", platform,
+        "--user", CANDIDATE_USER,
         "--cpus", str(resources["cpus"]), "--memory", "%dm" % resources["memory_mb"],
         "--pids-limit", str(resources["pids"]), "--network", network, "-w", workdir,
         pinned(image), "sleep", "infinity",
@@ -90,8 +127,14 @@ class Docker:
         return posixpath.join(self.workdir, path)
 
     def start(self):
+        """Create, start, then inspect: a container that is not the one asked
+        for raises `ContainerMismatch` before anything runs in it."""
         self.run(self.create, check=True, capture_output=True, text=True)
         self._docker("start", PREFIX + self.name)
+        (container,) = json.loads(self._docker("inspect", PREFIX + self.name).stdout)
+        problems = mismatches(container, asked(self.create))
+        if problems:
+            raise ContainerMismatch(PREFIX + self.name, problems)
 
     def sh(self, script, check=True):
         return self._docker(
@@ -99,8 +142,11 @@ class Docker:
         )
 
     def put(self, source, dest):
-        """The content of a host directory into a directory of the container."""
-        self._docker("exec", PREFIX + self.name, "mkdir", "-p", self.path(dest))
+        """The content of a host directory into a directory of the container.
+        A directory outside the working one is made by root (the container's
+        user may not write there; what `docker cp` brings keeps its modes)."""
+        root = ["-u", "0"] if dest.startswith("/") else []
+        self._docker("exec", *root, PREFIX + self.name, "mkdir", "-p", self.path(dest))
         self._docker("cp", f"{Path(source)}/.", f"{PREFIX}{self.name}:{self.path(dest)}")
 
     def put_file(self, source, name):

@@ -712,14 +712,24 @@ USED = {
 
 
 class Recorder:
-    """Stands where `subprocess.run` does and starts nothing."""
+    """Stands where `subprocess.run` does and starts nothing; `docker inspect`
+    shows the container the last `docker create` asked for."""
 
     def __init__(self):
         self.calls = []
 
     def __call__(self, argv, **kw):
         self.calls.append(list(argv))
-        return subprocess.CompletedProcess(argv, 0, "", "")
+        out = ""
+        if argv[:2] == ["docker", "inspect"]:
+            create = [c for c in self.calls if c[:2] == ["docker", "create"]][-1]
+            want = spec_eval.sandbox.asked(create)
+            out = json.dumps(
+                [{"Image": want["image"], "Mounts": [],
+                  "Config": {"User": want["user"], "WorkingDir": want["workdir"]},
+                  "HostConfig": {"NetworkMode": want["network"]}}]
+            )  # fmt: skip
+        return subprocess.CompletedProcess(argv, 0, out, "")
 
 
 class TestEntryPoints(Case):
@@ -847,6 +857,7 @@ class TestEntryPoints(Case):
                     "judge-J-1", "sha256:" + "e" * 64, "fixture-evaluator-net"
                 ),
                 ["docker", "start", "spec479-judge-J-1"],
+                ["docker", "inspect", "spec479-judge-J-1"],
                 ["docker", "rm", "-f", "spec479-judge-J-1"],
             ],
         )

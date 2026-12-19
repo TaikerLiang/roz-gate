@@ -233,6 +233,36 @@ class TestEvaluatorPlace(RunCase):
             self.assertNotIn(word, found)
 
 
+class TestContainerMismatch(RunCase):
+    def test_a_candidate_container_that_is_not_the_one_asked_for_makes_no_call(self):
+        create = sandbox.candidate_create(
+            "01-T-A-r1", IMAGE, "linux/amd64", RESOURCES, "candidate-net", "/workspace"
+        )
+        run = Recorder(inspected(create, Mounts=[{"Type": "bind"}]))
+        box = sandbox.Docker("01-T-A-r1", create, "/workspace", ["claude"], run=run)
+        out, run_dir, _ = self.generate("A", [self.turn("Done.", wrote())], box=box)
+        self.assertEqual((out["outcome"], out["reason"], out["calls"]),
+                         ("infrastructure", "container_mismatch", 0))  # fmt: skip
+        (found,) = out["integrity_violations"]
+        self.assertEqual(
+            (found["class"], found["call"], found["problems"]),
+            ("container_mismatch", "spec479-01-T-A-r1", ["1 mount(s)"]),
+        )
+        self.assertIn(found["class"], arms.proc.INTEGRITY)
+        self.assertEqual([a[1] for a in run.argvs], ["create", "start", "inspect", "rm"])
+        bundle.verify(run_dir)
+
+    def test_an_evaluator_container_that_is_not_the_one_asked_for_makes_no_call(self):
+        def setup():
+            raise sandbox.ContainerMismatch("spec479-eval-x", ["user None, not '1000:1000'"])
+
+        out, _, _ = self.generate("B", [self.turn("Done.", wrote())], setup=setup)
+        self.assertEqual((out["outcome"], out["reason"], out["calls"]),
+                         ("infrastructure", "container_mismatch", 0))  # fmt: skip
+        self.assertEqual(out["integrity_violations"][0]["call"], "spec479-eval-x")
+        self.assertFalse(Path(str(self.tmp / "run.codex.json") + ".count").exists())
+
+
 class TestOutcomes(RunCase):
     def test_a_failed_call_is_an_outcome_with_its_history(self):
         calls = [[{"emit": {"type": "odd"}}, wrote(), {"stderr": "it broke\n"}, {"exit": 3}]]
@@ -624,12 +654,12 @@ class TestArmC(ArmCCase):
         for n in (1, 2):
             argv, said = self.said(n)
             self.assertEqual(said, "/roz-gate:patrol")
-            self.assertEqual(argv[argv.index("--plugin-dir") + 1], "/root/.claude/plugins/roz-gate")
+            self.assertEqual(argv[argv.index("--plugin-dir") + 1], "/opt/spec479/roz-gate")
             self.assertNotIn("--resume", argv)
 
     def test_the_plugin_at_the_pin_and_the_initialisation_are_in_the_sandbox(self):
         _, _, box = self.good()
-        plugin = box.root / "root/.claude/plugins/roz-gate"
+        plugin = box.root / "opt/spec479/roz-gate"
         self.assertEqual(sorted(p.name for p in plugin.iterdir()), sorted(drive_c.PLUGIN_DIRS))
         claude_md = (box.workdir / "CLAUDE.md").read_text()
         self.assertIn("<!-- roz-gate workflow-template v9 -->", claude_md)
@@ -924,18 +954,35 @@ class TestArmCOutcomes(ArmCCase):
             self.good(limits={"arm_c_rounds_per_run": None})
 
 
-class Recorder:
-    """Stands where `subprocess.run` does: keeps the command lines."""
+def inspected(create, **changes):
+    """What `docker inspect` says of the container `create` asked for, changed."""
+    want = sandbox.asked(create)
+    container = {
+        "Image": want["image"],
+        "Config": {"User": want["user"] or "", "WorkingDir": want["workdir"]},
+        "HostConfig": {"NetworkMode": want["network"], "Binds": None, "Privileged": False},
+        "Mounts": [],
+    }
+    for where, value in changes.items():
+        part, key = where.split("__") if "__" in where else (None, where)
+        (container[part] if part else container)[key] = value
+    return json.dumps([container])
 
-    def __init__(self, **codes):
-        self.argvs, self.codes = [], codes  # exit codes by docker subcommand
+
+class Recorder:
+    """Stands where `subprocess.run` does: keeps the command lines. `inspect`
+    is what `docker inspect` prints."""
+
+    def __init__(self, inspect="[]", **codes):
+        self.argvs, self.codes, self.inspect = [], codes, inspect  # exit codes by subcommand
 
     def __call__(self, argv, **kw):
         self.argvs.append(argv)
         code = self.codes.get(argv[1], 0)
         if code and kw.get("check"):
             raise subprocess.CalledProcessError(code, argv)
-        return subprocess.CompletedProcess(argv, code, "", "")
+        out = self.inspect if argv[1] == "inspect" else ""
+        return subprocess.CompletedProcess(argv, code, out, "")
 
 
 class TestCommandLines(unittest.TestCase):
@@ -956,7 +1003,7 @@ class TestCommandLines(unittest.TestCase):
         argv = self.create()
         for flag, value in (("--cpus", "2"), ("--memory", "2048m"), ("--pids-limit", "256"),
                             ("--network", "candidate-net"), ("--platform", "linux/amd64"),
-                            ("-w", "/workspace")):  # fmt: skip
+                            ("-w", "/workspace"), ("--user", "1000:1000")):  # fmt: skip
             self.assertEqual(argv[argv.index(flag) + 1], value)
         self.assertEqual(argv.count("--network"), 1)
 
@@ -976,6 +1023,24 @@ class TestCommandLines(unittest.TestCase):
         self.assertEqual(argv[argv.index("-w") + 1], "/work")
         self.assertEqual(argv[argv.index("--user") + 1], "1000:1000")
         self.assertEqual(argv[argv.index("--network") + 1], "evaluator-net")
+
+    def test_a_container_that_is_not_the_one_asked_for_is_a_mismatch(self):
+        for create in (self.create(), sandbox.evaluator_create("e", IMAGE, "evaluator-net")):
+            for changes in (
+                {"Image": "sha256:" + "cd" * 32},
+                {"Config__User": ""},
+                {"Config__WorkingDir": "/"},
+                {"HostConfig__NetworkMode": "bridge"},
+                {"Mounts": [{"Type": "bind", "Source": "/", "Destination": "/host"}]},
+                {"HostConfig__Binds": ["/:/host"]},
+                {"HostConfig__Privileged": True},
+            ):
+                run = Recorder(inspected(create, **changes))
+                box = sandbox.Docker("x", create, "/w", ["claude"], run=run)
+                with self.assertRaises(sandbox.ContainerMismatch, msg=changes) as caught:
+                    box.start()
+                self.assertEqual(len(caught.exception.problems), 1, changes)
+            sandbox.Docker("x", create, "/w", [], run=Recorder(inspected(create))).start()
 
     def test_the_evaluator_files_go_in_and_out_by_copy(self):
         run = Recorder()
@@ -1017,8 +1082,9 @@ class TestCommandLines(unittest.TestCase):
         self.assertFalse([a for a in argv if "=" in a])
 
     def test_the_docker_sandbox_runs_these_command_lines(self):
-        run = Recorder()
-        box = sandbox.Docker("r", ["docker", "create", "x"], "/workspace", ["claude"], run=run)
+        create = self.create(name="r")
+        run = Recorder(inspected(create))
+        box = sandbox.Docker("r", create, "/workspace", ["claude"], run=run)
         box.start()
         box.put("/host/ws", ".")
         box.put("/host/plugin", "/root/plugin")
@@ -1028,11 +1094,12 @@ class TestCommandLines(unittest.TestCase):
         self.assertEqual(
             run.argvs,
             [
-                ["docker", "create", "x"],
+                create,
                 ["docker", "start", "spec479-r"],
+                ["docker", "inspect", "spec479-r"],
                 ["docker", "exec", "spec479-r", "mkdir", "-p", "/workspace/."],
                 ["docker", "cp", "/host/ws/.", "spec479-r:/workspace/."],
-                ["docker", "exec", "spec479-r", "mkdir", "-p", "/root/plugin"],
+                ["docker", "exec", "-u", "0", "spec479-r", "mkdir", "-p", "/root/plugin"],
                 ["docker", "cp", "/host/plugin/.", "spec479-r:/root/plugin"],
                 ["docker", "exec", "-w", "/workspace", "spec479-r", "sh", "-c", "git status"],
                 ["docker", "exec", "spec479-r", "test", "-d", "/workspace/specification"],

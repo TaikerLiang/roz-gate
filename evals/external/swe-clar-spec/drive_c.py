@@ -69,7 +69,9 @@ import proc
 
 HIL = Path(__file__).resolve().parents[1] / "hil-bench"
 PLUGIN_DIRS = (".claude-plugin", "agents", "bin", "commands", "hooks", "references", "templates")
-PLUGIN_DIR = "/root/.claude/plugins/roz-gate"
+# readable by the candidate's uid 1000 (/root is not); `gh` goes into BIN, root's,
+# by `docker cp`, keeping its 0755
+PLUGIN_DIR = "/opt/spec479/roz-gate"
 BIN = "/usr/local/bin"
 ISSUE = "1"
 PASS = "/roz-gate:patrol"
