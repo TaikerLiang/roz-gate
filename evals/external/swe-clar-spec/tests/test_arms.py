@@ -64,6 +64,12 @@ def text_of(run_dir):
     )
 
 
+def commit(repo, *args):
+    """A test's own commit, with its identity given: no host configuration."""
+    return drive_c.git(repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                       "commit", *args)  # fmt: skip
+
+
 class TestDirectArms(RunCase):
     def test_arm_a_gets_the_request_and_the_delivery_sentence(self):
         out, run_dir, _ = self.generate("A", [self.turn("Done.", wrote())])
@@ -299,7 +305,7 @@ class TestNativeWorkspace(RunCase):
     def test_a_file_that_differs_from_the_starter_is_a_mismatch(self):
         def edit(image):
             (image / "app.py").write_text("print('other')\n")
-            drive_c.git(image, "commit", "-qam", "x")
+            commit(image, "-qam", "x")
 
         self.assertEqual(self.mismatch(edit)[0], "workspace changed app.py")
         self.assertEqual(self.mismatch(lambda i: (i / "extra.py").write_text(""))[:1],
@@ -311,9 +317,7 @@ class TestNativeWorkspace(RunCase):
         )
 
     def test_a_repository_that_is_not_the_native_one_is_a_mismatch(self):
-        problems = self.mismatch(
-            lambda i: drive_c.git(i, "commit", "-q", "--allow-empty", "-m", "x")
-        )
+        problems = self.mismatch(lambda i: commit(i, "-q", "--allow-empty", "-m", "x"))
         self.assertTrue(problems[0].startswith("HEAD "), problems)
         problems = self.mismatch(lambda i: drive_c.git(i, "branch", "-q", "-m", "main"))
         self.assertEqual(problems, ["branch refs/heads/main, not master", "refs refs/heads/main"])
@@ -725,7 +729,7 @@ class TestArmC(ArmCCase):
         image = self.tmp / "own-history"
         drive_c.shutil.copytree(self.image(), image)
         drive_c.git(image, "checkout", "-q", "-b", "work")
-        drive_c.git(image, "commit", "-q", "--allow-empty", "-m", "own")
+        commit(image, "-q", "--allow-empty", "-m", "own")
         drive_c.git(image, "remote", "add", "origin", "https://example.invalid/elsewhere.git")
         own = drive_c.git(image, "rev-parse", "HEAD").strip()
         box, base = self.set_up(image)
@@ -770,7 +774,8 @@ class TestArmC(ArmCCase):
 
     def test_the_tests_stand_in_runs_a_script_only_in_its_box_under_the_temp_dir(self):
         refused = (
-            sandbox.Local(Path.home() / "spec479-not-a-box", []),
+            # outside the temp dir wherever HOME is (a runner may put HOME in it)
+            sandbox.Local(Path("/spec479-not-a-box"), []),
             sandbox.Local(self.tmp / "escape.box", [], workdir="../.."),
             sandbox.Local(Path(tempfile.gettempdir()), [], workdir="."),
         )
@@ -778,7 +783,7 @@ class TestArmC(ArmCCase):
             with self.assertRaises(RuntimeError) as raised:
                 box.sh("rm -rf .git")
             self.assertIn("Local.sh refused", str(raised.exception))
-        self.assertFalse((Path.home() / "spec479-not-a-box").exists())
+        self.assertFalse(Path("/spec479-not-a-box").exists())
         box = sandbox.Local(self.tmp / "inside.box", [])
         box.start()
         self.assertEqual(box.sh("pwd -P").stdout.strip(), str(box.workdir.resolve()))
