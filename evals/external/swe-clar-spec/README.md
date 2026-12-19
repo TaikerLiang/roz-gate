@@ -932,11 +932,21 @@ It needs no execution freeze, but the checkout must be the pinned tree, as
 for `judge`. It holds one row per run (outcome and reason, what a violated
 run would have ended as, candidate calls, specification files, Client
 questions, decisions by source, open requests and `unresolved` items at the
-end, integrity violations), the outcomes by arm, one row per judgment
-(status, verdicts per visibility), and the verdicts by arm and visibility
-over every `valid` judgment. The dialogue columns describe the run and the
-verdicts the specification; nothing combines them into a score. Nothing in
-it comes from a clock or the host: the same evidence gives the same bytes.
+end, integrity violations), the outcomes by arm, and one row per judgment
+(status, verdicts per visibility). The verdicts by arm and visibility come
+by judgment ordinal: one table over every run's first `valid` judgment,
+one over the second, and so on, each counting a run at most once and
+saying how many runs it covers (a run's judgments in the order they
+started, to the second, then by id); no judgment is chosen as the result,
+and no run weighs more for being judged again. Then the ledger (per pilot
+limit: used, the limit, the calls that reported no figure, enforced or
+not), every call's wall seconds, tokens and cost estimate with its
+telemetry class (a figure not observed is printed `unobserved`, never 0),
+and a fixed closing statement: a three-task development pilot, k = 1, no
+aggregate score, no claim that one arm is better than another. The
+dialogue columns describe the run and the verdicts the specification;
+nothing combines them into a score. Nothing in it comes from a clock or
+the host: the same evidence gives the same bytes.
 
 **The pilot's ledger** (`ledger.py`, `spec_eval.py ledger --out <dir>`) is
 not a file of its own: it is read, every time, from the sealed runs and

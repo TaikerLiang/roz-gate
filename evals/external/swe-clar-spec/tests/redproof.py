@@ -4623,6 +4623,115 @@ MUTANTS = [
     ),
     # ---- PR 4: the report ----
     (
+        "bundle.py",
+        "a changed run is read into the report",
+        '            problems.append(f"{rel}: changed after the seal")',
+        "            pass",
+        "test_report",
+        ["TestReport.test_a_run_that_is_not_as_it_was_sealed_is_refused"],
+    ),
+    (
+        "report.py",
+        "the judgments are taken last first",
+        (
+            '    for j in sorted(h["judgments"], key=lambda j:'
+            ' (j["started"] or "", j["judgment_id"])):'
+        ),
+        (
+            '    for j in reversed(sorted(h["judgments"], key=lambda j:'
+            ' (j["started"] or "", j["judgment_id"]))):'
+        ),
+        "test_report",
+        ["TestReport.test_a_run_judged_twice_counts_once_in_each_ordinals_table"],
+    ),
+    (
+        "report.py",
+        "an invalid judgment takes an ordinal",
+        '        if j["status"] == "valid":\n            nth',
+        "        if True:\n            nth",
+        "test_report",
+        ["TestReport.test_an_invalid_judgment_is_listed_and_not_counted"],
+    ),
+    (
+        "report.py",
+        "every table counts the first judgment",
+        "js[n - 1] for _, js in sorted(nth.items())",
+        "js[0] for _, js in sorted(nth.items())",
+        "test_report",
+        ["TestReport.test_a_run_judged_twice_counts_once_in_each_ordinals_table"],
+    ),
+    (
+        "report.py",
+        "the runs a table covers are miscounted",
+        '" (to the second, then by judgment id)." % len(runs),',
+        '" (to the second, then by judgment id)." % len(nth),',
+        "test_report",
+        ["TestReport.test_a_run_judged_twice_counts_once_in_each_ordinals_table"],
+    ),
+    (
+        "report.py",
+        "an unset limit prints as None",
+        '"unset" if r["limit"] is None else r["limit"]',
+        'r["limit"]',
+        "test_report",
+        [
+            (
+                "TestReport.test_the_ledger_and_each_calls_us"
+                "age_are_shown_and_nothing_unobserved_is_zero"
+            )
+        ],
+    ),
+    (
+        "report.py",
+        "the ledger is left out",
+        '    lines += ["", "## Ledger", ""]\n',
+        "",
+        "test_report",
+        [
+            (
+                "TestReport.test_the_ledger_and_each_calls_us"
+                "age_are_shown_and_nothing_unobserved_is_zero"
+            )
+        ],
+    ),
+    (
+        "report.py",
+        "an unobserved figure prints as a value",
+        '    if field["class"] in ledger.OBSERVED:',
+        "    if True:",
+        "test_report",
+        [
+            (
+                "TestReport.test_the_ledger_and_each_calls_us"
+                "age_are_shown_and_nothing_unobserved_is_zero"
+            )
+        ],
+    ),
+    (
+        "report.py",
+        "a partial figure's lower bound is dropped",
+        '    if field["class"] == "partial" and field["value"] is not None:',
+        "    if False:",
+        "test_report",
+        ["TestReport.test_a_partial_figure_is_unobserved_with_its_lower_bound"],
+    ),
+    (
+        "report.py",
+        "a figure not reported breaks the report",
+        '    if not field:\n        return "unobserved (not reported)"\n',
+        "",
+        "test_report",
+        ["TestReport.test_a_partial_figure_is_unobserved_with_its_lower_bound"],
+    ),
+    (
+        "report.py",
+        "the closing statement is left out",
+        '    lines += ["", "## What this is", "", CLOSING]\n',
+        "",
+        "test_report",
+        ["TestReport.test_the_report_ends_with_what_it_is_and_is_not"],
+    ),
+    (
         "report.py",
         "the report carries the time it was made",
         '    lines = ["# SWE-Clar specification pilot: report", ""]',
@@ -4668,16 +4777,16 @@ MUTANTS = [
     (
         "report.py",
         "a judgment's status is not shown",
-        'rows.append([j["judgment_id"], j["run"]["run_id"], arm, j["status"], verdicts or "-"])',
-        'rows.append([j["judgment_id"], j["run"]["run_id"], arm, "valid", verdicts or "-"])',
+        'rows.append([j["judgment_id"], j["run"]["run_id"], j["run"]["arm"], j["status"],',
+        'rows.append([j["judgment_id"], j["run"]["run_id"], j["run"]["arm"], "valid",',
         "test_report",
         ["TestReport.test_an_invalid_judgment_is_listed_and_not_counted"],
     ),
     (
         "report.py",
         "the totals are not summed",
-        "            totals.setdefault((arm, v), Counter()).update(c)\n",
-        "            pass\n",
+        '                totals.setdefault((j["run"]["arm"], v), Counter()).update(c)\n',
+        "                pass\n",
         "test_report",
         ["TestReport.test_a_run_its_dialogue_and_its_judgment_are_reported"],
     ),
@@ -4712,7 +4821,6 @@ MUTANTS = [
         "    h = {'runs': [], 'judgments': []}\n    lines",
         "test_report",
         [
-            "TestReport.test_a_run_that_is_not_as_it_was_sealed_is_refused",
             "TestReport.test_a_run_its_dialogue_and_its_judgment_are_reported",
         ],
     ),

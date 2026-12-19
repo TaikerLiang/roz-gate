@@ -9,19 +9,24 @@ units counted apart, nothing written.
 import os
 import sys
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from runs import CODE, wrote  # noqa: E402
+from scripted import LIMITS, answered  # noqa: E402
 from test_history import HistoryCase  # noqa: E402
-from test_judge import RUN_ID, output, unit  # noqa: E402
+from test_judge import NOTES, RUN_ID, SPEC, output, unit  # noqa: E402
 
 sys.path.insert(0, str(CODE))
+import judge  # noqa: E402
 import ledger  # noqa: E402
 import report  # noqa: E402
 
+OTHER = "08-TASK-001-B-r1"
 SEEN = {"RU-001": "hidden", "RU-002": "visible"}
 
 
@@ -30,13 +35,26 @@ def visibility(task):
 
 
 def section(text, title):
-    return text.split("## " + title + "\n\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    """A section's lines, blank ones aside."""
+    body = text.split("## " + title + "\n\n", 1)[1].split("\n## ", 1)[0]
+    return [line for line in body.splitlines() if line]
+
+
+def build(out):
+    return report.build(out, visibility, LIMITS)
+
+
+ONE = (
+    "%d run(s) have one. A run's judgments are taken in the order they started"
+    " (to the second, then by judgment id)."
+)
+FIRST = "Verdicts by arm and visibility: each run's valid judgment 1"
 
 
 class TestReport(HistoryCase):
     def test_a_run_its_dialogue_and_its_judgment_are_reported(self):
         self.judge(self.a_run())
-        text = report.build(self.out(), visibility)
+        text = build(self.out())
         (row,) = section(text, "Runs")[2:]
         self.assertEqual(
             row,
@@ -45,31 +63,86 @@ class TestReport(HistoryCase):
         (judged,) = section(text, "Judgments")[2:]
         self.assertTrue(judged.endswith("| B | valid | hidden: correct 1; visible: missing 1 |"))
         self.assertEqual(
-            section(text, "Verdicts by arm and visibility (valid judgments)")[2:],
-            ["| B | hidden | 1 | 0 | 0 | 0 |", "| B | visible | 0 | 0 | 0 | 1 |"],
-        )
+            section(text, FIRST),
+            [ONE % 1, "| arm | visibility | correct | partial | incorrect | missing |",
+             "|---|---|---|---|---|---|", "| B | hidden | 1 | 0 | 0 | 0 |",
+             "| B | visible | 0 | 0 | 0 | 1 |"],
+        )  # fmt: skip
+        self.assertNotIn("valid judgment 2", text)
         self.assertEqual(section(text, "Outcomes by arm")[2:], ["| B | 1 | completed 1 |"])
 
     def test_a_violation_says_what_the_run_would_have_ended_as(self):
         self.generate("A", [self.turn("Done.", wrote(), wrote(path="notes/x.md"))], name="a")
-        (row,) = section(report.build(self.out(), visibility), "Runs")[2:]
+        (row,) = section(build(self.out()), "Runs")[2:]
         self.assertIn("| boundary_violation | workspace_changed; ended as completed |", row)
         self.assertTrue(row.endswith("| - | - | - | - | 0 |"))  # no dialogue
 
     def test_an_invalid_judgment_is_listed_and_not_counted(self):
         run_dir = self.a_run()
         self.judge(run_dir, reply=output(unit("RU-001"), unit("RU-001")))
-        text = report.build(self.out(), visibility)
+        text = build(self.out())
         (judged,) = section(text, "Judgments")[2:]
         self.assertTrue(judged.endswith("| B | invalid | - |"))
-        self.assertEqual(section(text, "Verdicts by arm and visibility (valid judgments)")[2:], [])
+        self.assertNotIn("## Verdicts by arm", text)
+
+    def test_a_run_judged_twice_counts_once_in_each_ordinals_table(self):
+        run_dir = self.a_run()
+        clock = iter(datetime(2026, 12, 19, 12, m, tzinfo=timezone.utc) for m in range(10))
+        with mock.patch.object(judge, "now", lambda: next(clock)):
+            # the second judgment's random id may sort before the first's
+            self.judge(run_dir, reply=output(unit("RU-001", "missing"), unit("RU-002", "missing")))
+            self.judge(run_dir)
+        done = self.turn("That is all.\nCLARIFICATION FINISHED", wrote(SPEC),
+                         wrote(NOTES, "specification/a/notes.md"))  # fmt: skip
+        calls = [self.turn("Which colour?"), done]
+        _, other, _ = self.generate("B", calls, answered("Blue."), name="other", run_id=OTHER)
+        self.judge(other)
+        text = build(self.out())
+        self.assertEqual(len(section(text, "Judgments")[2:]), 3)
+        first = section(text, FIRST)
+        self.assertEqual(first[0], ONE % 2)
+        self.assertEqual(
+            first[3:], ["| B | hidden | 1 | 0 | 0 | 1 |", "| B | visible | 0 | 0 | 0 | 2 |"]
+        )
+        second = section(text, "Verdicts by arm and visibility: each run's valid judgment 2")
+        self.assertEqual(second[0], ONE % 1)
+        self.assertEqual(
+            second[3:], ["| B | hidden | 1 | 0 | 0 | 0 |", "| B | visible | 0 | 0 | 0 | 1 |"]
+        )
+
+    def test_the_ledger_and_each_calls_usage_are_shown_and_nothing_unobserved_is_zero(self):
+        self.judge(self.a_run())
+        text = build(self.out())
+        ledger_rows = section(text, "Ledger")[2:]
+        self.assertIn("| pilot_candidate_calls | 2 | unset | 0 | no |", ledger_rows)
+        self.assertIn("| pilot_judgments | 1 | unset | 0 | no |", ledger_rows)
+        self.assertIn("| pilot_candidate_cost_usd | 0 | unset | 2 | no |", ledger_rows)
+        usage = section(text, "Usage per call")[2:]
+        self.assertEqual([row.split(" | ")[1] for row in usage],
+                         ["candidate", "candidate", "client", "supervisor", "judge"])  # fmt: skip
+        candidate, client = usage[0].split(" | "), usage[2].split(" | ")
+        self.assertEqual(candidate[4:6], ["unobserved (unavailable)", "unobserved (unavailable)"])
+        self.assertEqual(client[4:6], ["11 (measured)", "22 (measured)"])
+        self.assertTrue(candidate[3].endswith("(measured)"))
+
+    def test_a_partial_figure_is_unobserved_with_its_lower_bound(self):
+        row = {"usage": {"input_tokens": {"value": 7, "class": "partial"}}}
+        get = report.FIGURES[1][1]
+        self.assertEqual(report.figure(row, get), "unobserved (partial, at least 7)")
+        self.assertEqual(report.figure({"usage": {}}, get), "unobserved (not reported)")
+
+    def test_the_report_ends_with_what_it_is_and_is_not(self):
+        text = build(self.out())
+        self.assertTrue(text.endswith("## What this is\n\n" + report.CLOSING + "\n"))
+        for said in ("three tasks", "k = 1", "no aggregate score", "no claim"):
+            self.assertIn(said, report.CLOSING)
 
     def test_the_same_evidence_gives_the_same_bytes_and_nothing_is_written(self):
         self.judge(self.a_run())
         out = self.out()
         before = sorted(self.tmp.rglob("*"))
-        first = report.build(out, visibility)
-        self.assertEqual(report.build(out, visibility), first)
+        first = build(out)
+        self.assertEqual(build(out), first)
         self.assertEqual(sorted(self.tmp.rglob("*")), before)
 
     def test_a_run_that_is_not_as_it_was_sealed_is_refused(self):
@@ -77,7 +150,7 @@ class TestReport(HistoryCase):
         os.chmod(run_dir / "outcome.json", 0o644)
         (run_dir / "outcome.json").write_text("{}")
         with self.assertRaises(ledger.Unreadable):
-            report.build(self.out(), visibility)
+            build(self.out())
 
     def test_a_cell_cannot_break_the_table(self):
         self.assertEqual(report.cell("a|b\nc"), "a\\|b c")

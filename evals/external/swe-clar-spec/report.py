@@ -1,6 +1,6 @@
 """The pilot's report (#479, PR 4): Markdown, read from what stands sealed.
 
-    text = report.build(out, visibility)   # visibility(task) -> {ru_id: benchmark_visibility}
+    text = report.build(out, visibility, limits)  # visibility(task) -> {ru_id: visibility}
     spec_eval.py report --manifest manifest.json --out <dir> --upstream <checkout> [--to <file>]
 
 Nothing in it is computed from a model, a clock or the host: the same sealed
@@ -20,8 +20,17 @@ What it holds, and nothing else:
 - **Outcomes by arm**: how many runs of each arm ended each way.
 - **Judgments**: one row each: the run, its arm, the status and, per
   visibility, the count of each verdict.
-- **Verdicts by arm and visibility**, over every `valid` judgment (a run
-  judged twice counts twice; the judgments table shows it).
+- **Verdicts by arm and visibility, by judgment ordinal**: one table for
+  every run's first `valid` judgment, one for the second, and so on, each
+  counting a run at most once and saying how many runs it covers. No
+  judgment is chosen as the result.
+- **The ledger**: per pilot limit, what is used (observed calls only), the
+  limit, the calls that reported no figure, and whether it is enforced.
+- **Usage per call**: every model call's wall seconds, tokens and cost
+  estimate with its telemetry class; a figure not observed is printed
+  `unobserved`, never 0.
+- **A fixed closing statement**: k = 1, no aggregate score, no superiority
+  claim, a three-task development pilot.
 
 Process and artifact are kept apart as the protocol keeps them: the
 dialogue columns describe the run, the verdicts describe the specification,
@@ -32,9 +41,34 @@ from collections import Counter
 
 import history
 import judge
+import ledger
 
 COLUMNS = ("outcome", "reason", "calls", "files", "questions", "decisions", "open", "unresolved",
            "integrity")  # fmt: skip
+
+
+FIGURES = (
+    ("wall seconds", lambda r: r["timing"]["wall_seconds"]),
+    ("input tokens", lambda r: r["usage"].get("input_tokens")),
+    ("output tokens", lambda r: r["usage"].get("output_tokens")),
+    ("cost estimate (USD)", lambda r: r["usage"].get("cost_usd_estimate")),
+)
+CLOSING = (
+    "A development pilot of three tasks, k = 1 run per task and arm. It reports no aggregate "
+    "score, and it supports no claim that one arm, Roz Gate's included, is better than another."
+)
+
+
+def figure(row, get):
+    """A labelled figure as observed, or `unobserved`, never 0."""
+    field = get(row)
+    if not field:
+        return "unobserved (not reported)"
+    if field["class"] in ledger.OBSERVED:
+        return "%s (%s)" % (field["value"], field["class"])
+    if field["class"] == "partial" and field["value"] is not None:
+        return "unobserved (partial, at least %s)" % field["value"]
+    return "unobserved (%s)" % field["class"]
 
 
 def cell(value):
@@ -77,7 +111,7 @@ def split(judgment, visibility):
     return out
 
 
-def build(out, visibility):
+def build(out, visibility, limits):
     h = history.read(out)
     lines = ["# SWE-Clar specification pilot: report", ""]
     revisions = sorted({str(r["protocol"]) for r in h["runs"]})
@@ -96,18 +130,46 @@ def build(out, visibility):
     arm_rows = [[a, sum(c.values()), counts(c)] for a, c in sorted(by_arm.items())]
     lines += table(["arm", "runs", "outcomes"], arm_rows)
     lines += ["", "## Judgments", ""]
-    rows, totals = [], {}
+    rows, nth = [], {}
     for j in h["judgments"]:
         parts = split(j, visibility)  # an invalid or failed judgment has no units
-        arm = j["run"]["arm"]
         verdicts = "; ".join("%s: %s" % (v, counts(c)) for v, c in sorted(parts.items()))
-        rows.append([j["judgment_id"], j["run"]["run_id"], arm, j["status"], verdicts or "-"])
-        for v, c in parts.items():
-            totals.setdefault((arm, v), Counter()).update(c)
+        rows.append([j["judgment_id"], j["run"]["run_id"], j["run"]["arm"], j["status"],
+                     verdicts or "-"])  # fmt: skip
     lines += table(["judgment", "run", "arm", "status", "verdicts by visibility"], rows)
-    lines += ["", "## Verdicts by arm and visibility (valid judgments)", ""]
+    # each run's valid judgments in the order they were made: the n-th table
+    # counts every run's n-th one, so no run weighs more for being judged again
+    for j in sorted(h["judgments"], key=lambda j: (j["started"] or "", j["judgment_id"])):
+        if j["status"] == "valid":
+            nth.setdefault(j["run"]["run_id"], []).append(j)
+    for n in range(1, max(map(len, nth.values()), default=0) + 1):
+        totals, runs = {}, [js[n - 1] for _, js in sorted(nth.items()) if len(js) >= n]
+        for j in runs:
+            for v, c in split(j, visibility).items():
+                totals.setdefault((j["run"]["arm"], v), Counter()).update(c)
+        lines += ["", "## Verdicts by arm and visibility: each run's valid judgment %d" % n, ""]
+        lines += [
+            "%d run(s) have one. A run's judgments are taken in the order they started"
+            " (to the second, then by judgment id)." % len(runs),
+            "",
+        ]
+        lines += table(
+            ["arm", "visibility", *judge.VERDICTS],
+            [
+                [a, v, *(c.get(k, 0) for k in judge.VERDICTS)]
+                for (a, v), c in sorted(totals.items())
+            ],
+        )
+    rows = ledger.calls(out)
+    lines += ["", "## Ledger", ""]
     lines += table(
-        ["arm", "visibility", *judge.VERDICTS],
-        [[a, v, *(c.get(k, 0) for k in judge.VERDICTS)] for (a, v), c in sorted(totals.items())],
-    )
+        ["limit", "used (observed calls)", "limit", "unobserved calls", "enforced"],
+        [[k, r["used"], "unset" if r["limit"] is None else r["limit"], r["unobserved_calls"],
+          "yes" if r["enforced"] else "no"] for k, r in ledger.tally(rows, limits).items()],
+    )  # fmt: skip
+    lines += ["", "## Usage per call", ""]
+    lines += table(["where", "role", "call", *(name for name, _ in FIGURES)],
+                   [[r["where"], r["role"], r["call"], *(figure(r, get) for _, get in FIGURES)]
+                    for r in rows])  # fmt: skip
+    lines += ["", "## What this is", "", CLOSING]
     return "\n".join(lines) + "\n"

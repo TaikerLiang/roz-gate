@@ -701,7 +701,7 @@ def main():
             return {u["ru_id"]: u["benchmark_visibility"] for u in units["requirement_units"]}
 
         try:
-            text = report.build(args.out, visibility)
+            text = report.build(args.out, visibility, limits)
         except ledger.Unreadable as unreadable:
             print(f"report refused: {unreadable}", file=sys.stderr)
             return 1
