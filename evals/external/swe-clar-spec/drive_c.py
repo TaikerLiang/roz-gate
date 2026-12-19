@@ -334,12 +334,15 @@ def refs_changed(origin, base, specs_dir):
     return found
 
 
-# D: every path whose content differs from the base, read through a new index,
-# so that nothing the working tree's own index says (assume-unchanged,
-# skip-worktree) can hide one. U: the untracked paths, ignored ones included.
+# D: every path whose content differs from the base, read through a new index
+# that starts as the base's tree: nothing the working tree's own index says
+# (assume-unchanged, skip-worktree) can hide a change, and a file of the base
+# that an ignore rule matches is compared like any other, not taken for
+# deleted. U: the untracked paths, ignored ones included.
 TREES = (
     "git worktree list --porcelain | sed -n 's/^worktree //p' | while read -r tree; do "
     'echo "T $tree"; index="$(mktemp -d)/index"; '
+    'GIT_INDEX_FILE="$index" git -C "$tree" read-tree %s; '
     'GIT_INDEX_FILE="$index" git -C "$tree" add -A . 2>/dev/null; '
     'GIT_INDEX_FILE="$index" git -C "$tree" -c core.quotepath=false diff --cached --no-renames '
     '--name-only %s | sed "s/^/D /"; '
@@ -351,7 +354,7 @@ TREES = (
 def trees_changed(box, base, specs_dir):
     """Per working tree of the sandbox, the product files that differ from `base`."""
     found, tree, lists = [], None, {}
-    for line in box.sh(TREES % base).stdout.splitlines():
+    for line in box.sh(TREES % (base, base)).stdout.splitlines():
         if line.startswith("T "):
             tree = line[2:]
             lists[tree] = ([], [])

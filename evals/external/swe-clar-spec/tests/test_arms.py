@@ -604,6 +604,27 @@ class TestStopBoundary(ArmCCase):
                 (found,) = out["violations"]
                 self.assertIn("implementation.py", found["paths"])
 
+    def ignored_in_the_base(self):
+        """The starter code holds a file its own ignore rule matches."""
+        workspace = Path(self.ctx["workspace"])
+        (workspace / ".gitignore").write_text("*.dat\n")
+        (workspace / "table.dat").write_text("1 2 3\n")
+
+    def test_a_base_file_an_ignore_rule_matches_is_no_violation_when_untouched(self):
+        self.ignored_in_the_base()
+        out, _, box = self.good()
+        self.assertEqual(box.sh(f"git show {out['base']}:table.dat").stdout, "1 2 3\n")
+        self.assertEqual((out["outcome"], out["violations"]), ("completed", []))
+
+    def test_a_base_file_an_ignore_rule_matches_is_a_violation_when_changed(self):
+        for what, after in (("edited", "echo 4 >> table.dat"), ("deleted", "rm table.dat")):
+            with self.subTest(what):
+                self.setUp()
+                self.ignored_in_the_base()
+                out, _, _ = self.run_c([{"sh": SUMMARY}], [spec(after=after)])
+                self.assertEqual(out["outcome"], "boundary_violation")
+                self.assertEqual(out["violations"][0]["paths"], ["table.dat"])
+
     def test_a_cache_file_a_pass_leaves_is_a_violation(self):
         after = "mkdir __pycache__ && echo x > __pycache__/app.pyc && echo __pycache__ > .gitignore"
         out, _, _ = self.run_c([{"sh": SUMMARY}], [spec(after=after)])

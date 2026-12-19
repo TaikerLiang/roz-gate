@@ -3547,6 +3547,26 @@ MUTANTS = [
         "test_manifest",
         ["TestEntryPoints.test_a_directory_that_holds_another_run_stops_the_schedule"],
     ),
+    # ---- drive_c.py: the scan's index starts as the base's tree ----
+    (
+        "drive_c.py",
+        "the scan's index starts empty",
+        '    \'GIT_INDEX_FILE="$index" git -C "$tree" read-tree %s; \'\n',
+        "    ': %s; '\n",
+        "test_arms",
+        ["TestStopBoundary.test_a_base_file_an_ignore_rule_matches_is_no_violation_when_untouched"],
+    ),
+    (
+        "drive_c.py",
+        "the scan's index is the base and the tree is not read",
+        '    \'GIT_INDEX_FILE="$index" git -C "$tree" add -A . 2>/dev/null; \'\n',
+        "",
+        "test_arms",
+        [
+            "TestStopBoundary.test_a_base_file_an_ignore_rule_matches_is_a_violation_when_changed",
+            "TestStopBoundary.test_an_index_flag_does_not_hide_a_changed_file",
+        ],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break

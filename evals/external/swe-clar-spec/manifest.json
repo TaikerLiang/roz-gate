@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 3,
-    "protocol_digest": "d5b27053ba3de709690e3a9fc4581cb70a14d62b1155c8c87bd31cacee215ca6",
+    "protocol_digest": "39b75685ccef0bd45d31459e4721663f2457f84d6ff759dcbb9e982504c33e66",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -163,7 +163,7 @@
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
     "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54",
     "arms.py": "64f14eaa6700f0181aee303fae3fdacebb017e745dee18e9838552b9063b3f98",
-    "drive_c.py": "c6d1f1c29716fc255e4a45979bd66c9c209268d19bff0e5e879b023850d85b23",
+    "drive_c.py": "f35680c9d445c3d742e9d01e38094f69a796e640a8e5f9ba8cc9f0bf09b15b44",
     "arm_c_config.json": "8180e93fe6a918122a0fb82c974c538787bd45274c23d9d97e0488fb65afb818",
     "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",
     "sandbox.py": "9c844db964843a8dcd0cc7992015a9dcbd992a610879b9047694426f9a03d5aa",
