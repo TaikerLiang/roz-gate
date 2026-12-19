@@ -71,6 +71,7 @@ import judge
 import langfuse_payloads
 import ledger
 import proc
+import report
 import sandbox
 import task_context
 
@@ -656,7 +657,7 @@ def main():
     )
     refused = refusal(manifest, limits, versions, digest)
     if args.cmd == "check":
-        report = {
+        checked = {
             "problems": problems,
             "protocol_freeze": {
                 "protocol_revision": manifest["protocol_freeze"]["protocol_revision"],
@@ -668,7 +669,7 @@ def main():
             "cli_versions": versions,
             "generate_refused": refused,
         }
-        print(json.dumps(report, indent=2))
+        print(json.dumps(checked, indent=2))
         return 1 if problems else 0
     if args.cmd == "history":
         # no model and nothing started: what stands sealed, in order

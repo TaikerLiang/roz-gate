@@ -4628,7 +4628,10 @@ MUTANTS = [
         '            by_id[j["run"]["run_id"]]["judgments"].append(j["judgment_id"])',
         "            pass",
         "test_e2e",
-        ["TestEndToEnd.test_four_arms_run_judged_and_read_back_consistently"],
+        [
+            "TestArms.test_four_arms_run_judged_and_read_back_consistently",
+            "TestEntryPoints.test_the_whole_pilot_through_the_entry_points",
+        ],
     ),
     (
         "langfuse_payloads.py",
@@ -4639,7 +4642,10 @@ MUTANTS = [
         ),
         "",
         "test_e2e",
-        ["TestEndToEnd.test_four_arms_run_judged_and_read_back_consistently"],
+        [
+            "TestArms.test_four_arms_run_judged_and_read_back_consistently",
+            "TestEntryPoints.test_the_whole_pilot_through_the_entry_points",
+        ],
     ),
     (
         "report.py",
@@ -4647,7 +4653,114 @@ MUTANTS = [
         "    for n in range(1, max(map(len, nth.values()), default=0) + 1):",
         "    for n in range(1, 1):",
         "test_e2e",
-        ["TestEndToEnd.test_four_arms_run_judged_and_read_back_consistently"],
+        [
+            "TestArms.test_four_arms_run_judged_and_read_back_consistently",
+            "TestEntryPoints.test_the_whole_pilot_through_the_entry_points",
+        ],
+    ),
+    # ---- PR 4: end to end through the entry points ----
+    (
+        "spec_eval.py",
+        "the report entry point has no report module (end to end)",
+        "import proc\nimport report\n",
+        "import proc\n",
+        "test_e2e",
+        ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
+    ),
+    (
+        "spec_eval.py",
+        "generate runs a named run that is not the next (end to end)",
+        '        if args.run not in (None, entry["run_id"]):',
+        "        if False:",
+        "test_e2e",
+        ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
+    ),
+    (
+        "spec_eval.py",
+        "a sealed run is generated again (end to end)",
+        (
+            "        if problem:\n                print(problem, file=sys.stderr)\n"
+            "                return 1\n            continue\n"
+        ),
+        (
+            "        if problem:\n                print(problem, file=sys.stderr)\n"
+            "                return 1\n"
+        ),
+        "test_e2e",
+        ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
+    ),
+    (
+        "spec_eval.py",
+        "an integrity violation does not stop the invocation (end to end)",
+        '        if record["integrity_violations"]:',
+        "        if False:",
+        "test_e2e",
+        ["TestEntryPoints.test_an_integrity_violation_stops_the_schedule_now_and_later"],
+    ),
+    (
+        "spec_eval.py",
+        "a sealed integrity violation is passed over (end to end)",
+        '    if outcome["integrity_violations"]:\n        return stopped(',
+        "    if False:\n        return stopped(",
+        "test_e2e",
+        ["TestEntryPoints.test_an_integrity_violation_stops_the_schedule_now_and_later"],
+    ),
+    (
+        "spec_eval.py",
+        "the pilot's limits are not asked before a run (end to end)",
+        '        problem = budget(args.out, entry["arm"], limits)',
+        "        problem = None",
+        "test_e2e",
+        ["TestEntryPoints.test_a_pilot_limit_reached_refuses_the_next_run_and_starts_nothing"],
+    ),
+    (
+        "spec_eval.py",
+        "a switch selects a scripted CLI",
+        '            s.add_argument("--codex", default="codex", help="the codex executable")\n',
+        '            s.add_argument("--codex", default="codex", help="the codex executable")\n'
+        '            s.add_argument("--fake-cli", help="a scripted CLI")\n',
+        "test_e2e",
+        [
+            "TestEntryPoints.test_no_switch_and_no_manifest_field_selects_a_scripted_cli_or_a_local_box"
+        ],
+    ),
+    (
+        "manifest.json",
+        "a manifest field selects a local box",
+        '  "containers": {\n',
+        '  "containers": {\n    "local_box": null,\n',
+        "test_e2e",
+        [
+            "TestEntryPoints.test_no_switch_and_no_manifest_field_selects_a_scripted_cli_or_a_local_box"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "the entry points' code names sandbox.Local",
+        "import sandbox\n",
+        "import sandbox\nfrom sandbox import Local  # noqa: F401\n",
+        "test_e2e",
+        [
+            "TestEntryPoints.test_no_switch_and_no_manifest_field_selects_a_scripted_cli_or_a_local_box"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "the entry points' code names the fake CLIs",
+        'STUB = "evals/replay/forge-stub/gh"\n',
+        'STUB = "evals/replay/forge-stub/gh"\nFAKES = "fake_cli/claude"\n',
+        "test_e2e",
+        [
+            "TestEntryPoints.test_no_switch_and_no_manifest_field_selects_a_scripted_cli_or_a_local_box"
+        ],
+    ),
+    (
+        "drive_c.py",
+        "the forge's input pipe is left open (end to end)",
+        "            self.proc.stdin.close()\n",
+        "",
+        "test_e2e",
+        ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
     ),
     # ---- PR 4: the report ----
     (

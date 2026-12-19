@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "0dd28cbc29d7dbbecb6124525a7f5b48edbfe763c18f92ee419d70da7368571b",
+    "protocol_digest": "3cdf8a1ce2d1e5d98ea62389f4a5db15adb5ec88b609eaa9051ce772f551cc8e",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -154,17 +154,17 @@
     "sha256_without_approved_by": "027a666503d28c429358353baec237304c56e35c16900420baf05dfae671d594"
   },
   "frozen_files": {
-    "README.md": "78fb4849c1869f76e4cbc30c9540a926ff10b3d106cdbe7526f03cb739598096",
+    "README.md": "213718051c085116f6fe5da38b6e7e94372a9dfcfcc295041408c5e2f1477924",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "fdd29b3ccebf6b43e27c0e1b9f2ea18550c0183bd22c568b1182ca70058b3ac2",
-    "spec_eval.py": "bed923ff2f2905bf436b6652fdf3781f32b934434d8544bc37119041d892000e",
+    "spec_eval.py": "0a91631d1a26d6bbf092a70d0f9886812c1a1a3324208803ca7e3976af859c0c",
     "client_adapter.py": "ea5237f4b947b32e745b9bcfba5490550ad270e0e77d1bc51f265ec8c8586020",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
     "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54",
     "arms.py": "90d0e9cf59c12c08d42ec4f7cbcfd94839df9bf364ddddcdddf45de83bc8e438",
-    "drive_c.py": "7a84616ca6d90953e9601d281a25e641fe9be8344db0e6f74379936c64dabf57",
+    "drive_c.py": "edf54ae03f95ed1314c35a030281606ef9c6871060c868025abb817c4bdbf483",
     "arm_c_config.json": "cfec1a7c42c153ac0264cd4d286fcea692e8da62d68298e2ca1256c148ce9966",
     "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",
     "sandbox.py": "08baa6293704d9065240f490b4eabf96d15f3123c62ddd82a9e9442130c92ab7",

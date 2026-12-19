@@ -175,6 +175,7 @@ class Forge:
         if self.proc:
             self.proc.terminate()
             self.proc.wait()
+            self.proc.stdin.close()
 
     def holder_gh(self, path):
         """The holder's `gh`: a command that goes through the holder channel."""
