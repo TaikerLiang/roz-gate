@@ -34,6 +34,7 @@ import posixpath
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 PREFIX = "spec479-"
@@ -207,6 +208,12 @@ class Local:
             self.workdir.mkdir(parents=True)
 
     def sh(self, script, check=True):
+        # a script here runs on the host (arm C's clone removes `.git`): only
+        # in the box's own working directory, under the system's temp dir
+        root, cwd = self.root.resolve(), self.workdir.resolve()
+        temp = Path(tempfile.gettempdir()).resolve()
+        if not (root.is_relative_to(temp) and root != temp and cwd.is_relative_to(root)):
+            raise RuntimeError(f"Local.sh refused: {cwd} is not a box under {temp}")
         return subprocess.run(
             ["sh", "-c", script], cwd=self.workdir, check=check, capture_output=True, text=True
         )

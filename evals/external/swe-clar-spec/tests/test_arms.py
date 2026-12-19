@@ -16,6 +16,7 @@ import os
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 import unittest
 from pathlib import Path
@@ -752,6 +753,21 @@ class TestArmC(ArmCCase):
             self.set_up(self.image(), kind=Unreadable)
         self.assertTrue(all(p.startswith("mode ") for p in raised.exception.problems))
         self.assertTrue(raised.exception.problems)
+
+    def test_the_tests_stand_in_runs_a_script_only_in_its_box_under_the_temp_dir(self):
+        refused = (
+            sandbox.Local(Path.home() / "spec479-not-a-box", []),
+            sandbox.Local(self.tmp / "escape.box", [], workdir="../.."),
+            sandbox.Local(Path(tempfile.gettempdir()), [], workdir="."),
+        )
+        for box in refused:
+            with self.assertRaises(RuntimeError) as raised:
+                box.sh("rm -rf .git")
+            self.assertIn("Local.sh refused", str(raised.exception))
+        self.assertFalse((Path.home() / "spec479-not-a-box").exists())
+        box = sandbox.Local(self.tmp / "inside.box", [])
+        box.start()
+        self.assertEqual(box.sh("pwd -P").stdout.strip(), str(box.workdir.resolve()))
 
     def test_what_the_candidates_user_cannot_read_or_run_is_a_mismatch(self):
         box = sandbox.Local(self.tmp / "modes.box", [])

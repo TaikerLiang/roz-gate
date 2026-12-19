@@ -4340,6 +4340,30 @@ MUTANTS = [
         "test_arms",
         ["TestCommandLines.test_the_docker_sandbox_runs_these_command_lines"],
     ),
+    (
+        "sandbox.py",
+        "the tests' stand-in runs a script anywhere",
+        "        if not (root.is_relative_to(temp) and root != temp and cwd.is_relative_to(root)):",
+        "        if False:",
+        "test_arms",
+        ["TestArmC.test_the_tests_stand_in_runs_a_script_only_in_its_box_under_the_temp_dir"],
+    ),
+    (
+        "sandbox.py",
+        "the temp dir itself is a box",
+        " and root != temp and ",
+        " and ",
+        "test_arms",
+        ["TestArmC.test_the_tests_stand_in_runs_a_script_only_in_its_box_under_the_temp_dir"],
+    ),
+    (
+        "sandbox.py",
+        "a working directory may leave its box",
+        " and cwd.is_relative_to(root)):",
+        "):",
+        "test_arms",
+        ["TestArmC.test_the_tests_stand_in_runs_a_script_only_in_its_box_under_the_temp_dir"],
+    ),
     # ---- PR 4: the execution history ----
     (
         "history.py",

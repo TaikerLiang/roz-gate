@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "0a69d349445e982b27a4f6a9d2ea7a489a6ba3c5808ec27806ae370517f2a7b2",
+    "protocol_digest": "518c99fd48699433292cd5826b50266504f75fb92c7df9a0f78e55322e902517",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -167,7 +167,7 @@
     "drive_c.py": "7a84616ca6d90953e9601d281a25e641fe9be8344db0e6f74379936c64dabf57",
     "arm_c_config.json": "cfec1a7c42c153ac0264cd4d286fcea692e8da62d68298e2ca1256c148ce9966",
     "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",
-    "sandbox.py": "ac84d61828df00a88026a6b38625dfdc9a02e6123b5ad428c1c36d1cb237c11c",
+    "sandbox.py": "08baa6293704d9065240f490b4eabf96d15f3123c62ddd82a9e9442130c92ab7",
     "bundle.py": "58efb837437eaae33ee8a3aeaf9ef543ec8acfd61704a689326caa397efced42",
     "anonymize.py": "55913debdf5bb513a278d167232f2c54cde16df06083f047d61688fcdf090dfc",
     "judge.py": "de5f29245c2fd734da502b17084f04eda550ea9acc99f71d6c8dbf19ee8a411a",
