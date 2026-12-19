@@ -661,12 +661,19 @@ def judge_run(args, manifest, limits, digest):
     return 0
 
 
-def conditions(manifest):
+def conditions(manifest, digest):
     """The conditions a judgment must have been made under to be counted in
     the report's tallies: the rubric, the judge model, and the approved
-    protocol and runtime digests (None without an approval: then none is)."""
+    protocol and runtime digests. None without an approval that still holds
+    for this protocol (`digest`) and runtime configuration: then none is."""
     approved = manifest["execution_freeze"]
-    if approved["state"] != "established" or not approved["approved_by"]:
+    if (
+        approved["state"] != "established"
+        or not approved["approved_by"]
+        or approved["protocol_revision"] != manifest["protocol_freeze"]["protocol_revision"]
+        or approved["protocol_digest"] != digest
+        or approved["runtime_digest"] != runtime_digest(manifest)
+    ):
         approved = {"protocol_digest": None, "runtime_digest": None}
     return {
         "rubric_version": judge.RUBRIC_VERSION,
@@ -764,7 +771,7 @@ def main():
             return {u["ru_id"]: u["benchmark_visibility"] for u in units["requirement_units"]}
 
         try:
-            text = report.build(args.out, visibility, limits, conditions(manifest))
+            text = report.build(args.out, visibility, limits, conditions(manifest, digest))
         except ledger.Unreadable as unreadable:
             print(f"report refused: {unreadable}", file=sys.stderr)
             return 1

@@ -1200,8 +1200,9 @@ class TestEntryPoints(Case):
     def test_the_reports_current_conditions_are_the_approved_ones(self):
         manifest = json.loads(self.path.read_text())
         approved = manifest["execution_freeze"]
+        digest = approved["protocol_digest"]
         self.assertEqual(
-            spec_eval.conditions(manifest),
+            spec_eval.conditions(manifest, digest),
             {
                 "rubric_version": spec_eval.judge.RUBRIC_VERSION,
                 "judge_model": "fake-evaluator",
@@ -1213,8 +1214,20 @@ class TestEntryPoints(Case):
         for change in (dict(state="not_established"), dict(approved_by="")):
             withdrawn = json.loads(self.path.read_text())
             withdrawn["execution_freeze"].update(change)
-            now = spec_eval.conditions(withdrawn)
+            now = spec_eval.conditions(withdrawn, digest)
             self.assertEqual((now["protocol_digest"], now["runtime_digest"]), (None, None))
+        # an approval that no longer holds for the protocol or the runtime
+        # configuration makes no judgment current either
+        stale = json.loads(self.path.read_text())
+        stale["models"]["candidate"]["model_id"] = "another-candidate"
+        now = spec_eval.conditions(stale, digest)
+        self.assertEqual((now["protocol_digest"], now["runtime_digest"]), (None, None))
+        now = spec_eval.conditions(manifest, "0" * 64)
+        self.assertEqual((now["protocol_digest"], now["runtime_digest"]), (None, None))
+        other = json.loads(self.path.read_text())
+        other["protocol_freeze"]["protocol_revision"] += 1
+        now = spec_eval.conditions(other, digest)
+        self.assertEqual((now["protocol_digest"], now["runtime_digest"]), (None, None))
 
     def test_a_cleanup_that_failed_refuses_generate_and_judge_until_resolved(self):
         out = self.tmp / "out"

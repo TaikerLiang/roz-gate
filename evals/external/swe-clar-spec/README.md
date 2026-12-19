@@ -1046,7 +1046,9 @@ current approved conditions (`spec_eval.conditions`: the rubric, the
 evaluator model, and the execution approval's two digests) are in the main
 table and in any tally, which states them. Any other judgment is listed
 apart under "Judgments under other conditions (exploratory, in no tally)".
-Without an approval every judgment is exploratory. The verdicts by arm and
+Without an approval, or with one that no longer holds for the current
+protocol revision, protocol digest or runtime configuration, every judgment
+is exploratory. The verdicts by arm and
 visibility come by judgment ordinal: one table over every run's first `valid` judgment,
 one over the second, and so on, each counting a run at most once and
 saying how many runs it covers (a run's judgments in the order they
