@@ -33,6 +33,7 @@ import ast
 import hashlib
 import json
 import re
+import time
 from pathlib import Path
 
 import cli_codex
@@ -98,6 +99,10 @@ CALL_KEYS = (
 
 class UpstreamMismatch(Exception):
     """An upstream file is not the one the manifest pins."""
+
+
+class OutOfTime(Exception):
+    """The run's wall limit passed before a call could start."""
 
 
 class Terminated(Exception):
@@ -244,6 +249,7 @@ class Dialogue:
             raise ValueError("limit has no value: " + ", ".join(missing))
         self.dir, self.knowledge, self.texts = Path(directory), knowledge, texts
         self.limits, self.codex = limits, codex
+        self.deadline = None  # a time.monotonic() value: the run's limit, set by the driver
         (self.dir / "raw").mkdir(parents=True, exist_ok=True)
         self.log = self.dir / "exchanges.jsonl"
         for name, schema in (("client", DRAFT_SCHEMA), ("supervisor", REVIEW_SCHEMA)):
@@ -256,12 +262,20 @@ class Dialogue:
         return [json.loads(line) for line in self.log.read_text().split("\n") if line]
 
     def _call(self, role, n, attempt, payload):
-        """One role's call: its system text, a blank line, the payload as JSON."""
+        """One role's call: its system text, a blank line, the payload as JSON.
+        Past the run's limit no call starts; before it, a call gets the time
+        that is left when that is less than its own limit."""
+        timeout = self.limits["process_timeout_seconds"]
+        if self.deadline is not None:
+            left = self.deadline - time.monotonic()
+            if left <= 0:
+                raise OutOfTime()
+            timeout = min(timeout, left)
         record = cli_codex.run(
             self.texts[f"{role}_system"] + "\n\n" + json.dumps(payload, ensure_ascii=False),
             raw_path=self.dir / "raw" / f"{n:03d}-{attempt:02d}-{role}.jsonl",
             schema=self.dir / f"{role}.schema.json",
-            timeout=self.limits["process_timeout_seconds"],
+            timeout=timeout,
             **self.codex,
         )
         return record, {k: record[k] for k in CALL_KEYS}

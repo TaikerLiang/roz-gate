@@ -14,6 +14,10 @@ import time
 # the only variables a child inherits; an adapter's caller names any other
 # (a credential variable, a config dir) explicitly, one by one
 BASE_ENV = ("PATH", "HOME", "LANG", "TMPDIR")
+# the error classes that are integrity violations: the call was not shown to
+# be the approved instrument (another model, a model nothing reported, another
+# session). Every other class is an ordinary failure of that call.
+INTEGRITY = ("model_mismatch", "model_unreported", "session_mismatch")
 # seconds a timed-out process group gets between SIGTERM and SIGKILL
 GRACE = 5
 

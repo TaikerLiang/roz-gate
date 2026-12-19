@@ -1,11 +1,11 @@
 {
   "issue": 479,
   "title": "SWE-Clar specification-artifact pilot, execution manifest",
-  "status": "PROTOCOL FROZEN at revision 2; EXECUTION MANIFEST FREEZE NOT ESTABLISHED. No model has been called. The pilot is NOT approved: the limits are proposals with an empty approved_by, no model id or reasoning setting is confirmed until the live preflight (Phase 7), and both the live preflight and the pilot need their own approval.",
+  "status": "PROTOCOL FROZEN at revision 3; EXECUTION MANIFEST FREEZE NOT ESTABLISHED. No model has been called. The pilot is NOT approved: the limits are proposals with an empty approved_by, no model id or reasoning setting is confirmed until the live preflight (Phase 7), and both the live preflight and the pilot need their own approval.",
   "protocol_freeze": {
     "state": "established",
-    "protocol_revision": 2,
-    "protocol_digest": "bca318a264168abd410fe0ce12c686c92976b4a10eb471b3397766ef833187f4",
+    "protocol_revision": 3,
+    "protocol_digest": "c1af9b8e3be22d537c147e09928f3a4e67d921be04cc0445fb74b778147fcf1a",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -17,7 +17,8 @@
     "rule": "Written by `spec_eval.py freeze`, verified by `check`. A later PR that changes a frozen file, the selection or the limits raises protocol_revision and runs freeze again. freeze refuses while any approval stands (execution_freeze, or the limits' approved_by): it never keeps an approval over a changed protocol and never withdraws one itself.",
     "revisions": {
       "1": "PR #480 (merged 2026-12-16): the protocol and the CLI adapters. 2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid. 2026-12-16, again, after the maintainer's review of the PR (P2-1 to P2-3: the protocol digest and the freeze refusal; no reported model identity; a conflicting session id): spec_eval.py, cli_claude.py, cli_codex.py and README.md changed, the revision stays 1 for the same reason, and protocol_digest is new.",
-      "2": "2026-12-16, PR 2 of #479: the shared Client/Supervisor adapter, the decision policy and arm C's holder join the frozen files; the pins join the protocol digest; spec_eval.py binds an execution approval to the runtime configuration as well. No execution manifest freeze existed and nothing had run. Frozen again on 2026-12-16 after the maintainer's four rulings on PR #481 (rulings, *_2026_12_16: client_answer, message_after_a_request, invalid_envelope, evaluator_isolation); the revision stays 2, as the PR was not merged. Hashes from earlier commits of the PR are not valid. Frozen again on 2026-12-17 after the maintainer's review of the PR at 49bfe1e (the identity of a recommendation request, and rulings.title_markers_2026_12_17); the revision stays 2 for the same reason. Frozen again on 2026-12-18 after the ruling on explicit request ids (rulings.recommendation_request_id_2026_12_18); the revision stays 2 for the same reason."
+      "2": "2026-12-16, PR 2 of #479: the shared Client/Supervisor adapter, the decision policy and arm C's holder join the frozen files; the pins join the protocol digest; spec_eval.py binds an execution approval to the runtime configuration as well. No execution manifest freeze existed and nothing had run. Frozen again on 2026-12-16 after the maintainer's four rulings on PR #481 (rulings, *_2026_12_16: client_answer, message_after_a_request, invalid_envelope, evaluator_isolation); the revision stays 2, as the PR was not merged. Hashes from earlier commits of the PR are not valid. Frozen again on 2026-12-17 after the maintainer's review of the PR at 49bfe1e (the identity of a recommendation request, and rulings.title_markers_2026_12_17); the revision stays 2 for the same reason. Frozen again on 2026-12-18 after the ruling on explicit request ids (rulings.recommendation_request_id_2026_12_18); the revision stays 2 for the same reason.",
+      "3": "2026-12-18, PR 3 of #479: the four arms, arm C's driver and its configuration, the task-context loader, the sandbox command lines, the bundle, the judge and rubric v0 join the frozen files, with #439's forge server and client, the two modules those and its holder import (submit.py, askhuman.py) and the replay forge stub, which arm C runs unchanged; limits.json gains arm_c_rounds_per_run (null); spec_eval.py gains generate and judge, and the containers (all null) join the runtime digest; the run outcomes are renamed (README, Artifact and outcome contracts). No execution manifest freeze existed, no container was started and nothing had run."
     }
   },
   "execution_freeze": {
@@ -131,20 +132,50 @@
       "confirmed": false
     }
   },
+  "containers": {
+    "_note": "NOT ESTABLISHED: every value is null until the live preflight (PR 4 of #479) and the maintainer's approval; generate and judge refuse while any is null. An image is named by its id (sha256:...), never by a tag. cli is the argument list that starts the CLI inside the container; extra_args are the candidate CLI's arguments for unattended use there. network is the name of a docker network: the mechanism that limits what it reaches (an allow-list) belongs to PR 4, with the isolation probes. credential_env is the NAME of the variable that carries the role's credential: the value is read from the driver's environment at run time, passed by name (docker exec -e NAME), and is never written to this file, a command line or a record. These values are part of the runtime digest, so an execution approval does not outlive a change of any.",
+    "candidate": {
+      "images": null,
+      "cli": null,
+      "extra_args": null,
+      "network": null,
+      "credential_env": null
+    },
+    "evaluator": {
+      "image": null,
+      "cli": null,
+      "network": null,
+      "credential_env": null
+    }
+  },
   "limits": {
     "file": "limits.json",
-    "sha256_without_approved_by": "a54c1d1e37cda9fcf725083c787268ed93a03ed16e3f79f889e6df8f79f319b4"
+    "sha256_without_approved_by": "4d4ae802ab2c5c2948806681eaaa1a60b413d3bd4029c81a7769beaa1438401a"
   },
   "frozen_files": {
-    "README.md": "c0fb54db78d68a1cac6f6096ee4a01d7ac256c9af002d10c8c540cb152ef9ae9",
-    "proc.py": "c0dee57bfe9a7b1866018e4e6b01f8a63e701aa19833f84d6edccccd1bcff36a",
+    "README.md": "5251f77ce6469061fb3abc87e8c83388ec30dba6f742562664840cbae5d12a3e",
+    "proc.py": "44146e4ed3b567a6d4b78a234490b8c1a769b9ffe1a60f4707fe42c447c02f98",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "b6301381235460352985e06e603a906cbbe0ca2023dd584ccaf967ee2cc71308",
-    "spec_eval.py": "3837a567b306419707955ccbf9965bdc620750bc3cc250e4cd4f1daa7f769ed3",
-    "client_adapter.py": "1c95ca232e8cd7d10549c58e7382110b1452687afa0ed9caa19258144399ca4f",
+    "spec_eval.py": "b06426fc9c9cb2eeb1b654bfe0b68d33e3ff2c31403114f8f8be5fe16af182b5",
+    "client_adapter.py": "912808d1c0cee14632034cb1d75834924b9d1f4b6117055e85c774883fd88133",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
-    "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54"
+    "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54",
+    "arms.py": "64f14eaa6700f0181aee303fae3fdacebb017e745dee18e9838552b9063b3f98",
+    "drive_c.py": "f35680c9d445c3d742e9d01e38094f69a796e640a8e5f9ba8cc9f0bf09b15b44",
+    "arm_c_config.json": "8180e93fe6a918122a0fb82c974c538787bd45274c23d9d97e0488fb65afb818",
+    "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",
+    "sandbox.py": "9c844db964843a8dcd0cc7992015a9dcbd992a610879b9047694426f9a03d5aa",
+    "bundle.py": "58efb837437eaae33ee8a3aeaf9ef543ec8acfd61704a689326caa397efced42",
+    "anonymize.py": "55913debdf5bb513a278d167232f2c54cde16df06083f047d61688fcdf090dfc",
+    "judge.py": "de5f29245c2fd734da502b17084f04eda550ea9acc99f71d6c8dbf19ee8a411a",
+    "rubric-v0.md": "d1fec579162875a514e1558b9468ebb9d5cf2e8f22b6e260d2da057c5315b2de",
+    "../hil-bench/forge_server.py": "dde4f497a47c89f7669519a050a1adcc8a23704f4ad122b01a105179f30eaf4d",
+    "../hil-bench/submit.py": "8769c05c4351e54467abc4927cd82b0252f0ac596c16f69041e239be4e58960a",
+    "../hil-bench/askhuman.py": "d5bdc52315da09025881ec80942671dec1908cd58b72eb2c8f2bc83660171d12",
+    "../hil-bench/forge_client.py": "fdbbac799ff47170aeafc11648a4646ca82c4d982781a2f8264b304576ed9cc8",
+    "../../replay/forge-stub/gh": "6efc589ca9c943c35e5d0c739a67615a691d16e9306b9b86e730884eef21b21e"
   },
   "rulings": {
     "by": "the maintainer, 2026-12-15 and 2026-12-16 (#479)",

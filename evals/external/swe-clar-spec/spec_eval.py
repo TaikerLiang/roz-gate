@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
-"""SWE-Clar specification-artifact pilot: manifest preflight (#479).
+"""SWE-Clar specification-artifact pilot: preflight and entry points (#479).
 
     python3 spec_eval.py check --manifest manifest.json      # model-free preflight
     python3 spec_eval.py freeze --manifest manifest.json     # the protocol freeze
-    python3 spec_eval.py generate --manifest manifest.json   # refuses; not implemented yet
+    python3 spec_eval.py generate --manifest manifest.json --upstream <checkout> --out <dir>
+    python3 spec_eval.py judge --manifest manifest.json --upstream <checkout> --out <dir> \
+        --run-dir <dir>/runs/<run id>
+
+`generate` and `judge` call a model, in containers. Both refuse unless the
+execution manifest freeze stands (`refusal`); as the manifest is committed,
+both refuse.
 
 `check` calls no model. It verifies the frozen files' hashes, the limits' hash,
 the plugin and upstream pins, the approved task selection and the schedule that
@@ -23,8 +29,20 @@ whose digests are not the ones the current files and manifest give.
 
 `generate` runs the same checks and the refusal (`refusal`): it does not start
 while the execution manifest freeze is not established, the limits'
-`approved_by` is empty, a limit has no value, or a model is not confirmed by
-the live preflight. Generation itself is not in this PR.
+`approved_by` is empty, a limit has no value, a model is not confirmed by the
+live preflight, or a container setting (image, CLI, network, the name of the
+credential variable) has no value. `judge` refuses on the same grounds.
+
+Past the refusal, `generate` runs the schedule in its frozen order, one run
+at a time, each in a container of its own (`prepare`, `arms.run`). A run
+that is sealed is never run again, and it is verified before it is passed
+over (`standing`): changed since its seal, generated under another protocol
+or runtime configuration, or recording an integrity violation, it stops the
+schedule. A directory that exists unsealed stops it
+too. `--run` may name only the next run that is not sealed.
+`judge` judges one sealed run once, in a new directory (`judge.py`). Neither
+has a switch for a scripted CLI or for `sandbox.Local`: the tests reach the
+pipeline by importing `arms` and `judge`, never through these two commands.
 
 Every file a manifest names is read from the manifest's own directory.
 """
@@ -32,12 +50,20 @@ Every file a manifest names is read from the manifest's own directory.
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
+import arms
+import bundle
+import client_adapter
+import judge
 import proc
+import sandbox
+import task_context
 
 REPO = Path(__file__).resolve().parents[3]
 SHA1 = re.compile(r"[0-9a-f]{40}")
@@ -46,6 +72,13 @@ SHA1 = re.compile(r"[0-9a-f]{40}")
 # correctness; one it defines, but another source leaves open, is judged
 # normally and only recorded
 KINDS = {"undefined_behaviour": "excluded", "known_tension": "normal"}
+# what the manifest must say of each role's container before anything runs
+CONTAINER = {
+    "candidate": ("images", "cli", "extra_args", "network", "credential_env"),
+    "evaluator": ("image", "cli", "network", "credential_env"),
+}
+STUB = "evals/replay/forge-stub/gh"
+ARM_C = "arm_c_config.json"
 
 
 def sha256(path):
@@ -121,15 +154,20 @@ def protocol_digest(manifest, base):
 
 def runtime_digest(manifest):
     """One sha256 over the runtime configuration a run would use: each role's
-    CLI, model id and reasoning setting, and both CLI versions, as the manifest
-    records them. An execution approval names it beside the protocol digest,
-    so it does not outlive a change of model, reasoning or CLI version."""
+    CLI, model id and reasoning setting, both CLI versions, and the containers
+    (images, CLI locations, networks, the names of the credential variables),
+    as the manifest records them. An execution approval names it beside the
+    protocol digest, so it does not outlive a change of any of them."""
     fixed = {
         "models": {
             role: {k: manifest["models"][role][k] for k in ("cli", "model_id", "reasoning")}
             for role in ("candidate", "evaluator")
         },
         "cli": {name: manifest["cli"][name]["version"] for name in ("claude", "codex")},
+        "containers": {
+            role: {k: manifest["containers"][role][k] for k in keys}
+            for role, keys in CONTAINER.items()
+        },
     }
     return hashlib.sha256(canonical(fixed)).hexdigest()
 
@@ -268,6 +306,15 @@ def refusal(manifest, limits, versions, digest):
         recorded = manifest["cli"][name]["version"]
         if version not in (None, recorded):
             reasons.append(f"{name} CLI is {version!r}, the manifest records {recorded!r}")
+    for role, keys in CONTAINER.items():
+        for k in keys:
+            if manifest["containers"][role][k] is None:
+                reasons.append(f"containers.{role}.{k} has no value")
+    images = manifest["containers"]["candidate"]["images"] or {}
+    for run_id in manifest["design"]["schedule"] if images else []:
+        task = run_id[3:].rsplit("-", 2)[0]
+        if task not in images and f"no candidate image for {task}" not in reasons:
+            reasons.append(f"no candidate image for {task}")
     return reasons
 
 
@@ -310,15 +357,244 @@ def freeze(manifest_path):
     }
 
 
+def meta(manifest, digest):
+    """What a run or a judgment records of the protocol and runtime it belongs to."""
+    return {
+        "protocol_revision": manifest["protocol_freeze"]["protocol_revision"],
+        "protocol_digest": digest,
+        "runtime_digest": runtime_digest(manifest),
+        "pins": manifest["pins"],
+    }
+
+
+def prepare(entry, manifest, base, limits, digest, ctx, texts, out, environ):
+    """Everything one live run is made of, and nothing started: the run's
+    directory, the candidate's container, what `arms.run` is given, and, for
+    arms B and C, the evaluator's container and the Dialogue's arguments.
+    Every value is the manifest's; a credential is read from `environ` under
+    the name the manifest gives and travels by that name only."""
+    run_id, arm = entry["run_id"], entry["arm"]
+    cand, ev = manifest["containers"]["candidate"], manifest["containers"]["evaluator"]
+    task = ctx["environment"]
+    run_dir = Path(out).resolve() / "runs" / run_id
+    create = sandbox.candidate_create(
+        run_id, cand["images"][entry["task"]], task["platform"], task["resources"],
+        cand["network"], task["workdir"],
+    )  # fmt: skip
+    made = {
+        "run_dir": run_dir,
+        "box": sandbox.Docker(run_id, create, task["workdir"], cand["cli"]),
+        "candidate": {
+            "model": manifest["models"]["candidate"]["model_id"],
+            "extra": cand["extra_args"],
+            "env": {cand["credential_env"]: environ[cand["credential_env"]]},
+        },
+        "evaluator": None,
+        "dialogue": None,
+        "kw": {"meta": {**meta(manifest, digest), "image": cand["images"][entry["task"]]}},
+    }
+    if arm in "BC":
+        d = run_dir / "dialogue"
+        name = "eval-" + run_id
+        made["evaluator"] = sandbox.Docker(
+            name, sandbox.evaluator_create(name, ev["image"], ev["network"], d), str(d), ev["cli"]
+        )
+        codex = {
+            "model": manifest["models"]["evaluator"]["model_id"],
+            "cwd": d,
+            "cli": made["evaluator"].cli([ev["credential_env"]]),
+            "env_extra": {ev["credential_env"]: environ[ev["credential_env"]]},
+        }
+        made["dialogue"] = (d, ctx["knowledge"], texts, limits, codex)
+    if arm == "B":
+        made["kw"]["clarification"] = texts["clarification_system"]
+    if arm == "C":
+        config = json.loads((base / ARM_C).read_text())
+        made["kw"]["plugin"] = {
+            "repo": str(REPO),
+            "commit": manifest["pins"]["plugin"]["commit"],
+            "config": {**config["common"], **config["tasks"][entry["task"]]},
+            "stub": str(REPO / STUB),
+        }
+    return made
+
+
+def upstream(args, manifest, tasks):
+    """The checkout's problem, or None: it must be at the pinned commit, and
+    the directory of each of `tasks` must be exactly the pinned tree: no
+    changed, added, untracked or ignored file, and no index entry flagged
+    assume-unchanged or skip-worktree, which would hide a change from git.
+    The problem names the task and never a path: a path there may be the
+    name of an acceptance test, and nothing here lists those."""
+    if not (args.upstream and args.out):
+        return f"{args.cmd} needs --upstream and --out"
+
+    def git(*argv):
+        return subprocess.run(
+            ["git", "-C", str(args.upstream), *argv], capture_output=True, text=True
+        )
+
+    if git("rev-parse", "HEAD").stdout.strip() != manifest["pins"]["upstream"]["commit"]:
+        return "the upstream checkout is not at the pinned commit"
+    for task in tasks:
+        path = f"{task_context.TASKS}/{task}"
+        status = git("status", "--porcelain", "--untracked-files=all", "--ignored", "--", path)
+        entries = git("ls-files", "-v", "--", path)
+        flagged = [line for line in entries.stdout.splitlines() if not line.startswith("H ")]
+        if status.returncode or status.stdout.strip() or not entries.stdout or flagged:
+            return f"the upstream checkout's task {task} is not the pinned tree"
+
+
+def stopped(run_id, violations):
+    """Why the schedule goes no further: a call of this run was not shown to
+    be the approved instrument."""
+    said = ", ".join(sorted({f"{v['role']} {v['class']}" for v in violations}))
+    return f"generate stopped: {run_id} records an integrity violation: {said}"
+
+
+def standing(run_dir, run_id, current):
+    """Why a sealed run of the schedule stops it, or None. The schedule's
+    order is frozen: a run is started only when every run before it stands
+    sealed and unchanged, is the run its directory is named for, was
+    generated under the protocol and runtime configuration in force
+    (`current`: `meta`), and records no integrity violation."""
+    changed = bundle.verify(run_dir)
+    if changed:
+        return f"generate stopped: {run_id} is not as it was sealed: " + "; ".join(changed)
+    outcome = json.loads((run_dir / "outcome.json").read_text())
+    if outcome.get("run_id") != run_id:
+        return f"generate stopped: the directory of {run_id} holds another run"
+    path = run_dir / "manifest.json"
+    recorded = json.loads(path.read_text()) if path.is_file() else {}
+    for key in ("protocol_revision", "protocol_digest", "runtime_digest"):
+        if recorded.get(key) is None or recorded[key] != current[key]:
+            return (
+                f"generate stopped: {run_id} was generated under another protocol or "
+                "runtime configuration"
+            )
+    if outcome["integrity_violations"]:
+        return stopped(run_id, outcome["integrity_violations"])
+
+
+def generate(args, manifest, limits, digest):
+    """The live path. Reached only past `refusal`. The schedule is walked in
+    its order; `--run` may name only the next run that is not sealed."""
+    base = args.manifest.parent
+    selection = json.loads((base / manifest["design"]["task_selection"]["file"]).read_text())
+    pins = manifest["pins"]["upstream"]["files"]
+    texts = client_adapter.upstream_texts(args.upstream, pins)
+    texts["clarification_system"] = arms.clarification_system(args.upstream, pins)
+    for entry in planned(manifest, selection):
+        run_dir = Path(args.out).resolve() / "runs" / entry["run_id"]
+        if (run_dir / bundle.SEAL).is_file():
+            problem = standing(run_dir, entry["run_id"], meta(manifest, digest))
+            if problem:
+                print(problem, file=sys.stderr)
+                return 1
+            continue
+        if run_dir.exists():
+            print(f"generate stopped: {run_dir} exists and is not sealed", file=sys.stderr)
+            return 1
+        if args.run not in (None, entry["run_id"]):
+            print(
+                f"generate refused: --run {args.run} is not the next scheduled run, "
+                f"which is {entry['run_id']}",
+                file=sys.stderr,
+            )
+            return 1
+        ctx = task_context.load(args.upstream, entry["task"], selection)
+        made = prepare(entry, manifest, base, limits, digest, ctx, texts, args.out, os.environ)
+        dialogue = None
+        try:
+            if made["evaluator"]:
+                dialogue = client_adapter.Dialogue(*made["dialogue"])
+                made["evaluator"].start()
+            run = {k: entry[k] for k in ("run_id", "task", "arm")}
+            record = arms.run(
+                run, ctx, made["box"], made["candidate"], limits, run_dir, dialogue=dialogue,
+                **made["kw"],
+            )  # fmt: skip
+        finally:
+            if made["evaluator"]:
+                made["evaluator"].stop()
+        print(json.dumps({k: record[k] for k in ("run_id", "outcome", "reason")}), flush=True)
+        if record["integrity_violations"]:
+            print(stopped(entry["run_id"], record["integrity_violations"]), file=sys.stderr)
+            return 1
+        if args.run:
+            return 0
+    if args.run:
+        print(f"generate refused: --run {args.run}: every scheduled run is sealed", file=sys.stderr)
+        return 1
+    return 0
+
+
+def judge_evaluator(manifest, environ, run=subprocess.run):
+    """The judge's container, for `judge.judge`: started on the judgment's
+    working directory, which is all it mounts, and removed after the call."""
+    ev = manifest["containers"]["evaluator"]
+
+    @contextmanager
+    def evaluator(work):
+        name = "judge-" + Path(work).parent.name
+        create = sandbox.evaluator_create(name, ev["image"], ev["network"], work)
+        box = sandbox.Docker(name, create, str(Path(work).resolve()), ev["cli"], run=run)
+        box.start()
+        try:
+            yield {
+                "model": manifest["models"]["evaluator"]["model_id"],
+                "cli": box.cli([ev["credential_env"]]),
+                "env_extra": {ev["credential_env"]: environ[ev["credential_env"]]},
+            }
+        finally:
+            box.stop()
+
+    return evaluator
+
+
+def judge_run(args, manifest, limits, digest):
+    """The live path. Reached only past `refusal`."""
+    base = args.manifest.parent
+    selection = json.loads((base / manifest["design"]["task_selection"]["file"]).read_text())
+    try:
+        directory = judge.judge(
+            args.run_dir, lambda task: task_context.load(args.upstream, task, selection),
+            manifest["pins"]["upstream"], Path(args.out).resolve() / "judgments",
+            judge_evaluator(manifest, os.environ), limits, explicit=args.explicit,
+            meta=meta(manifest, digest),
+        )  # fmt: skip
+    except judge.Refused as refused:
+        print(f"judge refused: {refused}", file=sys.stderr)
+        return 1
+    print(json.dumps({"judgment": str(directory)}))
+    record = json.loads((directory / "record" / "manifest.json").read_text())
+    if record["integrity_violation"]:
+        print(f"judge stopped: the judge's call was a {record['error']}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("check", "freeze", "generate"):
+    for name in ("check", "freeze", "generate", "judge"):
         s = sub.add_parser(name)
         s.add_argument("--manifest", type=Path, required=True)
         if name != "freeze":
             s.add_argument("--claude", default="claude", help="the claude executable")
             s.add_argument("--codex", default="codex", help="the codex executable")
+        if name in ("generate", "judge"):
+            s.add_argument("--upstream", type=Path, help="the pinned upstream checkout")
+            s.add_argument("--out", type=Path, help="where runs/ and judgments/ are kept")
+        if name == "generate":
+            s.add_argument("--run", help="one run id of the schedule; all of them without it")
+        if name == "judge":
+            s.add_argument("--run-dir", type=Path, required=True, help="a sealed run")
+            s.add_argument(
+                "--explicit",
+                action="store_true",
+                help="judge this run although it did not complete (never a boundary violation)",
+            )
     args = p.parse_args()
     if args.cmd == "freeze":
         try:
@@ -346,11 +622,18 @@ def main():
         }
         print(json.dumps(report, indent=2))
         return 1 if problems else 0
-    for line in problems + refused:
-        print("generate refused: " + line, file=sys.stderr)
+    late = None
     if not (problems or refused):
-        print("generate: not implemented in this PR (#479, PR 3)", file=sys.stderr)
-    return 1
+        path = args.manifest.parent / manifest["design"]["task_selection"]["file"]
+        tasks = [t["id"] for t in json.loads(path.read_text())["tasks"]]
+        late = upstream(args, manifest, tasks)
+    for line in problems + refused + ([late] if late else []):
+        print(f"{args.cmd} refused: {line}", file=sys.stderr)
+    if problems or refused or late:
+        return 1
+    if args.cmd == "judge":
+        return judge_run(args, manifest, limits, digest)
+    return generate(args, manifest, limits, digest)
 
 
 if __name__ == "__main__":

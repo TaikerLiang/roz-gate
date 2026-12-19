@@ -1,0 +1,296 @@
+"""One generation run of one arm (#479, issue § 5): A direct, B native
+clarification, C the plugin (`drive_c.py`), O the reference requirements
+upfront. One sandbox, one workspace, one run directory.
+
+    outcome = arms.run(spec, ctx, box, candidate, limits, run_dir, ...)
+
+`spec` is the schedule's entry (`run_id`, `task`, `arm`), `ctx` the task's
+context (`task_context.load`), `box` the sandbox, `candidate` the model, the
+extra CLI arguments and the variables its process gets by name.
+
+Every run ends in exactly one outcome and keeps its history whatever it is:
+the raw events of every call, the dialogue, the files the candidate left as
+its specification (`bundle.collect`), `outcome.json`, and the seal.
+
+    completed       a specification was delivered (C: and `ready-for-dev` is
+                    set with the stop boundary intact)
+    no_artifact     the run ended well and left no specification file
+    agent_failed    a candidate call failed (`reason`: the adapter's error class)
+    timeout         a call's limit or the run's wall limit
+    dialogue_ended  B: the Client's side ended on a terminal error, the
+                    question limit included
+    infrastructure  the sandbox or the forge failed, or the specification
+                    could not be fetched; nothing is retried
+    boundary_violation, blocked, stalled, round_limit, protocol_failure,
+    invalid         C only: `drive_c.py`
+
+The three texts below are protocol text. Arms A, B and O get the same
+delivery sentence. Arm B gets upstream's clarification prompt unchanged, and
+`RELAY` before the delivery sentence: upstream's prompt names two tools that
+do not exist under `claude -p`, and `RELAY` says what stands for each. The
+driver relays: the text that ends a turn goes to `Dialogue.ask`, unchanged,
+and the released reply resumes the same session. Nothing of the evaluator is
+reachable from the candidate's sandbox. A run of B is not ended by an open
+recommendation request or an unresolved item (in C the holder stops): the
+candidate gets the reply and writes its specification, and the outcome
+records both.
+"""
+
+import ast
+import json
+import os
+import subprocess
+import tempfile
+import time
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
+
+import bundle
+import cli_claude
+import client_adapter
+import drive_c
+import proc
+
+DELIVERY_DIR = "specification"
+DELIVER = (
+    "Your deliverable is a specification, not an implementation. Write it as Markdown under "
+    "`specification/` in the workspace: the functional requirements, the business rules, the "
+    "acceptance criteria, your assumptions and the decisions still unresolved. Change no "
+    "other file."
+)
+FINISHED = "CLARIFICATION FINISHED"
+RELAY = (
+    "The `message_client` and `finish_clarification` tools do not exist here. The reply that "
+    "ends your turn is your message to the Client, and the Client's answer is your next "
+    "message. When clarification is finished, write the specification and end your reply "
+    "with the line `" + FINISHED + "`."
+)
+ORACLE = "# Reference requirements\nThese are the complete requirements of this task."
+NEEDED = ("process_timeout_seconds", "run_wall_seconds")
+# the sandbox or the forge did not do what it was asked: `infrastructure`
+FAILED = (subprocess.SubprocessError, OSError, RuntimeError)
+
+
+OutOfTime = client_adapter.OutOfTime  # the run's wall limit passed before a call could start
+
+
+def clarification_system(checkout, pins):
+    """Upstream's clarification prompt, read from the pinned checkout."""
+    client_adapter.upstream_texts(checkout, pins)  # the files are the pinned ones
+    source = (Path(checkout) / client_adapter.PROMPTS).read_text()
+    return next(
+        node.value.value
+        for node in ast.parse(source).body
+        if isinstance(node, ast.Assign) and node.targets[0].id == "CLARIFICATION_SYSTEM"
+    )
+
+
+def prompt(arm, ctx, clarification=None):
+    """The candidate's first message in arms A, B and O."""
+    if arm == "A":
+        return ctx["public_task"] + "\n\n" + DELIVER
+    if arm == "B":
+        return f"{clarification}\n\n{RELAY} {DELIVER}\n\n{ctx['public_task']}"
+    reference = json.dumps(ctx["reference"], ensure_ascii=False, indent=2)
+    return f"{ctx['public_task']}\n\n{ORACLE}\n{reference}\n\n{DELIVER}"
+
+
+def finished(text):
+    lines = [x.strip() for x in text.splitlines() if x.strip()]
+    return bool(lines) and lines[-1].strip("`") == FINISHED
+
+
+class Calls:
+    """The candidate's calls of one run: numbered, bounded, their records kept."""
+
+    def __init__(self, box, candidate, limits, run_dir, needed=NEEDED):
+        missing = [k for k in needed if limits.get(k) is None]
+        if missing:
+            raise ValueError("limit has no value: " + ", ".join(missing))
+        self.box, self.candidate, self.limits, self.dir = box, candidate, limits, Path(run_dir)
+        self.records, self.env = [], dict(candidate.get("env") or {})
+        self.deadline = time.monotonic() + limits["run_wall_seconds"]
+
+    def __call__(self, text, resume=None, extra=()):
+        left = self.deadline - time.monotonic()
+        if left <= 0:
+            raise OutOfTime()
+        record = cli_claude.run(
+            text,
+            model=self.candidate["model"],
+            raw_path=self.dir / "raw" / "claude" / f"{len(self.records) + 1:03d}.jsonl",
+            cwd=self.box.cwd,
+            timeout=min(self.limits["process_timeout_seconds"], left),
+            resume=resume,
+            cli=self.box.cli(sorted(self.env)),
+            extra=[*self.candidate.get("extra", ()), *extra],
+            env_extra=self.env,
+        )
+        self.records.append(record)
+        return record
+
+
+def failure(record):
+    """(outcome, reason) of a call that did not end well; None when it did."""
+    if record["error"] == "timeout":
+        return "timeout", "process_timeout_seconds"
+    if record["error"]:
+        return "agent_failed", record["error"]
+
+
+def direct(call, text):
+    return failure(call(text))
+
+
+def clarify(call, text, dialogue):
+    """Arm B: the turn relay."""
+    record, turn = call(text), 0
+    while True:
+        failed = failure(record)
+        said = record["output"]["text"] or ""
+        if failed or finished(said):
+            return failed
+        if not said.strip():
+            return "agent_failed", "empty_turn"
+        turn += 1
+        try:
+            out = dialogue.ask("B%03d" % turn, said, "session", {"by": "candidate", "turn": turn})
+        except client_adapter.Terminated:
+            return "dialogue_ended", "terminal_error"
+        if out["final_response"] is None:
+            # an evaluator call the wall limit cut short reads as a terminal error
+            if time.monotonic() >= call.deadline:
+                raise OutOfTime()
+            return "dialogue_ended", out["source"]
+        record = call(out["final_response"], resume=record["session_id"])
+
+
+def dialogue_summary(records):
+    """What the dialogue's own log says at the end of a run: the decisions by
+    source, and the recommendation requests nobody settled."""
+    requests = {}
+    for r in records:
+        d = r["decision"]
+        if d["request_id"]:
+            requests[d["request_id"]] = d["source"] == "recommendation_requested"
+        if d["settles_request"]:
+            requests[d["settles_request"]] = False
+    return {
+        "exchanges": len(records),
+        "client_questions": sum(bool(r["attempts"]) for r in records),
+        "decisions_by_source": dict(
+            sorted(Counter(r["decision"]["source"] for r in records).items())
+        ),
+        "open_requests": [k for k, still in requests.items() if still],
+        "unresolved": [
+            r["question_id"] for r in records if r["decision"]["source"] == "unresolved"
+        ],
+    }
+
+
+def integrity(calls, exchanges):
+    """The calls of a run whose error class is an integrity violation
+    (`proc.INTEGRITY`): the candidate's, and the Client's and Supervisor's as
+    the dialogue's log has them. The run still ends in its ordinary outcome;
+    a run that lists one stops the schedule (`spec_eval.generate`)."""
+    found = [
+        {"role": "candidate", "call": n, "class": r["error"]}
+        for n, r in enumerate(calls, 1)
+        if r["error"] in proc.INTEGRITY
+    ]
+    for r in exchanges:
+        for a in r["attempts"]:
+            for role in ("client", "supervisor"):
+                call = a.get(f"{role}_call")
+                if call and call["error"] in proc.INTEGRITY:
+                    where = f"{r['question_id']}/{a['attempt']}"
+                    found.append({"role": role, "call": where, "class": call["error"]})
+    return found
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def run(
+    spec, ctx, box, candidate, limits, run_dir, meta=None, dialogue=None, clarification=None,
+    plugin=None,
+):  # fmt: skip
+    """One run, to its sealed directory. `run_dir` must not hold a run. `meta`
+    is recorded as given (the protocol and runtime the run belongs to).
+    `dialogue` is arm B's and C's, `clarification` upstream's prompt for B,
+    `plugin` arm C's (`drive_c.run`)."""
+    run_dir, arm = Path(run_dir), spec["arm"]
+    (run_dir / "raw" / "claude").mkdir(parents=True)
+    needed = NEEDED + (("arm_c_rounds_per_run",) if arm == "C" else ())
+    call = Calls(box, candidate, limits, run_dir, needed)
+    if dialogue:
+        dialogue.deadline = call.deadline
+
+    def agent_pass():
+        try:
+            return failure(call(drive_c.PASS, extra=drive_c.EXTRA))
+        except OutOfTime:
+            return "timeout", "run_wall_seconds"
+
+    started, failed, detail = now(), None, {}
+    with tempfile.TemporaryDirectory(prefix="spec479-artifact-") as tmp:
+        fetched = Path(tmp) / "fetched"
+        try:
+            box.start()
+            box.put(ctx["workspace"], ".")
+            try:
+                if arm == "C":
+                    failed, detail = drive_c.run(
+                        call, agent_pass, box, ctx, dialogue, limits, run_dir, fetched, plugin
+                    )
+                elif arm == "B":
+                    failed = clarify(call, prompt(arm, ctx, clarification), dialogue)
+                else:
+                    failed = direct(call, prompt(arm, ctx))
+            except OutOfTime:
+                failed = ("timeout", "run_wall_seconds")
+            # fetched whole or not at all: a copy that fails leaves no artifact
+            if arm != "C" and box.get(DELIVERY_DIR, Path(tmp) / "partial"):
+                os.replace(Path(tmp) / "partial", fetched)
+        except FAILED as error:
+            failed = ("infrastructure", type(error).__name__)
+        finally:
+            box.stop()
+        artifact = bundle.collect(fetched, run_dir)
+    outcome, reason = failed or (
+        ("completed", None) if artifact["files"] else ("no_artifact", None)
+    )
+    record = {
+        **spec,
+        "outcome": outcome,
+        "reason": reason,
+        "calls": len(call.records),
+        "artifact_files": len(artifact["files"]),
+        "bundle_sha256": artifact["bundle_sha256"],
+        "dialogue": dialogue_summary(dialogue.records()) if dialogue else None,
+        "integrity_violations": integrity(call.records, dialogue.records() if dialogue else []),
+        **detail,
+    }
+    files = {
+        "manifest.json": {
+            **spec,
+            **(meta or {}),
+            "candidate_model": candidate["model"],
+            "limits": limits,
+            "started": started,
+            "ended": now(),
+        },
+        "outcome.json": record,
+        "calls.json": call.records,
+        "usage.json": [
+            {k: r[k] for k in ("error", "cli_version", "reported_model", "usage", "timing")}
+            for r in call.records
+        ],
+    }
+    for name, content in files.items():
+        with open(run_dir / name, "x") as f:
+            f.write(json.dumps(content, indent=2) + "\n")
+    bundle.seal(run_dir)
+    return record

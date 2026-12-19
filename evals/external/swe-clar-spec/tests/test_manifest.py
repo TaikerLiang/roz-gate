@@ -10,6 +10,7 @@ CLIs are the scripted fakes; the plugin pin is a commit of a throwaway
 repository.
 """
 
+import ast
 import hashlib
 import io
 import json
@@ -107,8 +108,10 @@ class Case(unittest.TestCase):
         manifest, _, limits, versions, digest = spec_eval.verify(self.path, FAKES)
         return spec_eval.refusal(manifest, limits, versions, digest)
 
-    def main(self, cmd):
-        argv = ["spec_eval.py", cmd, "--manifest", str(self.path)]
+    def main(self, cmd, *more):
+        argv = ["spec_eval.py", cmd, "--manifest", str(self.path), *more]
+        if cmd == "judge" and "--run-dir" not in more:
+            argv += ["--run-dir", str(self.tmp / "no-run")]
         if cmd != "freeze":
             argv += ["--claude", FAKES["claude"][0], "--codex", FAKES["codex"][0]]
         out, err = io.StringIO(), io.StringIO()
@@ -358,12 +361,113 @@ class TestSchedule(Case):
 
 
 class TestGenerateRefusal(Case):
-    def test_approved_and_confirmed_is_not_refused_but_not_implemented(self):
+    def test_approved_and_confirmed_still_needs_the_pinned_checkout(self):
         self.assertEqual(self.refused(), [])
-        code, _, err = self.main("generate")
+        out = self.tmp / "out"
+        other = self.tmp / "other"
+        other.mkdir()
+        (other / "f").write_text("x\n")
+        git(other, "init", "-q")
+        git(other, "add", ".")
+        git(other, "commit", "-q", "-m", "not the pin")
+        for cmd in ("generate", "judge"):
+            code, _, err = self.main(cmd)
+            self.assertEqual(code, 1)
+            self.assertEqual(err, f"{cmd} refused: {cmd} needs --upstream and --out\n")
+            code, _, err = self.main(cmd, "--upstream", str(other), "--out", str(out))
+            self.assertEqual(code, 1)
+            self.assertEqual(
+                err, f"{cmd} refused: the upstream checkout is not at the pinned commit\n"
+            )
+        self.assertFalse(out.exists())
+
+    def checkout(self):
+        """An invented checkout at the fixture's pin, with two invented tasks."""
+        repo = self.tmp / "checkout"
+        for task in ("FIXTURE-1", "FIXTURE-2"):
+            (repo / "SWE-Clar/tasks" / task / "workspace").mkdir(parents=True)
+            (repo / "SWE-Clar/tasks" / task / "request.md").write_text("A request.\n")
+            (repo / "SWE-Clar/tasks" / task / "workspace/app.py").write_text("pass\n")
+        (repo / ".gitignore").write_text("*.log\n")
+        git(repo, "init", "-q")
+        git(repo, "add", ".")
+        git(repo, "commit", "-q", "-m", "the pin")
+        manifest = {"pins": {"upstream": {"commit": git(repo, "rev-parse", "HEAD")}}}
+        args = mock.Mock(cmd="generate", upstream=repo, out=self.tmp / "out")
+        tasks = ["FIXTURE-1", "FIXTURE-2"]
+        return repo, lambda tasks=tasks: spec_eval.upstream(args, manifest, tasks)
+
+    def test_a_task_the_checkout_does_not_have_is_refused(self):
+        _, problem = self.checkout()
+        self.assertEqual(
+            problem(["FIXTURE-1", "FIXTURE-9"]),
+            "the upstream checkout's task FIXTURE-9 is not the pinned tree",
+        )
+
+    def test_a_checkout_whose_tasks_are_the_pinned_tree_is_taken(self):
+        repo, problem = self.checkout()
+        self.assertIsNone(problem())
+        # what changes outside the selected tasks is not this check's
+        (repo / "notes.txt").write_text("x\n")
+        (repo / "SWE-Clar/tasks/OTHER").mkdir()
+        (repo / "SWE-Clar/tasks/OTHER/request.md").write_text("x\n")
+        self.assertIsNone(problem())
+
+    def test_a_task_that_differs_from_the_pin_is_refused_by_its_name_only(self):
+        task = "SWE-Clar/tasks/FIXTURE-2"
+        changes = {
+            "a changed file": lambda r: (r / task / "request.md").write_text("Another.\n"),
+            "a staged change": lambda r: (
+                (r / task / "request.md").write_text("Another.\n"),
+                git(r, "add", "."),
+            ),
+            "an untracked file": lambda r: (r / task / "workspace/secret-name.py").write_text("x"),
+            "an ignored file": lambda r: (r / task / "workspace/secret-name.log").write_text("x"),
+            "a deleted file": lambda r: (r / task / "workspace/app.py").unlink(),
+            "a change git is told to assume away": lambda r: (
+                git(r, "update-index", "--assume-unchanged", task + "/request.md"),
+                (r / task / "request.md").write_text("Another.\n"),
+            ),
+            "a change outside the sparse set": lambda r: (
+                git(r, "update-index", "--skip-worktree", task + "/request.md"),
+                (r / task / "request.md").write_text("Another.\n"),
+            ),
+        }
+        for what, change in changes.items():
+            with self.subTest(what):
+                self.setUp()
+                repo, problem = self.checkout()
+                change(repo)
+                said = problem()
+                self.assertEqual(
+                    said, "the upstream checkout's task FIXTURE-2 is not the pinned tree"
+                )
+                self.assertNotIn("secret-name", said)
+
+    def test_judge_refuses_as_generate_does(self):
+        self.withdraw()
+        code, _, err = self.main("judge")
         self.assertEqual(code, 1)
-        self.assertIn("not implemented in this PR", err)
-        self.assertNotIn("refused", err)
+        self.assertIn("judge refused: execution manifest freeze is not established", err)
+        self.assertIn("judge refused: limits are proposed, not approved", err)
+
+    def test_a_container_setting_with_no_value_refuses(self):
+        for role, keys in spec_eval.CONTAINER.items():
+            for key in keys:
+                with self.subTest(role=role, key=key):
+                    self.setUp()
+                    self.edit("manifest.json", lambda m: m["containers"][role].update({key: None}))
+                    self.approve(spec_eval.verify(self.path, FAKES)[4])
+                    self.assertEqual(self.refused(), [f"containers.{role}.{key} has no value"])
+                    self.assertEqual(self.main("generate")[0], 1)
+                    self.assertEqual(self.main("judge")[0], 1)
+
+    def test_a_scheduled_task_with_no_image_refuses(self):
+        self.edit(
+            "manifest.json", lambda m: m["containers"]["candidate"]["images"].pop("FIXTURE-2")
+        )
+        self.approve(spec_eval.verify(self.path, FAKES)[4])
+        self.assertEqual(self.refused(), ["no candidate image for FIXTURE-2"])
 
     def test_no_execution_freeze_refuses_generate(self):
         reason = ["execution manifest freeze is not established"]
@@ -538,6 +642,18 @@ class TestApprovalIsForOneRuntimeConfiguration(Case):
         ("a reasoning setting", lambda m: m["models"]["candidate"].update(reasoning="high")),
         ("a role's CLI", lambda m: m["models"]["candidate"].update(cli="another")),
         ("a CLI version", lambda m: m["cli"]["codex"].update(version="another")),
+        (
+            "a candidate image",
+            lambda m: m["containers"]["candidate"]["images"].update(
+                {"FIXTURE-1": "sha256:" + "9" * 64}
+            ),
+        ),
+        ("a network", lambda m: m["containers"]["evaluator"].update(network="another")),
+        ("a CLI location", lambda m: m["containers"]["candidate"].update(cli=["another"])),
+        (
+            "a credential variable",
+            lambda m: m["containers"]["evaluator"].update(credential_env="ANOTHER"),
+        ),
     )
 
     def test_each_part_moves_the_runtime_digest_and_not_the_protocol_digest(self):
@@ -573,6 +689,384 @@ class TestApprovalIsForOneRuntimeConfiguration(Case):
         )
 
 
+ENVIRONMENT = {
+    "workdir": "/workspace",
+    "platform": "linux/amd64",
+    "resources": {"cpus": 2, "memory_mb": 2048, "pids": 256},
+}
+KEYS = {"FIXTURE_CANDIDATE_KEY": "sk-candidate-0123", "FIXTURE_EVALUATOR_KEY": "sk-evaluator-4567"}
+ARM_C = {"common": {"forge": "github", "test": "none"}, "tasks": {"FIXTURE-1": {"test": "t1"}}}
+
+
+class Recorder:
+    """Stands where `subprocess.run` does and starts nothing."""
+
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, argv, **kw):
+        self.calls.append(list(argv))
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+
+class TestEntryPoints(Case):
+    """What the live path is made of, without starting any of it."""
+
+    def setUp(self):
+        super().setUp()
+        (self.dir / "arm_c_config.json").write_text(json.dumps(ARM_C))
+        self.manifest = json.loads(self.path.read_text())
+        self.ctx = {"environment": ENVIRONMENT, "knowledge": {"k": 1}}
+        self.texts = {"clarification_system": "CLARIFY"}
+
+    def prepare(self, arm):
+        entry = {"run_id": f"09-FIXTURE-1-{arm}-r1", "task": "FIXTURE-1", "arm": arm}
+        return spec_eval.prepare(
+            entry, self.manifest, self.dir, {"a": 1}, "DIGEST", self.ctx, self.texts,
+            self.tmp / "out", KEYS,
+        )  # fmt: skip
+
+    def test_a_candidate_container_is_the_manifests_and_mounts_nothing(self):
+        made = self.prepare("A")
+        self.assertEqual(
+            made["run_dir"], (self.tmp / "out").resolve() / "runs" / "09-FIXTURE-1-A-r1"
+        )
+        create = made["box"].create
+        self.assertEqual(
+            create,
+            spec_eval.sandbox.candidate_create(
+                "09-FIXTURE-1-A-r1", "sha256:" + "1" * 64, "linux/amd64",
+                ENVIRONMENT["resources"], "fixture-candidate-net", "/workspace",
+            ),
+        )  # fmt: skip
+        self.assertFalse({"-v", "--mount", "-e", "--env"} & set(create))
+        self.assertEqual(made["box"].cli()[-1:], ["fixture-claude"])
+        self.assertEqual(
+            made["candidate"],
+            {
+                "model": "fake-candidate",
+                "extra": ["--fixture-flag"],
+                "env": {"FIXTURE_CANDIDATE_KEY": "sk-candidate-0123"},
+            },
+        )
+        self.assertEqual((made["evaluator"], made["dialogue"]), (None, None))
+        self.assertEqual(
+            made["kw"],
+            {
+                "meta": {
+                    "protocol_revision": 1,
+                    "protocol_digest": "DIGEST",
+                    "runtime_digest": spec_eval.runtime_digest(self.manifest),
+                    "pins": self.manifest["pins"],
+                    "image": "sha256:" + "1" * 64,
+                }
+            },
+        )
+
+    def test_the_evaluator_roles_get_their_own_container_and_directory(self):
+        made = self.prepare("B")
+        d = made["run_dir"] / "dialogue"
+        create = made["evaluator"].create
+        self.assertEqual(
+            create,
+            spec_eval.sandbox.evaluator_create(
+                "eval-09-FIXTURE-1-B-r1", "sha256:" + "e" * 64, "fixture-evaluator-net", d
+            ),
+        )
+        self.assertEqual([x for x in create if str(made["run_dir"]) in x], [f"{d}:{d}", str(d)])
+        directory, knowledge, texts, limits, codex = made["dialogue"]
+        self.assertEqual((directory, knowledge, texts, limits), (d, {"k": 1}, self.texts, {"a": 1}))
+        self.assertEqual(codex["model"], "fake-evaluator")
+        self.assertEqual(codex["cwd"], d)
+        self.assertEqual(codex["cli"][-2:], ["spec479-eval-09-FIXTURE-1-B-r1", "fixture-codex"])
+        self.assertIn("FIXTURE_EVALUATOR_KEY", codex["cli"])
+        self.assertEqual(codex["env_extra"], {"FIXTURE_EVALUATOR_KEY": "sk-evaluator-4567"})
+        self.assertEqual(made["kw"]["clarification"], "CLARIFY")
+        self.assertNotIn("plugin", made["kw"])
+
+    def test_a_credential_travels_by_name_only(self):
+        for arm in "ABCO":
+            made = self.prepare(arm)
+            said = [made["box"].create, made["box"].cli(sorted(made["candidate"]["env"]))]
+            said += [made["candidate"]["extra"], made["candidate"]["model"]]
+            if made["evaluator"]:
+                said += [made["evaluator"].create, made["dialogue"][4]["cli"]]
+            text = json.dumps([said, made["kw"]])
+            self.assertNotIn("sk-candidate-0123", text)
+            self.assertNotIn("sk-evaluator-4567", text)
+            self.assertIn("FIXTURE_CANDIDATE_KEY", text)
+
+    def test_arm_c_runs_the_pinned_plugin_with_the_frozen_configuration(self):
+        made = self.prepare("C")
+        self.assertEqual(
+            made["kw"]["plugin"],
+            {
+                "repo": str(spec_eval.REPO),
+                "commit": self.manifest["pins"]["plugin"]["commit"],
+                "config": {"forge": "github", "test": "t1"},
+                "stub": str(spec_eval.REPO / "evals/replay/forge-stub/gh"),
+            },
+        )
+        self.assertIsNotNone(made["dialogue"])
+        self.assertNotIn("clarification", made["kw"])
+        for arm in "ABO":
+            self.assertNotIn("plugin", self.prepare(arm)["kw"])
+
+    def test_the_judges_container_mounts_its_working_directory_and_is_removed(self):
+        run = Recorder()
+        work = self.tmp / "J-1" / "work"
+        work.mkdir(parents=True)
+        evaluator = spec_eval.judge_evaluator(self.manifest, KEYS, run=run)
+        with self.assertRaises(KeyError):
+            with evaluator(work) as codex:
+                self.assertEqual(codex["model"], "fake-evaluator")
+                self.assertEqual(codex["env_extra"], {"FIXTURE_EVALUATOR_KEY": "sk-evaluator-4567"})
+                self.assertEqual(codex["cli"][-1], "fixture-codex")
+                raise KeyError("the call broke")
+        w = str(work.resolve())
+        self.assertEqual(
+            run.calls,
+            [
+                spec_eval.sandbox.evaluator_create(
+                    "judge-J-1", "sha256:" + "e" * 64, "fixture-evaluator-net", work
+                ),
+                ["docker", "start", "spec479-judge-J-1"],
+                ["docker", "rm", "-f", "spec479-judge-J-1"],
+            ],
+        )
+        self.assertEqual([x for x in run.calls[0] if str(self.tmp) in x], [f"{w}:{w}", w])
+        self.assertNotIn("sk-evaluator-4567", json.dumps(run.calls))
+
+    def sealed(self, name, belongs=None, **outcome):
+        """A sealed run of the schedule, as an earlier invocation left it:
+        under the configuration `generate` is called with, or `belongs`."""
+        run_id, run_dir = name, self.tmp / "out" / "runs" / name
+        run_dir.mkdir(parents=True)
+        current = spec_eval.meta(self.manifest, "DIGEST")
+        (run_dir / "manifest.json").write_text(json.dumps({**current, **(belongs or {})}))
+        record = {"run_id": run_id, "outcome": "completed", "integrity_violations": [], **outcome}
+        (run_dir / "outcome.json").write_text(json.dumps(record))
+        spec_eval.bundle.seal(run_dir)
+        return run_dir
+
+    def generate(self, run, sealed=(), only=None):
+        """`spec_eval.generate` with every part that would start something
+        replaced; returns (code, stderr). `self.seen` is what happened, in
+        order: an evaluator's container started or removed, a run id given to
+        `arms.run`."""
+        out = self.tmp / "out"
+        seen = self.seen = []
+
+        class Box:
+            def start(self):
+                seen.append("evaluator started")
+
+            def stop(self):
+                seen.append("evaluator removed")
+
+        def prepare(entry, *a):
+            needs = entry["arm"] in "BC"
+            return {
+                "run_dir": out / "runs" / entry["run_id"],
+                "box": None,
+                "candidate": {},
+                "evaluator": Box() if needs else None,
+                "dialogue": (),
+                "kw": {},
+            }
+
+        for run_id in sealed:
+            self.sealed(run_id)
+        self.edit("manifest.json", lambda m: m["pins"]["upstream"].update(files={}))
+        manifest = json.loads(self.path.read_text())
+        args = mock.Mock(manifest=self.path, upstream=self.tmp, out=out, run=only)
+        with (
+            mock.patch.object(spec_eval, "prepare", prepare),
+            mock.patch.object(spec_eval.client_adapter, "upstream_texts", lambda *a: {}),
+            mock.patch.object(spec_eval.arms, "clarification_system", lambda *a: ""),
+            mock.patch.object(spec_eval.task_context, "load", lambda *a: {}),
+            mock.patch.object(spec_eval.client_adapter, "Dialogue", lambda *a: "DIALOGUE"),
+            mock.patch.object(spec_eval.arms, "run", lambda spec, *a, **kw: run(spec, seen)),
+            redirect_stdout(io.StringIO()),
+            redirect_stderr(io.StringIO()) as err,
+        ):
+            code = spec_eval.generate(args, manifest, {}, "DIGEST")
+        return code, err.getvalue()
+
+    def ids(self):
+        return [x for x in self.seen if not x.startswith("evaluator")]
+
+    @staticmethod
+    def ran(spec, seen):
+        seen.append(spec["run_id"])
+        return {
+            "run_id": spec["run_id"],
+            "outcome": "completed",
+            "reason": None,
+            "integrity_violations": [],
+        }
+
+    def test_an_integrity_violation_stops_the_schedule(self):
+        def violated(spec, seen):
+            found = [{"role": "client", "call": "B001/1", "class": "model_mismatch"}]
+            return {
+                **self.ran(spec, seen),
+                "outcome": "dialogue_ended",
+                "integrity_violations": found,
+            }
+
+        code, err = self.generate(violated)
+        self.assertEqual((code, self.ids()), (1, self.manifest["design"]["schedule"][:1]))
+        self.assertEqual(
+            err,
+            "generate stopped: 01-FIXTURE-2-A-r1 records an integrity violation: "
+            "client model_mismatch\n",
+        )
+
+    def test_judge_exits_non_zero_on_an_integrity_violation(self):
+        args = mock.Mock(manifest=self.path, upstream=self.tmp, out=self.tmp / "out")
+        for error, violation, code in (("model_mismatch", True, 1), ("nonzero_exit", False, 0)):
+            directory = self.tmp / error
+            (directory / "record").mkdir(parents=True)
+            record = {"error": error, "integrity_violation": violation}
+            (directory / "record" / "manifest.json").write_text(json.dumps(record))
+            with (
+                mock.patch.object(spec_eval.judge, "judge", lambda *a, **kw: directory),
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(io.StringIO()) as err,
+            ):
+                self.assertEqual(spec_eval.judge_run(args, self.manifest, {}, "DIGEST"), code)
+            self.assertEqual("model_mismatch" in err.getvalue(), violation)
+
+    def test_generate_runs_the_schedule_in_its_order(self):
+        code, _ = self.generate(self.ran)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.ids(), self.manifest["design"]["schedule"])
+        # the third run is arm C: its evaluator is there before it and gone after
+        self.assertEqual(
+            self.seen[2:5],
+            ["evaluator started", "03-FIXTURE-2-C-r1", "evaluator removed"],
+        )
+        self.assertEqual(self.seen.count("evaluator started"), 6)
+
+    def test_a_sealed_run_is_never_run_again(self):
+        schedule = self.manifest["design"]["schedule"]
+        code, _ = self.generate(self.ran, sealed=schedule[:2])
+        self.assertEqual((code, self.ids()), (0, schedule[2:]))
+
+    def test_a_run_directory_that_is_not_sealed_stops_generation(self):
+        schedule = self.manifest["design"]["schedule"]
+        (self.tmp / "out" / "runs" / schedule[1]).mkdir(parents=True)
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, self.ids()), (1, schedule[:1]))
+        self.assertIn("exists and is not sealed", err)
+
+    def test_the_next_scheduled_run_can_be_named_and_only_it_runs(self):
+        schedule = self.manifest["design"]["schedule"]
+        code, _ = self.generate(self.ran, sealed=schedule[:4], only=schedule[4])
+        self.assertEqual((code, self.ids()), (0, [schedule[4]]))
+
+    def test_a_named_run_that_is_not_the_next_is_refused(self):
+        schedule = self.manifest["design"]["schedule"]
+        for sealed, named, said in (
+            ([], schedule[4], f"which is {schedule[0]}"),  # earlier runs are missing
+            (schedule[:2], schedule[1], f"which is {schedule[2]}"),  # already sealed
+            (schedule[:2], "13-FIXTURE-9-A-r1", f"which is {schedule[2]}"),  # not scheduled
+            (schedule, schedule[3], "every scheduled run is sealed"),
+        ):
+            with self.subTest(named=named, sealed=len(sealed)):
+                self.setUp()
+                code, err = self.generate(self.ran, sealed=sealed, only=named)
+                self.assertEqual((code, self.ids()), (1, []))
+                self.assertIn(f"generate refused: --run {named}", err)
+                self.assertIn(said, err)
+
+    def test_a_sealed_run_is_verified_before_it_is_passed_over(self):
+        schedule = self.manifest["design"]["schedule"]
+        run_dir = self.sealed(schedule[0])
+        os.chmod(run_dir / "outcome.json", 0o644)
+        (run_dir / "outcome.json").write_text(
+            json.dumps({"run_id": schedule[0], "integrity_violations": []})
+        )
+        for only in (None, schedule[1]):
+            code, err = self.generate(self.ran, only=only)
+            self.assertEqual((code, self.ids()), (1, []))
+            self.assertIn(f"generate stopped: {schedule[0]} is not as it was sealed", err)
+
+    def test_a_sealed_run_with_an_integrity_violation_still_stops_the_schedule(self):
+        schedule = self.manifest["design"]["schedule"]
+        found = [{"role": "candidate", "call": 1, "class": "model_mismatch"}]
+        self.sealed(schedule[0])
+        self.sealed(schedule[1], outcome="agent_failed", integrity_violations=found)
+        for only in (None, schedule[2]):
+            code, err = self.generate(self.ran, only=only)
+            self.assertEqual((code, self.ids()), (1, []))
+            self.assertEqual(
+                err,
+                f"generate stopped: {schedule[1]} records an integrity violation: "
+                "candidate model_mismatch\n",
+            )
+
+    def test_a_sealed_run_of_another_configuration_stops_the_schedule(self):
+        schedule = self.manifest["design"]["schedule"]
+        for what, belongs in (
+            ("another protocol digest", {"protocol_digest": "ANOTHER"}),
+            ("another protocol revision", {"protocol_revision": 2}),
+            ("another runtime digest", {"runtime_digest": "0" * 64}),
+            ("no runtime digest", {"runtime_digest": None}),
+            ("neither digest", {"protocol_digest": None, "runtime_digest": None}),
+        ):
+            with self.subTest(what):
+                self.setUp()
+                self.sealed(schedule[0])
+                self.sealed(schedule[1], belongs=belongs)
+                for only in (None, schedule[2]):
+                    code, err = self.generate(self.ran, only=only)
+                    self.assertEqual((code, self.ids()), (1, []))
+                    self.assertEqual(
+                        err,
+                        f"generate stopped: {schedule[1]} was generated under another protocol "
+                        "or runtime configuration\n",
+                    )
+
+    def test_a_sealed_run_with_no_manifest_stops_the_schedule(self):
+        schedule = self.manifest["design"]["schedule"]
+        run_dir = self.tmp / "out" / "runs" / schedule[0]
+        run_dir.mkdir(parents=True)
+        record = {"run_id": schedule[0], "integrity_violations": []}
+        (run_dir / "outcome.json").write_text(json.dumps(record))
+        spec_eval.bundle.seal(run_dir)
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, self.ids()), (1, []))
+        self.assertIn("was generated under another protocol or runtime configuration", err)
+
+    def test_a_directory_that_holds_another_run_stops_the_schedule(self):
+        schedule = self.manifest["design"]["schedule"]
+        self.sealed(schedule[0], run_id=schedule[5])
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, self.ids()), (1, []))
+        self.assertIn(f"the directory of {schedule[0]} holds another run", err)
+
+    def test_the_evaluators_container_is_removed_when_a_run_breaks(self):
+        def broke(spec, seen):
+            raise OSError("the sandbox broke")
+
+        schedule = self.manifest["design"]["schedule"]
+        with self.assertRaises(OSError):
+            self.generate(broke, sealed=schedule[:2])  # the third run is arm C
+        self.assertEqual(self.seen, ["evaluator started", "evaluator removed"])
+
+    def test_the_entry_points_have_no_switch_for_a_scripted_cli(self):
+        source = (CODE / "spec_eval.py").read_text()
+        self.assertNotIn("sandbox.Local(", source)
+        self.assertNotIn("fake_cli", source)
+        self.assertNotIn("FAKE_CLI", source)
+        for cmd in ("generate", "judge"):
+            for flag in ("--fake", "--local", "--dry-run", "--no-container"):
+                with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                    self.main(cmd, flag)
+
+
 class TestCommittedManifest(unittest.TestCase):
     """The pilot manifest as committed: frozen, proposed, and not runnable."""
 
@@ -603,9 +1097,42 @@ class TestCommittedManifest(unittest.TestCase):
         self.assertIn("candidate model is not confirmed by a live preflight", reasons)
         self.assertIn("evaluator model is not confirmed by a live preflight", reasons)
 
+    def test_no_container_setting_is_established(self):
+        limits = json.loads((CODE / "limits.json").read_text())
+        reasons = spec_eval.refusal(self.manifest, limits, {}, "")
+        for role, keys in spec_eval.CONTAINER.items():
+            for key in keys:
+                self.assertIsNone(self.manifest["containers"][role][key])
+                self.assertIn(f"containers.{role}.{key} has no value", reasons)
+        self.assertIsNone(limits["arm_c_rounds_per_run"])
+        self.assertIn("limit arm_c_rounds_per_run has no value", "\n".join(reasons))
+
+    def test_arm_c_is_configured_for_the_three_tasks_and_frozen(self):
+        config = json.loads((CODE / "arm_c_config.json").read_text())
+        selection = json.loads((CODE / "task-selection.json").read_text())
+        self.assertEqual(list(config["tasks"]), [t["id"] for t in selection["tasks"]])
+        for task in config["tasks"].values():
+            self.assertEqual(task, {"test": "python /public_tests/test_public.py"})
+        self.assertEqual(config["common"]["forge"], "github")
+        for name in ("arm_c_config.json", "rubric-v0.md", "judge.py", "arms.py", "drive_c.py"):
+            self.assertIn(name, self.manifest["frozen_files"])
+
+    def test_every_module_a_frozen_file_imports_from_beside_it_is_frozen(self):
+        frozen = self.manifest["frozen_files"]
+        for name in ("submit.py", "askhuman.py", "forge_server.py", "forge_client.py"):
+            self.assertIn("../hil-bench/" + name, frozen)
+        for rel in [f for f in frozen if f.endswith(".py")]:
+            tree = ast.parse((CODE / rel).read_text())
+            names = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+            names |= {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+            for module in sorted(names):
+                beside = Path(rel).parent / f"{module}.py"
+                if (CODE / beside).is_file():
+                    self.assertIn(beside.as_posix(), frozen, f"{rel} imports {module}")
+
     def test_the_protocol_is_frozen_and_the_execution_manifest_is_not(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
-        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 2)
+        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 3)
         execution = self.manifest["execution_freeze"]
         self.assertEqual(
             (

@@ -12,7 +12,7 @@
     "approved_by": "fixture",
     "protocol_revision": 1,
     "protocol_digest": "33d2c48d2a1bafc2cee97b725f6c00e1e4f869f762ece15a0ed8dcb4684d0c5a",
-    "runtime_digest": "f2a84e3999b7f86504c09db55c0a195f39fdc5454f054d29d6e7e2911d888df5"
+    "runtime_digest": "2bfd2a77ef4f431b49cb4fff4ba896e57009fab56d31a2ad797df4a816481090"
   },
   "design": {
     "task_selection": {
@@ -74,6 +74,31 @@
       "model_id": "fake-evaluator",
       "reasoning": null,
       "confirmed": true
+    }
+  },
+  "containers": {
+    "candidate": {
+      "images": {
+        "FIXTURE-1": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "FIXTURE-2": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "FIXTURE-3": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+      },
+      "cli": [
+        "fixture-claude"
+      ],
+      "extra_args": [
+        "--fixture-flag"
+      ],
+      "network": "fixture-candidate-net",
+      "credential_env": "FIXTURE_CANDIDATE_KEY"
+    },
+    "evaluator": {
+      "image": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "cli": [
+        "fixture-codex"
+      ],
+      "network": "fixture-evaluator-net",
+      "credential_env": "FIXTURE_EVALUATOR_KEY"
     }
   },
   "limits": {
