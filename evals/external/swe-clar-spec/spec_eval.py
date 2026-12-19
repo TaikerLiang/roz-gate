@@ -10,6 +10,8 @@
     python3 spec_eval.py history --manifest manifest.json --out <dir> [--run <id>]  # model-free
     python3 spec_eval.py export --manifest manifest.json --out <dir> --to <new dir> [--run <id>]
         # Langfuse payload files, model-free, sent nowhere
+    python3 spec_eval.py report --manifest manifest.json --out <dir> --upstream <checkout> \
+        [--to <new file>]  # model-free
 
 `generate` and `judge` call a model, in containers. Both refuse unless the
 execution manifest freeze stands (`refusal`); as the manifest is committed,
@@ -614,7 +616,7 @@ def judge_run(args, manifest, limits, digest):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("check", "freeze", "generate", "judge", "ledger", "history", "export"):
+    for name in ("check", "freeze", "generate", "judge", "ledger", "history", "export", "report"):
         s = sub.add_parser(name)
         s.add_argument("--manifest", type=Path, required=True)
         if name != "freeze":
@@ -623,12 +625,15 @@ def main():
         if name in ("generate", "judge"):
             s.add_argument("--upstream", type=Path, help="the pinned upstream checkout")
             s.add_argument("--out", type=Path, help="where runs/ and judgments/ are kept")
-        if name in ("ledger", "history", "export"):
+        if name in ("ledger", "history", "export", "report"):
             s.add_argument("--out", type=Path, required=True, help="where runs/ is kept")
         if name in ("history", "export"):
             s.add_argument("--run", help="one run and its judgments")
         if name == "export":
             s.add_argument("--to", type=Path, required=True, help="a new directory for the files")
+        if name == "report":
+            s.add_argument("--upstream", type=Path, required=True, help="the pinned checkout")
+            s.add_argument("--to", type=Path, help="a new file for the report; stdout without")
         if name == "generate":
             s.add_argument("--run", help="one run id of the schedule; all of them without it")
         if name == "judge":
@@ -681,6 +686,30 @@ def main():
             print(f"export refused: {refused}", file=sys.stderr)
             return 1
         print(json.dumps(index, indent=2))
+        return 0
+    if args.cmd == "report":
+        # no model: the sealed evidence and the pinned upstream's unit visibility
+        path = args.manifest.parent / manifest["design"]["task_selection"]["file"]
+        selection = json.loads(path.read_text())
+        late = upstream(args, manifest, [t["id"] for t in selection["tasks"]])
+        if late:
+            print(f"report refused: {late}", file=sys.stderr)
+            return 1
+
+        def visibility(task):
+            units = task_context.load(args.upstream, task, selection)["knowledge"]
+            return {u["ru_id"]: u["benchmark_visibility"] for u in units["requirement_units"]}
+
+        try:
+            text = report.build(args.out, visibility)
+        except ledger.Unreadable as unreadable:
+            print(f"report refused: {unreadable}", file=sys.stderr)
+            return 1
+        if args.to:
+            with open(args.to, "x") as f:
+                f.write(text)
+        else:
+            print(text, end="")
         return 0
     if args.cmd == "ledger":
         # no model and nothing started: what stands sealed, against the limits

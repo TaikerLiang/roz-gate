@@ -385,6 +385,14 @@ class TestGenerateRefusal(Case):
                 err, f"{cmd} refused: the upstream checkout is not at the pinned commit\n"
             )
         self.assertFalse(out.exists())
+        # the report needs no freeze, but the pinned upstream all the same
+        self.withdraw()
+        to = self.tmp / "report.md"
+        args = ("--upstream", str(other), "--out", str(out), "--to", str(to))
+        code, said, err = self.main("report", *args)
+        self.assertEqual((code, said), (1, ""))
+        self.assertEqual(err, "report refused: the upstream checkout is not at the pinned commit\n")
+        self.assertFalse(to.exists())
 
     def checkout(self):
         """An invented checkout at the fixture's pin, with two invented tasks."""

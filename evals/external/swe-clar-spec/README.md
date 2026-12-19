@@ -917,11 +917,26 @@ bytes. Calls carry no start time, so the spans are laid out one after
 another from the run's start by each call's measured wall seconds, and the
 trace says so. Ids derive from the run and judgment ids: the same history
 gives the same files. The replay exporter is loaded by its path and is not
-in the protocol freeze (its imports are the whole replay harness);
-`exporter.json` records the sha256 of the copy used. A test sends the files
+in the protocol freeze: the export runs after the evidence is sealed and
+changes no outcome, so `exporter.json`, the sha256 of the copy used, is
+record enough. A test sends the files
 with that exporter's `send` to a loopback server on 127.0.0.1 with
 throwaway keys and finds the bodies unchanged. Sending them to a Langfuse
 is a separate step, not approved here.
+
+**The report** (`report.py`, `spec_eval.py report --out <dir> --upstream
+<checkout> [--to <new file>]`) is Markdown read from the same history, and
+from the pinned upstream only each requirement unit's
+`benchmark_visibility`, so that hidden and visible units are counted apart.
+It needs no execution freeze, but the checkout must be the pinned tree, as
+for `judge`. It holds one row per run (outcome and reason, what a violated
+run would have ended as, candidate calls, specification files, Client
+questions, decisions by source, open requests and `unresolved` items at the
+end, integrity violations), the outcomes by arm, one row per judgment
+(status, verdicts per visibility), and the verdicts by arm and visibility
+over every `valid` judgment. The dialogue columns describe the run and the
+verdicts the specification; nothing combines them into a score. Nothing in
+it comes from a clock or the host: the same evidence gives the same bytes.
 
 **The pilot's ledger** (`ledger.py`, `spec_eval.py ledger --out <dir>`) is
 not a file of its own: it is read, every time, from the sealed runs and
@@ -1067,7 +1082,7 @@ H=evals/external/swe-clar-spec
 python3 $H/spec_eval.py check --manifest $H/manifest.json     # the protocol freeze holds; needs the git history
 python3 $H/spec_eval.py generate --manifest $H/manifest.json  # refuses
 python3 $H/spec_eval.py judge --manifest $H/manifest.json --run-dir <run>  # refuses
-for t in cli manifest client policy holder bundle arms judge egress ledger history export; do python3 $H/tests/test_$t.py || break; done
+for t in cli manifest client policy holder bundle arms judge egress ledger history export report; do python3 $H/tests/test_$t.py || break; done
 uv run --no-project --with pyyaml python $H/tests/test_context.py
 uv run --no-project --with pyyaml python $H/tests/redproof.py   # several minutes
 # by hand, with the pinned checkout and a Python that has upstream's requirements:
@@ -1105,6 +1120,7 @@ nothing.
 | `egress.py` | the allow-list proxy: the one door out of a run's network |
 | `containers/` | the candidate's and the evaluator's Dockerfiles (§ The images) |
 | `ledger.py` | the pilot's ledger, read from what stands sealed, and its aggregate limits |
+| `report.py` | the pilot's report, Markdown, from the history and the units' visibility |
 | `langfuse_payloads.py` | Langfuse payload files of the history, written and sent nowhere |
 | `history.py` | the execution history of every run and judgment, read from what stands sealed |
 | `bundle.py`, `anonymize.py` | the specification as delivered, hashed and sealed; the judge's view of it |
@@ -1116,7 +1132,7 @@ nothing.
 | `holder.py` | arm C's trusted holder, on #439's |
 | `proc.py` | what the two share: the child's environment, the bounded process, the raw event file, the telemetry labels |
 | `fake_cli/` | `claude` and `codex` stand-ins that play a script file (`fake.py`): the only "model" in any test here |
-| `tests/` | `test_cli.py` (the adapters on the fakes), `test_manifest.py` (preflight and refusal, on the made-up manifest in `fixtures/`), `test_client.py`, `test_policy.py` and `test_holder.py` (on the scripted replies of `scripted.py`, an invented task, and the replay forge stub in `forge.py`), `test_context.py` (the loader on an invented task tree; needs PyYAML), `test_bundle.py`, `test_arms.py` (the four arms on the scripted candidate of `runs.py`, in `sandbox.Local`; arm C on a made-up plugin and #439's forge), `test_judge.py`, `test_egress.py` (the proxy against loopback stand-ins), `test_ledger.py` (the ledger on invented sealed runs), `test_history.py` (the history of scripted runs and judgments), `test_export.py` (the payload files, and a loopback send), `contract_upstream.py` (by hand, against the pinned checkout), `redproof.py` (each test fails on a seeded mutant; `--jobs N` tries N at a time) |
+| `tests/` | `test_cli.py` (the adapters on the fakes), `test_manifest.py` (preflight and refusal, on the made-up manifest in `fixtures/`), `test_client.py`, `test_policy.py` and `test_holder.py` (on the scripted replies of `scripted.py`, an invented task, and the replay forge stub in `forge.py`), `test_context.py` (the loader on an invented task tree; needs PyYAML), `test_bundle.py`, `test_arms.py` (the four arms on the scripted candidate of `runs.py`, in `sandbox.Local`; arm C on a made-up plugin and #439's forge), `test_judge.py`, `test_egress.py` (the proxy against loopback stand-ins), `test_ledger.py` (the ledger on invented sealed runs), `test_history.py` (the history of scripted runs and judgments), `test_export.py` (the payload files, and a loopback send), `test_report.py` (the report), `contract_upstream.py` (by hand, against the pinned checkout), `redproof.py` (each test fails on a seeded mutant; `--jobs N` tries N at a time) |
 
 ## What is not claimed
 

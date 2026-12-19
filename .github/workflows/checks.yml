@@ -41,7 +41,7 @@ jobs:
       - name: SWE-Clar meter accounting and Phase 3 runner tests (#464 — no model, no network, no container)
         run: uv run --no-project --with httpx python evals/external/swe-clar/tests/test_accounting.py && python3 evals/external/swe-clar/tests/test_phase3.py && python3 evals/external/swe-clar/tests/test_build_env.py
       - name: SWE-Clar specification pilot, CLI adapters, Client/Supervisor adapter, decision policy, holder, manifest preflight, task context, bundle, the four arms and the judge on fake CLIs, the allow-list proxy on loopback, with their red-proofs (#479 — no model, no network, no container)
-        run: cd evals/external/swe-clar-spec && for t in cli manifest client policy holder bundle arms judge egress ledger history export; do python3 tests/test_$t.py || exit 1; done && uv run --no-project --with pyyaml python tests/test_context.py && uv run --no-project --with pyyaml python tests/redproof.py --jobs 4
+        run: cd evals/external/swe-clar-spec && for t in cli manifest client policy holder bundle arms judge egress ledger history export report; do python3 tests/test_$t.py || exit 1; done && uv run --no-project --with pyyaml python tests/test_context.py && uv run --no-project --with pyyaml python tests/redproof.py --jobs 4
   release-note:
     # A PR that changes a behaviour path carries its release note in the body
     # (docs/releasing.md); the version moves only in the release PR, so no

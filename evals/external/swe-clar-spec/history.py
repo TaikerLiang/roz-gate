@@ -149,6 +149,7 @@ def judgment_entry(directory):
         "usage": record["usage"],
         "timing": record["timing"],
         "verdicts": dict(sorted(Counter(u["verdict"] for u in units).items())),
+        "unit_verdicts": {u["ru_id"]: u["verdict"] for u in units},
         "evaluator_only": {
             "prompt": prompt.read_text() if prompt.exists() else None,
             "output": output.read_text() if output.exists() else None,

@@ -4621,6 +4621,123 @@ MUTANTS = [
         "test_manifest",
         ["TestEntryPoints.test_the_export_writes_files_without_a_model_and_refuses_a_changed_run"],
     ),
+    # ---- PR 4: the report ----
+    (
+        "report.py",
+        "the report carries the time it was made",
+        '    lines = ["# SWE-Clar specification pilot: report", ""]',
+        (
+            '    lines = ["# SWE-Clar specification pilot: report %d"'
+            ' % __import__("time").time_ns(), ""]'
+        ),
+        "test_report",
+        ["TestReport.test_the_same_evidence_gives_the_same_bytes_and_nothing_is_written"],
+    ),
+    (
+        "report.py",
+        "what a violated run would have ended as is not said",
+        '        reason = "%s; ended as %s" % (reason, o.get("ended_as"))\n',
+        "        pass\n",
+        "test_report",
+        ["TestReport.test_a_violation_says_what_the_run_would_have_ended_as"],
+    ),
+    (
+        "report.py",
+        "a run with no dialogue shows zeros",
+        '        len(d.get("open_requests") or []) if d else "-",',
+        '        len(d.get("open_requests") or []),',
+        "test_report",
+        ["TestReport.test_a_violation_says_what_the_run_would_have_ended_as"],
+    ),
+    (
+        "report.py",
+        "the decisions are not counted",
+        '        counts(Counter(d.get("decisions_by_source") or {})) if d else "-",',
+        '        "-",',
+        "test_report",
+        ["TestReport.test_a_run_its_dialogue_and_its_judgment_are_reported"],
+    ),
+    (
+        "report.py",
+        "hidden and visible units are counted together",
+        '        out.setdefault(seen.get(ru_id) or "unspecified", Counter())[verdict] += 1',
+        '        out.setdefault("all", Counter())[verdict] += 1',
+        "test_report",
+        ["TestReport.test_a_run_its_dialogue_and_its_judgment_are_reported"],
+    ),
+    (
+        "report.py",
+        "a judgment's status is not shown",
+        'rows.append([j["judgment_id"], j["run"]["run_id"], arm, j["status"], verdicts or "-"])',
+        'rows.append([j["judgment_id"], j["run"]["run_id"], arm, "valid", verdicts or "-"])',
+        "test_report",
+        ["TestReport.test_an_invalid_judgment_is_listed_and_not_counted"],
+    ),
+    (
+        "report.py",
+        "the totals are not summed",
+        "            totals.setdefault((arm, v), Counter()).update(c)\n",
+        "            pass\n",
+        "test_report",
+        ["TestReport.test_a_run_its_dialogue_and_its_judgment_are_reported"],
+    ),
+    (
+        "report.py",
+        "the outcomes are not counted by arm",
+        '        by_arm.setdefault(r["arm"], Counter())[r["outcome"]["outcome"]] += 1\n',
+        "        pass\n",
+        "test_report",
+        ["TestReport.test_a_run_its_dialogue_and_its_judgment_are_reported"],
+    ),
+    (
+        "report.py",
+        "a pipe breaks the table",
+        '    return text.replace("|", "\\\\|").replace("\\n", " ")',
+        '    return text.replace("\\n", " ")',
+        "test_report",
+        ["TestReport.test_a_cell_cannot_break_the_table"],
+    ),
+    (
+        "report.py",
+        "a newline breaks the table",
+        '    return text.replace("|", "\\\\|").replace("\\n", " ")',
+        '    return text.replace("|", "\\\\|")',
+        "test_report",
+        ["TestReport.test_a_cell_cannot_break_the_table"],
+    ),
+    (
+        "report.py",
+        "the report is read from what is not sealed",
+        "    h = history.read(out)\n    lines",
+        "    h = {'runs': [], 'judgments': []}\n    lines",
+        "test_report",
+        [
+            "TestReport.test_a_run_that_is_not_as_it_was_sealed_is_refused",
+            "TestReport.test_a_run_its_dialogue_and_its_judgment_are_reported",
+        ],
+    ),
+    (
+        "history.py",
+        "a unit's verdict is not kept",
+        '        "unit_verdicts": {u["ru_id"]: u["verdict"] for u in units},',
+        '        "unit_verdicts": {},',
+        "test_report",
+        ["TestReport.test_a_run_its_dialogue_and_its_judgment_are_reported"],
+    ),
+    (
+        "spec_eval.py",
+        "the report takes any upstream",
+        (
+            '        late = upstream(args, manifest, [t["id"] for t in selection["tasks"]])\n'
+            '        if late:\n            print(f"report refused'
+        ),
+        (
+            '        late = upstream(args, manifest, [t["id"] for t in selection["tasks"]])\n'
+            '        if False:\n            print(f"report refused'
+        ),
+        "test_manifest",
+        ["TestGenerateRefusal.test_approved_and_confirmed_still_needs_the_pinned_checkout"],
+    ),
     # ---- PR 4: the execution history ----
     (
         "history.py",
@@ -5167,6 +5284,7 @@ def all_tests():
         "test_ledger",
         "test_history",
         "test_export",
+        "test_report",
     ]
     return sorted(walk(unittest.defaultTestLoader.loadTestsFromNames(names)))
 
