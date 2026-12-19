@@ -115,7 +115,8 @@ revision, protocol digest and runtime digest. Until then `generate` and
   blocks on mixed or restated questions are accepted for the pilot, rather
   than false approvals.
 - **Evaluator isolation** (2026-12-16): the evaluator roles run in their own
-  container (§ Execution placement).
+  container (§ Execution placement). **No mount** for it
+  (`evaluator_no_mount_2026_12_19`): files go in and out by copy.
 
 ## Tasks and judgment scope
 
@@ -274,13 +275,23 @@ host directory (`sandbox.Local`, which the entry points cannot select).
   and no variable**. The workspace is copied in, the specification is copied
   out, and `docker rm -f` ends it, after a timeout too.
 - **Evaluator roles** (`codex exec`: Client, Supervisor, Judge): in a
-  container of their own with **one mount, their own working directory**.
-  For the Client and Supervisor of a run that is `<run>/dialogue/` (the role
-  schemas, their raw output, `exchanges.jsonl`); for the Judge it is the
-  judgment's `work/`, which holds its output schema and nothing else when
-  the call starts. Ground truth reaches them in the prompt. No upstream
-  checkout and no acceptance test is in the container. (Ruling of
-  2026-12-16, replacing the one of 2026-12-14.)
+  container of their own, as uid 1000, with **no mount at all** (ruling
+  `evaluator_no_mount_2026_12_19`, replacing the one-mount ruling of
+  2026-12-16). Their working directory is `/work`, a plain directory of the
+  container. For each call `cli_codex` empties it, copies the output schema
+  in as `output.schema.json`, and after the call copies the final message
+  (`-o /work/final-message.txt`) out; the event stream comes back over the
+  `docker exec` client's stdout. A copy in that fails ends the run as
+  `infrastructure` before any model call; a copy out that fails raises too,
+  so it is never read as "the CLI wrote no message". On the host the
+  records stay where they were: `<run>/dialogue/` (role schemas, raw output,
+  `exchanges.jsonl`) and the judgment's `work/` and `record/`. Nothing a
+  role can see (its argv, working directory, variables, the files in
+  `/work`, its prompt) names the run, the arm or the host's user; the
+  container's name does, and is the host's handle only (the 4c probes read
+  its hostname and `/proc/self/mountinfo`). Ground truth reaches them in
+  the prompt. No upstream checkout and no acceptance test is in the
+  container. `sandbox.Local` keeps the same contract for the tests.
 - **Images, CLI locations, networks, credentials**: `manifest.json`,
   `containers`. All `null`; `generate` and `judge` refuse while any is. An
   image is named by its id, never by a tag. A credential enters at one
@@ -696,8 +707,8 @@ Nothing below was run. The command lines are tested as text.
   of a sub-agent dispatch in real stream-json: the stop-boundary check reads
   `subagent_type` of a tool call, which is the adapter's assumption.
 - The networks: that each exists and what it reaches (PR 4's allow-list).
-- That the evaluator's container, with one mount, lets `codex exec` write
-  its output there and nowhere else that matters.
+- That `codex exec` as uid 1000 writes its `-o` file in `/work` of a
+  container with no mount, and that `docker cp` brings it out.
 
 ## Artifact and outcome contracts
 

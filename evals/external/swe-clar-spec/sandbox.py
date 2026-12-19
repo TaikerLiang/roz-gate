@@ -6,11 +6,13 @@ the two things that can run them.
     box.start(); box.put(workspace, "."); cli_claude.run(..., cli=box.cli(names))
     box.get("specification", out); box.stop()
 
-A candidate container has no mount at all: files go in and come out with
-`docker cp`, so no path of the host, of the ground truth or of the evaluator
-exists inside it. The evaluator's container has exactly one, its own working
-directory, at the same absolute path as on the host, so that a path the
-adapter writes means the same file on both sides. An image is named by its
+No container has a mount (the evaluator's: ruling of 2026-12-19): files go
+in and come out with `docker cp`, so no path of the host, of the ground
+truth or of a run exists inside one. The evaluator's working directory is
+`/work`, a plain directory of its container, run as uid 1000; for each call
+`cli_codex` empties it and copies the output schema in, and copies the final
+message out (`clear`, `put_file`, `get(..., "-f")`); the event stream comes
+back over stdout. An image is named by its
 id, never by a tag. A variable reaches a process by name only (`-e NAME`):
 its value is in the docker client's environment, never on a command line.
 Ending a run removes the container, by its own name, and with it every
@@ -18,7 +20,8 @@ process a timed-out call left behind.
 
 `Docker` is the live path. No test starts a container: the tests check these
 command lines, and run the pipeline in `Local`, a plain directory with a
-plain process and no isolation whatever. Nothing in `spec_eval.py` builds a
+plain process and no isolation whatever, which keeps the same contract
+(`put`, `get`, `clear`, `put_file`). Nothing in `spec_eval.py` builds a
 `Local`.
 
 Not here, and not decided: which image carries which CLI, and the network a
@@ -33,6 +36,8 @@ import subprocess
 from pathlib import Path
 
 PREFIX = "spec479-"
+EVALUATOR_DIR = "/work"
+EVALUATOR_USER = "1000:1000"
 IMAGE_ID = re.compile(r"sha256:[0-9a-f]{64}")
 # how a container names the host, where arm C's forge listens
 HOST = "host.docker.internal"
@@ -55,13 +60,12 @@ def candidate_create(name, image, platform, resources, network, workdir):
     ]  # fmt: skip
 
 
-def evaluator_create(name, image, network, directory):
+def evaluator_create(name, image, network):
     """`docker create` for the evaluator roles of one run, or for one
-    judgment: their own working directory and nothing else of the host."""
-    d = str(Path(directory).resolve())
+    judgment: uid 1000 in `/work`, one network, no mount, no variable."""
     return [
         "docker", "create", "--name", PREFIX + name, "--network", network,
-        "-v", f"{d}:{d}", "-w", d, pinned(image), "sleep", "infinity",
+        "--user", EVALUATOR_USER, "-w", EVALUATOR_DIR, pinned(image), "sleep", "infinity",
     ]  # fmt: skip
 
 
@@ -99,12 +103,20 @@ class Docker:
         self._docker("exec", PREFIX + self.name, "mkdir", "-p", self.path(dest))
         self._docker("cp", f"{Path(source)}/.", f"{PREFIX}{self.name}:{self.path(dest)}")
 
-    def get(self, path, dest):
-        """A directory of the container to a new host directory. False only
-        when the container is shown to have none (`test -d` says so); any
-        other failure, of the probe or of the copy, raises: a directory that
-        could not be fetched is never taken for one that is not there."""
-        probe = self._docker("exec", PREFIX + self.name, "test", "-d", self.path(path), check=False)
+    def put_file(self, source, name):
+        """One host file into the working directory, as `name`."""
+        self._docker("cp", str(source), f"{PREFIX}{self.name}:{self.path(name)}")
+
+    def clear(self):
+        """The working directory emptied: what one call left is not the next one's."""
+        self._docker("exec", PREFIX + self.name, "find", self.workdir, "-mindepth", "1", "-delete")
+
+    def get(self, path, dest, kind="-d"):
+        """A directory (`kind` "-d") or a file ("-f") of the container to a
+        new host path. False only when the container is shown to have none
+        (`test` says so); any other failure, of the probe or of the copy,
+        raises: what could not be fetched is never taken for what is not there."""
+        probe = self._docker("exec", PREFIX + self.name, "test", kind, self.path(path), check=False)
         if probe.returncode == 1:
             return False
         if probe.returncode:
@@ -127,9 +139,9 @@ class Local:
 
     host = "127.0.0.1"
 
-    def __init__(self, root, cli):
+    def __init__(self, root, cli, workdir="workspace"):
         self.root, self.cli_argv, self.stopped = Path(root), list(cli), False
-        self.cwd = self.workdir = self.root / "workspace"
+        self.cwd = self.workdir = self.root / workdir
 
     def path(self, path):
         # an absolute path of the container is a path under this directory
@@ -146,8 +158,20 @@ class Local:
     def put(self, source, dest):
         shutil.copytree(source, self.path(dest), dirs_exist_ok=True)
 
-    def get(self, path, dest):
+    def put_file(self, source, name):
+        shutil.copyfile(source, self.path(name))
+
+    def clear(self):
+        for p in self.workdir.iterdir():
+            shutil.rmtree(p) if p.is_dir() and not p.is_symlink() else p.unlink()
+
+    def get(self, path, dest, kind="-d"):
         # the same contract as Docker.get: absent is False, a failed copy raises
+        if kind == "-f":
+            if not self.path(path).is_file():
+                return False
+            shutil.copyfile(self.path(path), dest)
+            return True
         if not self.path(path).is_dir():
             return False
         shutil.copytree(self.path(path), dest, symlinks=True)

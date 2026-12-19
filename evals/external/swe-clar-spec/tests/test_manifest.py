@@ -783,14 +783,16 @@ class TestEntryPoints(Case):
         self.assertEqual(
             create,
             spec_eval.sandbox.evaluator_create(
-                "eval-09-FIXTURE-1-B-r1", "sha256:" + "e" * 64, "fixture-evaluator-net", d
+                "eval-09-FIXTURE-1-B-r1", "sha256:" + "e" * 64, "fixture-evaluator-net"
             ),
         )
-        self.assertEqual([x for x in create if str(made["run_dir"]) in x], [f"{d}:{d}", str(d)])
+        self.assertEqual([x for x in create if str(self.tmp) in x], [])  # no host path
+        self.assertEqual(made["evaluator"].workdir, "/work")
         directory, knowledge, texts, limits, codex = made["dialogue"]
         self.assertEqual((directory, knowledge, texts, limits), (d, {"k": 1}, self.texts, {"a": 1}))
         self.assertEqual(codex["model"], "fake-evaluator")
-        self.assertEqual(codex["cwd"], d)
+        self.assertEqual(codex["cwd"], d)  # the host's side: the records
+        self.assertIs(codex["place"], made["evaluator"])
         self.assertEqual(codex["cli"][-2:], ["spec479-eval-09-FIXTURE-1-B-r1", "fixture-codex"])
         self.assertIn("FIXTURE_EVALUATOR_KEY", codex["cli"])
         self.assertEqual(codex["env_extra"], {"FIXTURE_EVALUATOR_KEY": "sk-evaluator-4567"})
@@ -825,7 +827,7 @@ class TestEntryPoints(Case):
         for arm in "ABO":
             self.assertNotIn("plugin", self.prepare(arm)["kw"])
 
-    def test_the_judges_container_mounts_its_working_directory_and_is_removed(self):
+    def test_the_judges_container_has_no_mount_and_is_removed(self):
         run = Recorder()
         work = self.tmp / "J-1" / "work"
         work.mkdir(parents=True)
@@ -835,19 +837,20 @@ class TestEntryPoints(Case):
                 self.assertEqual(codex["model"], "fake-evaluator")
                 self.assertEqual(codex["env_extra"], {"FIXTURE_EVALUATOR_KEY": "sk-evaluator-4567"})
                 self.assertEqual(codex["cli"][-1], "fixture-codex")
+                # .get: a KeyError here would pass for the one this block expects
+                self.assertEqual(getattr(codex.get("place"), "workdir", None), "/work")
                 raise KeyError("the call broke")
-        w = str(work.resolve())
         self.assertEqual(
             run.calls,
             [
                 spec_eval.sandbox.evaluator_create(
-                    "judge-J-1", "sha256:" + "e" * 64, "fixture-evaluator-net", work
+                    "judge-J-1", "sha256:" + "e" * 64, "fixture-evaluator-net"
                 ),
                 ["docker", "start", "spec479-judge-J-1"],
                 ["docker", "rm", "-f", "spec479-judge-J-1"],
             ],
         )
-        self.assertEqual([x for x in run.calls[0] if str(self.tmp) in x], [f"{w}:{w}", w])
+        self.assertEqual([x for x in run.calls[0] if str(self.tmp) in x], [])
         self.assertNotIn("sk-evaluator-4567", json.dumps(run.calls))
 
     def sealed(self, name, belongs=None, **outcome):

@@ -20,7 +20,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from runs import CODE, RUN_LIMITS, RunCase, bundle, judge, wrote  # noqa: E402
+from runs import CODE, RUN_LIMITS, RunCase, bundle, judge, sandbox, wrote  # noqa: E402
 from scripted import MODEL, TURN, answered  # noqa: E402
 
 LIMITS = {**RUN_LIMITS, "judgment_timeout_seconds": 30}
@@ -97,10 +97,13 @@ class JudgeCase(RunCase):
 
         @contextmanager
         def evaluator(work):
+            place = self.place = sandbox.Local(self.tmp / f"judge-{self.judged}.ev", [], "work")
+            place.start()
             yield {
                 "model": MODEL,
                 "cli": [str(CODE / "fake_cli" / "codex")],
                 "env_extra": {"FAKE_CLI_SCRIPT": str(script)},
+                "place": place,
             }
 
         kw.setdefault("limits", LIMITS)
@@ -327,8 +330,9 @@ class TestBlindness(JudgeCase):
         listing = self.tmp / "listing.txt"
         run_dir = self.a_run()
         directory = self.judge(run_dir, before=[{"sh": f"ls -a > {listing}"}])
+        # where the process works: the schema alone; its records are the host's
         at_the_call = [x for x in listing.read_text().split() if x not in (".", "..")]
-        self.assertEqual(at_the_call, ["judge.jsonl", "judge.stderr", "judgment.schema.json"])
+        self.assertEqual(at_the_call, ["output.schema.json"])
         after = sorted(p.name for p in (directory / "work").iterdir())
         self.assertEqual(
             after, ["judge.jsonl", "judge.last", "judge.stderr", "judgment.schema.json"]
@@ -337,7 +341,8 @@ class TestBlindness(JudgeCase):
         for hidden in (RUN_ID, "candidate-model", "Blue-ANSWER", "a/notes.md"):
             self.assertNotIn(hidden, text)
         argv = json.loads((self.tmp / f"in-{90 + self.judged}.json").read_text())["argv"]
-        self.assertEqual(argv[argv.index("-C") + 1], str(directory / "work"))
+        self.assertEqual(argv[argv.index("-C") + 1], str(self.place.workdir))
+        self.assertEqual(argv[argv.index("-o") + 1], str(self.place.workdir / "final-message.txt"))
 
     def test_an_earlier_judgment_is_not_shown_to_a_later_one(self):
         run_dir = self.a_run()

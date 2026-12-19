@@ -17,6 +17,7 @@ from pathlib import Path
 CODE = Path(os.environ.get("SPEC_EVAL_DIR") or Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(CODE))
 import client_adapter  # noqa: E402
+import sandbox  # noqa: E402
 
 MODEL = "model-requested"
 TURN = {"type": "turn.completed", "usage": {"input_tokens": 11, "output_tokens": 22}}
@@ -158,6 +159,10 @@ class Case(unittest.TestCase):
         calls = [self.steps(n, r) for n, r in enumerate(replies, 1)]
         script.write_text(json.dumps({"calls": calls}))
         self.count = Path(str(script) + ".count")
+        # where the evaluator works: a plain directory, with the container's contract
+        root = tempfile.mkdtemp(prefix=f"{name}.evaluator-", dir=self.tmp)
+        self.place = sandbox.Local(root, [], "work")
+        self.place.start()
         return client_adapter.Dialogue(
             self.tmp / name,
             KNOWLEDGE,
@@ -168,6 +173,7 @@ class Case(unittest.TestCase):
                 "cwd": self.tmp,
                 "cli": [str(CODE / "fake_cli" / "codex")],
                 "env_extra": {"FAKE_CLI_SCRIPT": str(script)},
+                "place": self.place,
             },
         )
 

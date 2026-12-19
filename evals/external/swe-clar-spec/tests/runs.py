@@ -110,11 +110,14 @@ class RunCase(Case):
         script = self.tmp / f"{name}.codex.json"
         calls = [self.steps(n, r) for n, r in enumerate(replies, 1)]
         script.write_text(json.dumps({"calls": calls}))
+        place = sandbox.Local(self.tmp / f"{name}.evaluator", [], "work")
+        place.start()
         return {
             "model": MODEL,
             "cwd": self.tmp,
             "cli": [str(CODE / "fake_cli" / "codex")],
             "env_extra": {"FAKE_CLI_SCRIPT": str(script)},
+            "place": place,
         }
 
     def generate(self, arm, calls, replies=(), name="run", box=None, limits=None, **kw):

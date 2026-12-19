@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "0643007056807df48c4805edb355fb2e64f5f76f5282c899067d865aa1e0f1bb",
+    "protocol_digest": "cca1e70d913fdd996f58c419ca54c8af76eba827cc20e1ae6d46e91afe8d484c",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -154,11 +154,11 @@
     "sha256_without_approved_by": "027a666503d28c429358353baec237304c56e35c16900420baf05dfae671d594"
   },
   "frozen_files": {
-    "README.md": "b512eddced29c8249f097e054d1413bbe58d8437108b57fb22d0f1d95f4243a1",
+    "README.md": "8ce3a26d8c0677ded2b148faedb773960f3de6b3c8817dd69d4f08363d87f800",
     "proc.py": "44146e4ed3b567a6d4b78a234490b8c1a769b9ffe1a60f4707fe42c447c02f98",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
-    "cli_codex.py": "b6301381235460352985e06e603a906cbbe0ca2023dd584ccaf967ee2cc71308",
-    "spec_eval.py": "3b51e6f181fbca5f6b8235dcac5470794f5004cc0f618eb5a6e72558b67b4778",
+    "cli_codex.py": "fdd29b3ccebf6b43e27c0e1b9f2ea18550c0183bd22c568b1182ca70058b3ac2",
+    "spec_eval.py": "225d50d27a2db8cec2220a3a110af4ff7e189426ddc880b5bad8f8b63995332d",
     "client_adapter.py": "ea5237f4b947b32e745b9bcfba5490550ad270e0e77d1bc51f265ec8c8586020",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
@@ -167,7 +167,7 @@
     "drive_c.py": "f35680c9d445c3d742e9d01e38094f69a796e640a8e5f9ba8cc9f0bf09b15b44",
     "arm_c_config.json": "cfec1a7c42c153ac0264cd4d286fcea692e8da62d68298e2ca1256c148ce9966",
     "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",
-    "sandbox.py": "9c844db964843a8dcd0cc7992015a9dcbd992a610879b9047694426f9a03d5aa",
+    "sandbox.py": "9cc81fc3d62e740dc759ef6439dc0b2f28b60ba164ee7f0e54f3554698ae838f",
     "bundle.py": "58efb837437eaae33ee8a3aeaf9ef543ec8acfd61704a689326caa397efced42",
     "anonymize.py": "55913debdf5bb513a278d167232f2c54cde16df06083f047d61688fcdf090dfc",
     "judge.py": "de5f29245c2fd734da502b17084f04eda550ea9acc99f71d6c8dbf19ee8a411a",
@@ -198,6 +198,8 @@
     "invalid_envelope_2026_12_16": "an invalid Client or Supervisor envelope ends the dialogue, with no repair turn; the frequency is looked at in the live preflight",
     "evaluator_isolation_2026_12_16": "the evaluator roles (Client, Supervisor, Judge) run in their own container with only their own working directory mounted, ground truth in the prompt, no upstream checkout and no acceptance tests. Supersedes the 2026-12-14 ruling that they run on the host. Built in PR 3, probed in PR 4; how the codex credential enters the container is an item of the live-preflight proposal",
     "title_markers_2026_12_17": "approved, for recommendation-only detection alone: one validated Roz Gate title line that adds nothing is ignored when message_after_a_request_2026_12_16 is applied. Raw messages are preserved, no substantive content is removed, and a mixed question goes to the Client and the Supervisor unaltered",
-    "recommendation_request_id_2026_12_18": "every recommendation request has an explicit id shared by arms B and C (`Recommended option [R001]: Blue`), and is tracked and settled by that id, never by thread or by which is the latest. The limit of one request holds per identified request, not per thread; an independent new question may get its own, within the global limits. A missing, unknown, ambiguous or already settled id settles nothing. Raw messages, the handling of substantive questions and an initial question's own recommendation are unchanged. For the pilot, false blocks on mixed or restated questions are accepted over false approvals"
+    "recommendation_request_id_2026_12_18": "every recommendation request has an explicit id shared by arms B and C (`Recommended option [R001]: Blue`), and is tracked and settled by that id, never by thread or by which is the latest. The limit of one request holds per identified request, not per thread; an independent new question may get its own, within the global limits. A missing, unknown, ambiguous or already settled id settles nothing. Raw messages, the handling of substantive questions and an initial question's own recommendation are unchanged. For the pilot, false blocks on mixed or restated questions are accepted over false approvals",
+    "evaluator_no_mount_2026_12_19": "the evaluator's container (Client, Supervisor, Judge) has no mount at all; replaces the one-mount part of evaluator_isolation_2026_12_16. /work is a plain directory of the container; per call the schema is copied in and the -o final message copied out with docker cp, the raw stream returns over stdout; /work is emptied between calls; a failed copy in is infrastructure before any model call and a failed copy out is not taken for no output; the calls run as uid 1000; nothing a role can see names the run, the arm or the host user",
+    "arm_c_test_placeholder_2026_12_19": "arm_c_config.json's test and acceptance_test are neutral placeholders stating that specification-only evaluation does not apply to implementation testing, and exit 1; upstream's own public_test command is kept as provenance only; no test command that can report a false success"
   }
 }

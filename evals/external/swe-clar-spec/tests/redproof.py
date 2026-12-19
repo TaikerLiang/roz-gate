@@ -2449,11 +2449,113 @@ MUTANTS = [
     ),
     (
         "sandbox.py",
-        "the evaluator container mounts the host too",
-        '"-v", f"{d}:{d}", "-w", d,',
-        '"-v", f"{d}:{d}", "-v", "/:/host", "-w", d,',
+        "the evaluator container mounts a host directory",
+        '"--user", EVALUATOR_USER, "-w", EVALUATOR_DIR,',
+        '"--user", EVALUATOR_USER, "-v", "/tmp/d:/work", "-w", EVALUATOR_DIR,',
         "test_arms",
-        ["TestCommandLines.test_the_evaluator_container_mounts_its_own_directory_and_nothing_else"],
+        [
+            "TestCommandLines.test_the_evaluator_container_has_no_mount_and_works_in_work_as_uid_1000"
+        ],
+    ),
+    (
+        "sandbox.py",
+        "the evaluator container runs as the image's user",
+        '"--user", EVALUATOR_USER, "-w", EVALUATOR_DIR,',
+        '"-w", EVALUATOR_DIR,',
+        "test_arms",
+        [
+            "TestCommandLines.test_the_evaluator_container_has_no_mount_and_works_in_work_as_uid_1000"
+        ],
+    ),
+    (
+        "sandbox.py",
+        "the evaluator's directory is not emptied",
+        '"find", self.workdir, "-mindepth", "1", "-delete")',
+        '"find", self.workdir, "-mindepth", "1")',
+        "test_arms",
+        ["TestCommandLines.test_the_evaluator_files_go_in_and_out_by_copy"],
+    ),
+    (
+        "sandbox.py",
+        "a file is probed as a directory",
+        '"test", kind, self.path(path), check=False)',
+        '"test", "-d", self.path(path), check=False)',
+        "test_arms",
+        ["TestCommandLines.test_the_evaluator_files_go_in_and_out_by_copy"],
+    ),
+    (
+        "sandbox.py",
+        "a file is copied in under its host name",
+        'self._docker("cp", str(source), f"{PREFIX}{self.name}:{self.path(name)}")',
+        'self._docker("cp", str(source), f"{PREFIX}{self.name}:{self.workdir}")',
+        "test_arms",
+        ["TestCommandLines.test_the_evaluator_files_go_in_and_out_by_copy"],
+    ),
+    (
+        "sandbox.py",
+        "a failed copy in is let pass",
+        'self._docker("cp", str(source), f"{PREFIX}{self.name}:{self.path(name)}")',
+        'self._docker("cp", str(source), f"{PREFIX}{self.name}:{self.path(name)}", check=False)',
+        "test_arms",
+        [
+            "TestCommandLines.test_a_file_that_cannot_be_copied_is_a_failure_and_an_absent_one_is_not"
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "the evaluator's directory keeps what the last call left",
+        "        place.clear()\n",
+        "",
+        "test_client",
+        ["TestEvaluatorPlace.test_the_working_directory_is_emptied_between_calls"],
+    ),
+    (
+        "cli_codex.py",
+        "the schema is not copied in",
+        "            place.put_file(schema, SCHEMA_NAME)",
+        "            pass",
+        "test_client",
+        [
+            "TestEvaluatorPlace.test_the_working_directory_is_emptied_between_calls",
+            "TestEvaluatorPlace.test_a_copy_in_that_fails_starts_no_process",
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "no copy in comes before the call",
+        "        if schema:\n"
+        "            place.put_file(schema, SCHEMA_NAME)\n"
+        "        inside = place.path(SCHEMA_NAME) if schema else None\n",
+        "        inside = place.path(SCHEMA_NAME) if schema else None\n",
+        "test_arms",
+        ["TestEvaluatorPlace.test_a_copy_in_that_fails_ends_the_run_before_any_evaluator_call"],
+    ),
+    (
+        "sandbox.py",
+        "a message the CLI never wrote is a failed copy",
+        "            if not self.path(path).is_file():\n                return False",
+        "            if not self.path(path).is_file():\n                raise OSError(path)",
+        "test_client",
+        ["TestEvaluatorPlace.test_a_message_the_cli_never_wrote_is_no_message"],
+    ),
+    (
+        "cli_codex.py",
+        "a failed copy out reads as no message",
+        '        place.get(LAST_NAME, last_path, "-f")  # False: the CLI wrote none',
+        "        try:\n"
+        '            place.get(LAST_NAME, last_path, "-f")\n'
+        "        except Exception:\n"
+        "            pass",
+        "test_client",
+        ["TestEvaluatorPlace.test_a_copy_out_that_fails_is_not_taken_for_no_message"],
+    ),
+    (
+        "cli_codex.py",
+        "the process is pointed at the host's directory",
+        "argv = command(cli, model, place.workdir, place.path(LAST_NAME), resume, effort, inside)",
+        "argv = command(cli, model, cwd, place.path(LAST_NAME), resume, effort, inside)",
+        "test_arms",
+        ["TestEvaluatorPlace.test_nothing_a_role_sees_names_the_run_the_arm_or_the_user"],
     ),
     (
         "sandbox.py",
@@ -3033,11 +3135,27 @@ MUTANTS = [
     ),
     (
         "spec_eval.py",
-        "the evaluator's container mounts the whole run",
-        'sandbox.evaluator_create(name, ev["image"], ev["network"], d), str(d), ev["cli"]',
-        'sandbox.evaluator_create(name, ev["image"], ev["network"], run_dir), str(d), ev["cli"]',
+        "the evaluator's container works in the run's directory",
+        '            sandbox.EVALUATOR_DIR, ev["cli"],',
+        '            str(d), ev["cli"],',
         "test_manifest",
         ["TestEntryPoints.test_the_evaluator_roles_get_their_own_container_and_directory"],
+    ),
+    (
+        "spec_eval.py",
+        "the evaluator roles' calls are not placed in their container",
+        '            "place": made["evaluator"],\n',
+        "",
+        "test_manifest",
+        ["TestEntryPoints.test_the_evaluator_roles_get_their_own_container_and_directory"],
+    ),
+    (
+        "spec_eval.py",
+        "the judge's call is not placed in its container",
+        '                "place": box,\n',
+        "",
+        "test_manifest",
+        ["TestEntryPoints.test_the_judges_container_has_no_mount_and_is_removed"],
     ),
     (
         "spec_eval.py",
@@ -3064,7 +3182,7 @@ MUTANTS = [
         "        finally:\n            box.stop()\n",
         "        finally:\n            pass\n",
         "test_manifest",
-        ["TestEntryPoints.test_the_judges_container_mounts_its_working_directory_and_is_removed"],
+        ["TestEntryPoints.test_the_judges_container_has_no_mount_and_is_removed"],
     ),
     (
         "spec_eval.py",

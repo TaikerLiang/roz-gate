@@ -25,6 +25,9 @@ from pathlib import Path
 
 import proc
 
+# the names a call's files have in the evaluator's working directory: the
+# same for every call, so nothing in them names a run, a role or a host path
+SCHEMA_NAME, LAST_NAME = "output.schema.json", "final-message.txt"
 AUTH = re.compile(r"(?i)not logged in|unauthorized|invalid api key|codex login")
 USAGE = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
 
@@ -140,12 +143,20 @@ def run(
     cli=("codex",),
     env_allow=(),
     env_extra=None,
+    place=None,
 ):
     """One `codex exec` call. `resume` is the session to continue; without it
     a new one is created and its id read from the events. `schema` is a JSON
     Schema file for the final message. `env_allow` names the variables the
     child may inherit beyond `proc.BASE_ENV`. Returns the record; the raw
-    events are at `raw_path`, stderr and the final message beside it."""
+    events are at `raw_path`, stderr and the final message beside it.
+
+    `place` is where the process works (`sandbox.Docker` or `sandbox.Local`):
+    its directory is emptied and the schema copied in before the call, and
+    the final message copied out after it, so the command line names only
+    that directory. A copy in that fails raises before any process starts; a
+    copy out that fails raises too, and is never taken for no message.
+    Without `place` the process works in `cwd` itself (the adapter's tests)."""
     # absolute: the child writes the `-o` file from its own working directory
     raw_path = Path(raw_path).resolve()
     stderr_path = raw_path.with_suffix(".stderr")
@@ -155,9 +166,19 @@ def run(
     if last_path.exists():
         raise FileExistsError(str(last_path))
     env = proc.child_env(env_allow, env_extra)
-    argv = command(cli, model, cwd, last_path, resume, effort, schema)
+    if place is None:
+        argv = command(cli, model, cwd, last_path, resume, effort, schema)
+    else:
+        place.clear()
+        if schema:
+            place.put_file(schema, SCHEMA_NAME)
+        inside = place.path(SCHEMA_NAME) if schema else None
+        argv = command(cli, model, place.workdir, place.path(LAST_NAME), resume, effort, inside)
+        cwd = place.cwd
     version = proc.cli_version(cli, env)
     done = proc.run(argv, env, cwd, prompt, timeout, raw_path, stderr_path)
+    if place is not None:
+        place.get(LAST_NAME, last_path, "-f")  # False: the CLI wrote none
     events, malformed = proc.read_events(raw_path)
     last_text = last_path.read_text() if last_path.exists() else None
     stderr_text = stderr_path.read_text(errors="replace")

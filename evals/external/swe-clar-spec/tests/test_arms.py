@@ -10,6 +10,7 @@ in `sandbox.Local`, a plain directory: the path the tests take is not the live
 one, which is `sandbox.Docker` and is checked here as command lines only.
 """
 
+import getpass
 import json
 import os
 import subprocess
@@ -196,6 +197,40 @@ class TestClarify(RunCase):
     def test_a_turn_that_says_nothing_fails_the_run(self):
         out, _, _ = self.generate("B", [self.turn("  \n")])
         self.assertEqual((out["outcome"], out["reason"]), ("agent_failed", "empty_turn"))
+
+
+class TestEvaluatorPlace(RunCase):
+    def test_a_copy_in_that_fails_ends_the_run_before_any_evaluator_call(self):
+        calls = [self.turn("Which colour?"), self.turn(DONE, wrote())]
+        with mock.patch.object(sandbox.Local, "put_file", side_effect=OSError("cp failed")):
+            out, run_dir, _ = self.generate("B", calls, [*answered("Blue.")])
+        self.assertEqual((out["outcome"], out["reason"]), ("infrastructure", "OSError"))
+        self.assertFalse(Path(str(self.tmp / "run.codex.json") + ".count").exists())
+        self.assertEqual((out["dialogue"]["exchanges"], out["calls"]), (0, 1))
+        bundle.verify(run_dir)
+
+    def test_nothing_a_role_sees_names_the_run_the_arm_or_the_user(self):
+        # its argv, its working directory, its stdin and the files it finds
+        # there; the fixture's directory stands where the container's /work is
+        run_id = "07-SWECLAR-013-B-r1"
+        calls = [self.turn("Which colour?"), self.turn(DONE, wrote())]
+        replies = [draft("Blue."), review(), *answered("Red.")]
+        listing = self.tmp / "found.txt"
+        replies[1] = [{"sh": f"cat * > {listing}"}, *self.steps(0, review())[1:]]
+        out, _, _ = self.generate("B", calls, replies, run_id=run_id)
+        self.assertEqual(out["outcome"], "completed")
+        work = str(self.tmp / "run.evaluator" / "work")
+        hidden = (run_id, "-B-", '"arm"', "arm B", getpass.getuser())
+        for n in (1, 2):
+            seen = (self.tmp / f"in-{n}.json").read_text().replace(work, "/work")
+            for word in hidden:
+                self.assertNotIn(word, seen)
+            argv = json.loads(seen)["argv"]
+            self.assertEqual(argv[argv.index("-C") + 1], "/work")
+        found = listing.read_text()
+        self.assertIn('"type"', found)  # the schema, and only that
+        for word in hidden:
+            self.assertNotIn(word, found)
 
 
 class TestOutcomes(RunCase):
@@ -897,7 +932,10 @@ class Recorder:
 
     def __call__(self, argv, **kw):
         self.argvs.append(argv)
-        return subprocess.CompletedProcess(argv, self.codes.get(argv[1], 0), "", "")
+        code = self.codes.get(argv[1], 0)
+        if code and kw.get("check"):
+            raise subprocess.CalledProcessError(code, argv)
+        return subprocess.CompletedProcess(argv, code, "", "")
 
 
 class TestCommandLines(unittest.TestCase):
@@ -927,17 +965,47 @@ class TestCommandLines(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.create(image=image)
             with self.assertRaises(ValueError):
-                sandbox.evaluator_create("j", image, "n", "/tmp")
+                sandbox.evaluator_create("j", image, "n")
 
-    def test_the_evaluator_container_mounts_its_own_directory_and_nothing_else(self):
-        argv = sandbox.evaluator_create("J-1", IMAGE, "evaluator-net", "/tmp/work")
-        d = str(Path("/tmp/work").resolve())
-        self.assertEqual(argv.count("-v"), 1)
-        self.assertEqual(argv[argv.index("-v") + 1], f"{d}:{d}")
-        self.assertEqual(argv[argv.index("-w") + 1], d)
-        for flag in ("--mount", "--volumes-from", "-e", "--env", "--env-file", "--privileged"):
+    def test_the_evaluator_container_has_no_mount_and_works_in_work_as_uid_1000(self):
+        argv = sandbox.evaluator_create("J-1", IMAGE, "evaluator-net")
+        for flag in ("-v", "--volume", "--mount", "--volumes-from", "--tmpfs", "-e", "--env",
+                     "--env-file", "--privileged"):  # fmt: skip
             self.assertNotIn(flag, argv)
+        self.assertFalse([a for a in argv if ":/" in a or a.startswith(("-v", "--mount"))])
+        self.assertEqual(argv[argv.index("-w") + 1], "/work")
+        self.assertEqual(argv[argv.index("--user") + 1], "1000:1000")
         self.assertEqual(argv[argv.index("--network") + 1], "evaluator-net")
+
+    def test_the_evaluator_files_go_in_and_out_by_copy(self):
+        run = Recorder()
+        box = sandbox.Docker("e", [], "/work", ["codex"], run=run)
+        box.clear()
+        box.put_file("/host/d/client.schema.json", "output.schema.json")
+        self.assertTrue(box.get("final-message.txt", "/host/d/x.last", "-f"))
+        self.assertEqual(
+            run.argvs,
+            [
+                ["docker", "exec", "spec479-e", "find", "/work", "-mindepth", "1", "-delete"],
+                [
+                    "docker",
+                    "cp",
+                    "/host/d/client.schema.json",
+                    "spec479-e:/work/output.schema.json",
+                ],
+                ["docker", "exec", "spec479-e", "test", "-f", "/work/final-message.txt"],
+                ["docker", "cp", "spec479-e:/work/final-message.txt", "/host/d/x.last"],
+            ],
+        )
+
+    def test_a_file_that_cannot_be_copied_is_a_failure_and_an_absent_one_is_not(self):
+        box = sandbox.Docker("e", [], "/work", ["codex"], run=Recorder(cp=1))
+        with self.assertRaises(subprocess.CalledProcessError):
+            box.put_file("/host/schema", "output.schema.json")
+        with self.assertRaises(subprocess.CalledProcessError):
+            box.get("final-message.txt", "/host/x.last", "-f")
+        absent = sandbox.Docker("e", [], "/work", ["codex"], run=Recorder(exec=1))
+        self.assertFalse(absent.get("final-message.txt", "/host/x.last", "-f"))
 
     def test_a_variable_reaches_a_process_by_name_only(self):
         argv = sandbox.exec_prefix("r", "/workspace", ["A_KEY", "FORGE_URL"], ["claude"])

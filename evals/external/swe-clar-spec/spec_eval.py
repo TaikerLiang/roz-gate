@@ -401,13 +401,15 @@ def prepare(entry, manifest, base, limits, digest, ctx, texts, out, environ):
         d = run_dir / "dialogue"
         name = "eval-" + run_id
         made["evaluator"] = sandbox.Docker(
-            name, sandbox.evaluator_create(name, ev["image"], ev["network"], d), str(d), ev["cli"]
-        )
+            name, sandbox.evaluator_create(name, ev["image"], ev["network"]),
+            sandbox.EVALUATOR_DIR, ev["cli"],
+        )  # fmt: skip
         codex = {
             "model": manifest["models"]["evaluator"]["model_id"],
             "cwd": d,
             "cli": made["evaluator"].cli([ev["credential_env"]]),
             "env_extra": {ev["credential_env"]: environ[ev["credential_env"]]},
+            "place": made["evaluator"],
         }
         made["dialogue"] = (d, ctx["knowledge"], texts, limits, codex)
     if arm == "B":
@@ -554,21 +556,23 @@ def generate(args, manifest, limits, digest):
 
 
 def judge_evaluator(manifest, environ, run=subprocess.run):
-    """The judge's container, for `judge.judge`: started on the judgment's
-    working directory, which is all it mounts, and removed after the call."""
+    """The judge's container, for `judge.judge`: no mount; the call's schema
+    goes in and its final message comes out by copy (`cli_codex`, `place`),
+    and the container is removed after the call."""
     ev = manifest["containers"]["evaluator"]
 
     @contextmanager
     def evaluator(work):
         name = "judge-" + Path(work).parent.name
-        create = sandbox.evaluator_create(name, ev["image"], ev["network"], work)
-        box = sandbox.Docker(name, create, str(Path(work).resolve()), ev["cli"], run=run)
+        create = sandbox.evaluator_create(name, ev["image"], ev["network"])
+        box = sandbox.Docker(name, create, sandbox.EVALUATOR_DIR, ev["cli"], run=run)
         box.start()
         try:
             yield {
                 "model": manifest["models"]["evaluator"]["model_id"],
                 "cli": box.cli([ev["credential_env"]]),
                 "env_extra": {ev["credential_env"]: environ[ev["credential_env"]]},
+                "place": box,
             }
         finally:
             box.stop()

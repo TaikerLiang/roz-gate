@@ -9,6 +9,7 @@ one, and `fake_cli/codex` plays the Client and the Supervisor.
 
 import json
 import os
+import subprocess
 import sys
 import time
 import unittest
@@ -523,6 +524,54 @@ class TestNoLeak(Case):
             sorted(payload["requirement_units"][0]), ["content", "name", "test_interface"]
         )
         self.assertEqual(self.prompt(2)[1]["requirement_units"], KNOWLEDGE["requirement_units"])
+
+
+class TestEvaluatorPlace(Case):
+    """The evaluator's working directory, as its container has it: no mount,
+    the schema copied in and the final message copied out, per call."""
+
+    def test_the_working_directory_is_emptied_between_calls(self):
+        listing = self.tmp / "listing.txt"
+
+        def call(n, before, reply):
+            started = {"type": "thread.started", "thread_id": f"session-{n}"}
+            return [*before, {"emit": started}, {"emit": TURN}, {"last_message": json.dumps(reply)}]
+
+        left = {"write": {"path": "left-behind.txt", "text": "the Client's"}}
+        d = self.dialogue(
+            [call(1, [left], draft("Blue.")), call(2, [{"sh": f"ls -A > {listing}"}], review())]
+        )
+        self.assertEqual(d.ask("q1", Q, "t", HERE)["final_response"], "Blue.")
+        self.assertEqual(listing.read_text().split(), ["output.schema.json"])
+        for n in (1, 2):
+            argv = json.loads((self.tmp / f"in-{n}.json").read_text())["argv"]
+            self.assertEqual(argv[argv.index("-C") + 1], str(self.place.workdir))
+            schema = argv[argv.index("--output-schema") + 1]
+            self.assertEqual(schema, str(self.place.workdir / "output.schema.json"))
+
+    def test_a_copy_in_that_fails_starts_no_process(self):
+        d = self.dialogue(answered("Blue."))
+        with mock.patch.object(type(self.place), "put_file", side_effect=OSError("cp failed")):
+            with self.assertRaises(OSError):
+                d.ask("q1", Q, "t", HERE)
+        self.assertEqual((self.calls(), d.records(), d.partial()), (0, [], []))
+
+    def test_a_copy_out_that_fails_is_not_taken_for_no_message(self):
+        d = self.dialogue(answered("Blue."))
+        failed = subprocess.CalledProcessError(1, ["docker", "cp"])
+        with mock.patch.object(type(self.place), "get", side_effect=failed):
+            with self.assertRaises(subprocess.CalledProcessError):
+                d.ask("q1", Q, "t", HERE)
+        self.assertEqual(self.calls(), 1)
+        self.assertEqual(d.records(), [])
+
+    def test_a_message_the_cli_never_wrote_is_no_message(self):
+        silent = [{"emit": {"type": "thread.started", "thread_id": "s"}}, {"emit": TURN}]
+        d = self.dialogue([silent])
+        out = d.ask("q1", Q, "t", HERE)
+        self.assertEqual(out["source"], "terminal_error")
+        call = d.records()[0]["attempts"][0]["client_call"]
+        self.assertEqual(call["error"], "malformed_output")
 
 
 class TestProvenance(Case):
