@@ -4047,6 +4047,89 @@ MUTANTS = [
         "test_client",
         ["TestRunLimit.test_a_call_gets_the_time_that_is_left_when_that_is_less"],
     ),
+    # ---- PR 4: the execution history ----
+    (
+        "history.py",
+        "an exchange is not placed after its turn",
+        '        ordered += [e for e in turned if e["origin"]["turn"] == event["n"]]\n',
+        "",
+        "test_history",
+        ["TestRunHistory.test_a_runs_calls_and_exchanges_are_in_the_order_they_happened"],
+    ),
+    (
+        "history.py",
+        "the prompt is not read",
+        '"n": n,\n                "prompt": prompt.read_text() if prompt.exists() else None,',
+        '"n": n,\n                "prompt": None,',
+        "test_history",
+        ["TestRunHistory.test_a_runs_calls_and_exchanges_are_in_the_order_they_happened"],
+    ),
+    (
+        "arms.py",
+        "the candidate's prompt is not kept",
+        '        raw.with_suffix(".prompt.txt").write_text(text)\n',
+        "",
+        "test_history",
+        ["TestRunHistory.test_a_runs_calls_and_exchanges_are_in_the_order_they_happened"],
+    ),
+    (
+        "history.py",
+        "the evaluator's own texts are dropped",
+        'if k not in ("attempt", "client_call", "supervisor_call")',
+        "if False",
+        "test_history",
+        ["TestRunHistory.test_a_runs_calls_and_exchanges_are_in_the_order_they_happened"],
+    ),
+    (
+        "history.py",
+        "a changed run is read",
+        "    changed = bundle.verify(directory)\n    if changed:",
+        "    changed = bundle.verify(directory)\n    if False:",
+        "test_history",
+        ["TestRunHistory.test_a_run_that_is_not_as_it_was_sealed_is_refused"],
+    ),
+    (
+        "history.py",
+        "a judgment is not tied to its run",
+        '            by_id[j["run"]["run_id"]]["judgments"].append(j["judgment_id"])',
+        "            pass",
+        "test_history",
+        ["TestRunHistory.test_a_judgment_belongs_to_its_run"],
+    ),
+    (
+        "history.py",
+        "one run keeps every judgment",
+        '        judgments = [j for j in judgments if j["run"]["run_id"] == run]',
+        "        pass",
+        "test_history",
+        ["TestRunHistory.test_a_judgment_belongs_to_its_run"],
+    ),
+    (
+        "history.py",
+        "the verdicts are not counted",
+        '"verdicts": dict(sorted(Counter(u["verdict"] for u in units).items())),',
+        '"verdicts": {},',
+        "test_history",
+        ["TestRunHistory.test_a_judgment_belongs_to_its_run"],
+    ),
+    (
+        "history.py",
+        "reading leaves a file behind",
+        "    root = Path(out)\n",
+        '    root = Path(out)\n    (root / "history.json").write_text("{}")\n',
+        "test_history",
+        ["TestRunHistory.test_nothing_is_written_by_reading"],
+    ),
+    (
+        "spec_eval.py",
+        "a changed run is printed as history",
+        '        except ledger.Unreadable as unreadable:\n            print(f"history refused',
+        '        except ZeroDivisionError as unreadable:\n            print(f"history refused',
+        "test_manifest",
+        [
+            "TestEntryPoints.test_the_history_is_printed_without_a_model_and_refused_on_a_changed_run"
+        ],
+    ),
     # ---- PR 4: the allow-list proxy ----
     (
         "egress.py",
@@ -4505,6 +4588,7 @@ def all_tests():
         "test_judge",
         "test_egress",
         "test_ledger",
+        "test_history",
     ]
     return sorted(walk(unittest.defaultTestLoader.loadTestsFromNames(names)))
 

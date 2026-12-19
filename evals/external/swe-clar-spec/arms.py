@@ -116,10 +116,13 @@ class Calls:
         left = self.deadline - time.monotonic()
         if left <= 0:
             raise OutOfTime()
+        raw = self.dir / "raw" / "claude" / f"{len(self.records) + 1:03d}.jsonl"
+        # what the candidate was told, beside what it said: the run's history
+        raw.with_suffix(".prompt.txt").write_text(text)
         record = cli_claude.run(
             text,
             model=self.candidate["model"],
-            raw_path=self.dir / "raw" / "claude" / f"{len(self.records) + 1:03d}.jsonl",
+            raw_path=raw,
             cwd=self.box.cwd,
             timeout=min(self.limits["process_timeout_seconds"], left),
             resume=resume,

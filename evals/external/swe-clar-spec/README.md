@@ -841,6 +841,18 @@ directory that exists unsealed. The first run that is not sealed is the
 next one, and `--run` may name that run only: any other id is refused with
 the id of the next.
 
+**The execution history** (`history.py`, `spec_eval.py history --out <dir>
+[--run <id>]`) is read the same way, from the sealed runs and judgments,
+each verified first, and nothing of it is stored. A run's events are its
+candidate calls in order (each one's prompt, kept beside its raw events as
+`raw/claude/NNN.prompt.txt`, its answer, session, model, usage and timing),
+the dialogue's exchanges and the exchanges the limit stopped, each after
+the candidate turn it came from (arm C's, which come through the holder,
+after the candidate's calls, marked so), and the traceback of a run that
+ended on an exception; its judgments follow, with their status and verdict
+counts. The Client's drafts, the Supervisor's reviews and the judge's
+prompt and output are kept under `evaluator_only`.
+
 **The pilot's ledger** (`ledger.py`, `spec_eval.py ledger --out <dir>`) is
 not a file of its own: it is read, every time, from the sealed runs and
 judgments under `--out`, each verified against its seal first; a directory
@@ -985,7 +997,7 @@ H=evals/external/swe-clar-spec
 python3 $H/spec_eval.py check --manifest $H/manifest.json     # the protocol freeze holds; needs the git history
 python3 $H/spec_eval.py generate --manifest $H/manifest.json  # refuses
 python3 $H/spec_eval.py judge --manifest $H/manifest.json --run-dir <run>  # refuses
-for t in cli manifest client policy holder bundle arms judge egress ledger; do python3 $H/tests/test_$t.py || break; done
+for t in cli manifest client policy holder bundle arms judge egress ledger history; do python3 $H/tests/test_$t.py || break; done
 uv run --no-project --with pyyaml python $H/tests/test_context.py
 uv run --no-project --with pyyaml python $H/tests/redproof.py   # several minutes
 # by hand, with the pinned checkout and a Python that has upstream's requirements:
@@ -1022,6 +1034,7 @@ nothing.
 | `egress.py` | the allow-list proxy: the one door out of a run's network |
 | `containers/` | the candidate's and the evaluator's Dockerfiles (§ The images) |
 | `ledger.py` | the pilot's ledger, read from what stands sealed, and its aggregate limits |
+| `history.py` | the execution history of every run and judgment, read from what stands sealed |
 | `bundle.py`, `anonymize.py` | the specification as delivered, hashed and sealed; the judge's view of it |
 | `judge.py`, `rubric-v0.md` | one blind, validated judgment per call; the initial rubric |
 | `cli_claude.py` | the adapter over `claude -p` |
@@ -1031,7 +1044,7 @@ nothing.
 | `holder.py` | arm C's trusted holder, on #439's |
 | `proc.py` | what the two share: the child's environment, the bounded process, the raw event file, the telemetry labels |
 | `fake_cli/` | `claude` and `codex` stand-ins that play a script file (`fake.py`): the only "model" in any test here |
-| `tests/` | `test_cli.py` (the adapters on the fakes), `test_manifest.py` (preflight and refusal, on the made-up manifest in `fixtures/`), `test_client.py`, `test_policy.py` and `test_holder.py` (on the scripted replies of `scripted.py`, an invented task, and the replay forge stub in `forge.py`), `test_context.py` (the loader on an invented task tree; needs PyYAML), `test_bundle.py`, `test_arms.py` (the four arms on the scripted candidate of `runs.py`, in `sandbox.Local`; arm C on a made-up plugin and #439's forge), `test_judge.py`, `test_egress.py` (the proxy against loopback stand-ins), `test_ledger.py` (the ledger on invented sealed runs), `contract_upstream.py` (by hand, against the pinned checkout), `redproof.py` (each test fails on a seeded mutant; `--jobs N` tries N at a time) |
+| `tests/` | `test_cli.py` (the adapters on the fakes), `test_manifest.py` (preflight and refusal, on the made-up manifest in `fixtures/`), `test_client.py`, `test_policy.py` and `test_holder.py` (on the scripted replies of `scripted.py`, an invented task, and the replay forge stub in `forge.py`), `test_context.py` (the loader on an invented task tree; needs PyYAML), `test_bundle.py`, `test_arms.py` (the four arms on the scripted candidate of `runs.py`, in `sandbox.Local`; arm C on a made-up plugin and #439's forge), `test_judge.py`, `test_egress.py` (the proxy against loopback stand-ins), `test_ledger.py` (the ledger on invented sealed runs), `test_history.py` (the history of scripted runs and judgments), `contract_upstream.py` (by hand, against the pinned checkout), `redproof.py` (each test fails on a seeded mutant; `--jobs N` tries N at a time) |
 
 ## What is not claimed
 

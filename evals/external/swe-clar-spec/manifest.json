@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "2871aee05ab3044fc29be72c3eeea15c62fd36fc5c299d5ba84ea7e6ec2082bd",
+    "protocol_digest": "b18d7de5bb0e3e2d3b4b518387e7a4a24b0c2ae3d4035ffc5dfdd79eea7335c8",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -154,16 +154,16 @@
     "sha256_without_approved_by": "027a666503d28c429358353baec237304c56e35c16900420baf05dfae671d594"
   },
   "frozen_files": {
-    "README.md": "a5bddc66dcf40b4d1e7fb9c5db994cbb4221c9a79190f8086a99512ea5f90c32",
+    "README.md": "647d0858d14b3f011f8f84856f5e432bcc02383ddada62de9e8c626a6b769a89",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "fdd29b3ccebf6b43e27c0e1b9f2ea18550c0183bd22c568b1182ca70058b3ac2",
-    "spec_eval.py": "225d50d27a2db8cec2220a3a110af4ff7e189426ddc880b5bad8f8b63995332d",
+    "spec_eval.py": "857ed2e58b19d1f8f9905810c2d7b8fa5a9baefd6744ad82efb5af60b54c3224",
     "client_adapter.py": "ea5237f4b947b32e745b9bcfba5490550ad270e0e77d1bc51f265ec8c8586020",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
     "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54",
-    "arms.py": "81b120cad75e5ee0f085905c02561f64fbded4acbfe7a56e2ac56c7446109798",
+    "arms.py": "ea225e642b8761959339b347e4fb3d85f57c49f7e28003431034ae52151b730e",
     "drive_c.py": "9e31244df60d2667a9dd75503d891c4e8712aabb0e955de06b8520db40024eba",
     "arm_c_config.json": "cfec1a7c42c153ac0264cd4d286fcea692e8da62d68298e2ca1256c148ce9966",
     "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",
@@ -178,7 +178,8 @@
     "../hil-bench/forge_client.py": "fdbbac799ff47170aeafc11648a4646ca82c4d982781a2f8264b304576ed9cc8",
     "../../replay/forge-stub/gh": "6efc589ca9c943c35e5d0c739a67615a691d16e9306b9b86e730884eef21b21e",
     "egress.py": "797157935deab9bcd0980e4ef44c44db1288aff799d01de386c3c7a36f03d023",
-    "ledger.py": "a0aa38af6ea8179185113a6bc4e949fc028628485b43206f6957dec11fe22eb1"
+    "ledger.py": "a0aa38af6ea8179185113a6bc4e949fc028628485b43206f6957dec11fe22eb1",
+    "history.py": "76724b4333ea4d7553bc8bc9bf0106f46e27a56659a4931d8e5aed541872df6e"
   },
   "rulings": {
     "by": "the maintainer, 2026-12-15 and 2026-12-16 (#479)",
