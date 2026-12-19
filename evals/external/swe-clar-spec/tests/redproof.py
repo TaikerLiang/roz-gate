@@ -2226,14 +2226,6 @@ MUTANTS = [
     ),
     (
         "arms.py",
-        "the workspace is not put in the sandbox",
-        '            box.put(ctx["workspace"], ".")\n',
-        "",
-        "test_arms",
-        ["TestDirectArms.test_the_workspace_is_the_tasks"],
-    ),
-    (
-        "arms.py",
         "a run with no specification is completed",
         'if artifact["files"] else ("no_artifact", None)',
         'if True else ("no_artifact", None)',
@@ -3367,8 +3359,8 @@ MUTANTS = [
     (
         "drive_c.py",
         "the workspace's branch name is left to the host",
-        '"git init -q -b main . &&',
-        '"git init -q . &&',
+        "rm -rf .git && git init -q -b main . &&",
+        "rm -rf .git && git init -q . &&",
         "test_arms",
         ["TestArmC.test_the_workspaces_branch_is_main_whatever_the_host_calls_it"],
     ),
@@ -3833,7 +3825,6 @@ MUTANTS = [
         "",
         "test_arms",
         [
-            "TestStopBoundary.test_a_base_file_an_ignore_rule_matches_is_a_violation_when_changed",
             "TestStopBoundary.test_an_index_flag_does_not_hide_a_changed_file",
         ],
     ),
@@ -4046,6 +4037,308 @@ MUTANTS = [
         ),
         "test_client",
         ["TestRunLimit.test_a_call_gets_the_time_that_is_left_when_that_is_less"],
+    ),
+    # ---- PR 4: the starting repository (initial_git_state_2026_12_19) ----
+    (
+        "native.py",
+        "the workspace's .git is compared too",
+        '        dirs[:] = [d for d in dirs if d != ".git"]\n',
+        "",
+        "test_arms",
+        [
+            "TestNativeWorkspace.test_the_images_workspace_is_the_pinned_starter_in_its_native_repository"
+        ],
+    ),
+    (
+        "native.py",
+        "a mode is not compared",
+        "oct(stat.S_IMODE(st.st_mode))",
+        '""',
+        "test_arms",
+        ["TestNativeWorkspace.test_a_mode_that_differs_from_the_starter_is_a_mismatch"],
+    ),
+    (
+        "native.py",
+        "a content is not compared",
+        "hashlib.sha256(data).hexdigest()",
+        '""',
+        "test_arms",
+        ["TestNativeWorkspace.test_a_file_that_differs_from_the_starter_is_a_mismatch"],
+    ),
+    (
+        "native.py",
+        "an added path is not found",
+        '            found.append({"path": path, "change": "added"})\n',
+        "            pass\n",
+        "test_arms",
+        [
+            "TestNativeWorkspace.test_a_file_that_differs_from_the_starter_is_a_mismatch",
+            "TestDirectArms.test_a_file_written_outside_the_specification_is_a_boundary_violation",
+        ],
+    ),
+    (
+        "native.py",
+        "a removed path is not found",
+        '            found.append({"path": path, "change": "removed"})\n',
+        "            pass\n",
+        "test_arms",
+        ["TestDirectArms.test_a_product_file_changed_or_removed_is_a_boundary_violation_too"],
+    ),
+    (
+        "native.py",
+        "another HEAD is the native one",
+        'if seen["head"] != sha:',
+        "if False:",
+        "test_arms",
+        ["TestNativeWorkspace.test_a_repository_that_is_not_the_native_one_is_a_mismatch"],
+    ),
+    (
+        "native.py",
+        "another branch is master",
+        'if seen["branch"] != "refs/heads/" + BRANCH:',
+        "if False:",
+        "test_arms",
+        ["TestNativeWorkspace.test_a_repository_that_is_not_the_native_one_is_a_mismatch"],
+    ),
+    (
+        "native.py",
+        "another ref is allowed",
+        'if seen["ref"] != ["refs/heads/" + BRANCH]:',
+        "if False:",
+        "test_arms",
+        ["TestNativeWorkspace.test_a_repository_that_is_not_the_native_one_is_a_mismatch"],
+    ),
+    (
+        "native.py",
+        "a status that is not clean is allowed",
+        'if seen["status"]:',
+        "if False:",
+        "test_arms",
+        ["TestNativeWorkspace.test_a_workspace_that_is_not_clean_is_a_mismatch"],
+    ),
+    (
+        "native.py",
+        "the native commit is not upstream's",
+        '"GIT_AUTHOR_DATE": "2000-01-01T00:00:00Z"',
+        '"GIT_AUTHOR_DATE": "2000-01-02T00:00:00Z"',
+        "test_arms",
+        ["TestArmC.test_the_sandbox_is_a_fresh_clone_of_main_on_the_native_commit"],
+    ),
+    (
+        "arms.py",
+        "an image that differs is run in",
+        "            if problems:\n                name = sandbox.PREFIX",
+        "            if False:\n                name = sandbox.PREFIX",
+        "test_arms",
+        [
+            "TestNativeWorkspace.test_a_file_that_differs_from_the_starter_is_a_mismatch",
+            "TestNativeWorkspace.test_a_mode_that_differs_from_the_starter_is_a_mismatch",
+            "TestNativeWorkspace.test_a_repository_that_is_not_the_native_one_is_a_mismatch",
+            "TestNativeWorkspace.test_a_workspace_that_is_not_clean_is_a_mismatch",
+        ],
+    ),
+    (
+        "arms.py",
+        "the starter is copied over the image again",
+        '            try:\n                if arm == "C":',
+        (
+            '            box.put(ctx["workspace"], ".")\n           '
+            ' try:\n                if arm == "C":'
+        ),
+        "test_arms",
+        [
+            "TestNativeWorkspace.test_the_images_workspace_is_the_pinned_starter_in_its_native_repository"
+        ],
+    ),
+    (
+        "arms.py",
+        "a workspace change in A, B or O is not looked for",
+        'moved = [] if arm == "C" else native.changed(box, ctx["workspace"], (DELIVERY_DIR,))',
+        "moved = []",
+        "test_arms",
+        [
+            "TestDirectArms.test_a_file_written_outside_the_specification_is_a_boundary_violation",
+            "TestDirectArms.test_a_product_file_changed_or_removed_is_a_boundary_violation_too",
+        ],
+    ),
+    (
+        "arms.py",
+        "the specification is a workspace change",
+        'native.changed(box, ctx["workspace"], (DELIVERY_DIR,))',
+        'native.changed(box, ctx["workspace"], ())',
+        "test_arms",
+        ["TestDirectArms.test_git_and_the_specification_are_not_a_workspace_change"],
+    ),
+    (
+        "arms.py",
+        "what the run would have ended as is lost",
+        '                    "ended_as": ended,\n',
+        "",
+        "test_arms",
+        [
+            "TestDirectArms.test_a_file_written_outside_the_specification_is_a_boundary_violation",
+            "TestDirectArms.test_a_product_file_changed_or_removed_is_a_boundary_violation_too",
+        ],
+    ),
+    (
+        "arms.py",
+        "a run with no specification ended as completed",
+        'ended = failed[0] if failed else "completed" if fetched.is_dir() else "no_artifact"',
+        'ended = failed[0] if failed else "completed"',
+        "test_arms",
+        ["TestDirectArms.test_a_file_written_outside_the_specification_is_a_boundary_violation"],
+    ),
+    (
+        "drive_c.py",
+        "the image's repository is kept (the old setup)",
+        '    "rm -rf .git && git init -q -b main . && git remote add origin',
+        '    "git init -q -b main . && git remote add origin',
+        "test_arms",
+        [
+            "TestArmC.test_the_images_own_history_branch_and_remote_are_not_kept",
+            "TestArmC.test_the_sandbox_is_a_fresh_clone_of_main_on_the_native_commit",
+        ],
+    ),
+    (
+        "drive_c.py",
+        "main tracks nothing",
+        ' && git branch -q --set-upstream-to=origin/main main"',
+        '"',
+        "test_arms",
+        ["TestArmC.test_the_sandbox_is_a_fresh_clone_of_main_on_the_native_commit"],
+    ),
+    (
+        "drive_c.py",
+        "the origin is on master",
+        '    native.git(app, "branch", "-q", "-m", "main")\n',
+        "",
+        "test_arms",
+        ["TestArmC.test_the_sandbox_is_a_fresh_clone_of_main_on_the_native_commit"],
+    ),
+    (
+        "drive_c.py",
+        "a starter with ignored files is run",
+        "    if ignored:\n",
+        "    if False:\n",
+        "test_arms",
+        [
+            "TestStopBoundary.test_a_starter_file_its_own_ignore_rule_matches_ends_the_run_before_any_call"
+        ],
+    ),
+    (
+        "drive_c.py",
+        "a repository left otherwise is used",
+        (
+            "    problems = repository_problems(box.sh(SEEN,"
+            " check=False).stdout, base, native_commit)\n    if problems:"
+        ),
+        (
+            "    problems = repository_problems(box.sh(SEEN,"
+            " check=False).stdout, base, native_commit)\n    if False:"
+        ),
+        "test_arms",
+        ["TestArmC.test_a_sandbox_repository_left_otherwise_ends_the_setup"],
+    ),
+    (
+        "drive_c.py",
+        "unreachable objects are not listed",
+        "    \"git fsck --unreachable --no-reflogs 2>&1 | sed 's/^/unreachable /'; \"\n",
+        "",
+        "test_arms",
+        ["TestArmC.test_a_sandbox_repository_left_otherwise_ends_the_setup"],
+    ),
+    (
+        "drive_c.py",
+        "another head is the base",
+        'want = {"head": base,',
+        'want = {"head": None,',
+        "test_arms",
+        [
+            "TestArmC.test_a_sandbox_repository_not_as_set_up_is_a_mismatch",
+            "TestArmC.test_the_run_ends_at_ready_for_dev_and_starts_no_further_pass",
+        ],
+    ),
+    (
+        "drive_c.py",
+        "another ref is allowed in the sandbox",
+        '    if sorted(got["ref"]) != refs:',
+        "    if False:",
+        "test_arms",
+        [
+            "TestArmC.test_a_sandbox_repository_not_as_set_up_is_a_mismatch",
+            "TestArmC.test_a_sandbox_repository_left_otherwise_ends_the_setup",
+        ],
+    ),
+    (
+        "drive_c.py",
+        "an unreachable object is allowed",
+        '    if got["unreachable"]:',
+        "    if False:",
+        "test_arms",
+        [
+            "TestArmC.test_a_sandbox_repository_not_as_set_up_is_a_mismatch",
+            "TestArmC.test_a_sandbox_repository_left_otherwise_ends_the_setup",
+        ],
+    ),
+    (
+        "drive_c.py",
+        "another reflog entry is allowed",
+        '    if got["reflog"] != ["reset: moving to origin/main"]:',
+        "    if False:",
+        "test_arms",
+        [
+            "TestArmC.test_a_sandbox_repository_not_as_set_up_is_a_mismatch",
+            "TestArmC.test_a_sandbox_repository_left_otherwise_ends_the_setup",
+        ],
+    ),
+    (
+        "drive_c.py",
+        "unreadable plugin files are allowed",
+        (
+            "    if problems:\n        raise sandbox.ContainerMismatch(sandbox.PREFIX"
+            ' + getattr(box, "name", "local"), problems)\n    url ='
+        ),
+        (
+            "    if False:\n        raise sandbox.ContainerMismatch(sandbox.PREFIX"
+            ' + getattr(box, "name", "local"), problems)\n    url ='
+        ),
+        "test_arms",
+        ["TestArmC.test_a_plugin_the_candidates_user_cannot_read_ends_the_setup"],
+    ),
+    (
+        "drive_c.py",
+        "an unreadable plugin file is not found",
+        "-type f ! -perm -0444 -print",
+        "-type f -name nothing -print",
+        "test_arms",
+        [
+            "TestArmC.test_what_the_candidates_user_cannot_read_or_run_is_a_mismatch",
+            "TestArmC.test_a_plugin_the_candidates_user_cannot_read_ends_the_setup",
+        ],
+    ),
+    (
+        "drive_c.py",
+        "an unreadable plugin directory is not found",
+        "-type d ! -perm -0555 -print",
+        "-type d -name nothing -print",
+        "test_arms",
+        ["TestArmC.test_what_the_candidates_user_cannot_read_or_run_is_a_mismatch"],
+    ),
+    (
+        "drive_c.py",
+        "gh's mode is not checked",
+        "find '{gh}' ! -perm 0755 -print; ",
+        "",
+        "test_arms",
+        ["TestArmC.test_what_the_candidates_user_cannot_read_or_run_is_a_mismatch"],
+    ),
+    (
+        "sandbox.py",
+        "a copy outside the workspace keeps the host's modes",
+        '            self._docker("exec", *root, PREFIX + self.name, "chmod", "-R", "a+rX,go-w",',
+        '            self._docker("exec", *root, PREFIX + self.name, "true", "-R", "a+rX,go-w",',
+        "test_arms",
+        ["TestCommandLines.test_the_docker_sandbox_runs_these_command_lines"],
     ),
     # ---- PR 4: the execution history ----
     (

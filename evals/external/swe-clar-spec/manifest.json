@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "b18d7de5bb0e3e2d3b4b518387e7a4a24b0c2ae3d4035ffc5dfdd79eea7335c8",
+    "protocol_digest": "0a69d349445e982b27a4f6a9d2ea7a489a6ba3c5808ec27806ae370517f2a7b2",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -154,7 +154,7 @@
     "sha256_without_approved_by": "027a666503d28c429358353baec237304c56e35c16900420baf05dfae671d594"
   },
   "frozen_files": {
-    "README.md": "647d0858d14b3f011f8f84856f5e432bcc02383ddada62de9e8c626a6b769a89",
+    "README.md": "bcec395d4b9a30613d02d40baada2bbc15e9d763bab13c75a683934a57dfa727",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "fdd29b3ccebf6b43e27c0e1b9f2ea18550c0183bd22c568b1182ca70058b3ac2",
@@ -163,11 +163,11 @@
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
     "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54",
-    "arms.py": "ea225e642b8761959339b347e4fb3d85f57c49f7e28003431034ae52151b730e",
-    "drive_c.py": "9e31244df60d2667a9dd75503d891c4e8712aabb0e955de06b8520db40024eba",
+    "arms.py": "90d0e9cf59c12c08d42ec4f7cbcfd94839df9bf364ddddcdddf45de83bc8e438",
+    "drive_c.py": "7a84616ca6d90953e9601d281a25e641fe9be8344db0e6f74379936c64dabf57",
     "arm_c_config.json": "cfec1a7c42c153ac0264cd4d286fcea692e8da62d68298e2ca1256c148ce9966",
     "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",
-    "sandbox.py": "5a159db54f1fe040ba2201d31661208c239f09f146aaad2442f770024e42c33a",
+    "sandbox.py": "ac84d61828df00a88026a6b38625dfdc9a02e6123b5ad428c1c36d1cb237c11c",
     "bundle.py": "58efb837437eaae33ee8a3aeaf9ef543ec8acfd61704a689326caa397efced42",
     "anonymize.py": "55913debdf5bb513a278d167232f2c54cde16df06083f047d61688fcdf090dfc",
     "judge.py": "de5f29245c2fd734da502b17084f04eda550ea9acc99f71d6c8dbf19ee8a411a",
@@ -179,7 +179,8 @@
     "../../replay/forge-stub/gh": "6efc589ca9c943c35e5d0c739a67615a691d16e9306b9b86e730884eef21b21e",
     "egress.py": "797157935deab9bcd0980e4ef44c44db1288aff799d01de386c3c7a36f03d023",
     "ledger.py": "a0aa38af6ea8179185113a6bc4e949fc028628485b43206f6957dec11fe22eb1",
-    "history.py": "76724b4333ea4d7553bc8bc9bf0106f46e27a56659a4931d8e5aed541872df6e"
+    "history.py": "76724b4333ea4d7553bc8bc9bf0106f46e27a56659a4931d8e5aed541872df6e",
+    "native.py": "9808bcb617528cdd27252b7f1cbb19a6a0a095d55a5210b248ae6a3922d251e2"
   },
   "rulings": {
     "by": "the maintainer, 2026-12-15 and 2026-12-16 (#479)",
@@ -201,6 +202,7 @@
     "title_markers_2026_12_17": "approved, for recommendation-only detection alone: one validated Roz Gate title line that adds nothing is ignored when message_after_a_request_2026_12_16 is applied. Raw messages are preserved, no substantive content is removed, and a mixed question goes to the Client and the Supervisor unaltered",
     "recommendation_request_id_2026_12_18": "every recommendation request has an explicit id shared by arms B and C (`Recommended option [R001]: Blue`), and is tracked and settled by that id, never by thread or by which is the latest. The limit of one request holds per identified request, not per thread; an independent new question may get its own, within the global limits. A missing, unknown, ambiguous or already settled id settles nothing. Raw messages, the handling of substantive questions and an initial question's own recommendation are unchanged. For the pilot, false blocks on mixed or restated questions are accepted over false approvals",
     "evaluator_no_mount_2026_12_19": "the evaluator's container (Client, Supervisor, Judge) has no mount at all; replaces the one-mount part of evaluator_isolation_2026_12_16. /work is a plain directory of the container; per call the schema is copied in and the -o final message copied out with docker cp, the raw stream returns over stdout; /work is emptied between calls; a failed copy in is infrastructure before any model call and a failed copy out is not taken for no output; the calls run as uid 1000; nothing a role can see names the run, the arm or the host user",
-    "arm_c_test_placeholder_2026_12_19": "arm_c_config.json's test and acceptance_test are neutral placeholders stating that specification-only evaluation does not apply to implementation testing, and exit 1; upstream's own public_test command is kept as provenance only; no test command that can report a false success"
+    "arm_c_test_placeholder_2026_12_19": "arm_c_config.json's test and acceptance_test are neutral placeholders stating that specification-only evaluation does not apply to implementation testing, and exit 1; upstream's own public_test command is kept as provenance only; no test command that can report a false success",
+    "initial_git_state_2026_12_19": "option (a), native base everywhere, C on main. A/B/O use the image's native repository as it is, nothing copied over it; before the first model call /workspace (.git excluded) is compared with the pinned starter (file set, sha256, modes) and the repository with the native commit rebuilt on the host with upstream prepare_task.py's recipe (HEAD = that commit, branch master, only ref, clean status); any difference is container_mismatch (integrity, infrastructure, zero model calls); the workspace-change baseline is that workspace, .git excluded. C: the forge origin is the bit-identical native commit with the init commit on top, default branch main; in the container the image's .git is removed and a fresh repository fetches origin and resets to origin/main, main tracking origin/main; checked: HEAD = init commit, parent = native commit, refs main/origin/main/origin/HEAD only, no unreachable object, reflog only this setup's. Remote, init commit, branch main, issue and fixed repo name are declared differences"
   }
 }

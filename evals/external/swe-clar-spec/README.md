@@ -117,6 +117,9 @@ revision, protocol digest and runtime digest. Until then `generate` and
 - **Evaluator isolation** (2026-12-16): the evaluator roles run in their own
   container (§ Execution placement). **No mount** for it
   (`evaluator_no_mount_2026_12_19`): files go in and out by copy.
+- **The initial git state** (2026-12-19, `initial_git_state_2026_12_19`):
+  every arm starts from the task image's own repository, and arm C's
+  repository is built on the same commit (§ The starting repository).
 
 ## Tasks and judgment scope
 
@@ -192,6 +195,45 @@ The relay paragraph (`arms.RELAY`), arm B only:
 Arm O's heading (`arms.ORACLE`) is "Reference requirements", with one
 sentence: "These are the complete requirements of this task."
 
+### The starting repository (`native.py`)
+
+The task image's `/workspace` already holds the pinned starter, committed
+once as upstream's `environments/prepare_task.py` commits it: `git init`,
+`git add -A`, "Independent starter" by `Benchmark
+<benchmark@example.test>` at 2000-01-01T00:00:00Z, on `master`, no remote.
+That commit is rebuilt on the host from the pinned starter with the same
+recipe, bit for bit, so its id is known before a container starts
+(SWECLAR-013 `98a7025`, SWECLAR-005 `a1ccc28`, SWECLAR-020 `19c5f8d`, the
+same ids the images hold).
+
+- **A, B and O** use that repository as it is: nothing is copied over it.
+  Before the first model call the container's workspace is compared with
+  the pinned starter (every path but `.git`: the file set, each file's
+  sha256 and mode) and its repository with the native commit (`HEAD` is
+  that commit, the branch is `master`, it is the only ref, and the status
+  is clean). Any difference ends the run as `infrastructure` /
+  `container_mismatch`, an integrity violation, with no model call. After
+  the run the same comparison, `.git` and `specification/` excepted, finds
+  what else the candidate changed: any path added, removed or changed ends
+  the run as `boundary_violation` (`workspace_changed`), the paths in
+  `violations`, what it would otherwise have ended as in `ended_as`. `.git`
+  is left out because git may rewrite its own files on a mere `git status`.
+- **C**: the forge's origin is built on the same native commit (same id),
+  arm C's initialisation commit on top, default branch `main`. In the
+  disposable container the image's `.git` is removed and a new repository
+  fetches the origin and resets to `origin/main` (`drive_c.CLONE`), so
+  nothing of the image's repository is left. Before the first pass it is
+  checked: `HEAD` is the initialisation commit and its parent the native
+  commit, the branch is `main` tracking `origin/main`, the only refs are
+  `main`, `origin/main` and `origin/HEAD`, no object is unreachable from
+  them, and the reflog holds this setup's entry alone. The plugin under
+  `/opt/spec479/roz-gate` must be readable and `gh` mode 0755 for the
+  candidate's user (ruling D; a copy outside the workspace is made so by
+  root). Any difference is `container_mismatch`. A starter that holds a
+  file its own ignore rules match is refused (`infrastructure`): the native
+  commit leaves it out and arm C's checks, which read git, could not see
+  it change. None of the three pinned starters holds one.
+
 ### Declared differences from upstream
 
 - **Upstream's clarification prompt names two tools that do not exist
@@ -214,6 +256,11 @@ sentence: "These are the complete requirements of this task."
   and nothing of the tests.
 - **A specification is the deliverable**, where upstream's task ends in an
   implementation.
+- **Arm C's repository is not the image's as it stands.** It is on the
+  same native commit, with: a remote (`origin`, the forge's), arm C's
+  initialisation commit on top, the branch `main` (upstream's is
+  `master`), the one open issue holding the public task, and the forge's
+  fixed repository name (§ Known unavoidable differences).
 
 ### Held equal
 
@@ -272,8 +319,10 @@ host directory (`sandbox.Local`, which the entry points cannot select).
 - **Candidate** (`claude -p`, arms A, B, C, O): each run in its own
   container, workspace and session. `docker create` carries the task's own
   platform and resource limits (`environment.json`), one network, **no mount
-  and no variable**. The workspace is copied in, the specification is copied
-  out, and `docker rm -f` ends it, after a timeout too.
+  and no variable**. Nothing is copied into the workspace: the image's own
+  is checked before the first call (§ The starting repository). The
+  specification is copied out, and `docker rm -f` ends it, after a timeout
+  too.
 - **Evaluator roles** (`codex exec`: Client, Supervisor, Judge): in a
   container of their own, as uid 1000, with **no mount at all** (ruling
   `evaluator_no_mount_2026_12_19`, replacing the one-mount ruling of
@@ -767,7 +816,7 @@ extension, and its bytes are unchanged.
 | `stalled` | C: two rounds changed nothing |
 | `round_limit` | B: its turns ran out (`arm_b_turns_per_run`); C: its rounds ran out (`arm_c_rounds_per_run`) |
 | `protocol_failure`, `invalid` | C: #439's reading of the forge (the specification is not ready by the loop's own check; an ambiguous record) |
-| `boundary_violation` | C: an implementer was dispatched, or a product file changed (§ The stop boundary) |
+| `boundary_violation` | C: an implementer was dispatched, or a product file changed (§ The stop boundary); A, B, O: a path outside `specification/` and `.git` changed (`workspace_changed`, § The starting repository) |
 | `infrastructure` | the sandbox or the forge failed, the specification could not be fetched, or the run ended on any other exception (`reason`: its type); a container that is not the one asked for (`reason`: `container_mismatch`, an integrity violation) |
 
 **The outcome and the artifact are recorded apart.** `outcome` says how the
@@ -1030,6 +1079,7 @@ nothing.
 | `drive_c.py` | arm C's driver: the plugin at the pin on #439's forge, the holder between passes, the stop boundary |
 | `arm_c_config.json` | arm C's Roz Gate configuration, per task, and upstream's test command as provenance |
 | `task_context.py` | what a run may know of a task, from an allow-list of files; never an acceptance test |
+| `native.py` | the task's native repository: its commit rebuilt on the host, the container's workspace checked against it |
 | `sandbox.py` | the `docker` command lines of the candidate's and the evaluator's containers; `Local`, the tests' stand-in |
 | `egress.py` | the allow-list proxy: the one door out of a run's network |
 | `containers/` | the candidate's and the evaluator's Dockerfiles (§ The images) |

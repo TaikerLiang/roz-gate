@@ -50,6 +50,7 @@ import bundle
 import cli_claude
 import client_adapter
 import drive_c
+import native
 import proc
 import sandbox
 
@@ -261,7 +262,13 @@ def run(
             if dialogue:
                 dialogue.deadline = call.deadline
             box.start()
-            box.put(ctx["workspace"], ".")
+            # nothing is copied in: the image's workspace is the pinned
+            # starter in its native repository, or nothing runs in it
+            native_commit = native.commit(ctx["workspace"], Path(tmp) / "native")
+            problems = native.check(box, ctx["workspace"], native_commit)
+            if problems:
+                name = sandbox.PREFIX + getattr(box, "name", "local")
+                raise sandbox.ContainerMismatch(name, problems)
             try:
                 if arm == "C":
                     failed, detail = drive_c.run(
@@ -276,6 +283,16 @@ def run(
             # fetched whole or not at all: a copy that fails leaves no artifact
             if arm != "C" and box.get(DELIVERY_DIR, Path(tmp) / "partial"):
                 os.replace(Path(tmp) / "partial", fetched)
+            # A, B and O write their specification and nothing else; `.git`
+            # aside (git may rewrite its own files on a mere `git status`)
+            moved = [] if arm == "C" else native.changed(box, ctx["workspace"], (DELIVERY_DIR,))
+            if moved:
+                ended = failed[0] if failed else "completed" if fetched.is_dir() else "no_artifact"
+                detail = {
+                    "violations": [{"kind": "workspace_changed", **m} for m in moved],
+                    "ended_as": ended,
+                }
+                failed = ("boundary_violation", "workspace_changed")
         except sandbox.ContainerMismatch as error:
             # not the container the manifest asked for: no call is made in it
             failed, mismatch = ("infrastructure", "container_mismatch"), error

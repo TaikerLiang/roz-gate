@@ -16,6 +16,7 @@ import bundle  # noqa: E402, F401
 import client_adapter  # noqa: E402
 import drive_c  # noqa: E402
 import judge  # noqa: E402, F401
+import native  # noqa: E402
 import sandbox  # noqa: E402
 from scripted import KNOWLEDGE, LIMITS, MODEL, Case  # noqa: E402
 
@@ -120,6 +121,13 @@ class RunCase(Case):
             "place": place,
         }
 
+    def image(self):
+        """The task image's working directory: the starter in its native repository."""
+        image = self.tmp / "image"
+        if not image.exists():
+            native.commit(self.ctx["workspace"], image)
+        return image
+
     def generate(self, arm, calls, replies=(), name="run", box=None, limits=None, **kw):
         """One run of `arm` with the scripted candidate calls and Client
         replies; returns (outcome, run directory, box)."""
@@ -127,7 +135,9 @@ class RunCase(Case):
         script.write_text(json.dumps({"calls": calls}))
         run_dir = self.tmp / "out" / name
         limits = {**RUN_LIMITS, **(limits or {})}
-        box = box or sandbox.Local(self.tmp / f"{name}.box", [str(CODE / "fake_cli" / "claude")])
+        box = box or sandbox.Local(
+            self.tmp / f"{name}.box", [str(CODE / "fake_cli" / "claude")], image=self.image()
+        )
         # arm C's scripted passes call `gh`, which the driver installs in the box
         path = {"PATH": f"{box.root}{drive_c.BIN}:{os.environ['PATH']}"} if arm == "C" else {}
         if arm == "C":

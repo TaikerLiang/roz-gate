@@ -148,6 +148,12 @@ class Docker:
         root = ["-u", "0"] if dest.startswith("/") else []
         self._docker("exec", *root, PREFIX + self.name, "mkdir", "-p", self.path(dest))
         self._docker("cp", f"{Path(source)}/.", f"{PREFIX}{self.name}:{self.path(dest)}")
+        if root:
+            # docker cp leaves root's files as they were on the host: what
+            # is put outside the workspace is readable, and not writable, by
+            # the container's user (ruling D)
+            self._docker("exec", *root, PREFIX + self.name, "chmod", "-R", "a+rX,go-w",
+                         self.path(dest))  # fmt: skip
 
     def put_file(self, source, name):
         """One host file into the working directory, as `name`."""
@@ -185,16 +191,20 @@ class Local:
 
     host = "127.0.0.1"
 
-    def __init__(self, root, cli, workdir="workspace"):
+    def __init__(self, root, cli, workdir="workspace", image=None):
         self.root, self.cli_argv, self.stopped = Path(root), list(cli), False
         self.cwd = self.workdir = self.root / workdir
+        self.image = image  # a directory standing for the image's working directory
 
     def path(self, path):
         # an absolute path of the container is a path under this directory
         return self.root / path.lstrip("/") if path.startswith("/") else self.workdir / path
 
     def start(self):
-        self.workdir.mkdir(parents=True)
+        if self.image:
+            shutil.copytree(self.image, self.workdir, symlinks=True)
+        else:
+            self.workdir.mkdir(parents=True)
 
     def sh(self, script, check=True):
         return subprocess.run(

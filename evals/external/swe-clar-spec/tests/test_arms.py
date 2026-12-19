@@ -33,6 +33,7 @@ from runs import (  # noqa: E402
     bundle,
     client_adapter,
     drive_c,
+    native,
     result,
     sandbox,
     wrote,
@@ -86,14 +87,37 @@ class TestDirectArms(RunCase):
         self.assertTrue(said.endswith(arms.DELIVER))
         self.assertEqual(out["outcome"], "completed")
 
-    def test_the_workspace_is_the_tasks(self):
-        _, _, box = self.generate("A", [self.turn("Done.", wrote())])
-        self.assertEqual((box.workdir / "app.py").read_text(), "print('boxes')\n")
-
     def test_a_run_that_leaves_no_specification_is_no_artifact(self):
-        out, run_dir, _ = self.generate("A", [self.turn("Done.", wrote(path="notes/spec.md"))])
+        out, run_dir, _ = self.generate("A", [self.turn("Done.")])
         self.assertEqual((out["outcome"], out["artifact_files"]), ("no_artifact", 0))
         self.assertEqual(json.loads((run_dir / "outcome.json").read_text()), out)
+
+    def test_a_file_written_outside_the_specification_is_a_boundary_violation(self):
+        out, run_dir, _ = self.generate("A", [self.turn("Done.", wrote(path="notes/spec.md"))])
+        self.assertEqual(
+            (out["outcome"], out["reason"]), ("boundary_violation", "workspace_changed")
+        )
+        self.assertEqual(out["ended_as"], "no_artifact")
+        self.assertEqual(
+            out["violations"],
+            [{"kind": "workspace_changed", "path": "notes", "change": "added"},
+             {"kind": "workspace_changed", "path": "notes/spec.md", "change": "added"}],
+        )  # fmt: skip
+
+    def test_a_product_file_changed_or_removed_is_a_boundary_violation_too(self):
+        for name, script, change in (("changed", "echo x >> app.py", "changed"),
+                                     ("removed", "rm app.py", "removed")):  # fmt: skip
+            steps = [{"sh": script}]
+            out, _, _ = self.generate("B", [self.turn(DONE, wrote(), *steps)], name=name)
+            self.assertEqual((out["outcome"], out["ended_as"]), ("boundary_violation", "completed"))
+            self.assertEqual(
+                [(v["path"], v["change"]) for v in out["violations"]], [("app.py", change)]
+            )
+
+    def test_git_and_the_specification_are_not_a_workspace_change(self):
+        steps = [{"sh": "git status >/dev/null && git tag x && mkdir -p specification/a"}]
+        out, _, _ = self.generate("A", [self.turn("Done.", wrote(), *steps)])
+        self.assertEqual(out["outcome"], "completed")
 
 
 class TestClarify(RunCase):
@@ -231,6 +255,74 @@ class TestEvaluatorPlace(RunCase):
         self.assertIn('"type"', found)  # the schema, and only that
         for word in hidden:
             self.assertNotIn(word, found)
+
+
+class TestNativeWorkspace(RunCase):
+    def mismatch(self, change):
+        self.n_images = getattr(self, "n_images", 0) + 1
+        image = self.tmp / f"changed-image-{self.n_images}"
+        drive_c.shutil.copytree(self.image(), image)
+        change(image)
+        box = sandbox.Local(
+            self.tmp / f"native-{self.n_images}.box",
+            [str(CODE / "fake_cli" / "claude")],
+            image=image,
+        )
+        name = f"native-{self.n_images}"
+        out, run_dir, _ = self.generate("A", [self.turn("Done.", wrote())], name=name, box=box)
+        self.assertEqual((out["outcome"], out["reason"], out["calls"]),
+                         ("infrastructure", "container_mismatch", 0))  # fmt: skip
+        (violation,) = out["integrity_violations"]
+        return violation["problems"]
+
+    def test_the_images_workspace_is_the_pinned_starter_in_its_native_repository(self):
+        native_commit = drive_c.git(self.image(), "rev-parse", "HEAD").strip()
+        self.assertEqual(
+            drive_c.git(self.image(), "symbolic-ref", "HEAD").strip(), "refs/heads/master"
+        )
+        self.assertEqual(native.commit(self.ctx["workspace"], self.tmp / "again"), native_commit)
+
+        class Watched(sandbox.Local):
+            puts = []
+
+            def put(self, source, dest):
+                Watched.puts.append(dest)
+                super().put(source, dest)
+
+        box = Watched(
+            self.tmp / "watched.box", [str(CODE / "fake_cli" / "claude")], image=self.image()
+        )
+        out, _, _ = self.generate("A", [self.turn("Done.", wrote())], box=box)
+        self.assertEqual((out["outcome"], Watched.puts), ("completed", []))  # nothing copied in
+
+    def test_a_file_that_differs_from_the_starter_is_a_mismatch(self):
+        def edit(image):
+            (image / "app.py").write_text("print('other')\n")
+            drive_c.git(image, "commit", "-qam", "x")
+
+        self.assertEqual(self.mismatch(edit)[0], "workspace changed app.py")
+        self.assertEqual(self.mismatch(lambda i: (i / "extra.py").write_text(""))[:1],
+                         ["workspace added extra.py"])  # fmt: skip
+
+    def test_a_mode_that_differs_from_the_starter_is_a_mismatch(self):
+        self.assertEqual(
+            self.mismatch(lambda i: (i / "app.py").chmod(0o755))[0], "workspace changed app.py"
+        )
+
+    def test_a_repository_that_is_not_the_native_one_is_a_mismatch(self):
+        problems = self.mismatch(
+            lambda i: drive_c.git(i, "commit", "-q", "--allow-empty", "-m", "x")
+        )
+        self.assertTrue(problems[0].startswith("HEAD "), problems)
+        problems = self.mismatch(lambda i: drive_c.git(i, "branch", "-q", "-m", "main"))
+        self.assertEqual(problems, ["branch refs/heads/main, not master", "refs refs/heads/main"])
+        problems = self.mismatch(lambda i: drive_c.git(i, "tag", "t"))
+        self.assertEqual(problems, ["refs refs/heads/master, refs/tags/t"])
+
+    def test_a_workspace_that_is_not_clean_is_a_mismatch(self):
+        problems = self.mismatch(lambda i: drive_c.git(i, "rm", "-q", "--cached", "app.py"))
+        # staged as removed, and there untracked
+        self.assertEqual(problems, ["2 path(s) not clean"])
 
 
 class TestContainerMismatch(RunCase):
@@ -391,7 +483,7 @@ class TestOutcomes(RunCase):
 
     def test_a_defect_ends_the_run_sealed_with_its_traceback(self):
         class Defect(sandbox.Local):
-            def put(self, source, dest):
+            def sh(self, script, check=True):
                 raise KeyError("a programming error")
 
         box = Defect(self.tmp / "defect.box", ["unused"])
@@ -457,7 +549,9 @@ class TestOutcomes(RunCase):
                 (Path(dest) / "half.md").write_text("half a spec")
                 raise subprocess.CalledProcessError(1, ["docker", "cp"])
 
-        box = HalfCopied(self.tmp / "half.box", [str(CODE / "fake_cli" / "claude")])
+        box = HalfCopied(
+            self.tmp / "half.box", [str(CODE / "fake_cli" / "claude")], image=self.image()
+        )
         out, run_dir, _ = self.generate("A", [self.turn("Done.", wrote())], box=box)
         self.assertEqual((out["outcome"], out["reason"]), ("infrastructure", "CalledProcessError"))
         self.assertEqual((out["calls"], out["artifact_files"]), (1, 0))
@@ -474,9 +568,9 @@ class TestOutcomes(RunCase):
         class Broken(sandbox.Local):
             starts = 0
 
-            def put(self, source, dest):
+            def sh(self, script, check=True):
                 Broken.starts += 1
-                raise subprocess.CalledProcessError(1, ["docker", "cp"])
+                raise subprocess.CalledProcessError(1, ["docker", "exec"])
 
         box = Broken(self.tmp / "broken.box", ["unused"])
         out, run_dir, _ = self.generate("A", [self.turn("Done.")], box=box)
@@ -585,6 +679,129 @@ class ArmCCase(RunCase):
 
 
 class TestArmC(ArmCCase):
+    def set_up(self, image, kind=sandbox.Local):
+        """`drive_c.setup` alone, in a box started from `image`."""
+        box = kind(self.tmp / "setup-c.box", [], image=image)
+        box.start()
+        plugin = self.plugin()
+        forge = drive_c.Forge(self.tmp / "forge", plugin["stub"])
+        tmp = self.tmp / "setup-tmp"
+        tmp.mkdir()
+        try:
+            base, _ = drive_c.setup(box, forge, self.ctx, plugin, tmp)
+        finally:
+            forge.stop()
+        return box, base
+
+    def test_the_sandbox_is_a_fresh_clone_of_main_on_the_native_commit(self):
+        box, base = self.set_up(self.image())
+        native_commit = drive_c.git(self.image(), "rev-parse", "HEAD").strip()
+        git = lambda *a: box.sh("git " + " ".join(a)).stdout.strip()  # noqa: E731
+        self.assertEqual(
+            (git("rev-parse", "HEAD"), git("rev-parse", "HEAD^")), (base, native_commit)
+        )
+        self.assertEqual(git("log", "'--format=%an %aI %s'", "-1", "HEAD^"),
+                         "Benchmark 2000-01-01T00:00:00Z Independent starter")  # fmt: skip
+        self.assertEqual(git("rev-parse", "--abbrev-ref", "HEAD@{upstream}"), "origin/main")
+
+    def test_the_images_own_history_branch_and_remote_are_not_kept(self):
+        # item 5: a workspace that already is a repository, with history of
+        # its own, a branch that is not main and a remote; none of it is left
+        image = self.tmp / "own-history"
+        drive_c.shutil.copytree(self.image(), image)
+        drive_c.git(image, "checkout", "-q", "-b", "work")
+        drive_c.git(image, "commit", "-q", "--allow-empty", "-m", "own")
+        drive_c.git(image, "remote", "add", "origin", "https://example.invalid/elsewhere.git")
+        own = drive_c.git(image, "rev-parse", "HEAD").strip()
+        box, base = self.set_up(image)
+        refs = box.sh("git for-each-ref --format='%(refname)'").stdout.split()
+        self.assertEqual(
+            refs, ["refs/heads/main", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]
+        )
+        self.assertEqual(
+            box.sh("git remote get-url origin").stdout.split("/")[-2:], ["git", "origin.git\n"]
+        )
+        self.assertNotEqual(box.sh(f"git cat-file -t {own}", check=False).returncode, 0)
+        self.assertEqual(box.sh("git reflog --format=%gs").stdout, "reset: moving to origin/main\n")
+
+    def test_a_sandbox_repository_left_otherwise_ends_the_setup(self):
+        for more, problem in (
+            ("git branch extra", "refs refs/heads/extra"),
+            ("echo stray | git hash-object -w --stdin", "1 unreachable object(s)"),
+            ("git checkout -q -b other", "branch refs/heads/other, not refs/heads/main"),
+            (
+                "git reset -q --hard HEAD",
+                "reflog reset: moving to HEAD | reset: moving to origin/main",
+            ),
+        ):
+            with self.subTest(more):
+                self.setUp()
+                with mock.patch.object(drive_c, "CLONE", drive_c.CLONE + " && " + more):
+                    with self.assertRaises(sandbox.ContainerMismatch) as raised:
+                        self.set_up(self.image())
+                self.assertIn(problem, ", ".join(raised.exception.problems))
+
+    def test_a_plugin_the_candidates_user_cannot_read_ends_the_setup(self):
+        class Unreadable(sandbox.Local):
+            def put(self, source, dest):
+                super().put(source, dest)
+                for p in Path(self.path(dest)).rglob("*.md"):
+                    p.chmod(0o600)
+
+        with self.assertRaises(sandbox.ContainerMismatch) as raised:
+            self.set_up(self.image(), kind=Unreadable)
+        self.assertTrue(all(p.startswith("mode ") for p in raised.exception.problems))
+        self.assertTrue(raised.exception.problems)
+
+    def test_what_the_candidates_user_cannot_read_or_run_is_a_mismatch(self):
+        box = sandbox.Local(self.tmp / "modes.box", [])
+        box.start()
+        plugin, gh = box.path(drive_c.PLUGIN_DIR), box.path(drive_c.BIN) / "gh"
+        (plugin / "agents").mkdir(parents=True)
+        (plugin / "agents" / "qa.md").write_text("x")
+        gh.parent.mkdir(parents=True)
+        gh.write_text("#!/bin/sh\n")
+        gh.chmod(0o755)
+        self.assertEqual(drive_c.modes_problems(box), [])
+        (plugin / "agents" / "qa.md").chmod(0o600)
+        gh.chmod(0o775)
+        self.assertEqual(drive_c.modes_problems(box), [f"mode {plugin}/agents/qa.md", f"mode {gh}"])
+        (plugin / "agents").chmod(0o700)
+        self.assertIn(f"mode {plugin}/agents", drive_c.modes_problems(box))
+        (plugin / "agents").chmod(0o755)
+
+    def test_a_sandbox_repository_not_as_set_up_is_a_mismatch(self):
+        good = [
+            "head B",
+            "parent N",
+            "branch refs/heads/main",
+            "upstream origin/main",
+            "ref refs/heads/main",
+            "ref refs/remotes/origin/HEAD",
+            "ref refs/remotes/origin/main",
+            "reflog reset: moving to origin/main",
+        ]
+        refs = "refs/heads/main, refs/remotes/origin/HEAD, refs/remotes/origin/main"
+        moved = "reflog reset: moving to origin/main"
+        cases = [
+            ({"head B": "head X"}, [], "head X, not B"),
+            ({"parent N": "parent X"}, [], "parent X, not N"),
+            ({"branch refs/heads/main": "branch m"}, [], "branch m, not refs/heads/main"),
+            ({"upstream origin/main": ""}, [], "upstream None, not origin/main"),
+            (
+                {},
+                ["ref refs/heads/master"],
+                "refs " + refs.replace("main,", "main, refs/heads/master,", 1),
+            ),
+            ({}, ["unreachable unreachable blob 1234"], "1 unreachable object(s)"),
+            ({}, ["reflog commit (initial): x"], moved + " | commit (initial): x"),
+        ]
+        self.assertEqual(drive_c.repository_problems("\n".join(good), "B", "N"), [])
+        for replaced, extra, problem in cases:
+            seen = [replaced.get(line, line) for line in good] + extra
+            got = drive_c.repository_problems("\n".join(seen), "B", "N")
+            self.assertEqual(got, [problem])
+
     def test_the_run_ends_at_ready_for_dev_and_starts_no_further_pass(self):
         out, run_dir, _ = self.good([{"sh": "echo never > never.txt"}])
         self.assertEqual((out["outcome"], out["rounds"], out["calls"]), ("completed", 2, 2))
@@ -780,20 +997,19 @@ class TestStopBoundary(ArmCCase):
         (workspace / ".gitignore").write_text("*.dat\n")
         (workspace / "table.dat").write_text("1 2 3\n")
 
-    def test_a_base_file_an_ignore_rule_matches_is_no_violation_when_untouched(self):
+    def test_a_starter_file_its_own_ignore_rule_matches_ends_the_run_before_any_call(self):
+        # the native commit (`git add -A`, no -f) leaves it out, and arm C's
+        # checks, which read git, could not see it change
         self.ignored_in_the_base()
-        out, _, box = self.good()
-        self.assertEqual(box.sh(f"git show {out['base']}:table.dat").stdout, "1 2 3\n")
-        self.assertEqual((out["outcome"], out["violations"]), ("completed", []))
+        out, run_dir, _ = self.good()
+        self.assertEqual((out["outcome"], out["reason"], out["calls"]),
+                         ("infrastructure", "RuntimeError", 0))  # fmt: skip
+        self.assertIn("table.dat", (run_dir / "error.txt").read_text())
 
-    def test_a_base_file_an_ignore_rule_matches_is_a_violation_when_changed(self):
-        for what, after in (("edited", "echo 4 >> table.dat"), ("deleted", "rm table.dat")):
-            with self.subTest(what):
-                self.setUp()
-                self.ignored_in_the_base()
-                out, _, _ = self.run_c([{"sh": SUMMARY}], [spec(after=after)])
-                self.assertEqual(out["outcome"], "boundary_violation")
-                self.assertEqual(out["violations"][0]["paths"], ["table.dat"])
+    def test_a_base_file_an_ignore_rule_matches_is_no_violation_when_untouched(self):
+        # a rule written after the base: the base's tree is the scan's start
+        out, _, _ = self.run_c([{"sh": SUMMARY}], [spec(after="echo app.py >> .git/info/exclude")])
+        self.assertEqual((out["outcome"], out["violations"]), ("completed", []))
 
     def test_a_cache_file_a_pass_leaves_is_a_violation(self):
         after = "mkdir __pycache__ && echo x > __pycache__/app.pyc && echo __pycache__ > .gitignore"
@@ -1101,6 +1317,17 @@ class TestCommandLines(unittest.TestCase):
                 ["docker", "cp", "/host/ws/.", "spec479-r:/workspace/."],
                 ["docker", "exec", "-u", "0", "spec479-r", "mkdir", "-p", "/root/plugin"],
                 ["docker", "cp", "/host/plugin/.", "spec479-r:/root/plugin"],
+                [
+                    "docker",
+                    "exec",
+                    "-u",
+                    "0",
+                    "spec479-r",
+                    "chmod",
+                    "-R",
+                    "a+rX,go-w",
+                    "/root/plugin",
+                ],
                 ["docker", "exec", "-w", "/workspace", "spec479-r", "sh", "-c", "git status"],
                 ["docker", "exec", "spec479-r", "test", "-d", "/workspace/specification"],
                 ["docker", "cp", "spec479-r:/workspace/specification", "/host/out"],
