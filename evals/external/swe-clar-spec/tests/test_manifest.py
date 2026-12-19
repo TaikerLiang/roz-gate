@@ -837,6 +837,15 @@ class TestEntryPoints(Case):
         self.assertEqual([x for x in run.calls[0] if str(self.tmp) in x], [f"{w}:{w}", w])
         self.assertNotIn("sk-evaluator-4567", json.dumps(run.calls))
 
+    def sealed(self, name, **outcome):
+        """A sealed run of the schedule, as an earlier invocation left it."""
+        run_id, run_dir = name, self.tmp / "out" / "runs" / name
+        run_dir.mkdir(parents=True)
+        record = {"run_id": run_id, "outcome": "completed", "integrity_violations": [], **outcome}
+        (run_dir / "outcome.json").write_text(json.dumps(record))
+        spec_eval.bundle.seal(run_dir)
+        return run_dir
+
     def generate(self, run, sealed=(), only=None):
         """`spec_eval.generate` with every part that would start something
         replaced; returns (code, stderr). `self.seen` is what happened, in
@@ -864,8 +873,7 @@ class TestEntryPoints(Case):
             }
 
         for run_id in sealed:
-            (out / "runs" / run_id).mkdir(parents=True)
-            (out / "runs" / run_id / "seal.json").write_text("{}")
+            self.sealed(run_id)
         self.edit("manifest.json", lambda m: m["pins"]["upstream"].update(files={}))
         manifest = json.loads(self.path.read_text())
         args = mock.Mock(manifest=self.path, upstream=self.tmp, out=out, run=only)
@@ -950,10 +958,58 @@ class TestEntryPoints(Case):
         self.assertEqual((code, self.ids()), (1, schedule[:1]))
         self.assertIn("exists and is not sealed", err)
 
-    def test_one_run_can_be_named(self):
+    def test_the_next_scheduled_run_can_be_named_and_only_it_runs(self):
         schedule = self.manifest["design"]["schedule"]
-        code, _ = self.generate(self.ran, only=schedule[4])
+        code, _ = self.generate(self.ran, sealed=schedule[:4], only=schedule[4])
         self.assertEqual((code, self.ids()), (0, [schedule[4]]))
+
+    def test_a_named_run_that_is_not_the_next_is_refused(self):
+        schedule = self.manifest["design"]["schedule"]
+        for sealed, named, said in (
+            ([], schedule[4], f"which is {schedule[0]}"),  # earlier runs are missing
+            (schedule[:2], schedule[1], f"which is {schedule[2]}"),  # already sealed
+            (schedule[:2], "13-FIXTURE-9-A-r1", f"which is {schedule[2]}"),  # not scheduled
+            (schedule, schedule[3], "every scheduled run is sealed"),
+        ):
+            with self.subTest(named=named, sealed=len(sealed)):
+                self.setUp()
+                code, err = self.generate(self.ran, sealed=sealed, only=named)
+                self.assertEqual((code, self.ids()), (1, []))
+                self.assertIn(f"generate refused: --run {named}", err)
+                self.assertIn(said, err)
+
+    def test_a_sealed_run_is_verified_before_it_is_passed_over(self):
+        schedule = self.manifest["design"]["schedule"]
+        run_dir = self.sealed(schedule[0])
+        os.chmod(run_dir / "outcome.json", 0o644)
+        (run_dir / "outcome.json").write_text(
+            json.dumps({"run_id": schedule[0], "integrity_violations": []})
+        )
+        for only in (None, schedule[1]):
+            code, err = self.generate(self.ran, only=only)
+            self.assertEqual((code, self.ids()), (1, []))
+            self.assertIn(f"generate stopped: {schedule[0]} is not as it was sealed", err)
+
+    def test_a_sealed_run_with_an_integrity_violation_still_stops_the_schedule(self):
+        schedule = self.manifest["design"]["schedule"]
+        found = [{"role": "candidate", "call": 1, "class": "model_mismatch"}]
+        self.sealed(schedule[0])
+        self.sealed(schedule[1], outcome="agent_failed", integrity_violations=found)
+        for only in (None, schedule[2]):
+            code, err = self.generate(self.ran, only=only)
+            self.assertEqual((code, self.ids()), (1, []))
+            self.assertEqual(
+                err,
+                f"generate stopped: {schedule[1]} records an integrity violation: "
+                "candidate model_mismatch\n",
+            )
+
+    def test_a_directory_that_holds_another_run_stops_the_schedule(self):
+        schedule = self.manifest["design"]["schedule"]
+        self.sealed(schedule[0], run_id=schedule[5])
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, self.ids()), (1, []))
+        self.assertIn(f"the directory of {schedule[0]} holds another run", err)
 
     def test_the_evaluators_container_is_removed_when_a_run_breaks(self):
         def broke(spec, seen):

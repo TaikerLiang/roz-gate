@@ -747,8 +747,16 @@ logged as that exchange's terminal error.
 
 These names replace the six this page gave at revision 2, which were written
 before the arms existed. A failed run keeps its history and its reason and
-is never run again to get a specification: `generate` skips a sealed run and
-stops at a directory that exists unsealed. Nothing is retried.
+is never run again to get a specification. Nothing is retried.
+
+**The schedule's order is enforced.** `generate` walks the frozen schedule
+from its first run. A sealed run is passed over only after it verifies
+against its seal, is the run its directory is named for, and records no
+integrity violation; otherwise `generate` stops there, as it does at a
+directory that exists unsealed. The first run that is not sealed is the
+next one, and `--run` may name that run only: any other id is refused with
+the id of the next. The pilot's ledger and its aggregate limits are not
+built here (PR 4).
 
 ### The stop boundary (`drive_c.py`)
 

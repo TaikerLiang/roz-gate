@@ -33,9 +33,12 @@ while the execution manifest freeze is not established, the limits'
 live preflight, or a container setting (image, CLI, network, the name of the
 credential variable) has no value. `judge` refuses on the same grounds.
 
-Past the refusal, `generate` runs the schedule in its order, one run at a
-time, each in a container of its own (`prepare`, `arms.run`); a run that is
-sealed is never run again, and a directory that exists unsealed stops it.
+Past the refusal, `generate` runs the schedule in its frozen order, one run
+at a time, each in a container of its own (`prepare`, `arms.run`). A run
+that is sealed is never run again, and it is verified before it is passed
+over (`standing`): changed since its seal, or recording an integrity
+violation, it stops the schedule. A directory that exists unsealed stops it
+too. `--run` may name only the next run that is not sealed.
 `judge` judges one sealed run once, in a new directory (`judge.py`). Neither
 has a switch for a scripted CLI or for `sandbox.Local`: the tests reach the
 pipeline by importing `arms` and `judge`, never through these two commands.
@@ -448,8 +451,24 @@ def stopped(run_id, violations):
     return f"generate stopped: {run_id} records an integrity violation: {said}"
 
 
+def standing(run_dir, run_id):
+    """Why a sealed run of the schedule stops it, or None. The schedule's
+    order is frozen: a run is started only when every run before it stands
+    sealed and unchanged, is the run its directory is named for, and records
+    no integrity violation."""
+    changed = bundle.verify(run_dir)
+    if changed:
+        return f"generate stopped: {run_id} is not as it was sealed: " + "; ".join(changed)
+    outcome = json.loads((run_dir / "outcome.json").read_text())
+    if outcome.get("run_id") != run_id:
+        return f"generate stopped: the directory of {run_id} holds another run"
+    if outcome["integrity_violations"]:
+        return stopped(run_id, outcome["integrity_violations"])
+
+
 def generate(args, manifest, limits, digest):
-    """The live path. Reached only past `refusal`."""
+    """The live path. Reached only past `refusal`. The schedule is walked in
+    its order; `--run` may name only the next run that is not sealed."""
     base = args.manifest.parent
     selection = json.loads((base / manifest["design"]["task_selection"]["file"]).read_text())
     pins = manifest["pins"]["upstream"]["files"]
@@ -457,10 +476,21 @@ def generate(args, manifest, limits, digest):
     texts["clarification_system"] = arms.clarification_system(args.upstream, pins)
     for entry in planned(manifest, selection):
         run_dir = Path(args.out).resolve() / "runs" / entry["run_id"]
-        if args.run not in (None, entry["run_id"]) or (run_dir / bundle.SEAL).is_file():
+        if (run_dir / bundle.SEAL).is_file():
+            problem = standing(run_dir, entry["run_id"])
+            if problem:
+                print(problem, file=sys.stderr)
+                return 1
             continue
         if run_dir.exists():
             print(f"generate stopped: {run_dir} exists and is not sealed", file=sys.stderr)
+            return 1
+        if args.run not in (None, entry["run_id"]):
+            print(
+                f"generate refused: --run {args.run} is not the next scheduled run, "
+                f"which is {entry['run_id']}",
+                file=sys.stderr,
+            )
             return 1
         ctx = task_context.load(args.upstream, entry["task"], selection)
         made = prepare(entry, manifest, base, limits, digest, ctx, texts, args.out, os.environ)
@@ -481,6 +511,11 @@ def generate(args, manifest, limits, digest):
         if record["integrity_violations"]:
             print(stopped(entry["run_id"], record["integrity_violations"]), file=sys.stderr)
             return 1
+        if args.run:
+            return 0
+    if args.run:
+        print(f"generate refused: --run {args.run}: every scheduled run is sealed", file=sys.stderr)
+        return 1
     return 0
 
 
