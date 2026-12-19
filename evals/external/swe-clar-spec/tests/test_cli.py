@@ -83,15 +83,17 @@ class Case(unittest.TestCase):
 
 def gone(pidfile):
     """True once the process whose pid `pidfile` holds is dead: no longer there,
-    or a zombie (killed, and its parent has not reaped it: a container whose
-    PID 1 does not reap orphans keeps it so). `ps` reports the state the same
-    way on macOS and Linux; a live process still counts as not gone."""
+    a zombie (killed, and its parent has not reaped it: a container whose
+    PID 1 does not reap orphans keeps it so), or the pid now another
+    process's, which the fake's child is told from by the pidfile's path in
+    its argv. `ps` reports both the same way on macOS and Linux; the child
+    still alive counts as not gone, and only it is then killed."""
     pid = Path(pidfile).read_text()
     for _ in range(20):
         state = subprocess.run(
-            ["ps", "-o", "stat=", "-p", pid], capture_output=True, text=True
+            ["ps", "-ww", "-o", "stat=,command=", "-p", pid], capture_output=True, text=True
         ).stdout.strip()
-        if not state or state.startswith("Z"):
+        if not state or state.startswith("Z") or str(pidfile) not in state:
             return True
         time.sleep(0.1)
     os.kill(int(pid), 9)
