@@ -1064,6 +1064,20 @@ be set to `not_enforced`. `generate` asks before every run and `judge`
 before every judgment; a refusal exits 1 and starts nothing. No limit is
 ever raised by the code.
 
+**Operational constraints of the budget** (accepted for a three-task pilot,
+not enforced by code). The ledger sees only the `--out` it is given, so the
+aggregate limits hold only if the operator keeps to these:
+
+- One output root per experiment. Every `generate` and `judge` of the
+  experiment names the same `--out`; a run or judgment made under another
+  root is not counted against this one's limits.
+- One `generate` or `judge` invocation at a time. Two at once each read the
+  budget before the other's spend is sealed, so both may pass a limit that
+  admits one. This is already the host's standing rule: no concurrent paid
+  runs.
+- `ledger`, `history`, `export` and `report` only read, and may run at any
+  time.
+
 ### The stop boundary (`drive_c.py`)
 
 Arm C ends when the trusted holder has set `ready-for-dev`: the driver
