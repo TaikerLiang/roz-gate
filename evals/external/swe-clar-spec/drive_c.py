@@ -293,7 +293,7 @@ def setup(box, forge, ctx, plugin, tmp):
     problems = modes_problems(box)
     if problems:
         raise sandbox.ContainerMismatch(sandbox.PREFIX + getattr(box, "name", "local"), problems)
-    url = "http://%s:%d" % (box.host, forge.port)
+    url = "http://%s:%d" % box.forward(forge.port)
     box.sh(CLONE % url)
     problems = repository_problems(box.sh(SEEN, check=False).stdout, base, native_commit)
     if problems:

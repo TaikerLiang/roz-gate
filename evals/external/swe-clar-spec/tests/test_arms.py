@@ -689,10 +689,24 @@ class TestArmC(ArmCCase):
         tmp = self.tmp / "setup-tmp"
         tmp.mkdir()
         try:
-            base, _ = drive_c.setup(box, forge, self.ctx, plugin, tmp)
+            base, self.url = drive_c.setup(box, forge, self.ctx, plugin, tmp)
         finally:
             forge.stop()
+        self.forge_port = forge.port
         return box, base
+
+    def test_the_forge_is_reached_where_the_sandbox_says(self):
+        asked = []
+
+        class Forwarded(sandbox.Local):
+            # a container's forge door; here the host's port as it is
+            def forward(self, port):
+                asked.append(port)
+                return "127.0.0.1", port
+
+        self.set_up(self.image(), kind=Forwarded)
+        self.assertEqual(asked, [self.forge_port])
+        self.assertEqual(self.url, "http://127.0.0.1:%d" % self.forge_port)
 
     def test_the_sandbox_is_a_fresh_clone_of_main_on_the_native_commit(self):
         box, base = self.set_up(self.image())
@@ -1203,10 +1217,16 @@ def inspected(create, **changes):
 
 class Recorder:
     """Stands where `subprocess.run` does: keeps the command lines. `inspect`
-    is what `docker inspect` prints."""
+    is what `docker inspect` prints; `has` what the container says of a path
+    `Docker.get` asks about ("present", "absent", or nothing at all)."""
 
-    def __init__(self, inspect="[]", **codes):
-        self.argvs, self.codes, self.inspect = [], codes, inspect  # exit codes by subcommand
+    def __init__(self, inspect="[]", has="present", **codes):
+        self.argvs, self.codes, self.inspect, self.has = (
+            [],
+            codes,
+            inspect,
+            has,
+        )  # codes by subcommand
 
     def __call__(self, argv, **kw):
         self.argvs.append(argv)
@@ -1214,7 +1234,44 @@ class Recorder:
         if code and kw.get("check"):
             raise subprocess.CalledProcessError(code, argv)
         out = self.inspect if argv[1] == "inspect" else ""
+        if sandbox.HAS in argv and not code:
+            out = self.has + "\n" if self.has else ""
         return subprocess.CompletedProcess(argv, code, out, "")
+
+
+class DoorRecorder(Recorder):
+    """A `Recorder` whose `docker inspect` shows the container the last
+    `docker create` of that name asked for, on the networks it was created
+    and connected to; `change(name, container)` alters what it shows."""
+
+    def __init__(self, change=lambda name, c: None, **kw):
+        super().__init__(**kw)
+        self.change = change
+
+    def __call__(self, argv, **kw):
+        done = super().__call__(argv, **kw)
+        if argv[1] != "inspect":
+            return done
+        name = argv[-1]
+        create = [a for a in self.argvs if a[1] == "create" and a[a.index("--name") + 1] == name][
+            -1
+        ]
+        want = sandbox.asked(create)
+        nets = {want["network"]: {"Aliases": None}}
+        for a in self.argvs:
+            if a[1:4] == ["network", "connect", "--alias"] and a[-1] == name:
+                nets[a[5]] = {"Aliases": [a[4], "0123456789ab"]}  # docker adds the short id
+        container = {
+            "Image": want["image"], "Mounts": [],
+            "Config": {"User": want["user"], "WorkingDir": want["workdir"]},
+            "HostConfig": {"NetworkMode": want["network"], "Privileged": False},
+            "NetworkSettings": {"Networks": nets},
+        }  # fmt: skip
+        self.change(name, container)
+        return subprocess.CompletedProcess(argv, 0, json.dumps([container]), "")
+
+
+EGRESS = {"image": "sha256:" + "e" * 64, "outside": "out-net", "allow": ["api.example:443"]}
 
 
 class TestCommandLines(unittest.TestCase):
@@ -1290,7 +1347,28 @@ class TestCommandLines(unittest.TestCase):
                     "/host/d/client.schema.json",
                     "spec479-e:/work/output.schema.json",
                 ],
-                ["docker", "exec", "spec479-e", "test", "-f", "/work/final-message.txt"],
+                # docker cp keeps the host's owner and mode: readable by uid 1000 all the same
+                [
+                    "docker",
+                    "exec",
+                    "-u",
+                    "0",
+                    "spec479-e",
+                    "chmod",
+                    "a+r,go-w",
+                    "/work/output.schema.json",
+                ],
+                [
+                    "docker",
+                    "exec",
+                    "spec479-e",
+                    "sh",
+                    "-c",
+                    sandbox.HAS,
+                    "sh",
+                    "-f",
+                    "/work/final-message.txt",
+                ],
                 ["docker", "cp", "spec479-e:/work/final-message.txt", "/host/d/x.last"],
             ],
         )
@@ -1301,7 +1379,7 @@ class TestCommandLines(unittest.TestCase):
             box.put_file("/host/schema", "output.schema.json")
         with self.assertRaises(subprocess.CalledProcessError):
             box.get("final-message.txt", "/host/x.last", "-f")
-        absent = sandbox.Docker("e", [], "/work", ["codex"], run=Recorder(exec=1))
+        absent = sandbox.Docker("e", [], "/work", ["codex"], run=Recorder(has="absent"))
         self.assertFalse(absent.get("final-message.txt", "/host/x.last", "-f"))
 
     def test_a_variable_reaches_a_process_by_name_only(self):
@@ -1345,7 +1423,17 @@ class TestCommandLines(unittest.TestCase):
                     "/root/plugin",
                 ],
                 ["docker", "exec", "-w", "/workspace", "spec479-r", "sh", "-c", "git status"],
-                ["docker", "exec", "spec479-r", "test", "-d", "/workspace/specification"],
+                [
+                    "docker",
+                    "exec",
+                    "spec479-r",
+                    "sh",
+                    "-c",
+                    sandbox.HAS,
+                    "sh",
+                    "-d",
+                    "/workspace/specification",
+                ],
                 ["docker", "cp", "spec479-r:/workspace/specification", "/host/out"],
                 ["docker", "rm", "-f", "spec479-r"],
             ],
@@ -1354,14 +1442,118 @@ class TestCommandLines(unittest.TestCase):
             box.cli(["K"])[:7], ["docker", "exec", "-i", "-w", "/workspace", "-e", "K"]
         )
 
+    def doored(self, run):
+        create = self.create(name="r", network="spec479-r-net")
+        return sandbox.Docker("r", create, "/workspace", ["claude"], run=run, egress=EGRESS)
+
+    def test_a_container_with_doors_runs_these_command_lines(self):
+        run = DoorRecorder()
+        box = self.doored(run)
+        box.start()
+        self.assertEqual(box.forward(41234), ("forge", 8080))
+        cli = box.cli(["A_KEY"])
+        box.stop()
+        proxy, forge = "spec479-r-egress", "spec479-r-forge"
+        self.assertEqual(
+            run.argvs,
+            [
+                ["docker", "network", "create", "--internal", "spec479-r-net"],
+                sandbox.door_create("r-egress", EGRESS["image"], "out-net",
+                                    allow=["api.example:443"]),
+                ["docker", "network", "connect", "--alias", "egress", "spec479-r-net", proxy],
+                ["docker", "start", proxy],
+                ["docker", "inspect", proxy],
+                ["docker", "exec", proxy, "python3", "-I", "-c", sandbox.READY % 3128],
+                box.create,
+                ["docker", "start", "spec479-r"],
+                ["docker", "inspect", "spec479-r"],
+                sandbox.door_create("r-forge", EGRESS["image"], "out-net", forward=41234),
+                ["docker", "network", "connect", "--alias", "forge", "spec479-r-net", forge],
+                ["docker", "start", forge],
+                ["docker", "inspect", forge],
+                ["docker", "exec", forge, "python3", "-I", "-c", sandbox.READY % 8080],
+                ["docker", "rm", "-f", "spec479-r"],
+                ["docker", "rm", "-f", proxy],
+                ["docker", "rm", "-f", forge],
+                ["docker", "network", "rm", "spec479-r-net"],
+            ],
+        )  # fmt: skip
+        # the CLI gets the proxy, and the forge past it, by value; a credential by name
+        self.assertEqual(
+            cli,
+            ["docker", "exec", "-i", "-w", "/workspace", "-e", "A_KEY",
+             "-e", "HTTPS_PROXY=http://egress:3128", "-e", "NO_PROXY=forge", "spec479-r", "claude"],
+        )  # fmt: skip
+
+    def test_a_door_is_egress_py_on_the_outside_network_with_no_mount_and_no_variable(self):
+        proxy = sandbox.door_create(
+            "r-egress", EGRESS["image"], "out-net", allow=["a:443", "b:443"]
+        )
+        forge = sandbox.door_create("r-forge", EGRESS["image"], "out-net", forward=41234)
+        for argv in (proxy, forge):
+            self.assertFalse(
+                {"-v", "--volume", "--mount", "-e", "--env", "--privileged"} & set(argv)
+            )
+            self.assertEqual(argv[argv.index("--network") + 1], "out-net")
+            self.assertEqual(argv[argv.index("--user") + 1], "1000:1000")
+            self.assertEqual(argv[argv.index(EGRESS["image"]) + 1 :][:2],
+                             ["python3", "/opt/spec479/egress.py"])  # fmt: skip
+        self.assertEqual(proxy[-6:], ["--listen", "0.0.0.0:3128", "--allow", "a:443",
+                                      "--allow", "b:443"])  # fmt: skip
+        # the forge's door relays to one host port, and opens no tunnel: no allow-list
+        self.assertEqual(forge[-4:], ["--listen", "0.0.0.0:3128", "--forward",
+                                      "8080=host.docker.internal:41234"])  # fmt: skip
+        self.assertNotIn("--allow", forge)
+        with self.assertRaises(ValueError):
+            sandbox.door_create("r-egress", "spec479-evaluator:0.46.0", "out-net")
+
+    def test_a_door_or_a_container_on_other_networks_is_a_mismatch_and_all_is_removed(self):
+        def off(net):
+            def change(name, c):
+                if name == net:
+                    c["NetworkSettings"]["Networks"]["bridge"] = {"Aliases": None}
+
+            return change
+
+        def unnamed(name, c):
+            if name == "spec479-r-egress":
+                c["NetworkSettings"]["Networks"]["spec479-r-net"]["Aliases"] = ["egress2"]
+
+        def elsewhere(name, c):
+            if name == "spec479-r-egress":
+                c["HostConfig"]["NetworkMode"] = "bridge"
+
+        for change, found in (
+            (off("spec479-r"), "networks ['bridge', 'spec479-r-net'], not ['spec479-r-net']"),
+            (off("spec479-r-egress"), "networks ['bridge', 'out-net', 'spec479-r-net'], "
+                                      "not ['out-net', 'spec479-r-net']"),
+            (unnamed, "no alias 'egress' on spec479-r-net"),
+            (elsewhere, "network 'bridge', not 'out-net'"),
+        ):  # fmt: skip
+            run = DoorRecorder(change)
+            box = self.doored(run)
+            with self.assertRaises(sandbox.ContainerMismatch) as caught:
+                box.start()
+            self.assertEqual(caught.exception.problems, [found])
+            box.stop()  # what arms.run does after a mismatch
+            removed = [
+                a[-1] for a in run.argvs if a[1:3] == ["rm", "-f"] or a[1:3] == ["network", "rm"]
+            ]
+            self.assertIn("spec479-r-egress", removed)
+            self.assertEqual(removed[-1], "spec479-r-net")
+
     def test_a_directory_the_container_lacks_is_not_fetched(self):
-        run = Recorder(exec=1)
+        run = Recorder(has="absent")
         box = sandbox.Docker("r", [], "/workspace", ["claude"], run=run)
         self.assertFalse(box.get("specification", "/host/out"))
         self.assertEqual([argv[1] for argv in run.argvs], ["exec"])  # nothing is copied
 
     def test_a_directory_that_cannot_be_fetched_is_a_failure_not_an_absence(self):
-        for codes in ({"cp": 1}, {"exec": 125}, {"exec": 2}):
+        # `docker exec` exits 1 for a container that is gone or stopped (4c
+        # probes), as `test` does for a missing path: only the probe's own
+        # word is an absence
+        for codes in ({"cp": 1}, {"exec": 1}, {"exec": 125}, {"exec": 2}, {"has": ""},
+                      {"has": "absent?"}):  # fmt: skip
             run = Recorder(**codes)
             box = sandbox.Docker("r", [], "/workspace", ["claude"], run=run)
             with self.assertRaises(subprocess.CalledProcessError):

@@ -1,7 +1,8 @@
 # Live-preflight proposal (#479, PR 4)
 
-A proposal, not an approval. Nothing in it has been run against a model or
-the network. It sets out:
+A proposal, not an approval. Nothing in it has been run against a model.
+The network probes (§ 4) ran on the maintainer's go of 2026-12-19, as TCP
+handshakes only. It sets out:
 
 - what the model-free preparation showed;
 - what still has to be built;
@@ -71,39 +72,70 @@ proposed for pinning, and they would be removed by id once replaced.
 | `candidate.extra_args` | `["--dangerously-skip-permissions"]` | `claude -p` must write `specification/` with no one to approve the tool calls. The container is the sandbox, and the run is uid 1000, not root. To be confirmed at live call L1 |
 | `evaluator.image` | `<id from § 2>` | § 2 |
 | `evaluator.cli` | `["codex"]` | ran by name |
-| `candidate.network`, `evaluator.network` | `spec479-candidate`, `spec479-evaluator`: internal docker networks, each with an `egress.py` container as its one door | § 4 and § 5. Not built yet |
+| `candidate.network`, `evaluator.network` | `spec479-outside`: one user-defined bridge network, created once by name, which the doors use to get out | the containers themselves are on internal networks the driver makes per container (§ 5) |
+| `candidate.allow` | `["api.anthropic.com:443"]` | the probes (§ 4). Whether `claude` needs any other host (telemetry, updates) shows at L1: a refused host is logged by the door, and is a **ruling** to add, never added by default |
+| `evaluator.allow` | `["api.openai.com:443"]` | the same, at L5 |
 | `candidate.credential_env` | a variable name the maintainer chooses (for example `ANTHROPIC_API_KEY`) | Passed by name only (`docker exec -e NAME`). Its value is never written, logged or put in a command line. **Ruling**: which credential, and the name |
 | `evaluator.credential_env` | **open** | codex 0.46.0 documents no credential variable for `exec`. The documented path, `codex login --with-api-key` on stdin, stores the key in the container's `$HOME/.codex`, where the evaluator model's own shell could read it. **Ruling**, between (a) a variable that L5 shows `codex exec` honours, passed by name like the candidate's, and (b) a `login` from stdin inside each disposable evaluator container, with `-s read-only` and the file removed with the container. I recommend (a) if L5 shows it works; otherwise the choice is yours |
 
-## 4. Network probes (4c), model-free, not run: needs its own go
+## 4. Network probes (4c): run 2026-12-19, model-free
 
-The allow-list proxy exists and is tested on loopback (`tests/test_egress.py`).
-What Docker does around it is unproven. The probes create two internal
-networks and one `egress.py` container each, then start a candidate
-container and an evaluator container on them. Every probe has a positive and
-a negative control:
+These ran on the maintainer's go, as TCP handshakes and the proxy's status
+line only. No TLS data was sent, no HTTP request went to an API host, and no
+credential was used. They ran twice: by hand, then through the driver's own
+`sandbox.Docker` and each CLI's `docker exec` line. The results are in README
+§ Network allow-list and § Verifiable only with a real container. The raw
+JSON is in `~/.cache/roz-gate-research/479/probes/`, and every docker
+command is in the log. In short:
 
-| probe | positive | negative |
-|---|---|---|
-| reach through the door | `CONNECT api.anthropic.com:443` through the proxy opens (TCP only, no request sent) | `CONNECT example.com:443`, another port, an IP literal: `403` |
-| no other route | none | a direct TCP connect to `api.anthropic.com:443` and to `1.1.1.1:53`, and a DNS lookup, all fail from the internal network |
-| the forge | a `--forward` port reaches a loopback stand-in on the host | another host port, and `host.docker.internal` directly: no connection |
-| mounts | none | `/proc/self/mountinfo` in both container kinds lists no bind mount of a host path |
-| identity | hostname and `env` read back | no variable beyond the image's own. No credential, run id, arm or host user name anywhere in `env`, the hostname, argv or `/work` |
-| clean-up | every `spec479-*` container and network is removed by name | none left (`docker ps -a`, `docker network ls`) |
+- **Positive control held.** A container on the default bridge reached
+  `example.com:443`, both API hosts, `1.1.1.1:53` and the host's stand-in,
+  so the negatives below are PASS, not INCONCLUSIVE.
+- **Allow-lists are exact.** The candidate's door opens a tunnel to
+  `api.anthropic.com:443` only, and the evaluator's to `api.openai.com:443`
+  only. Each refuses the other's host, `example.com`, other ports, IP
+  literals, a trailing dot and subdomains.
+- **No other route.** No direct route exists: by name, by IP, or to the
+  host's gateway. The forge is reachable only through arm C's forge door.
+- **Clean containers.** There are no bind mounts. uid is 1000, and the
+  hostname is the container id. The only variables are the image's own and
+  the two proxy variables.
+- **DNS is recorded as found.** Docker's resolver answers only for the
+  network's own containers and fails every other name. A reverse lookup of
+  a container's address gives its name, so run containers are now named by
+  `sandbox.opaque()`.
+- **Container-only items.** These were also checked:
+  - `docker rm -f` ended an exec'd process tree in 0.1 s.
+  - `docker cp` modes were checked in and out; `put_file` was fixed to make
+    what it puts readable.
+  - `docker exec` exits 1 both for a missing path and for a gone or stopped
+    container, so `get` was fixed to read the probe's printed answer.
+  - uid 1000 cannot open `/public_tests`, `/private` or the root-only
+    `/opt/sweclar` files.
+  - `native.check` passed through `sandbox.Docker` on task 013.
 
-## 5. Not yet built (model-free, before any live run)
+Leftovers: none. Free space stayed at 200 GiB throughout.
 
-The probes in § 4 settle the mechanism. Then, with tests:
+## 5. Built after the probes
 
-- **The proxy is not wired in.** No `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY`
-  reaches either CLI, and neither the networks nor the egress container are
-  created per run. The proposal is to pass the proxy variables by name at
-  `docker exec`, the way the credential is passed, and to keep `docker
-  create` free of variables.
-- **Arm C's forge address.** `drive_c` gives the box
-  `http://host.docker.internal:<port>`, which an internal network cannot
-  reach. It has to become the egress container's `--forward` port.
+The rest is in `sandbox.py`, `spec_eval.py` and `drive_c.py`, with tests:
+
+- **Per-container network and doors.** `sandbox.Docker(..., egress=...)`
+  makes, per container:
+  - an internal network;
+  - an `egress` door with the role's allow-list;
+  - on request (`forward`), a `forge` door that relays to one host port.
+
+  Each is checked by `docker inspect`: image, user, no mount, exactly its
+  networks, and its name on the internal one. Everything is removed by name
+  in `stop`, even after a failed check.
+- **Proxy on the CLI line.** `Docker.cli` adds `HTTPS_PROXY` and `NO_PROXY`
+  to each CLI's `docker exec` line.
+- **Doors for every container.** `spec_eval` gives every live container
+  (candidate, run evaluator, judge) its doors from the manifest (`network`,
+  `allow`). Run containers get opaque names.
+- **Arm C's forge address.** It is `forge:8080` (`Docker.forward`), not
+  `host.docker.internal`.
 
 ## 6. Proposed limits (`limits.json` nulls)
 

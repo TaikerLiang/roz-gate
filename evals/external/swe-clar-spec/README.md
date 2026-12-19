@@ -312,11 +312,11 @@ conditions. It does not isolate any Roz Gate component.
 
 ## Execution placement
 
-`sandbox.py` builds every `docker` command line. **None has run**. The only
-containers started in this PR were the model-free, `--network none` checks
-recorded in `live-preflight-proposal.md` § 1. The tests replace the sandbox
-with a host directory (`sandbox.Local`, which the entry points cannot
-select).
+`sandbox.py` builds every `docker` command line. No run has used them: the
+containers started in this PR were model-free checks, the 4c probes and
+`sandbox.Docker` itself among them (§ Network allow-list,
+`live-preflight-proposal.md` § 1). The tests replace the sandbox with a
+host directory (`sandbox.Local`, which the entry points cannot select).
 
 - **Candidate** (`claude -p`, arms A, B, C, O): each run in its own
   container, workspace and session. `docker create` carries the task's own
@@ -338,9 +338,12 @@ select).
   records stay where they were: `<run>/dialogue/` (role schemas, raw output,
   `exchanges.jsonl`) and the judgment's `work/` and `record/`. Nothing a
   role can see (its argv, working directory, variables, the files in
-  `/work`, its prompt) names the run, the arm or the host's user; the
-  container's name does, and is the host's handle only (the 4c probes read
-  its hostname and `/proc/self/mountinfo`). Ground truth reaches them in
+  `/work`, its prompt) names the run, the arm or the host's user. Neither
+  does a container's name: Docker's DNS gives it to anyone on the network
+  who asks for the name behind an address (shown by the 4c probes), so a
+  run's containers have names that name nothing (`sandbox.opaque`, 12 hex
+  digits; the judge's is `judge-<judgment id>`, which names no run). The
+  hostname is the container's id. Ground truth reaches them in
   the prompt. No upstream checkout and no acceptance test is in the
   container. `sandbox.Local` keeps the same contract for the tests.
 - **Images, CLI locations, networks, credentials**: `manifest.json`,
@@ -349,15 +352,18 @@ select).
   point: its variable is read from the driver's environment under the name
   the manifest gives and passed by name (`docker exec -e NAME`); its value
   is never in a command line, a file here or a record.
-- **Network.** The network is a parameter, one for the candidate and one
-  for the evaluator. What it may reach is § Network allow-list.
+- **Network.** Each container sits alone on an internal network of its own,
+  which the driver makes and removes with it, and reaches the outside only
+  through its doors (§ Network allow-list). The manifest gives each role
+  the network its doors use to get out (`network`) and its allow-list
+  (`allow`).
 - **Ground truth** (reference requirements, hidden tests, reference
   implementation) is never copied into a candidate container. Arm O's
   reference requirements are the one exception, and only those.
 - **Arm C's forge** is #439's, a process on the host bound to loopback; its
   state and git remote stay in the run directory. The candidate's container
-  reaches its HTTP port (`host.docker.internal`) and holds #439's forge
-  client as its `gh`.
+  reaches its HTTP port only through its forge door (`forge:8080`,
+  `sandbox.Docker.forward`), and holds #439's forge client as its `gh`.
 - A candidate reaches the Client through the driver's relay (B) or the
   forge (C) and nothing else of the evaluator: no other arm's artifacts, no
   judgment, no holder state, no evaluator credential or log.
@@ -367,10 +373,17 @@ controls (PR 4), not an instruction in a prompt.
 
 ### Network allow-list (`egress.py`)
 
-A container of the pilot is to sit on an internal docker network, which has
-no route out, and reach the outside through one door: `egress.py`, a
-process in a second container that is also on a network with a route. It
-does two things, to a list fixed when it starts:
+A container of the pilot sits on an internal docker network of its own,
+which has no route out, and reaches the outside through its doors:
+`egress.py` in containers of the evaluator's image, each on that network
+under its door's name and on the role's outside network. `sandbox.Docker`
+makes the network and the doors before the container, checks each by
+`docker inspect` (image, user, no mount, exactly its networks, its door's
+name), and removes them after it. The `egress` door has the role's
+allow-list; arm C's `forge` door relays to the forge's port and has an empty
+allow-list. A CLI is given `HTTPS_PROXY=http://egress:3128` and
+`NO_PROXY=forge` on its `docker exec` line (no secret, so by value).
+`egress.py` does two things, to a list fixed when it starts:
 
 - `CONNECT host:port` opens a tunnel when `host:port` is on the allow-list.
   The match is exact: no suffix, no wildcard, no other port, and an IP
@@ -383,9 +396,35 @@ It answers no DNS question and resolves a name only to open an allowed
 connection. Its log is one line per attempt, the target (`host:port`) and
 the verdict, and never a header, a body or a byte of a tunnel. Standard
 library only. `tests/test_egress.py` shows each of these against loopback
-stand-ins. Whether a container on an internal network can in fact reach
-nothing but this door is a property of Docker, to be shown by the probes in
-a real container.
+stand-ins.
+
+**The 4c probes** (2026-12-19, model-free, no credential; TCP handshakes
+and the proxy's status line only; log and results in
+`~/.cache/roz-gate-research/479/`). The positive control held: a container
+on the default bridge reached `example.com:443`, `api.anthropic.com:443`,
+`api.openai.com:443`, `1.1.1.1:53` and the host's stand-in. Then, from a
+candidate container and an evaluator container on internal networks, by
+hand and again through `sandbox.Docker` and each CLI's own `docker exec`
+line:
+
+| probe | candidate | evaluator |
+|---|---|---|
+| `CONNECT` its own API host `:443` through its door | `api.anthropic.com`: 200 | `api.openai.com`: 200 |
+| `CONNECT` the other role's API host, `example.com`, another port, an IP literal, a trailing dot, a subdomain, the host's name | 403 each | 403 each |
+| a request other than `CONNECT` | 405 | 405 |
+| a direct TCP connection, by name or by IP (`1.1.1.1`, the host's gateway `192.168.65.254`) | fails: no route | fails: no route |
+| the forge: its door's relay | the host's stand-in answers | (no forge door): refused |
+| the host directly (`host.docker.internal`, by name or IP, any port) | fails | fails |
+| bind mounts in `/proc/self/mountinfo` | none (only Docker's own `hostname`, `hosts`, `resolv.conf`) | none |
+| uid, hostname, environment | 1000; the container's id; the image's own variables and the two proxy variables, nothing naming a run | the same |
+
+DNS on an internal network, recorded as found and not tuned: Docker's
+resolver (`127.0.0.11`) answers for the containers on that network (the
+doors, by their names and by container name) and fails every other name
+("temporary failure in name resolution"). A reverse lookup of a door's
+address returns its container's name and network: hence `sandbox.opaque`.
+Upper case in a `CONNECT` target is the same host (`API.ANTHROPIC.COM:443`:
+200).
 
 ## Models and CLIs
 
@@ -755,35 +794,48 @@ The pilot cannot be proposed for execution while these stand:
 
 ### Verifiable only with a real container
 
-None of `sandbox.py`'s command lines has run; they are tested as text.
-What the model-free checks of `live-preflight-proposal.md` § 1 already
-showed is said where it applies.
+What needs a model is still unverified by a real run; what the model-free
+checks of `live-preflight-proposal.md` § 1 and the 4c probes (§ Network
+allow-list) showed is said where it applies. `sandbox.Docker` itself ran
+in the probes: its doors, its checks, `get`, `put`, `put_file`, `forward`
+and `stop`.
 
 - That `claude -p` runs unattended as uid 1000 (`--user 1000:1000`; the
   image's own `USER` stays `0:0`) and may write files there
   (`containers.candidate.extra_args`). Both CLIs exist and run by name in
   the images, as uid 1000 (shown model-free).
 - That a session resumes across two `docker exec` calls (arm B's turns).
-- That `docker rm -f` ends every process of a call that timed out: the
-  adapter's process group is the `docker exec` client's, not the
-  container's.
-- That `docker cp` carries the specification out with usable owners and
-  modes (nothing is copied in: the image's own workspace is checked, and
-  `native.check` found it to be the pinned starter in all three task
-  images), and that `docker exec ... test -d` exits 1 for a
-  missing `specification/` and with another code when the container or the
-  daemon fails.
+- **Shown (4c):** `docker rm -f` ends every process of a call: a `docker
+  exec` running a shell and two children ended in 0.1 s (client exit 137)
+  and the container was gone.
+- **Shown (4c):** `docker cp` out keeps the container's modes (0644, 0750,
+  0600 as written) and gives the host's user the files. `docker cp` in
+  keeps the host's owner and mode: a 0600 file put in `/work` was not
+  readable by uid 1000, so `put_file` now makes what it puts readable
+  (`chmod a+r,go-w`, as root), as `put` already did. Nothing is copied into
+  a candidate's workspace: `native.check`, through `sandbox.Docker`, found
+  task 013's to be the native repository of the pinned starter.
+- **Shown (4c), and fixed:** `docker exec ... test -d` exits 1 for a missing
+  directory, and `docker exec` also exits 1 when the container is gone or
+  stopped. `get` therefore reads the answer from what the probe prints
+  (`present` or `absent`), never from an exit code: anything else raises.
+- **Shown (4c):** uid 1000 cannot read `/public_tests` or `/private` (0700,
+  root) or `/opt/sweclar`'s `harness.py`, `open_scoring_support.py` (0600)
+  and `sealed_support/` (0700); `preflight.py` (0644) is readable. Checked
+  by `access` and `open` on the directories; nothing in them was listed or
+  read.
 - That the forge client, put in `/usr/local/bin` as `gh`, runs there. The
   task images hold `git` and `python3`, and `/usr/local/bin` is on the path
   (shown model-free).
-- That the container reaches the loopback-bound forge, and nothing else of
-  the host. On an internal network this has to go through the egress
-  container's `--forward` port, which is not yet wired in
-  (`live-preflight-proposal.md` § 5).
+- **Shown (4c):** the container reaches the loopback-bound forge through
+  its forge door, and nothing else of the host. That #439's forge and its
+  client work over it in a real arm C run needs a model.
 - That the plugin loads from `--plugin-dir` in the container, and the shape
   of a sub-agent dispatch in real stream-json: the stop-boundary check reads
   `subagent_type` of a tool call, which is the adapter's assumption.
-- The networks: that each exists and what it reaches (PR 4's allow-list).
+- **Shown (4c):** the networks, what each reaches, and nothing else
+  (§ Network allow-list). That each CLI honours `HTTPS_PROXY` needs a model
+  call (L1, L5 of the proposal).
 - That `codex exec` as uid 1000 writes its `-o` file in `/work` of a
   container with no mount, and that `docker cp` brings it out.
 

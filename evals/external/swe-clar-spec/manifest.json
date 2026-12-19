@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "3773869f54894ae432b16fd64a94c2da85179dd2cd2648e81b59dbe79ee67e1c",
+    "protocol_digest": "e66589929a829ddc9a77ef3d9cdd9d52437a216873a1128ce99d3c2f16109191",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -134,18 +134,20 @@
     }
   },
   "containers": {
-    "_note": "NOT ESTABLISHED: every value is null until the live preflight (PR 4 of #479) and the maintainer's approval; generate and judge refuse while any is null. An image is named by its id (sha256:...), never by a tag. cli is the argument list that starts the CLI inside the container; extra_args are the candidate CLI's arguments for unattended use there. network is the name of a docker network: the mechanism that limits what it reaches (an allow-list) belongs to PR 4, with the isolation probes. credential_env is the NAME of the variable that carries the role's credential: the value is read from the driver's environment at run time, passed by name (docker exec -e NAME), and is never written to this file, a command line or a record. These values are part of the runtime digest, so an execution approval does not outlive a change of any.",
+    "_note": "NOT ESTABLISHED: every value is null until the live preflight (PR 4 of #479) and the maintainer's approval; generate and judge refuse while any is null. An image is named by its id (sha256:...), never by a tag. cli is the argument list that starts the CLI inside the container; extra_args are the candidate CLI's arguments for unattended use there. Each container sits alone on an internal network the driver makes for it (no route out) and reaches the outside through its doors, containers of the evaluator's image running egress.py: network is the docker network the doors use to get out, and allow is the role's allow-list (host:port, exact), the only places its proxy opens a tunnel to (README \u00a7 Network allow-list). credential_env is the NAME of the variable that carries the role's credential: the value is read from the driver's environment at run time, passed by name (docker exec -e NAME), and is never written to this file, a command line or a record. These values are part of the runtime digest, so an execution approval does not outlive a change of any.",
     "candidate": {
       "images": null,
       "cli": null,
       "extra_args": null,
       "network": null,
+      "allow": null,
       "credential_env": null
     },
     "evaluator": {
       "image": null,
       "cli": null,
       "network": null,
+      "allow": null,
       "credential_env": null
     }
   },
@@ -154,20 +156,20 @@
     "sha256_without_approved_by": "414010e5a0f068fd5f1b2232e4e074d9e8c49ac1ca98bdfd6b358aacc3992fa8"
   },
   "frozen_files": {
-    "README.md": "490f7c2fa117c1118d5e444a73fdeccd2b8cbb9ef39604891dcb4d9fef01dc2e",
+    "README.md": "89cbf03cb091ce8edf6b6b356e11584309c52036d486a3c9fb05c955dffebebd",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "fdd29b3ccebf6b43e27c0e1b9f2ea18550c0183bd22c568b1182ca70058b3ac2",
-    "spec_eval.py": "0a91631d1a26d6bbf092a70d0f9886812c1a1a3324208803ca7e3976af859c0c",
+    "spec_eval.py": "e71ba71294982997460e5f9557b741bd8fb48e2ff3b6f851dc72dda5ee86595e",
     "client_adapter.py": "ea5237f4b947b32e745b9bcfba5490550ad270e0e77d1bc51f265ec8c8586020",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
     "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54",
     "arms.py": "90d0e9cf59c12c08d42ec4f7cbcfd94839df9bf364ddddcdddf45de83bc8e438",
-    "drive_c.py": "edf54ae03f95ed1314c35a030281606ef9c6871060c868025abb817c4bdbf483",
+    "drive_c.py": "f3fbc64b501c1e789e1da379cc64c290adeaa1312202ebd4c383f2f5d2f786de",
     "arm_c_config.json": "cfec1a7c42c153ac0264cd4d286fcea692e8da62d68298e2ca1256c148ce9966",
     "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",
-    "sandbox.py": "08baa6293704d9065240f490b4eabf96d15f3123c62ddd82a9e9442130c92ab7",
+    "sandbox.py": "6730bc49f186e55e96ce6c9ba7ea79f83bc82af7e7c7304a54bcb33c2d1d4059",
     "bundle.py": "58efb837437eaae33ee8a3aeaf9ef543ec8acfd61704a689326caa397efced42",
     "anonymize.py": "55913debdf5bb513a278d167232f2c54cde16df06083f047d61688fcdf090dfc",
     "judge.py": "de5f29245c2fd734da502b17084f04eda550ea9acc99f71d6c8dbf19ee8a411a",

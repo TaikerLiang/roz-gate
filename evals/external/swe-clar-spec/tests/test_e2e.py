@@ -202,7 +202,7 @@ class TestEntryPoints(Case):
         self.freeze()
         self.manifest = json.loads(self.path.read_text())
         self.schedule = self.manifest["design"]["schedule"]
-        self.override, self.made = {}, []
+        self.override, self.made, self.names = {}, [], []
         versions = {k: v["version"] for k, v in self.manifest["cli"].items() if k != "_note"}
         for patch in (
             mock.patch.object(sandbox, "Docker", self.docker),
@@ -262,14 +262,31 @@ class TestEntryPoints(Case):
         self.addCleanup(patch.stop)
 
     # ---- the seam: every container is a directory with a fake CLI -----------
-    def docker(self, name, create, workdir, cli, run=None):
-        self.made.append(name)
-        root = Path(tempfile.mkdtemp(prefix=name + ".", dir=self.boxes))
-        script = self.script(name)
+    def docker(self, name, create, workdir, cli, run=None, egress=None):
+        # what the entry points ask of every container: its doors, from the
+        # manifest, and a network of its own (sandbox.Docker's start makes them)
+        c, role = self.manifest["containers"], "evaluator" if workdir == "/work" else "candidate"
+        self.assertEqual(egress, spec_eval.doors(self.manifest, role))
+        self.assertEqual(egress["outside"], c[role]["network"])
+        self.assertEqual(create[create.index("--network") + 1], sandbox.internal(name))
+        self.assertNotIn(name, self.names)
+        self.names.append(name)
+        # a run's containers name nothing: which run is the schedule's order
+        if name.startswith("judge-"):
+            made = name
+        elif workdir == sandbox.EVALUATOR_DIR:
+            self.assertRegex(name, r"^[0-9a-f]{12}$")
+            made = "eval-" + self.made[-1]
+        else:
+            self.assertRegex(name, r"^[0-9a-f]{12}$")
+            made = self.schedule[sum(not m.startswith(("eval-", "judge-")) for m in self.made)]
+        self.made.append(made)
+        root = Path(tempfile.mkdtemp(prefix=made + ".", dir=self.boxes))
+        script = self.script(made)
         if workdir == sandbox.EVALUATOR_DIR:
             argv = ["/usr/bin/env", f"FAKE_CLI_SCRIPT={script}", FAKE["codex"]]
             return sandbox.Local(root, argv, "work")
-        task = next(t for t in TASKS if f"-{t}-" in name)
+        task = next(t for t in TASKS if f"-{t}-" in made)
         image = self.tmp / "images" / task
         if not image.exists():
             native.commit(self.upstream / "SWE-Clar" / "tasks" / task / "workspace", image)

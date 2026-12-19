@@ -84,8 +84,8 @@ SHA1 = re.compile(r"[0-9a-f]{40}")
 KINDS = {"undefined_behaviour": "excluded", "known_tension": "normal"}
 # what the manifest must say of each role's container before anything runs
 CONTAINER = {
-    "candidate": ("images", "cli", "extra_args", "network", "credential_env"),
-    "evaluator": ("image", "cli", "network", "credential_env"),
+    "candidate": ("images", "cli", "extra_args", "network", "allow", "credential_env"),
+    "evaluator": ("image", "cli", "network", "allow", "credential_env"),
 }
 STUB = "evals/replay/forge-stub/gh"
 ARM_C = "arm_c_config.json"
@@ -379,6 +379,15 @@ def meta(manifest, digest):
     }
 
 
+def doors(manifest, role):
+    """A role's container's doors (`sandbox.Docker`'s `egress`): the
+    evaluator's image runs them, on the role's outside network, with the
+    role's allow-list."""
+    c = manifest["containers"]
+    return {"image": c["evaluator"]["image"], "outside": c[role]["network"],
+            "allow": c[role]["allow"]}  # fmt: skip
+
+
 def prepare(entry, manifest, base, limits, digest, ctx, texts, out, environ):
     """Everything one live run is made of, and nothing started: the run's
     directory, the candidate's container, what `arms.run` is given, and, for
@@ -389,13 +398,17 @@ def prepare(entry, manifest, base, limits, digest, ctx, texts, out, environ):
     cand, ev = manifest["containers"]["candidate"], manifest["containers"]["evaluator"]
     task = ctx["environment"]
     run_dir = Path(out).resolve() / "runs" / run_id
+    # a container's name is seen on its network: it names no run and no arm
+    name = sandbox.opaque()
     create = sandbox.candidate_create(
-        run_id, cand["images"][entry["task"]], task["platform"], task["resources"],
-        cand["network"], task["workdir"],
+        name, cand["images"][entry["task"]], task["platform"], task["resources"],
+        sandbox.internal(name), task["workdir"],
     )  # fmt: skip
     made = {
         "run_dir": run_dir,
-        "box": sandbox.Docker(run_id, create, task["workdir"], cand["cli"]),
+        "box": sandbox.Docker(
+            name, create, task["workdir"], cand["cli"], egress=doors(manifest, "candidate")
+        ),
         "candidate": {
             "model": manifest["models"]["candidate"]["model_id"],
             "extra": cand["extra_args"],
@@ -407,10 +420,10 @@ def prepare(entry, manifest, base, limits, digest, ctx, texts, out, environ):
     }
     if arm in "BC":
         d = run_dir / "dialogue"
-        name = "eval-" + run_id
+        name = sandbox.opaque()
         made["evaluator"] = sandbox.Docker(
-            name, sandbox.evaluator_create(name, ev["image"], ev["network"]),
-            sandbox.EVALUATOR_DIR, ev["cli"],
+            name, sandbox.evaluator_create(name, ev["image"], sandbox.internal(name)),
+            sandbox.EVALUATOR_DIR, ev["cli"], egress=doors(manifest, "evaluator"),
         )  # fmt: skip
         codex = {
             "model": manifest["models"]["evaluator"]["model_id"],
@@ -572,8 +585,11 @@ def judge_evaluator(manifest, environ, run=subprocess.run):
     @contextmanager
     def evaluator(work):
         name = "judge-" + Path(work).parent.name
-        create = sandbox.evaluator_create(name, ev["image"], ev["network"])
-        box = sandbox.Docker(name, create, sandbox.EVALUATOR_DIR, ev["cli"], run=run)
+        create = sandbox.evaluator_create(name, ev["image"], sandbox.internal(name))
+        box = sandbox.Docker(
+            name, create, sandbox.EVALUATOR_DIR, ev["cli"], run=run,
+            egress=doors(manifest, "evaluator"),
+        )  # fmt: skip
         box.start()
         try:
             yield {

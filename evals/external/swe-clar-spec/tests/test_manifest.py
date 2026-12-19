@@ -721,7 +721,8 @@ USED = {
 
 class Recorder:
     """Stands where `subprocess.run` does and starts nothing; `docker inspect`
-    shows the container the last `docker create` asked for."""
+    shows the container the last `docker create` asked for, on the networks
+    it was created and then connected to."""
 
     def __init__(self):
         self.calls = []
@@ -732,10 +733,15 @@ class Recorder:
         if argv[:2] == ["docker", "inspect"]:
             create = [c for c in self.calls if c[:2] == ["docker", "create"]][-1]
             want = spec_eval.sandbox.asked(create)
+            nets = {want["network"]: {"Aliases": None}}
+            for c in self.calls:
+                if c[:4] == ["docker", "network", "connect", "--alias"] and c[-1] == argv[-1]:
+                    nets[c[5]] = {"Aliases": [c[4]]}
             out = json.dumps(
                 [{"Image": want["image"], "Mounts": [],
                   "Config": {"User": want["user"], "WorkingDir": want["workdir"]},
-                  "HostConfig": {"NetworkMode": want["network"]}}]
+                  "HostConfig": {"NetworkMode": want["network"]},
+                  "NetworkSettings": {"Networks": nets}}]
             )  # fmt: skip
         return subprocess.CompletedProcess(argv, 0, out, "")
 
@@ -762,16 +768,24 @@ class TestEntryPoints(Case):
         self.assertEqual(
             made["run_dir"], (self.tmp / "out").resolve() / "runs" / "09-FIXTURE-1-A-r1"
         )
-        create = made["box"].create
+        create, name = made["box"].create, made["box"].name
+        self.assertRegex(name, r"^[0-9a-f]{12}$")  # it names no run, no arm, no task
         self.assertEqual(
             create,
             spec_eval.sandbox.candidate_create(
-                "09-FIXTURE-1-A-r1", "sha256:" + "1" * 64, "linux/amd64",
-                ENVIRONMENT["resources"], "fixture-candidate-net", "/workspace",
+                name, "sha256:" + "1" * 64, "linux/amd64",
+                ENVIRONMENT["resources"], "spec479-%s-net" % name, "/workspace",
             ),
         )  # fmt: skip
         self.assertFalse({"-v", "--mount", "-e", "--env"} & set(create))
         self.assertEqual(made["box"].cli()[-1:], ["fixture-claude"])
+        # its doors: the evaluator's image, the role's outside network and allow-list
+        self.assertEqual(
+            made["box"].egress,
+            {"image": "sha256:" + "e" * 64, "outside": "fixture-candidate-net",
+             "allow": ["fixture-candidate.example:443"]},
+        )  # fmt: skip
+        self.assertNotEqual(self.prepare("A")["box"].name, name)
         self.assertEqual(
             made["candidate"],
             {
@@ -797,13 +811,18 @@ class TestEntryPoints(Case):
     def test_the_evaluator_roles_get_their_own_container_and_directory(self):
         made = self.prepare("B")
         d = made["run_dir"] / "dialogue"
-        create = made["evaluator"].create
+        create, name = made["evaluator"].create, made["evaluator"].name
+        self.assertRegex(name, r"^[0-9a-f]{12}$")
+        self.assertNotEqual(name, made["box"].name)
         self.assertEqual(
             create,
-            spec_eval.sandbox.evaluator_create(
-                "eval-09-FIXTURE-1-B-r1", "sha256:" + "e" * 64, "fixture-evaluator-net"
-            ),
+            spec_eval.sandbox.evaluator_create(name, "sha256:" + "e" * 64, "spec479-%s-net" % name),
         )
+        self.assertEqual(
+            made["evaluator"].egress,
+            {"image": "sha256:" + "e" * 64, "outside": "fixture-evaluator-net",
+             "allow": ["fixture-evaluator.example:443"]},
+        )  # fmt: skip
         self.assertEqual([x for x in create if str(self.tmp) in x], [])  # no host path
         self.assertEqual(made["evaluator"].workdir, "/work")
         directory, knowledge, texts, limits, codex = made["dialogue"]
@@ -811,7 +830,7 @@ class TestEntryPoints(Case):
         self.assertEqual(codex["model"], "fake-evaluator")
         self.assertEqual(codex["cwd"], d)  # the host's side: the records
         self.assertIs(codex["place"], made["evaluator"])
-        self.assertEqual(codex["cli"][-2:], ["spec479-eval-09-FIXTURE-1-B-r1", "fixture-codex"])
+        self.assertEqual(codex["cli"][-2:], ["spec479-" + name, "fixture-codex"])
         self.assertIn("FIXTURE_EVALUATOR_KEY", codex["cli"])
         self.assertEqual(codex["env_extra"], {"FIXTURE_EVALUATOR_KEY": "sk-evaluator-4567"})
         self.assertEqual(made["kw"]["clarification"], "CLARIFY")
@@ -855,20 +874,38 @@ class TestEntryPoints(Case):
                 self.assertEqual(codex["model"], "fake-evaluator")
                 self.assertEqual(codex["env_extra"], {"FIXTURE_EVALUATOR_KEY": "sk-evaluator-4567"})
                 self.assertEqual(codex["cli"][-1], "fixture-codex")
+                for k, v in spec_eval.sandbox.PROXY_ENV.items():
+                    self.assertIn(f"{k}={v}", codex["cli"])
                 # .get: a KeyError here would pass for the one this block expects
                 self.assertEqual(getattr(codex.get("place"), "workdir", None), "/work")
                 raise KeyError("the call broke")
+        sandbox, door = spec_eval.sandbox, "spec479-judge-J-1-egress"
         self.assertEqual(
             run.calls,
             [
-                spec_eval.sandbox.evaluator_create(
-                    "judge-J-1", "sha256:" + "e" * 64, "fixture-evaluator-net"
+                ["docker", "network", "create", "--internal", "spec479-judge-J-1-net"],
+                sandbox.door_create(
+                    "judge-J-1-egress", "sha256:" + "e" * 64, "fixture-evaluator-net",
+                    allow=["fixture-evaluator.example:443"],
+                ),
+                ["docker", "network", "connect", "--alias", "egress", "spec479-judge-J-1-net",
+                 door],
+                ["docker", "start", door],
+                ["docker", "inspect", door],
+                ["docker", "exec", door, "python3", "-I", "-c", sandbox.READY % 3128],
+                sandbox.evaluator_create(
+                    "judge-J-1", "sha256:" + "e" * 64, "spec479-judge-J-1-net"
                 ),
                 ["docker", "start", "spec479-judge-J-1"],
                 ["docker", "inspect", "spec479-judge-J-1"],
                 ["docker", "rm", "-f", "spec479-judge-J-1"],
+                ["docker", "rm", "-f", door],
+                ["docker", "network", "rm", "spec479-judge-J-1-net"],
             ],
-        )
+        )  # fmt: skip
+        # the judge's CLI is given the proxy
+        self.assertEqual(sandbox.PROXY_ENV, {"HTTPS_PROXY": "http://egress:3128",
+                                             "NO_PROXY": "forge"})  # fmt: skip
         self.assertEqual([x for x in run.calls[0] if str(self.tmp) in x], [])
         self.assertNotIn("sk-evaluator-4567", json.dumps(run.calls))
 
@@ -1281,6 +1318,10 @@ class TestCommittedManifest(unittest.TestCase):
     def test_no_container_setting_is_established(self):
         limits = json.loads((CODE / "limits.json").read_text())
         reasons = spec_eval.refusal(self.manifest, limits, {}, "")
+        # the doors' outside network and allow-list are settings like the rest
+        for role in ("candidate", "evaluator"):
+            for key in ("network", "allow"):
+                self.assertIn(f"containers.{role}.{key} has no value", reasons)
         for role, keys in spec_eval.CONTAINER.items():
             for key in keys:
                 self.assertIsNone(self.manifest["containers"][role][key])

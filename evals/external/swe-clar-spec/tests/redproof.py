@@ -2486,8 +2486,8 @@ MUTANTS = [
     (
         "sandbox.py",
         "the user is not compared",
-        '    return {"image": create[-3], "user": value("--user"),',
-        '    return {"image": create[-3],',
+        '    return {"image": image, "user": value("--user"),',
+        '    return {"image": image,',
         "test_arms",
         ["TestCommandLines.test_a_container_that_is_not_the_one_asked_for_is_a_mismatch"],
     ),
@@ -2574,8 +2574,8 @@ MUTANTS = [
     (
         "sandbox.py",
         "the evaluator container mounts a host directory",
-        '"--user", EVALUATOR_USER, "-w", EVALUATOR_DIR,',
-        '"--user", EVALUATOR_USER, "-v", "/tmp/d:/work", "-w", EVALUATOR_DIR,',
+        '"-w", EVALUATOR_DIR, pinned(image), "sleep"',
+        '"-v", "/tmp/d:/work", "-w", EVALUATOR_DIR, pinned(image), "sleep"',
         "test_arms",
         [
             (
@@ -2587,8 +2587,8 @@ MUTANTS = [
     (
         "sandbox.py",
         "the evaluator container runs as the image's user",
-        '"--user", EVALUATOR_USER, "-w", EVALUATOR_DIR,',
-        '"-w", EVALUATOR_DIR,',
+        '"--user", EVALUATOR_USER, "-w", EVALUATOR_DIR, pinned(image), "sleep"',
+        '"-w", EVALUATOR_DIR, pinned(image), "sleep"',
         "test_arms",
         [
             (
@@ -2608,8 +2608,8 @@ MUTANTS = [
     (
         "sandbox.py",
         "a file is probed as a directory",
-        '"test", kind, self.path(path), check=False)',
-        '"test", "-d", self.path(path), check=False)',
+        '"sh", "-c", HAS, "sh", kind,',
+        '"sh", "-c", HAS, "sh", "-d",',
         "test_arms",
         ["TestCommandLines.test_the_evaluator_files_go_in_and_out_by_copy"],
     ),
@@ -2701,8 +2701,8 @@ MUTANTS = [
     (
         "sandbox.py",
         "the container is stopped, not removed",
-        'self._docker("rm", "-f", PREFIX + self.name, check=False)',
-        'self._docker("stop", PREFIX + self.name, check=False)',
+        '            self._docker("rm", "-f", PREFIX + name, check=False)',
+        '            self._docker("stop", PREFIX + name, check=False)',
         "test_arms",
         ["TestCommandLines.test_the_docker_sandbox_runs_these_command_lines"],
     ),
@@ -3267,8 +3267,11 @@ MUTANTS = [
     (
         "spec_eval.py",
         "the candidate's container mounts the run directory",
-        '        "box": sandbox.Docker(run_id, create, task["workdir"], cand["cli"]),',
-        '        "box": sandbox.Docker(run_id, [*create[:2], "-v", f"{run_dir}:/run", *create[2:]], task["workdir"], cand["cli"]),',  # noqa: E501
+        (
+            '            name, create, task["workdir"], cand["cli"], '
+            'egress=doors(manifest, "candidate")'
+        ),
+        '            name, [*create[:2], "-v", f"{run_dir}:/run", *create[2:]], task["workdir"], cand["cli"], egress=doors(manifest, "candidate")',  # noqa: E501
         "test_manifest",
         ["TestEntryPoints.test_a_candidate_container_is_the_manifests_and_mounts_nothing"],
     ),
@@ -3775,15 +3778,15 @@ MUTANTS = [
     (
         "sandbox.py",
         "a probe that failed reads as an absent directory",
-        "        if probe.returncode == 1:",
-        "        if probe.returncode:",
+        '        if probe.returncode == 0 and probe.stdout == "absent\\n":',
+        '        if probe.returncode == 0 or probe.stdout == "absent\\n":',
         "test_arms",
         ["TestCommandLines.test_a_directory_that_cannot_be_fetched_is_a_failure_not_an_absence"],
     ),
     (
         "sandbox.py",
         "an absent directory is a failure",
-        "        if probe.returncode == 1:",
+        '        if probe.returncode == 0 and probe.stdout == "absent\\n":',
         "        if False:",
         "test_arms",
         ["TestCommandLines.test_a_directory_the_container_lacks_is_not_fetched"],
@@ -3791,7 +3794,7 @@ MUTANTS = [
     (
         "sandbox.py",
         "a failed probe is followed by a copy",
-        "        if probe.returncode:\n            raise",
+        '        if probe.returncode or probe.stdout != "present\\n":\n            raise',
         "        if False:\n            raise",
         "test_arms",
         ["TestCommandLines.test_a_directory_that_cannot_be_fetched_is_a_failure_not_an_absence"],
@@ -4759,6 +4762,219 @@ MUTANTS = [
         "the forge's input pipe is left open (end to end)",
         "            self.proc.stdin.close()\n",
         "",
+        "test_e2e",
+        ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
+    ),
+    # ---- PR 4: the doors (4c) ----
+    (
+        "sandbox.py",
+        "a container that is gone reads as an absent path",
+        '        if probe.returncode == 0 and probe.stdout == "absent\\n":',
+        '        if probe.returncode == 1 or probe.stdout == "absent\\n":',
+        "test_arms",
+        ["TestCommandLines.test_a_directory_that_cannot_be_fetched_is_a_failure_not_an_absence"],
+    ),
+    (
+        "sandbox.py",
+        "a file put in the working directory keeps the host's mode",
+        (
+            '        self._docker("exec", "-u", "0", PREFIX + self.name, "chmod", "a+r,go-w", '
+            "self.path(name))\n"
+        ),
+        "",
+        "test_arms",
+        ["TestCommandLines.test_the_evaluator_files_go_in_and_out_by_copy"],
+    ),
+    (
+        "sandbox.py",
+        "no internal network is made",
+        '            self._docker("network", "create", "--internal", internal(self.name))\n',
+        "",
+        "test_arms",
+        ["TestCommandLines.test_a_container_with_doors_runs_these_command_lines"],
+    ),
+    (
+        "sandbox.py",
+        "a door is not put on the internal network",
+        "        if door:\n            self._docker(",
+        "        if False:\n            self._docker(",
+        "test_arms",
+        [
+            "TestCommandLines.test_a_container_with_doors_runs_these_command_lines",
+            (
+                "TestCommandLines.test_a_door_or_a_container_on_other_networks_is_a_mismatch_and_all_is_removed"
+            ),
+        ],
+    ),
+    (
+        "sandbox.py",
+        "a container on other networks passes",
+        "    if set(found) != set(want):",
+        "    if False:",
+        "test_arms",
+        [
+            "TestCommandLines.test_a_door_or_a_container_on_other_networks_is_a_mismatch_and_all_is_removed"
+        ],
+    ),
+    (
+        "sandbox.py",
+        "a door without its name passes",
+        '            if a and a not in ((found[n] or {}).get("Aliases") or [])]',
+        "            if False]",
+        "test_arms",
+        [
+            "TestCommandLines.test_a_door_or_a_container_on_other_networks_is_a_mismatch_and_all_is_removed"
+        ],
+    ),
+    (
+        "sandbox.py",
+        "the CLI is not given the proxy",
+        "        if self.egress:\n            given =",
+        "        if False:\n            given =",
+        "test_arms",
+        ["TestCommandLines.test_a_container_with_doors_runs_these_command_lines"],
+    ),
+    (
+        "sandbox.py",
+        "a container's doors are left behind",
+        "        for name in [self.name, *self.doors]:",
+        "        for name in [self.name]:",
+        "test_arms",
+        [
+            "TestCommandLines.test_a_container_with_doors_runs_these_command_lines",
+            (
+                "TestCommandLines.test_a_door_or_a_container_on_other_networks_is_a_mismatch_and_all_is_removed"
+            ),
+        ],
+    ),
+    (
+        "sandbox.py",
+        "a container's network is left behind",
+        '            self._docker("network", "rm", internal(self.name), check=False)\n',
+        "",
+        "test_arms",
+        [
+            "TestCommandLines.test_a_container_with_doors_runs_these_command_lines",
+            (
+                "TestCommandLines.test_a_door_or_a_container_on_other_networks_is_a_mismatch_and_all_is_removed"
+            ),
+        ],
+    ),
+    (
+        "sandbox.py",
+        "a door is used before it listens",
+        '        self._docker("exec", PREFIX + name, "python3", "-I", "-c", READY % port)\n',
+        "",
+        "test_arms",
+        ["TestCommandLines.test_a_container_with_doors_runs_these_command_lines"],
+    ),
+    (
+        "sandbox.py",
+        "a door's relay listens on its own loopback",
+        '    argv += ["--listen", "0.0.0.0:%d" % PROXY_PORT]',
+        '    argv += ["--listen", "127.0.0.1:%d" % PROXY_PORT]',
+        "test_arms",
+        [
+            "TestCommandLines.test_a_door_is_egress_py_on_the_outside_network_with_no_mount_and_no_variable"
+        ],
+    ),
+    (
+        "sandbox.py",
+        "the forge door gets an allow-list",
+        '    return argv + ["--forward", "%d=%s:%d" % (FORGE_PORT, HOST, forward)]',
+        (
+            '    return argv + ["--allow", "%s:%d" % (HOST, forward), "--forward", "%d=%s:%d" % '
+            "(FORGE_PORT, HOST, forward)]"
+        ),
+        "test_arms",
+        [
+            (
+                "TestCommandLines.test_a_door_is_egress_py_on_the_outside_network_with_no_mount_and_no_variable"
+            ),
+        ],
+    ),
+    (
+        "drive_c.py",
+        "arm C reaches the forge past the sandbox",
+        '    url = "http://%s:%d" % box.forward(forge.port)',
+        '    url = "http://127.0.0.1:%d" % forge.port',
+        "test_arms",
+        ["TestArmC.test_the_forge_is_reached_where_the_sandbox_says"],
+    ),
+    (
+        "spec_eval.py",
+        "a run's candidate container is named for the run",
+        "    name = sandbox.opaque()\n    create = sandbox.candidate_create(",
+        "    name = run_id\n    create = sandbox.candidate_create(",
+        "test_manifest",
+        ["TestEntryPoints.test_a_candidate_container_is_the_manifests_and_mounts_nothing"],
+    ),
+    (
+        "spec_eval.py",
+        "a run's evaluator container is named for the run",
+        '        name = sandbox.opaque()\n        made["evaluator"]',
+        '        name = "eval-" + run_id\n        made["evaluator"]',
+        "test_manifest",
+        ["TestEntryPoints.test_the_evaluator_roles_get_their_own_container_and_directory"],
+    ),
+    (
+        "spec_eval.py",
+        "the candidate's container is on the outside network",
+        '        sandbox.internal(name), task["workdir"],',
+        '        cand["network"], task["workdir"],',
+        "test_manifest",
+        ["TestEntryPoints.test_a_candidate_container_is_the_manifests_and_mounts_nothing"],
+    ),
+    (
+        "spec_eval.py",
+        "the candidate's container has no doors",
+        (
+            '            name, create, task["workdir"], cand["cli"], egress=doors(manifest, '
+            '"candidate")'
+        ),
+        '            name, create, task["workdir"], cand["cli"]',
+        "test_manifest",
+        ["TestEntryPoints.test_a_candidate_container_is_the_manifests_and_mounts_nothing"],
+    ),
+    (
+        "spec_eval.py",
+        "the judge's container has no doors",
+        (
+            '            egress=doors(manifest, "evaluator"),\n        )  # fmt: skip\n        '
+            "box.start()"
+        ),
+        "        )  # fmt: skip\n        box.start()",
+        "test_manifest",
+        ["TestEntryPoints.test_the_judges_container_has_no_mount_and_is_removed"],
+    ),
+    (
+        "spec_eval.py",
+        "a role's doors allow nothing",
+        '            "allow": c[role]["allow"]}',
+        '            "allow": []}',
+        "test_manifest",
+        [
+            "TestEntryPoints.test_a_candidate_container_is_the_manifests_and_mounts_nothing",
+            "TestEntryPoints.test_the_evaluator_roles_get_their_own_container_and_directory",
+            "TestEntryPoints.test_the_judges_container_has_no_mount_and_is_removed",
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "the doors' settings are not required",
+        '    "candidate": ("images", "cli", "extra_args", "network", "allow", "credential_env"),',
+        '    "candidate": ("images", "cli", "extra_args", "network", "credential_env"),',
+        "test_manifest",
+        ["TestCommittedManifest.test_no_container_setting_is_established"],
+    ),
+    (
+        "spec_eval.py",
+        "the entry points build a container with no doors (end to end)",
+        (
+            '            name, create, task["workdir"], cand["cli"], egress=doors(manifest, '
+            '"candidate")'
+        ),
+        '            name, create, task["workdir"], cand["cli"]',
         "test_e2e",
         ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
     ),
