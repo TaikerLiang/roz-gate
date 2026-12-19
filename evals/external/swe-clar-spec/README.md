@@ -351,6 +351,24 @@ CLI reports that is not the one requested ends the call as `model_mismatch`.
 A model that cannot be selected or verified is reported and stops the work
 for a maintainer decision. There is no model gateway and no direct API call.
 
+### The images (`containers/`)
+
+The CLIs' versions are the containers' versions. Each was built with no
+network from a context holding only checked files, and none is in the
+manifest yet (`containers` stays `null` until the live-preflight proposal is
+ruled).
+
+| image | from | adds | inputs (sha256) |
+|---|---|---|---|
+| `spec479-candidate-<task>:2.1.346` | the task's prepared image (#464), checked by id before the build | `/usr/local/bin/claude` 0755, one layer; the base's layers are an exact prefix and its config is unchanged (USER 0:0 kept; runs pass `--user 1000:1000`) | `claude-linux-x64` b76dfbed…0d06, Claude Code 2.1.346 |
+| `spec479-evaluator:0.46.0` | `python:3.12-slim-bookworm@sha256:98cf8a2f…` | `codex` 0.46.0 (aarch64 musl), user `evaluator` uid 1000, `/work` owned by it, `/opt/spec479/egress.py` | codex tarball 9b65f923…a6ed, `egress.py` |
+
+A rebuild from the same context reuses every layer (the platform manifest
+is the same) but not the image id: BuildKit adds a provenance attestation
+with its own timestamp to the index. A fresh context also gives the copied
+files new mtimes, so new layers. `LIVE-PREFLIGHT-PROPOSAL.md` proposes how to
+pin them.
+
 ### The adapters
 
 `cli_claude.py` and `cli_codex.py` each make one bounded call and return a
@@ -1002,6 +1020,7 @@ nothing.
 | `task_context.py` | what a run may know of a task, from an allow-list of files; never an acceptance test |
 | `sandbox.py` | the `docker` command lines of the candidate's and the evaluator's containers; `Local`, the tests' stand-in |
 | `egress.py` | the allow-list proxy: the one door out of a run's network |
+| `containers/` | the candidate's and the evaluator's Dockerfiles (§ The images) |
 | `ledger.py` | the pilot's ledger, read from what stands sealed, and its aggregate limits |
 | `bundle.py`, `anonymize.py` | the specification as delivered, hashed and sealed; the judge's view of it |
 | `judge.py`, `rubric-v0.md` | one blind, validated judgment per call; the initial rubric |
