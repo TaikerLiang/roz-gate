@@ -16,6 +16,8 @@ import bundle  # noqa: E402, F401
 import client_adapter  # noqa: E402
 import drive_c  # noqa: E402
 import judge  # noqa: E402, F401
+import ledger  # noqa: E402, F401
+import native  # noqa: E402
 import sandbox  # noqa: E402
 from scripted import KNOWLEDGE, LIMITS, MODEL, Case  # noqa: E402
 
@@ -35,7 +37,7 @@ CONFIG = {
 CANDIDATE = "candidate-model"
 KEY = {"CANDIDATE_KEY": "sk-fake-0123456789"}
 INIT = {"type": "system", "subtype": "init", "model": CANDIDATE}
-RUN_LIMITS = {**LIMITS, "run_wall_seconds": 60, "arm_c_rounds_per_run": 8}
+RUN_LIMITS = {**LIMITS, "run_wall_seconds": 60, "arm_b_turns_per_run": 8, "arm_c_rounds_per_run": 8}
 SPEC_TEXT = "# Specification\n\nBoxes are stacked by colour.\n"
 CLARIFICATION = "clarification system text"
 
@@ -110,12 +112,22 @@ class RunCase(Case):
         script = self.tmp / f"{name}.codex.json"
         calls = [self.steps(n, r) for n, r in enumerate(replies, 1)]
         script.write_text(json.dumps({"calls": calls}))
+        place = sandbox.Local(self.tmp / f"{name}.evaluator", [], "work")
+        place.start()
         return {
             "model": MODEL,
             "cwd": self.tmp,
             "cli": [str(CODE / "fake_cli" / "codex")],
             "env_extra": {"FAKE_CLI_SCRIPT": str(script)},
+            "place": place,
         }
+
+    def image(self):
+        """The task image's working directory: the starter in its native repository."""
+        image = self.tmp / "image"
+        if not image.exists():
+            native.commit(self.ctx["workspace"], image)
+        return image
 
     def generate(self, arm, calls, replies=(), name="run", box=None, limits=None, **kw):
         """One run of `arm` with the scripted candidate calls and Client
@@ -124,7 +136,9 @@ class RunCase(Case):
         script.write_text(json.dumps({"calls": calls}))
         run_dir = self.tmp / "out" / name
         limits = {**RUN_LIMITS, **(limits or {})}
-        box = box or sandbox.Local(self.tmp / f"{name}.box", [str(CODE / "fake_cli" / "claude")])
+        box = box or sandbox.Local(
+            self.tmp / f"{name}.box", [str(CODE / "fake_cli" / "claude")], image=self.image()
+        )
         # arm C's scripted passes call `gh`, which the driver installs in the box
         path = {"PATH": f"{box.root}{drive_c.BIN}:{os.environ['PATH']}"} if arm == "C" else {}
         if arm == "C":

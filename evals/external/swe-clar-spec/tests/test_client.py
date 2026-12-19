@@ -9,6 +9,7 @@ one, and `fake_cli/codex` plays the Client and the Supervisor.
 
 import json
 import os
+import subprocess
 import sys
 import time
 import unittest
@@ -17,6 +18,7 @@ from unittest import mock
 
 CODE = Path(os.environ.get("SPEC_EVAL_DIR") or Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(CODE))
+import cli_codex  # noqa: E402
 import client_adapter  # noqa: E402
 import decision_policy  # noqa: E402
 from scripted import (  # noqa: E402
@@ -231,6 +233,51 @@ class TestRunLimit(Case):
         self.assertEqual(d.records(), [])
         self.assertTrue((d.dir / "raw" / "001-01-client.jsonl").is_file())
 
+    def test_an_exchange_the_limit_stops_between_two_calls_is_kept_apart(self):
+        d = self.dialogue(answered("Blue."))
+        d.deadline = 10
+        with mock.patch.object(client_adapter, "time", Clock(0, 100)):
+            with self.assertRaises(client_adapter.OutOfTime):
+                d.ask("Q1", "Which colour?", "t", HERE)
+        (cut,) = d.partial()
+        (attempt,) = cut.pop("attempts")
+        self.assertEqual(
+            cut,
+            {
+                "question_id": "Q1",
+                "thread": "t",
+                "origin": HERE,
+                "asked": "Which colour?",
+                "ended": "run_wall_seconds",
+            },
+        )
+        self.assertEqual(attempt["client_draft"], "Blue.")
+        self.assertIsNone(attempt["client_call"]["error"])
+        self.assertNotIn("supervisor_call", attempt)
+        self.assertEqual(d.records(), [])  # no exchange: nothing numbers or answers from it
+
+    def test_a_partial_exchange_never_holds_a_call_that_failed(self):
+        # a revision, then the limit before the second draft: the attempt kept
+        # is two calls that returned; a call that fails ends the exchange as a
+        # record (below), so it is never one of these
+        d = self.dialogue([draft("A."), revise(), *answered("Blue.")])
+        d.deadline = 10
+        with mock.patch.object(client_adapter, "time", Clock(0, 0, 100)):
+            with self.assertRaises(client_adapter.OutOfTime):
+                d.ask("Q1", "Which colour?", "t", HERE)
+        (cut,) = d.partial()
+        names = ("client_call", "supervisor_call")
+        calls = [a[k] for a in cut["attempts"] for k in names if k in a]
+        self.assertEqual([c["error"] for c in calls], [None, None])
+        self.assertEqual(len(cut["attempts"]), 2)  # the second never got its call
+        self.assertEqual(self.calls(), 2)
+
+    def test_a_dialogue_nothing_stopped_has_no_partial_exchange(self):
+        d = self.dialogue(answered("Blue."))
+        d.ask("Q1", "Which colour?", "t", HERE)
+        self.assertEqual(d.partial(), [])
+        self.assertFalse(d.cut.exists())
+
     def test_a_call_gets_the_time_that_is_left_when_that_is_less(self):
         slow = [{"sleep": 20}]
         d = self.dialogue([slow], process_timeout_seconds=60)
@@ -240,6 +287,7 @@ class TestRunLimit(Case):
         self.assertLess(time.monotonic() - started, 15)
         self.assertEqual(out["source"], "terminal_error")
         self.assertEqual(d.records()[0]["attempts"][0]["client_call"]["error"], "timeout")
+        self.assertEqual(d.partial(), [])  # a call that failed: a record, never partial
 
     def test_a_call_keeps_its_own_limit_when_more_is_left(self):
         d = self.dialogue([[{"sleep": 20}]], process_timeout_seconds=1)
@@ -477,6 +525,99 @@ class TestNoLeak(Case):
             sorted(payload["requirement_units"][0]), ["content", "name", "test_interface"]
         )
         self.assertEqual(self.prompt(2)[1]["requirement_units"], KNOWLEDGE["requirement_units"])
+
+
+class TestEvaluatorPlace(Case):
+    """The evaluator's working directory, as its container has it: no mount,
+    the schema copied in and the final message copied out, per call."""
+
+    def test_the_working_directory_is_emptied_between_calls(self):
+        listing = self.tmp / "listing.txt"
+
+        def call(n, before, reply):
+            started = {"type": "thread.started", "thread_id": f"session-{n}"}
+            return [*before, {"emit": started}, {"emit": TURN}, {"last_message": json.dumps(reply)}]
+
+        left = {"write": {"path": "left-behind.txt", "text": "the Client's"}}
+        d = self.dialogue(
+            [call(1, [left], draft("Blue.")), call(2, [{"sh": f"ls -A > {listing}"}], review())]
+        )
+        self.assertEqual(d.ask("q1", Q, "t", HERE)["final_response"], "Blue.")
+        self.assertEqual(listing.read_text().split(), ["output.schema.json"])
+        for n in (1, 2):
+            argv = json.loads((self.tmp / f"in-{n}.json").read_text())["argv"]
+            self.assertEqual(argv[argv.index("-C") + 1], str(self.place.workdir))
+            schema = argv[argv.index("--output-schema") + 1]
+            self.assertEqual(schema, str(self.place.workdir / "output.schema.json"))
+
+    def test_a_copy_in_that_fails_starts_no_process(self):
+        d = self.dialogue(answered("Blue."))
+        with mock.patch.object(type(self.place), "put_file", side_effect=OSError("cp failed")):
+            with self.assertRaises(OSError):
+                d.ask("q1", Q, "t", HERE)
+        self.assertEqual((self.calls(), d.records()), (0, []))
+        (cut,) = d.partial()
+        self.assertEqual(cut["ended"], "OSError")
+        self.assertNotIn("client_call", cut["attempts"][0])
+
+    def test_a_call_made_before_a_copy_in_that_fails_is_kept(self):
+        # the Client ran; the Supervisor's schema cannot be copied in: the
+        # exchange is no exchange, and the Client's call is kept in partial.jsonl
+        d = self.dialogue(answered("Blue."))
+        put, seen = type(self.place).put_file, []
+
+        def flaky(place, *args):
+            seen.append(args)
+            if len(seen) == 2:
+                raise OSError("cp failed")
+            return put(place, *args)
+
+        with mock.patch.object(type(self.place), "put_file", flaky):
+            with self.assertRaises(OSError):
+                d.ask("q1", Q, "t", HERE)
+        self.assertEqual((self.calls(), d.records()), (1, []))
+        (cut,) = d.partial()
+        self.assertEqual(cut["ended"], "OSError")
+        self.assertEqual(cut["attempts"][0]["client_call"]["error"], None)
+        self.assertNotIn("supervisor_call", cut["attempts"][0])
+
+    def test_a_copy_out_that_fails_is_not_taken_for_no_message_and_the_call_is_kept(self):
+        # the Client's message, then (another dialogue) the Supervisor's, cannot
+        # be copied out: the call ran, so it is recorded like any failed call,
+        # usage and all, and the exchange ends on its terminal error
+        for failing, role in ((1, "client"), (2, "supervisor")):
+            d = self.dialogue(answered("Blue."), name=f"dialogue-{role}")
+            get, seen = type(self.place).get, []
+
+            def flaky(place, *args, failing=failing, get=get, seen=seen):
+                seen.append(args)
+                if len(seen) == failing:
+                    raise subprocess.CalledProcessError(1, ["docker", "cp"])
+                return get(place, *args)
+
+            with mock.patch.object(type(self.place), "get", flaky):
+                out = d.ask("q1", Q, "t", HERE)
+            self.assertEqual((out["source"], out["final_response"]), ("terminal_error", None))
+            self.assertEqual(self.calls(), failing)
+            (record,) = d.records()
+            self.assertEqual(record["client"]["error"], "client.supervision_failed")
+            call = record["attempts"][0][f"{role}_call"]
+            self.assertEqual(call["error"], "output_unretrieved")
+            self.assertNotIn(call["error"], cli_codex.proc.INTEGRITY)
+            self.assertEqual(
+                (call["usage"]["input_tokens"], call["usage"]["output_tokens"]),
+                ({"value": 11, "class": "measured"}, {"value": 22, "class": "measured"}),
+            )
+            with self.assertRaises(client_adapter.Terminated):
+                d.ask("q2", Q, "t", HERE)
+
+    def test_a_message_the_cli_never_wrote_is_no_message(self):
+        silent = [{"emit": {"type": "thread.started", "thread_id": "s"}}, {"emit": TURN}]
+        d = self.dialogue([silent])
+        out = d.ask("q1", Q, "t", HERE)
+        self.assertEqual(out["source"], "terminal_error")
+        call = d.records()[0]["attempts"][0]["client_call"]
+        self.assertEqual(call["error"], "malformed_output")
 
 
 class TestProvenance(Case):

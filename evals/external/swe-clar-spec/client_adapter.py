@@ -252,14 +252,22 @@ class Dialogue:
         self.deadline = None  # a time.monotonic() value: the run's limit, set by the driver
         (self.dir / "raw").mkdir(parents=True, exist_ok=True)
         self.log = self.dir / "exchanges.jsonl"
+        self.cut = self.dir / "partial.jsonl"
         for name, schema in (("client", DRAFT_SCHEMA), ("supervisor", REVIEW_SCHEMA)):
             (self.dir / f"{name}.schema.json").write_text(json.dumps(schema, indent=2) + "\n")
 
-    def records(self):
-        if not self.log.exists():
+    def records(self, log=None):
+        log = log or self.log
+        if not log.exists():
             return []
         # not splitlines(): a message may hold U+2028, which JSON leaves as it is
-        return [json.loads(line) for line in self.log.read_text().split("\n") if line]
+        return [json.loads(line) for line in log.read_text().split("\n") if line]
+
+    def partial(self):
+        """The exchanges the run's limit stopped between two calls: what was
+        asked and the attempts made. Never an exchange: nothing reads these
+        to number, to answer or to decide."""
+        return self.records(self.cut)
 
     def _call(self, role, n, attempt, payload):
         """One role's call: its system text, a blank line, the payload as JSON.
@@ -287,6 +295,7 @@ class Dialogue:
         k = self.knowledge
         units = k["requirement_units"]
         attempts, previous, instruction = [], None, None
+        self.attempts = attempts  # what `ask` keeps when the run's limit stops this exchange
 
         def end(status, reply=None, error=None):
             return {"status": status, "reply": reply, "error": error, "attempts": attempts}
@@ -420,7 +429,25 @@ class Dialogue:
                     ("client", r["decision"]["final_response"]),
                 )
             ]
-            client = self._respond(len(past) + 1, text, history)
+            try:
+                client = self._respond(len(past) + 1, text, history)
+            except Exception as error:
+                # the run's limit, or whatever else stops the exchange between
+                # two calls (a copy into the evaluator's place that fails): the
+                # calls already made are kept, so their spend is accounted for
+                cut = {
+                    "question_id": question_id,
+                    "thread": thread,
+                    "origin": origin,
+                    "asked": text,
+                    "attempts": self.attempts,
+                    "ended": "run_wall_seconds"
+                    if isinstance(error, OutOfTime)
+                    else type(error).__name__,
+                }
+                with open(self.cut, "a") as f:
+                    f.write(json.dumps(cut, ensure_ascii=False) + "\n")
+                raise
         if not decision:
             decision = decision_policy.decide(
                 text, client["status"], client["reply"], "R%03d" % (len(requests) + 1), limit

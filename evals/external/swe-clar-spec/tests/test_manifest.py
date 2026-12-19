@@ -15,6 +15,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,7 @@ from unittest import mock
 HERE = Path(__file__).resolve().parent
 CODE = Path(os.environ.get("SPEC_EVAL_DIR") or HERE.parent)
 sys.path.insert(0, str(CODE))
+import drive_c  # noqa: E402
 import spec_eval  # noqa: E402
 
 FAKES = {name: [str(CODE / "fake_cli" / name)] for name in ("claude", "codex")}
@@ -34,6 +36,9 @@ FAKES = {name: [str(CODE / "fake_cli" / name)] for name in ("claude", "codex")}
 
 # a fixed date: the throwaway commit's id, which the fixture's digest covers,
 # is the same in every run
+NOT_APPLICABLE = (
+    "sh -c 'echo \"not applicable: specification-only evaluation; no %s test is run\" >&2; exit 1'"
+)
 WHEN = {k: "2026-12-16T00:00:00Z" for k in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE")}
 
 
@@ -380,6 +385,14 @@ class TestGenerateRefusal(Case):
                 err, f"{cmd} refused: the upstream checkout is not at the pinned commit\n"
             )
         self.assertFalse(out.exists())
+        # the report needs no freeze, but the pinned upstream all the same
+        self.withdraw()
+        to = self.tmp / "report.md"
+        args = ("--upstream", str(other), "--out", str(out), "--to", str(to))
+        code, said, err = self.main("report", *args)
+        self.assertEqual((code, said), (1, ""))
+        self.assertEqual(err, "report refused: the upstream checkout is not at the pinned commit\n")
+        self.assertFalse(to.exists())
 
     def checkout(self):
         """An invented checkout at the fixture's pin, with two invented tasks."""
@@ -698,15 +711,42 @@ KEYS = {"FIXTURE_CANDIDATE_KEY": "sk-candidate-0123", "FIXTURE_EVALUATOR_KEY": "
 ARM_C = {"common": {"forge": "github", "test": "none"}, "tasks": {"FIXTURE-1": {"test": "t1"}}}
 
 
+USED = {
+    "role": "candidate",
+    "call": 1,
+    "usage": {"cost_usd_estimate": {"value": 0.5, "class": "derived"}},
+    "timing": {"wall_seconds": {"value": 12.5, "class": "measured"}},
+}
+
+
 class Recorder:
-    """Stands where `subprocess.run` does and starts nothing."""
+    """Stands where `subprocess.run` does and starts nothing; `docker inspect`
+    shows the container the last `docker create` asked for, on the networks
+    it was created and then connected to."""
 
     def __init__(self):
         self.calls = []
 
     def __call__(self, argv, **kw):
         self.calls.append(list(argv))
-        return subprocess.CompletedProcess(argv, 0, "", "")
+        if argv[1:3] in (["container", "inspect"], ["network", "inspect"]):
+            # gone, as Docker says after a removal
+            return subprocess.CompletedProcess(argv, 1, "", "Error: No such object")
+        out = ""
+        if argv[:2] == ["docker", "inspect"]:
+            create = [c for c in self.calls if c[:2] == ["docker", "create"]][-1]
+            want = spec_eval.sandbox.asked(create)
+            nets = {want["network"]: {"Aliases": None}}
+            for c in self.calls:
+                if c[:4] == ["docker", "network", "connect", "--alias"] and c[-1] == argv[-1]:
+                    nets[c[5]] = {"Aliases": [c[4]]}
+            out = json.dumps(
+                [{"Image": want["image"], "Mounts": [],
+                  "Config": {"User": want["user"], "WorkingDir": want["workdir"]},
+                  "HostConfig": {"NetworkMode": want["network"]},
+                  "NetworkSettings": {"Networks": nets}}]
+            )  # fmt: skip
+        return subprocess.CompletedProcess(argv, 0, out, "")
 
 
 class TestEntryPoints(Case):
@@ -731,16 +771,24 @@ class TestEntryPoints(Case):
         self.assertEqual(
             made["run_dir"], (self.tmp / "out").resolve() / "runs" / "09-FIXTURE-1-A-r1"
         )
-        create = made["box"].create
+        create, name = made["box"].create, made["box"].name
+        self.assertRegex(name, r"^[0-9a-f]{12}$")  # it names no run, no arm, no task
         self.assertEqual(
             create,
             spec_eval.sandbox.candidate_create(
-                "09-FIXTURE-1-A-r1", "sha256:" + "1" * 64, "linux/amd64",
-                ENVIRONMENT["resources"], "fixture-candidate-net", "/workspace",
+                name, "sha256:" + "1" * 64, "linux/amd64",
+                ENVIRONMENT["resources"], "spec479-%s-net" % name, "/workspace",
             ),
         )  # fmt: skip
         self.assertFalse({"-v", "--mount", "-e", "--env"} & set(create))
         self.assertEqual(made["box"].cli()[-1:], ["fixture-claude"])
+        # its doors: the evaluator's image, the role's outside network and allow-list
+        self.assertEqual(
+            made["box"].egress,
+            {"image": "sha256:" + "e" * 64, "outside": "fixture-candidate-net",
+             "allow": ["fixture-candidate.example:443"]},
+        )  # fmt: skip
+        self.assertNotEqual(self.prepare("A")["box"].name, name)
         self.assertEqual(
             made["candidate"],
             {
@@ -766,19 +814,26 @@ class TestEntryPoints(Case):
     def test_the_evaluator_roles_get_their_own_container_and_directory(self):
         made = self.prepare("B")
         d = made["run_dir"] / "dialogue"
-        create = made["evaluator"].create
+        create, name = made["evaluator"].create, made["evaluator"].name
+        self.assertRegex(name, r"^[0-9a-f]{12}$")
+        self.assertNotEqual(name, made["box"].name)
         self.assertEqual(
             create,
-            spec_eval.sandbox.evaluator_create(
-                "eval-09-FIXTURE-1-B-r1", "sha256:" + "e" * 64, "fixture-evaluator-net", d
-            ),
+            spec_eval.sandbox.evaluator_create(name, "sha256:" + "e" * 64, "spec479-%s-net" % name),
         )
-        self.assertEqual([x for x in create if str(made["run_dir"]) in x], [f"{d}:{d}", str(d)])
+        self.assertEqual(
+            made["evaluator"].egress,
+            {"image": "sha256:" + "e" * 64, "outside": "fixture-evaluator-net",
+             "allow": ["fixture-evaluator.example:443"]},
+        )  # fmt: skip
+        self.assertEqual([x for x in create if str(self.tmp) in x], [])  # no host path
+        self.assertEqual(made["evaluator"].workdir, "/work")
         directory, knowledge, texts, limits, codex = made["dialogue"]
         self.assertEqual((directory, knowledge, texts, limits), (d, {"k": 1}, self.texts, {"a": 1}))
         self.assertEqual(codex["model"], "fake-evaluator")
-        self.assertEqual(codex["cwd"], d)
-        self.assertEqual(codex["cli"][-2:], ["spec479-eval-09-FIXTURE-1-B-r1", "fixture-codex"])
+        self.assertEqual(codex["cwd"], d)  # the host's side: the records
+        self.assertIs(codex["place"], made["evaluator"])
+        self.assertEqual(codex["cli"][-2:], ["spec479-" + name, "fixture-codex"])
         self.assertIn("FIXTURE_EVALUATOR_KEY", codex["cli"])
         self.assertEqual(codex["env_extra"], {"FIXTURE_EVALUATOR_KEY": "sk-evaluator-4567"})
         self.assertEqual(made["kw"]["clarification"], "CLARIFY")
@@ -812,7 +867,7 @@ class TestEntryPoints(Case):
         for arm in "ABO":
             self.assertNotIn("plugin", self.prepare(arm)["kw"])
 
-    def test_the_judges_container_mounts_its_working_directory_and_is_removed(self):
+    def test_the_judges_container_has_no_mount_and_is_removed(self):
         run = Recorder()
         work = self.tmp / "J-1" / "work"
         work.mkdir(parents=True)
@@ -822,20 +877,70 @@ class TestEntryPoints(Case):
                 self.assertEqual(codex["model"], "fake-evaluator")
                 self.assertEqual(codex["env_extra"], {"FIXTURE_EVALUATOR_KEY": "sk-evaluator-4567"})
                 self.assertEqual(codex["cli"][-1], "fixture-codex")
+                for k, v in spec_eval.sandbox.PROXY_ENV.items():
+                    self.assertIn(f"{k}={v}", codex["cli"])
+                # .get: a KeyError here would pass for the one this block expects
+                self.assertEqual(getattr(codex.get("place"), "workdir", None), "/work")
                 raise KeyError("the call broke")
-        w = str(work.resolve())
+        sandbox, door = spec_eval.sandbox, "spec479-judge-J-1-egress"
         self.assertEqual(
             run.calls,
             [
-                spec_eval.sandbox.evaluator_create(
-                    "judge-J-1", "sha256:" + "e" * 64, "fixture-evaluator-net", work
+                ["docker", "network", "create", "--internal", "spec479-judge-J-1-net"],
+                sandbox.door_create(
+                    "judge-J-1-egress", "sha256:" + "e" * 64, "fixture-evaluator-net",
+                    allow=["fixture-evaluator.example:443"],
+                ),
+                ["docker", "network", "connect", "--alias", "egress", "spec479-judge-J-1-net",
+                 door],
+                ["docker", "start", door],
+                ["docker", "inspect", door],
+                ["docker", "exec", door, "python3", "-I", "-c", sandbox.READY % 3128],
+                sandbox.evaluator_create(
+                    "judge-J-1", "sha256:" + "e" * 64, "spec479-judge-J-1-net"
                 ),
                 ["docker", "start", "spec479-judge-J-1"],
+                ["docker", "inspect", "spec479-judge-J-1"],
                 ["docker", "rm", "-f", "spec479-judge-J-1"],
+                ["docker", "rm", "-f", door],
+                ["docker", "network", "rm", "spec479-judge-J-1-net"],
+                ["docker", "container", "inspect", "spec479-judge-J-1"],
+                ["docker", "container", "inspect", door],
+                ["docker", "network", "inspect", "spec479-judge-J-1-net"],
             ],
-        )
-        self.assertEqual([x for x in run.calls[0] if str(self.tmp) in x], [f"{w}:{w}", w])
+        )  # fmt: skip
+        # the judge's CLI is given the proxy
+        self.assertEqual(sandbox.PROXY_ENV, {"HTTPS_PROXY": "http://egress:3128",
+                                             "NO_PROXY": "forge"})  # fmt: skip
+        self.assertEqual([x for x in run.calls[0] if str(self.tmp) in x], [])
         self.assertNotIn("sk-evaluator-4567", json.dumps(run.calls))
+
+    def test_a_judge_container_whose_start_fails_is_removed_and_what_is_left_recorded(self):
+        class Failing(Recorder):
+            def __call__(self, argv, **kw):
+                if argv[1:3] == ["start", "spec479-judge-J-1"]:
+                    self.calls.append(list(argv))
+                    raise subprocess.CalledProcessError(1, argv)
+                if argv[1:3] == ["container", "inspect"] and argv[3].endswith("-egress"):
+                    self.calls.append(list(argv))
+                    return subprocess.CompletedProcess(argv, 0, "[]", "")
+                return super().__call__(argv, **kw)
+
+        run = Failing()
+        work = self.tmp / "J-1" / "work"
+        (self.tmp / "J-1" / "record").mkdir(parents=True)
+        work.mkdir()
+        evaluator = spec_eval.judge_evaluator(self.manifest, KEYS, run=run)
+        with self.assertRaises(subprocess.CalledProcessError):
+            with evaluator(work):
+                self.fail("no call is made in a container that did not start")
+        door = "spec479-judge-J-1-egress"
+        removed = [c[-1] for c in run.calls if c[1:3] in (["rm", "-f"], ["network", "rm"])]
+        self.assertEqual(removed, ["spec479-judge-J-1", door, "spec479-judge-J-1-net"])
+        self.assertEqual(
+            json.loads((self.tmp / "J-1" / "record" / "cleanup.json").read_text()),
+            {"left": [f"container {door} still exists"]},
+        )
 
     def sealed(self, name, belongs=None, **outcome):
         """A sealed run of the schedule, as an earlier invocation left it:
@@ -849,7 +954,7 @@ class TestEntryPoints(Case):
         spec_eval.bundle.seal(run_dir)
         return run_dir
 
-    def generate(self, run, sealed=(), only=None):
+    def generate(self, run, sealed=(), only=None, budget=lambda *a: None):
         """`spec_eval.generate` with every part that would start something
         replaced; returns (code, stderr). `self.seen` is what happened, in
         order: an evaluator's container started or removed, a run id given to
@@ -875,6 +980,17 @@ class TestEntryPoints(Case):
                 "kw": {},
             }
 
+        def arm(spec, *a, setup=None, teardown=None, **kw):
+            # as `arms.run` does: the evaluator is there before anything else,
+            # and gone after the run, whatever ended it
+            try:
+                self.dialogues.append(setup() if setup else None)
+                return run(spec, seen)
+            finally:
+                if teardown:
+                    teardown()
+
+        self.dialogues = []
         for run_id in sealed:
             self.sealed(run_id)
         self.edit("manifest.json", lambda m: m["pins"]["upstream"].update(files={}))
@@ -886,7 +1002,8 @@ class TestEntryPoints(Case):
             mock.patch.object(spec_eval.arms, "clarification_system", lambda *a: ""),
             mock.patch.object(spec_eval.task_context, "load", lambda *a: {}),
             mock.patch.object(spec_eval.client_adapter, "Dialogue", lambda *a: "DIALOGUE"),
-            mock.patch.object(spec_eval.arms, "run", lambda spec, *a, **kw: run(spec, seen)),
+            mock.patch.object(spec_eval.arms, "run", arm),
+            mock.patch.object(spec_eval, "budget", budget),
             redirect_stdout(io.StringIO()),
             redirect_stderr(io.StringIO()) as err,
         ):
@@ -931,6 +1048,7 @@ class TestEntryPoints(Case):
             record = {"error": error, "integrity_violation": violation}
             (directory / "record" / "manifest.json").write_text(json.dumps(record))
             with (
+                mock.patch.object(spec_eval, "budget", lambda *a: None),
                 mock.patch.object(spec_eval.judge, "judge", lambda *a, **kw: directory),
                 redirect_stdout(io.StringIO()),
                 redirect_stderr(io.StringIO()) as err,
@@ -1040,6 +1158,209 @@ class TestEntryPoints(Case):
         self.assertEqual((code, self.ids()), (1, []))
         self.assertIn("was generated under another protocol or runtime configuration", err)
 
+    def test_an_infrastructure_outcome_ends_the_invocation_and_a_later_one_goes_on(self):
+        schedule = self.manifest["design"]["schedule"]
+
+        def broke(spec, seen):
+            return {**self.ran(spec, seen), "outcome": "infrastructure", "reason": "OSError"}
+
+        code, err = self.generate(broke)
+        self.assertEqual((code, self.ids()), (1, schedule[:1]))
+        self.assertEqual(
+            err, f"generate stopped: {schedule[0]} ended as infrastructure (OSError)\n"
+        )
+        # sealed and valid: the next invocation passes over it, and nothing is retried
+        self.sealed(schedule[0], outcome="infrastructure", reason="OSError")
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, err, self.ids()), (0, "", schedule[1:]))
+
+    def test_the_pilots_budget_is_asked_before_every_run_and_stops_the_schedule(self):
+        schedule = self.manifest["design"]["schedule"]
+        asked = []
+
+        def budget(out, what, limits):
+            asked.append(what)
+            return "the budget pilot_wall_seconds would not hold" if len(asked) == 3 else None
+
+        code, err = self.generate(self.ran, budget=budget)
+        self.assertEqual((code, self.ids()), (1, schedule[:2]))
+        self.assertEqual(asked, [x.split("-")[-2] for x in schedule[:3]])
+        self.assertEqual(
+            err,
+            f"generate stopped before {schedule[2]}: the budget pilot_wall_seconds would "
+            "not hold\n",
+        )
+
+    def test_a_sealed_run_is_passed_over_without_asking_the_budget(self):
+        schedule = self.manifest["design"]["schedule"]
+        asked = []
+        self.generate(self.ran, sealed=schedule[:2], budget=lambda *a: asked.append(a[1]))
+        self.assertEqual(len(asked), len(schedule) - 2)
+
+    def test_the_reports_current_conditions_are_the_approved_ones(self):
+        manifest = json.loads(self.path.read_text())
+        approved = manifest["execution_freeze"]
+        digest = approved["protocol_digest"]
+        self.assertEqual(
+            spec_eval.conditions(manifest, digest),
+            {
+                "rubric_version": spec_eval.judge.RUBRIC_VERSION,
+                "judge_model": "fake-evaluator",
+                "protocol_digest": approved["protocol_digest"],
+                "runtime_digest": approved["runtime_digest"],
+            },
+        )
+        # withdrawn, the digests it named are no one's: nothing is current
+        for change in (dict(state="not_established"), dict(approved_by="")):
+            withdrawn = json.loads(self.path.read_text())
+            withdrawn["execution_freeze"].update(change)
+            now = spec_eval.conditions(withdrawn, digest)
+            self.assertEqual((now["protocol_digest"], now["runtime_digest"]), (None, None))
+        # an approval that no longer holds for the protocol or the runtime
+        # configuration makes no judgment current either
+        stale = json.loads(self.path.read_text())
+        stale["models"]["candidate"]["model_id"] = "another-candidate"
+        now = spec_eval.conditions(stale, digest)
+        self.assertEqual((now["protocol_digest"], now["runtime_digest"]), (None, None))
+        now = spec_eval.conditions(manifest, "0" * 64)
+        self.assertEqual((now["protocol_digest"], now["runtime_digest"]), (None, None))
+        other = json.loads(self.path.read_text())
+        other["protocol_freeze"]["protocol_revision"] += 1
+        now = spec_eval.conditions(other, digest)
+        self.assertEqual((now["protocol_digest"], now["runtime_digest"]), (None, None))
+
+    def test_a_cleanup_that_failed_refuses_generate_and_judge_until_resolved(self):
+        out = self.tmp / "out"
+        run_dir = self.sealed("01-FIXTURE-2-A-r1")
+        os.chmod(run_dir, 0o755)
+        (run_dir / "cleanup.json").write_text('{"left": ["container spec479-x still exists"]}')
+        os.chmod(run_dir / spec_eval.bundle.SEAL, 0o644)
+        (run_dir / spec_eval.bundle.SEAL).unlink()
+        spec_eval.bundle.seal(run_dir)
+        said = (
+            "runs/01-FIXTURE-2-A-r1/cleanup.json records a cleanup that failed (container "
+            "spec479-x still exists): remove what it names by hand, then add "
+            f'"runs/01-FIXTURE-2-A-r1/cleanup.json" to {out / spec_eval.RESOLVED}'
+        )
+        limits = {"run_wall_seconds": 600, "judgment_timeout_seconds": 300}
+        for what in ("A", "B", "judgment"):
+            self.assertEqual(spec_eval.budget(out, what, limits), said)
+        args = mock.Mock(manifest=self.path, upstream=self.tmp, out=out)
+        started = []
+        with (
+            mock.patch.object(spec_eval.judge, "judge", lambda *a, **kw: started.append(a)),
+            redirect_stderr(io.StringIO()) as err,
+        ):
+            self.assertEqual(spec_eval.judge_run(args, self.manifest, limits, "DIGEST"), 1)
+        self.assertEqual((started, err.getvalue()), ([], f"judge stopped: {said}\n"))
+        # a judgment's record counts the same way
+        (out / spec_eval.RESOLVED).write_text('["runs/01-FIXTURE-2-A-r1/cleanup.json"]')
+        self.assertIsNone(spec_eval.uncleaned(out))
+        record = out / "judgments" / "J-1" / "record"
+        record.mkdir(parents=True)
+        (record / "cleanup.json").write_text('{"left": ["network spec479-y-net still exists"]}')
+        self.assertIn("judgments/J-1/record/cleanup.json records a cleanup that failed",
+                      spec_eval.budget(out, "A", limits))  # fmt: skip
+
+    def test_the_budget_is_read_from_what_stands_sealed(self):
+        out = self.tmp / "out"
+        limits = {
+            "run_wall_seconds": 600,
+            "pilot_candidate_calls": 1,
+            "pilot_wall_seconds": 100000,
+        }
+        self.assertIsNone(spec_eval.budget(out, "A", limits))
+        run_dir = out / "runs" / "01-FIXTURE-2-A-r1"
+        run_dir.mkdir(parents=True)
+        (run_dir / "usage.json").write_text(json.dumps([USED]))
+        self.assertEqual(
+            spec_eval.budget(out, "A", limits),
+            "the ledger cannot be read: runs/01-FIXTURE-2-A-r1: not sealed",
+        )
+        spec_eval.bundle.seal(run_dir)
+        self.assertIn("pilot_candidate_calls would not hold", spec_eval.budget(out, "A", limits))
+
+    def test_judge_asks_the_budget_before_it_starts_anything(self):
+        args = mock.Mock(manifest=self.path, upstream=self.tmp, out=self.tmp / "out")
+        started = []
+        with (
+            mock.patch.object(spec_eval, "budget", lambda out, what, limits: f"no {what}"),
+            mock.patch.object(spec_eval.judge, "judge", lambda *a, **kw: started.append(a)),
+            redirect_stderr(io.StringIO()) as err,
+        ):
+            code = spec_eval.judge_run(args, self.manifest, {}, "DIGEST")
+        self.assertEqual((code, started, err.getvalue()), (1, [], "judge stopped: no judgment\n"))
+
+    def test_the_ledger_is_printed_without_a_model_or_an_approval(self):
+        out = self.tmp / "out"
+        run_dir = out / "runs" / "01-FIXTURE-2-A-r1"
+        run_dir.mkdir(parents=True)
+        (run_dir / "usage.json").write_text(json.dumps([USED]))
+        spec_eval.bundle.seal(run_dir)
+        self.withdraw()
+        code, said, _ = self.main("ledger", "--out", str(out))
+        table = json.loads(said)
+        self.assertEqual((code, table["pilot_candidate_calls"]["used"]), (0, 1))
+        self.assertEqual(table["pilot_wall_seconds"]["used"], 12.5)
+        os.chmod(run_dir / "usage.json", 0o644)
+        (run_dir / "usage.json").write_text("[]")
+        code, said, err = self.main("ledger", "--out", str(out))
+        self.assertEqual((code, said), (1, ""))
+        self.assertIn("ledger refused: runs/01-FIXTURE-2-A-r1: usage.json: changed", err)
+
+    def test_the_history_is_printed_without_a_model_and_refused_on_a_changed_run(self):
+        out = self.tmp / "out"
+        (out / "runs").mkdir(parents=True)
+        self.withdraw()
+        code, said, _ = self.main("history", "--out", str(out))
+        self.assertEqual((code, json.loads(said)), (0, {"runs": [], "judgments": []}))
+        run_dir = out / "runs" / "01-FIXTURE-2-A-r1"
+        run_dir.mkdir()
+        (run_dir / "outcome.json").write_text("{}")
+        spec_eval.bundle.seal(run_dir)
+        os.chmod(run_dir / "outcome.json", 0o644)
+        (run_dir / "outcome.json").write_text("[]")
+        code, said, err = self.main("history", "--out", str(out))
+        self.assertEqual((code, said), (1, ""))
+        self.assertIn("history refused: runs/01-FIXTURE-2-A-r1: outcome.json: changed", err)
+
+    def test_the_export_writes_files_without_a_model_and_refuses_a_changed_run(self):
+        out = self.tmp / "out"
+        (out / "runs").mkdir(parents=True)
+        self.withdraw()
+        code, said, _ = self.main("export", "--out", str(out), "--to", str(self.tmp / "lf"))
+        self.assertEqual((code, json.loads(said)), (0, []))
+        self.assertEqual(json.loads((self.tmp / "lf" / "index.json").read_text()), [])
+        code, said, err = self.main("export", "--out", str(out), "--to", str(self.tmp / "lf"))
+        self.assertEqual((code, said), (1, ""))
+        self.assertIn("export refused:", err)
+        run_dir = out / "runs" / "01-FIXTURE-2-A-r1"
+        run_dir.mkdir()
+        (run_dir / "outcome.json").write_text("{}")
+        spec_eval.bundle.seal(run_dir)
+        os.chmod(run_dir / "outcome.json", 0o644)
+        (run_dir / "outcome.json").write_text("[]")
+        code, said, err = self.main("export", "--out", str(out), "--to", str(self.tmp / "lf2"))
+        self.assertEqual((code, said), (1, ""))
+        self.assertIn("export refused: runs/01-FIXTURE-2-A-r1: outcome.json: changed", err)
+        self.assertFalse((self.tmp / "lf2").exists())
+
+    def test_only_a_usage_limit_may_be_left_unenforced(self):
+        self.edit("limits.json", lambda d: d.update(pilot_evaluator_tokens="not_enforced"))
+        self.freeze()
+        self.assertEqual(self.refused(), [])
+        self.edit("limits.json", lambda d: d.update(pilot_judgments="not_enforced"))
+        self.freeze()
+        self.assertEqual(
+            self.refused(),
+            ["limit pilot_judgments may not be left unenforced: only a usage limit may"],
+        )
+
+    def test_the_dialogue_is_made_by_the_runs_setup(self):
+        self.generate(self.ran)
+        arms_of = [x.split("-")[-2] for x in self.manifest["design"]["schedule"]]
+        self.assertEqual(self.dialogues, ["DIALOGUE" if a in "BC" else None for a in arms_of])
+
     def test_a_directory_that_holds_another_run_stops_the_schedule(self):
         schedule = self.manifest["design"]["schedule"]
         self.sealed(schedule[0], run_id=schedule[5])
@@ -1100,10 +1421,16 @@ class TestCommittedManifest(unittest.TestCase):
     def test_no_container_setting_is_established(self):
         limits = json.loads((CODE / "limits.json").read_text())
         reasons = spec_eval.refusal(self.manifest, limits, {}, "")
+        # the doors' outside network and allow-list are settings like the rest
+        for role in ("candidate", "evaluator"):
+            for key in ("network", "allow"):
+                self.assertIn(f"containers.{role}.{key} has no value", reasons)
         for role, keys in spec_eval.CONTAINER.items():
             for key in keys:
                 self.assertIsNone(self.manifest["containers"][role][key])
                 self.assertIn(f"containers.{role}.{key} has no value", reasons)
+        self.assertIsNone(limits["arm_b_turns_per_run"])
+        self.assertIn("limit arm_b_turns_per_run has no value", "\n".join(reasons))
         self.assertIsNone(limits["arm_c_rounds_per_run"])
         self.assertIn("limit arm_c_rounds_per_run has no value", "\n".join(reasons))
 
@@ -1112,10 +1439,43 @@ class TestCommittedManifest(unittest.TestCase):
         selection = json.loads((CODE / "task-selection.json").read_text())
         self.assertEqual(list(config["tasks"]), [t["id"] for t in selection["tasks"]])
         for task in config["tasks"].values():
-            self.assertEqual(task, {"test": "python /public_tests/test_public.py"})
+            self.assertEqual(task, {"test": NOT_APPLICABLE % "implementation"})
+        self.assertEqual(config["common"]["acceptance_test"], NOT_APPLICABLE % "acceptance")
         self.assertEqual(config["common"]["forge"], "github")
         for name in ("arm_c_config.json", "rubric-v0.md", "judge.py", "arms.py", "drive_c.py"):
             self.assertIn(name, self.manifest["frozen_files"])
+
+    def test_arm_cs_test_commands_say_they_do_not_apply_and_never_succeed(self):
+        # what drive_c.init_files writes, read back as the plugin's hooks read
+        # a config line (`^-\s*key:\s*(.+)$`), then run: quotes and colons survive
+        config = json.loads((CODE / "arm_c_config.json").read_text())
+        stamp = "<!-- roz-gate workflow-template v9 -->\n"
+        for task in config["tasks"]:
+            merged = {**config["common"], **config["tasks"][task]}
+            with mock.patch.object(drive_c, "git", return_value=stamp):
+                md = drive_c.init_files("repo", "commit", merged)["CLAUDE.md"]
+            self.assertNotIn("/public_tests", md)
+            self.assertNotIn("provenance", md)
+            for key in ("test", "acceptance_test"):
+                (line,) = re.findall(r"^-\s*%s:\s*(.+)$" % key, md, re.M)
+                self.assertEqual(line, merged[key])
+                done = subprocess.run(["sh", "-c", line], capture_output=True, text=True)
+                self.assertEqual((done.returncode, done.stdout), (1, ""))
+                self.assertIn("not applicable: specification-only evaluation", done.stderr)
+
+    def test_upstreams_own_test_command_is_kept_as_provenance_only(self):
+        config = json.loads((CODE / "arm_c_config.json").read_text())
+        provenance = config["provenance"]
+        self.assertIn("public_test", provenance["source"])
+        self.assertIn(
+            json.loads((CODE / "task-selection.json").read_text())["upstream_commit"],
+            provenance["source"],
+        )
+        self.assertEqual(
+            provenance["upstream_public_test"],
+            {task: "python /public_tests/test_public.py" for task in config["tasks"]},
+        )
+        self.assertNotIn("upstream_public_test", json.dumps([config["common"], config["tasks"]]))
 
     def test_every_module_a_frozen_file_imports_from_beside_it_is_frozen(self):
         frozen = self.manifest["frozen_files"]
@@ -1132,7 +1492,7 @@ class TestCommittedManifest(unittest.TestCase):
 
     def test_the_protocol_is_frozen_and_the_execution_manifest_is_not(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
-        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 3)
+        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 4)
         execution = self.manifest["execution_freeze"]
         self.assertEqual(
             (

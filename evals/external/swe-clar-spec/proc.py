@@ -16,8 +16,9 @@ import time
 BASE_ENV = ("PATH", "HOME", "LANG", "TMPDIR")
 # the error classes that are integrity violations: the call was not shown to
 # be the approved instrument (another model, a model nothing reported, another
-# session). Every other class is an ordinary failure of that call.
-INTEGRITY = ("model_mismatch", "model_unreported", "session_mismatch")
+# session), or a container is not the one asked for (`sandbox.ContainerMismatch`,
+# found before any call). Every other class is an ordinary failure of that call.
+INTEGRITY = ("model_mismatch", "model_unreported", "session_mismatch", "container_mismatch")
 # seconds a timed-out process group gets between SIGTERM and SIGKILL
 GRACE = 5
 

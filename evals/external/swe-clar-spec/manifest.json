@@ -1,11 +1,11 @@
 {
   "issue": 479,
   "title": "SWE-Clar specification-artifact pilot, execution manifest",
-  "status": "PROTOCOL FROZEN at revision 3; EXECUTION MANIFEST FREEZE NOT ESTABLISHED. No model has been called. The pilot is NOT approved: the limits are proposals with an empty approved_by, no model id or reasoning setting is confirmed until the live preflight (Phase 7), and both the live preflight and the pilot need their own approval.",
+  "status": "PROTOCOL FROZEN at revision 4; EXECUTION MANIFEST FREEZE NOT ESTABLISHED. No model has been called. The pilot is NOT approved: the limits are proposals with an empty approved_by, no model id or reasoning setting is confirmed until the live preflight (Phase 7), and both the live preflight and the pilot need their own approval.",
   "protocol_freeze": {
     "state": "established",
-    "protocol_revision": 3,
-    "protocol_digest": "c1af9b8e3be22d537c147e09928f3a4e67d921be04cc0445fb74b778147fcf1a",
+    "protocol_revision": 4,
+    "protocol_digest": "463bb40b7ae8b985838506c9c8bd2730471bd86e68081922e7fdee2497148d42",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -18,7 +18,8 @@
     "revisions": {
       "1": "PR #480 (merged 2026-12-16): the protocol and the CLI adapters. 2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid. 2026-12-16, again, after the maintainer's review of the PR (P2-1 to P2-3: the protocol digest and the freeze refusal; no reported model identity; a conflicting session id): spec_eval.py, cli_claude.py, cli_codex.py and README.md changed, the revision stays 1 for the same reason, and protocol_digest is new.",
       "2": "2026-12-16, PR 2 of #479: the shared Client/Supervisor adapter, the decision policy and arm C's holder join the frozen files; the pins join the protocol digest; spec_eval.py binds an execution approval to the runtime configuration as well. No execution manifest freeze existed and nothing had run. Frozen again on 2026-12-16 after the maintainer's four rulings on PR #481 (rulings, *_2026_12_16: client_answer, message_after_a_request, invalid_envelope, evaluator_isolation); the revision stays 2, as the PR was not merged. Hashes from earlier commits of the PR are not valid. Frozen again on 2026-12-17 after the maintainer's review of the PR at 49bfe1e (the identity of a recommendation request, and rulings.title_markers_2026_12_17); the revision stays 2 for the same reason. Frozen again on 2026-12-18 after the ruling on explicit request ids (rulings.recommendation_request_id_2026_12_18); the revision stays 2 for the same reason.",
-      "3": "2026-12-18, PR 3 of #479: the four arms, arm C's driver and its configuration, the task-context loader, the sandbox command lines, the bundle, the judge and rubric v0 join the frozen files, with #439's forge server and client, the two modules those and its holder import (submit.py, askhuman.py) and the replay forge stub, which arm C runs unchanged; limits.json gains arm_c_rounds_per_run (null); spec_eval.py gains generate and judge, and the containers (all null) join the runtime digest; the run outcomes are renamed (README, Artifact and outcome contracts). No execution manifest freeze existed, no container was started and nothing had run."
+      "3": "2026-12-18, PR 3 of #479: the four arms, arm C's driver and its configuration, the task-context loader, the sandbox command lines, the bundle, the judge and rubric v0 join the frozen files, with #439's forge server and client, the two modules those and its holder import (submit.py, askhuman.py) and the replay forge stub, which arm C runs unchanged; limits.json gains arm_c_rounds_per_run (null); spec_eval.py gains generate and judge, and the containers (all null) join the runtime digest; the run outcomes are renamed (README, Artifact and outcome contracts). No execution manifest freeze existed, no container was started and nothing had run.",
+      "4": "2026-12-19, PR 4 of #479, frozen again with each of its commits: an exchange the run's limit stops is kept in dialogue/partial.jsonl, usage.json holds every call of a run with its role, and every run that starts is sealed, an exception ending it as infrastructure with its traceback (the setup of the evaluator's container included); an infrastructure outcome ends the invocation. egress.py, the allow-list proxy a run's network is to leave through, joins the frozen files. ledger.py joins them too: limits.json gains six aggregate limits (pilot_*, all null), read against the sealed runs and judgments before every run and every judgment, and arm_b_turns_per_run (null), which ends an arm B run as round_limit before a turn past it (ruling of 2026-12-19: a reply the policy rejects costs no Client question, so the turns were bounded by the wall limit only). arm_c_config.json: test and acceptance_test are neutral placeholders that say specification-only evaluation does not apply to implementation testing and exit 1; upstream's public_test is kept as provenance only (ruling of 2026-12-19). No execution manifest freeze existed and no model had been called."
     }
   },
   "execution_freeze": {
@@ -133,40 +134,42 @@
     }
   },
   "containers": {
-    "_note": "NOT ESTABLISHED: every value is null until the live preflight (PR 4 of #479) and the maintainer's approval; generate and judge refuse while any is null. An image is named by its id (sha256:...), never by a tag. cli is the argument list that starts the CLI inside the container; extra_args are the candidate CLI's arguments for unattended use there. network is the name of a docker network: the mechanism that limits what it reaches (an allow-list) belongs to PR 4, with the isolation probes. credential_env is the NAME of the variable that carries the role's credential: the value is read from the driver's environment at run time, passed by name (docker exec -e NAME), and is never written to this file, a command line or a record. These values are part of the runtime digest, so an execution approval does not outlive a change of any.",
+    "_note": "NOT ESTABLISHED: every value is null until the live preflight (PR 4 of #479) and the maintainer's approval; generate and judge refuse while any is null. An image is named by its id (sha256:...), never by a tag. cli is the argument list that starts the CLI inside the container; extra_args are the candidate CLI's arguments for unattended use there. Each container sits alone on an internal network the driver makes for it (no route out) and reaches the outside through its doors, containers of the evaluator's image running egress.py: network is the docker network the doors use to get out, and allow is the role's allow-list (host:port, exact), the only places its proxy opens a tunnel to (README \u00a7 Network allow-list). credential_env is the NAME of the variable that carries the role's credential: the value is read from the driver's environment at run time, passed by name (docker exec -e NAME), and is never written to this file, a command line or a record. These values are part of the runtime digest, so an execution approval does not outlive a change of any.",
     "candidate": {
       "images": null,
       "cli": null,
       "extra_args": null,
       "network": null,
+      "allow": null,
       "credential_env": null
     },
     "evaluator": {
       "image": null,
       "cli": null,
       "network": null,
+      "allow": null,
       "credential_env": null
     }
   },
   "limits": {
     "file": "limits.json",
-    "sha256_without_approved_by": "4d4ae802ab2c5c2948806681eaaa1a60b413d3bd4029c81a7769beaa1438401a"
+    "sha256_without_approved_by": "414010e5a0f068fd5f1b2232e4e074d9e8c49ac1ca98bdfd6b358aacc3992fa8"
   },
   "frozen_files": {
-    "README.md": "5251f77ce6469061fb3abc87e8c83388ec30dba6f742562664840cbae5d12a3e",
-    "proc.py": "44146e4ed3b567a6d4b78a234490b8c1a769b9ffe1a60f4707fe42c447c02f98",
+    "README.md": "c74136761fbaaa0e30c0a92fbe6cc8cb30c6c955b1ba7a2aaa221fc6529129d0",
+    "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
-    "cli_codex.py": "b6301381235460352985e06e603a906cbbe0ca2023dd584ccaf967ee2cc71308",
-    "spec_eval.py": "b06426fc9c9cb2eeb1b654bfe0b68d33e3ff2c31403114f8f8be5fe16af182b5",
-    "client_adapter.py": "912808d1c0cee14632034cb1d75834924b9d1f4b6117055e85c774883fd88133",
+    "cli_codex.py": "f344ad2316d5f38db122ff6a894738e078135b60a385af0eb4678342d320cc60",
+    "spec_eval.py": "2fe4f2063307119f708bd51d085a643aac185945eb333b32f70b98b9624f2610",
+    "client_adapter.py": "41e7d940b1d6896e2e02464868dc65ab1e00e44dbcf972846b5d5bb70163b390",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
     "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54",
-    "arms.py": "64f14eaa6700f0181aee303fae3fdacebb017e745dee18e9838552b9063b3f98",
-    "drive_c.py": "f35680c9d445c3d742e9d01e38094f69a796e640a8e5f9ba8cc9f0bf09b15b44",
-    "arm_c_config.json": "8180e93fe6a918122a0fb82c974c538787bd45274c23d9d97e0488fb65afb818",
+    "arms.py": "2cab0ba4c399e9a15a088296bb34c2b7b29f46eec73147c662297501b8f9c814",
+    "drive_c.py": "f3fbc64b501c1e789e1da379cc64c290adeaa1312202ebd4c383f2f5d2f786de",
+    "arm_c_config.json": "cfec1a7c42c153ac0264cd4d286fcea692e8da62d68298e2ca1256c148ce9966",
     "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",
-    "sandbox.py": "9c844db964843a8dcd0cc7992015a9dcbd992a610879b9047694426f9a03d5aa",
+    "sandbox.py": "2972603a66843b09eeb7efb71d86176c18a5b006c49e6b111a4a279e99e500f6",
     "bundle.py": "58efb837437eaae33ee8a3aeaf9ef543ec8acfd61704a689326caa397efced42",
     "anonymize.py": "55913debdf5bb513a278d167232f2c54cde16df06083f047d61688fcdf090dfc",
     "judge.py": "de5f29245c2fd734da502b17084f04eda550ea9acc99f71d6c8dbf19ee8a411a",
@@ -175,7 +178,13 @@
     "../hil-bench/submit.py": "8769c05c4351e54467abc4927cd82b0252f0ac596c16f69041e239be4e58960a",
     "../hil-bench/askhuman.py": "d5bdc52315da09025881ec80942671dec1908cd58b72eb2c8f2bc83660171d12",
     "../hil-bench/forge_client.py": "fdbbac799ff47170aeafc11648a4646ca82c4d982781a2f8264b304576ed9cc8",
-    "../../replay/forge-stub/gh": "6efc589ca9c943c35e5d0c739a67615a691d16e9306b9b86e730884eef21b21e"
+    "../../replay/forge-stub/gh": "6efc589ca9c943c35e5d0c739a67615a691d16e9306b9b86e730884eef21b21e",
+    "egress.py": "797157935deab9bcd0980e4ef44c44db1288aff799d01de386c3c7a36f03d023",
+    "ledger.py": "28fe4a749984d742f48594e9500192bbb78c2852ea108025cc834b2621facdaf",
+    "history.py": "55a12dcbae035bd8ab12fdd77c9358cc347b07089ab2d5ef149af19c60f47f93",
+    "native.py": "1ff8f6e0621ad69f69ad2234d11725f2734d249a126ea338d18cbcc05c1360eb",
+    "langfuse_payloads.py": "08ee28b4cb0bcc48097530631044db9329d3d7c0c0db605f6b3ad92df03d5211",
+    "report.py": "271a7a1ab6e387e48b81aff858faf8c224f57a9cd3afca8db222db4fc753b1d3"
   },
   "rulings": {
     "by": "the maintainer, 2026-12-15 and 2026-12-16 (#479)",
@@ -195,6 +204,9 @@
     "invalid_envelope_2026_12_16": "an invalid Client or Supervisor envelope ends the dialogue, with no repair turn; the frequency is looked at in the live preflight",
     "evaluator_isolation_2026_12_16": "the evaluator roles (Client, Supervisor, Judge) run in their own container with only their own working directory mounted, ground truth in the prompt, no upstream checkout and no acceptance tests. Supersedes the 2026-12-14 ruling that they run on the host. Built in PR 3, probed in PR 4; how the codex credential enters the container is an item of the live-preflight proposal",
     "title_markers_2026_12_17": "approved, for recommendation-only detection alone: one validated Roz Gate title line that adds nothing is ignored when message_after_a_request_2026_12_16 is applied. Raw messages are preserved, no substantive content is removed, and a mixed question goes to the Client and the Supervisor unaltered",
-    "recommendation_request_id_2026_12_18": "every recommendation request has an explicit id shared by arms B and C (`Recommended option [R001]: Blue`), and is tracked and settled by that id, never by thread or by which is the latest. The limit of one request holds per identified request, not per thread; an independent new question may get its own, within the global limits. A missing, unknown, ambiguous or already settled id settles nothing. Raw messages, the handling of substantive questions and an initial question's own recommendation are unchanged. For the pilot, false blocks on mixed or restated questions are accepted over false approvals"
+    "recommendation_request_id_2026_12_18": "every recommendation request has an explicit id shared by arms B and C (`Recommended option [R001]: Blue`), and is tracked and settled by that id, never by thread or by which is the latest. The limit of one request holds per identified request, not per thread; an independent new question may get its own, within the global limits. A missing, unknown, ambiguous or already settled id settles nothing. Raw messages, the handling of substantive questions and an initial question's own recommendation are unchanged. For the pilot, false blocks on mixed or restated questions are accepted over false approvals",
+    "evaluator_no_mount_2026_12_19": "the evaluator's container (Client, Supervisor, Judge) has no mount at all; replaces the one-mount part of evaluator_isolation_2026_12_16. /work is a plain directory of the container; per call the schema is copied in and the -o final message copied out with docker cp, the raw stream returns over stdout; /work is emptied between calls; a failed copy in is infrastructure before any model call and a failed copy out is not taken for no output; the calls run as uid 1000; nothing a role can see names the run, the arm or the host user",
+    "arm_c_test_placeholder_2026_12_19": "arm_c_config.json's test and acceptance_test are neutral placeholders stating that specification-only evaluation does not apply to implementation testing, and exit 1; upstream's own public_test command is kept as provenance only; no test command that can report a false success",
+    "initial_git_state_2026_12_19": "option (a), native base everywhere, C on main. A/B/O use the image's native repository as it is, nothing copied over it; before the first model call /workspace (.git excluded) is compared with the pinned starter (file set, sha256, modes) and the repository with the native commit rebuilt on the host with upstream prepare_task.py's recipe (HEAD = that commit, branch master, only ref, clean status); any difference is container_mismatch (integrity, infrastructure, zero model calls); the workspace-change baseline is that workspace, .git excluded. C: the forge origin is the bit-identical native commit with the init commit on top, default branch main; in the container the image's .git is removed and a fresh repository fetches origin and resets to origin/main, main tracking origin/main; checked: HEAD = init commit, parent = native commit, refs main/origin/main/origin/HEAD only, no unreachable object, reflog only this setup's. Remote, init commit, branch main, issue and fixed repo name are declared differences"
   }
 }
