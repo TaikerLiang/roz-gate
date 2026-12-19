@@ -18,8 +18,9 @@ every verdict but `missing` and none for `missing`, and every excerpt occurs
 in the document it names: exactly, or after runs of white space are each
 taken as one space (the record says which). Anything else is `invalid`, with
 the reasons; a call that failed is `failed`, with the adapter's error class.
-An invalid or failed judgment is kept and is never scored. There is no retry
-and no score of any kind.
+An invalid or failed judgment is kept and is never scored. A failed call
+whose error class is an integrity violation (`proc.INTEGRITY`) is marked so.
+There is no retry and no score of any kind.
 
 **Never written twice.** Each judgment is a new directory under a new id,
 sealed when written. Judging again reads the same sealed run and writes
@@ -39,6 +40,7 @@ from pathlib import Path
 import anonymize
 import bundle
 import cli_codex
+import proc
 
 RUBRIC = "rubric-v0.md"
 RUBRIC_VERSION = "v0"
@@ -274,6 +276,7 @@ def judge(run_dir, context, upstream, out_root, evaluator, limits, explicit=Fals
             "judgment_id": name,
             "status": status,
             "error": call["error"],
+            "integrity_violation": call["error"] in proc.INTEGRITY,
             "problems": problems,
             "run": {k: outcome[k] for k in ("run_id", "task", "arm", "outcome")},
             "explicit": explicit,

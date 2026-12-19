@@ -888,7 +888,44 @@ class TestEntryPoints(Case):
     @staticmethod
     def ran(spec, seen):
         seen.append(spec["run_id"])
-        return {"run_id": spec["run_id"], "outcome": "completed", "reason": None}
+        return {
+            "run_id": spec["run_id"],
+            "outcome": "completed",
+            "reason": None,
+            "integrity_violations": [],
+        }
+
+    def test_an_integrity_violation_stops_the_schedule(self):
+        def violated(spec, seen):
+            found = [{"role": "client", "call": "B001/1", "class": "model_mismatch"}]
+            return {
+                **self.ran(spec, seen),
+                "outcome": "dialogue_ended",
+                "integrity_violations": found,
+            }
+
+        code, err = self.generate(violated)
+        self.assertEqual((code, self.ids()), (1, self.manifest["design"]["schedule"][:1]))
+        self.assertEqual(
+            err,
+            "generate stopped: 01-FIXTURE-2-A-r1 records an integrity violation: "
+            "client model_mismatch\n",
+        )
+
+    def test_judge_exits_non_zero_on_an_integrity_violation(self):
+        args = mock.Mock(manifest=self.path, upstream=self.tmp, out=self.tmp / "out")
+        for error, violation, code in (("model_mismatch", True, 1), ("nonzero_exit", False, 0)):
+            directory = self.tmp / error
+            (directory / "record").mkdir(parents=True)
+            record = {"error": error, "integrity_violation": violation}
+            (directory / "record" / "manifest.json").write_text(json.dumps(record))
+            with (
+                mock.patch.object(spec_eval.judge, "judge", lambda *a, **kw: directory),
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(io.StringIO()) as err,
+            ):
+                self.assertEqual(spec_eval.judge_run(args, self.manifest, {}, "DIGEST"), code)
+            self.assertEqual("model_mismatch" in err.getvalue(), violation)
 
     def test_generate_runs_the_schedule_in_its_order(self):
         code, _ = self.generate(self.ran)

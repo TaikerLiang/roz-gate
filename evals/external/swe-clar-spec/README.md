@@ -710,6 +710,19 @@ extension, and its bytes are unchanged.
 | `boundary_violation` | C: an implementer was dispatched, or a product file changed (§ The stop boundary) |
 | `infrastructure` | the sandbox or the forge failed |
 
+**An integrity violation is not an ordinary failure.** Three adapter error
+classes say that a call was not shown to be the approved instrument:
+`model_mismatch`, `model_unreported` and `session_mismatch`
+(`proc.INTEGRITY`). Every other class (`timeout`, `auth`, `nonzero_exit`,
+`malformed_output`, `error_result`, `cli_missing`) is an ordinary failure of
+that call. A run in which a candidate, Client or Supervisor call ends in one
+still ends in its ordinary outcome and is sealed with its history, and
+`outcome.json` lists it in `integrity_violations` (role, call, class). After
+sealing such a run `generate` starts no later run and exits non-zero, and
+it keeps refusing while that run stands in the schedule. A judge call that
+ends in one is a `failed` judgment marked `integrity_violation`, and `judge`
+exits non-zero. Nothing is retried and no other model is tried.
+
 **The run's wall limit bounds the evaluator's calls too**, in B and through
 C's holder: past it no Client or Supervisor call starts, and one that starts
 before it gets the time that is left when that is less than

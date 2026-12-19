@@ -3316,6 +3316,121 @@ MUTANTS = [
         "test_judge",
         ["TestWhatIsJudged.test_a_run_that_changed_is_refused_before_its_pin_or_task_is_read"],
     ),
+    # ---- an integrity violation is recorded and stops the schedule ----
+    (
+        "proc.py",
+        "another model is an ordinary failure",
+        'INTEGRITY = ("model_mismatch", "model_unreported", "session_mismatch")',
+        'INTEGRITY = ("model_unreported", "session_mismatch")',
+        "test_arms",
+        [
+            "TestOutcomes.test_a_candidate_call_that_is_not_the_approved_instrument_is_an_integrity_violation",
+            "TestOutcomes.test_an_evaluator_call_that_is_not_the_approved_instrument_is_one_too",
+            "TestArmCOutcomes.test_an_evaluator_integrity_violation_reaches_arm_c_through_the_holder",
+        ],
+    ),
+    (
+        "proc.py",
+        "another model is an ordinary failure of the judge",
+        'INTEGRITY = ("model_mismatch", "model_unreported", "session_mismatch")',
+        'INTEGRITY = ("model_unreported", "session_mismatch")',
+        "test_judge",
+        ["TestJudgment.test_a_failed_call_says_whether_it_was_an_integrity_violation"],
+    ),
+    (
+        "proc.py",
+        "an unreported model is an ordinary failure",
+        'INTEGRITY = ("model_mismatch", "model_unreported", "session_mismatch")',
+        'INTEGRITY = ("model_mismatch", "session_mismatch")',
+        "test_arms",
+        [
+            "TestOutcomes.test_a_candidate_call_that_is_not_the_approved_instrument_is_an_integrity_violation"
+        ],
+    ),
+    (
+        "proc.py",
+        "another session is an ordinary failure",
+        'INTEGRITY = ("model_mismatch", "model_unreported", "session_mismatch")',
+        'INTEGRITY = ("model_mismatch", "model_unreported")',
+        "test_arms",
+        ["TestOutcomes.test_every_call_of_a_run_is_read_for_integrity"],
+    ),
+    (
+        "arms.py",
+        "every failed candidate call is an integrity violation",
+        '        if r["error"] in proc.INTEGRITY\n',
+        '        if r["error"]\n',
+        "test_arms",
+        [
+            "TestOutcomes.test_an_ordinary_failure_and_a_good_run_list_no_integrity_violation",
+            "TestOutcomes.test_every_call_of_a_run_is_read_for_integrity",
+        ],
+    ),
+    (
+        "arms.py",
+        "the evaluator's calls are not read for integrity",
+        '            for role in ("client", "supervisor"):',
+        "            for role in ():",
+        "test_arms",
+        [
+            "TestOutcomes.test_an_evaluator_call_that_is_not_the_approved_instrument_is_one_too",
+            "TestArmCOutcomes.test_an_evaluator_integrity_violation_reaches_arm_c_through_the_holder",
+        ],
+    ),
+    (
+        "arms.py",
+        "the Supervisor's calls are not read for integrity",
+        '            for role in ("client", "supervisor"):',
+        '            for role in ("client",):',
+        "test_arms",
+        [
+            "TestOutcomes.test_an_evaluator_call_that_is_not_the_approved_instrument_is_one_too",
+            "TestOutcomes.test_every_call_of_a_run_is_read_for_integrity",
+        ],
+    ),
+    (
+        "arms.py",
+        "the outcome lists no integrity violation",
+        '"integrity_violations": integrity(',
+        '"integrity_violations": [] and integrity(',
+        "test_arms",
+        [
+            "TestOutcomes.test_a_candidate_call_that_is_not_the_approved_instrument_is_an_integrity_violation",
+            "TestOutcomes.test_an_evaluator_call_that_is_not_the_approved_instrument_is_one_too",
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "the schedule goes on after an integrity violation",
+        '        if record["integrity_violations"]:',
+        "        if False:",
+        "test_manifest",
+        ["TestEntryPoints.test_an_integrity_violation_stops_the_schedule"],
+    ),
+    (
+        "spec_eval.py",
+        "judge exits zero on an integrity violation",
+        '    if record["integrity_violation"]:',
+        "    if False:",
+        "test_manifest",
+        ["TestEntryPoints.test_judge_exits_non_zero_on_an_integrity_violation"],
+    ),
+    (
+        "judge.py",
+        "a judgment never says integrity",
+        '"integrity_violation": call["error"] in proc.INTEGRITY,',
+        '"integrity_violation": False,',
+        "test_judge",
+        ["TestJudgment.test_a_failed_call_says_whether_it_was_an_integrity_violation"],
+    ),
+    (
+        "judge.py",
+        "every failed judge call is an integrity violation",
+        '"integrity_violation": call["error"] in proc.INTEGRITY,',
+        '"integrity_violation": bool(call["error"]),',
+        "test_judge",
+        ["TestJudgment.test_a_failed_call_says_whether_it_was_an_integrity_violation"],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break

@@ -48,6 +48,7 @@ import bundle
 import cli_claude
 import client_adapter
 import drive_c
+import proc
 
 DELIVERY_DIR = "specification"
 DELIVER = (
@@ -186,6 +187,26 @@ def dialogue_summary(records):
     }
 
 
+def integrity(calls, exchanges):
+    """The calls of a run whose error class is an integrity violation
+    (`proc.INTEGRITY`): the candidate's, and the Client's and Supervisor's as
+    the dialogue's log has them. The run still ends in its ordinary outcome;
+    a run that lists one stops the schedule (`spec_eval.generate`)."""
+    found = [
+        {"role": "candidate", "call": n, "class": r["error"]}
+        for n, r in enumerate(calls, 1)
+        if r["error"] in proc.INTEGRITY
+    ]
+    for r in exchanges:
+        for a in r["attempts"]:
+            for role in ("client", "supervisor"):
+                call = a.get(f"{role}_call")
+                if call and call["error"] in proc.INTEGRITY:
+                    where = f"{r['question_id']}/{a['attempt']}"
+                    found.append({"role": role, "call": where, "class": call["error"]})
+    return found
+
+
 def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -246,6 +267,7 @@ def run(
         "artifact_files": len(artifact["files"]),
         "bundle_sha256": artifact["bundle_sha256"],
         "dialogue": dialogue_summary(dialogue.records()) if dialogue else None,
+        "integrity_violations": integrity(call.records, dialogue.records() if dialogue else []),
         **detail,
     }
     files = {

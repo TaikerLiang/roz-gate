@@ -441,6 +441,13 @@ def upstream(args, manifest, tasks):
             return f"the upstream checkout's task {task} is not the pinned tree"
 
 
+def stopped(run_id, violations):
+    """Why the schedule goes no further: a call of this run was not shown to
+    be the approved instrument."""
+    said = ", ".join(sorted({f"{v['role']} {v['class']}" for v in violations}))
+    return f"generate stopped: {run_id} records an integrity violation: {said}"
+
+
 def generate(args, manifest, limits, digest):
     """The live path. Reached only past `refusal`."""
     base = args.manifest.parent
@@ -471,6 +478,9 @@ def generate(args, manifest, limits, digest):
             if made["evaluator"]:
                 made["evaluator"].stop()
         print(json.dumps({k: record[k] for k in ("run_id", "outcome", "reason")}), flush=True)
+        if record["integrity_violations"]:
+            print(stopped(entry["run_id"], record["integrity_violations"]), file=sys.stderr)
+            return 1
     return 0
 
 
@@ -512,6 +522,10 @@ def judge_run(args, manifest, limits, digest):
         print(f"judge refused: {refused}", file=sys.stderr)
         return 1
     print(json.dumps({"judgment": str(directory)}))
+    record = json.loads((directory / "record" / "manifest.json").read_text())
+    if record["integrity_violation"]:
+        print(f"judge stopped: the judge's call was a {record['error']}", file=sys.stderr)
+        return 1
     return 0
 
 

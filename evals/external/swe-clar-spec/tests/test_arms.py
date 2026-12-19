@@ -22,6 +22,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from runs import (  # noqa: E402
     CLARIFICATION,
+    INIT,
     KEY,
     SPEC_TEXT,
     RunCase,
@@ -29,10 +30,21 @@ from runs import (  # noqa: E402
     bundle,
     client_adapter,
     drive_c,
+    result,
     sandbox,
     wrote,
 )
-from scripted import answered, not_defined, review  # noqa: E402
+from scripted import TURN, answered, draft, not_defined, review  # noqa: E402
+
+
+def another_model(reply):
+    """A scripted evaluator call that ends well and reports another model."""
+    return [
+        {"emit": {"type": "thread.started", "thread_id": "session-x", "model": "another-model"}},
+        {"emit": TURN},
+        {"last_message": json.dumps(reply)},
+    ]
+
 
 DONE = "That is all.\n" + arms.FINISHED
 SECRETS = ("SECRET-CONTENT", "SECRET-INTERFACE", "SECRET-README")
@@ -174,6 +186,56 @@ class TestOutcomes(RunCase):
             json.loads((run_dir / "usage.json").read_text())[0]["error"], "nonzero_exit"
         )
         self.assertTrue(box.stopped)
+
+    def test_a_candidate_call_that_is_not_the_approved_instrument_is_an_integrity_violation(self):
+        for cls, model in (("model_mismatch", "another-model"), ("model_unreported", None)):
+            with self.subTest(cls):
+                self.setUp()
+                calls = [[{"emit": {**INIT, "model": model}}, wrote(), {"emit": result()}]]
+                out, run_dir, _ = self.generate("A", calls)
+                self.assertEqual((out["outcome"], out["reason"]), ("agent_failed", cls))
+                self.assertEqual(
+                    out["integrity_violations"], [{"role": "candidate", "call": 1, "class": cls}]
+                )
+                self.assertEqual((out["artifact_files"], bundle.verify(run_dir)), (1, []))
+
+    def test_every_call_of_a_run_is_read_for_integrity(self):
+        calls = [{"error": None}, {"error": "session_mismatch"}, {"error": "timeout"}]
+        attempt = {
+            "attempt": 2,
+            "client_call": {"error": "auth"},
+            "supervisor_call": {"error": "session_mismatch"},
+        }
+        exchanges = [{"question_id": "Q7", "attempts": [{"attempt": 1}, attempt]}]
+        self.assertEqual(
+            arms.integrity(calls, exchanges),
+            [
+                {"role": "candidate", "call": 2, "class": "session_mismatch"},
+                {"role": "supervisor", "call": "Q7/2", "class": "session_mismatch"},
+            ],
+        )
+
+    def test_an_ordinary_failure_and_a_good_run_list_no_integrity_violation(self):
+        out, _, _ = self.generate("A", [[{"stderr": "it broke\n"}, {"exit": 3}]])
+        self.assertEqual((out["outcome"], out["integrity_violations"]), ("agent_failed", []))
+        out, _, _ = self.generate("A", [self.turn("Done.", wrote())], name="good")
+        self.assertEqual((out["outcome"], out["integrity_violations"]), ("completed", []))
+
+    def test_an_evaluator_call_that_is_not_the_approved_instrument_is_one_too(self):
+        cases = {
+            "client": [another_model(draft("Blue."))],
+            "supervisor": [draft("Blue."), another_model(review())],
+        }
+        for role, replies in cases.items():
+            with self.subTest(role):
+                self.setUp()
+                calls = [self.turn("Which colour?", wrote())]
+                out, _, _ = self.generate("B", calls, replies)
+                self.assertEqual(out["outcome"], "dialogue_ended")
+                self.assertEqual(
+                    out["integrity_violations"],
+                    [{"role": role, "call": "B001/1", "class": "model_mismatch"}],
+                )
 
     def test_a_timed_out_call_ends_the_run(self):
         calls = [[{"sleep": 30}]]
@@ -583,6 +645,16 @@ class TestArmCOutcomes(ArmCCase):
         self.assertEqual((out["outcome"], out["reason"]), ("timeout", "run_wall_seconds"))
         self.assertEqual(out["gates"], [])
         self.assertLessEqual(out["calls"], 1)
+
+    def test_an_evaluator_integrity_violation_reaches_arm_c_through_the_holder(self):
+        out, _, _ = self.run_c(
+            [{"sh": QUESTION % " ← ✅ recommended"}],
+            [{"sh": SUMMARY}],
+            replies=[another_model(draft("Blue."))],
+        )
+        self.assertEqual(out["outcome"], "blocked")
+        (found,) = out["integrity_violations"]
+        self.assertEqual((found["role"], found["class"]), ("client", "model_mismatch"))
 
     def test_a_specification_the_loop_would_not_call_ready_is_a_protocol_failure(self):
         mark = "echo 'The lid is unverified.' >> specs/1/spec.md"

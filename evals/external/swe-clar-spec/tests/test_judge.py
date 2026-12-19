@@ -21,7 +21,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from runs import CODE, RUN_LIMITS, RunCase, bundle, judge, wrote  # noqa: E402
-from scripted import MODEL, answered  # noqa: E402
+from scripted import MODEL, TURN, answered  # noqa: E402
 
 LIMITS = {**RUN_LIMITS, "judgment_timeout_seconds": 30}
 SPEC = "# Specification\n\nBoxes are stacked by colour.\nLids stay off.\n"
@@ -230,6 +230,19 @@ class TestJudgment(JudgeCase):
         self.assertEqual((m["status"], m["error"], m["problems"]), ("failed", "nonzero_exit", []))
         self.assertFalse((directory / "record" / "judgment.json").exists())
         self.assertEqual((directory / "work" / "judge.stderr").read_text(), "it broke\n")
+
+    def test_a_failed_call_says_whether_it_was_an_integrity_violation(self):
+        run_dir = self.a_run()
+        other = {"type": "thread.started", "thread_id": "s", "model": "another-model"}
+        reply = [{"emit": other}, {"emit": TURN}, {"last_message": json.dumps(GOOD)}]
+        m = self.manifest(self.judge(run_dir, reply))
+        self.assertEqual(
+            (m["status"], m["error"], m["integrity_violation"]),
+            ("failed", "model_mismatch", True),
+        )
+        m = self.manifest(self.judge(run_dir, [{"exit": 3}]))
+        self.assertEqual((m["error"], m["integrity_violation"]), ("nonzero_exit", False))
+        self.assertFalse(self.manifest(self.judge(run_dir))["integrity_violation"])
 
     def test_what_could_tell_the_arm_is_counted_and_left_in_place(self):
         run_dir = self.a_run(SPEC + "Written with Roz Gate, ready-for-dev.\n")
