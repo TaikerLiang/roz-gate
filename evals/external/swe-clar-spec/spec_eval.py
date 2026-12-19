@@ -89,6 +89,8 @@ CONTAINER = {
 }
 STUB = "evals/replay/forge-stub/gh"
 ARM_C = "arm_c_config.json"
+# under --out, written by hand: the cleanup.json files whose leftovers were removed
+RESOLVED = "cleanup-resolved.json"
 
 
 def sha256(path):
@@ -503,10 +505,35 @@ def standing(run_dir, run_id, current):
         return stopped(run_id, outcome["integrity_violations"])
 
 
+def uncleaned(out):
+    """A run or judgment under `out` whose containers were not all removed
+    (its `cleanup.json`), and that the maintainer has not marked resolved in
+    `out/cleanup-resolved.json` (a list of those files' paths under `out`),
+    as the refusal reads; None when there is none. There is no switch: the
+    maintainer removes what it names by hand, then lists it."""
+    out = Path(out)
+    resolved = out / RESOLVED
+    done = json.loads(resolved.read_text()) if resolved.is_file() else []
+    for path in sorted(out.glob("runs/*/" + arms.CLEANUP)) + sorted(
+        out.glob("judgments/*/record/" + arms.CLEANUP)
+    ):
+        rel = path.relative_to(out).as_posix()
+        if rel not in done:
+            left = "; ".join(json.loads(path.read_text())["left"])
+            return (
+                f"{rel} records a cleanup that failed ({left}): remove what it names by "
+                f'hand, then add "{rel}" to {resolved}'
+            )
+
+
 def budget(out, what, limits):
     """Why the pilot's aggregate limits do not let the next run of arm
     `what`, or the next `judgment`, start; None when they do. Read from what
-    stands sealed under `out`, every time."""
+    stands sealed under `out`, every time. A cleanup that failed and is not
+    resolved refuses first."""
+    failed = uncleaned(out)
+    if failed:
+        return failed
     try:
         return ledger.refusal(ledger.tally(ledger.calls(out), limits), what, limits)
     except ledger.Unreadable as unreadable:
@@ -550,15 +577,14 @@ def generate(args, manifest, limits, digest):
             made["evaluator"].start()
             return client_adapter.Dialogue(*made["dialogue"])
 
-        try:
-            run = {k: entry[k] for k in ("run_id", "task", "arm")}
-            record = arms.run(
-                run, ctx, made["box"], made["candidate"], limits, run_dir,
-                setup=evaluator if made["evaluator"] else None, **made["kw"],
-            )  # fmt: skip
-        finally:
-            if made["evaluator"]:
-                made["evaluator"].stop()
+        # the evaluator is started and stopped inside the run, so what its
+        # removal leaves is sealed with it
+        run = {k: entry[k] for k in ("run_id", "task", "arm")}
+        record = arms.run(
+            run, ctx, made["box"], made["candidate"], limits, run_dir,
+            setup=evaluator if made["evaluator"] else None,
+            teardown=made["evaluator"].stop if made["evaluator"] else None, **made["kw"],
+        )  # fmt: skip
         print(json.dumps({k: record[k] for k in ("run_id", "outcome", "reason")}), flush=True)
         if record["integrity_violations"]:
             print(stopped(entry["run_id"], record["integrity_violations"]), file=sys.stderr)
@@ -590,8 +616,8 @@ def judge_evaluator(manifest, environ, run=subprocess.run):
             name, create, sandbox.EVALUATOR_DIR, ev["cli"], run=run,
             egress=doors(manifest, "evaluator"),
         )  # fmt: skip
-        box.start()
         try:
+            box.start()
             yield {
                 "model": manifest["models"]["evaluator"]["model_id"],
                 "cli": box.cli([ev["credential_env"]]),
@@ -599,7 +625,12 @@ def judge_evaluator(manifest, environ, run=subprocess.run):
                 "place": box,
             }
         finally:
-            box.stop()
+            # a startup that failed part way is removed too; what is left is
+            # recorded in the judgment, which `judge` then seals
+            left = box.stop()
+            if left:
+                path = Path(work).parent / "record" / arms.CLEANUP
+                path.write_text(json.dumps({"left": left}, indent=2) + "\n")
 
     return evaluator
 

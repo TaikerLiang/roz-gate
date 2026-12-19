@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "e223a993e8b740b9a54148f652fe78e686b31da4fd496ca96fc84f291da2fda8",
+    "protocol_digest": "d20370e01915bfdee79bd6b73e233ccbc91903b4d8acd8c16bf483c56c7dd409",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -156,20 +156,20 @@
     "sha256_without_approved_by": "414010e5a0f068fd5f1b2232e4e074d9e8c49ac1ca98bdfd6b358aacc3992fa8"
   },
   "frozen_files": {
-    "README.md": "289c222f66a3f863d17940a980cd83161ab6832c33bf78e688e80ba640a481df",
+    "README.md": "4f1d9f6059282348c09204f6f95622ddd9a9ac762f6a6fd54bec899f62201137",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "f344ad2316d5f38db122ff6a894738e078135b60a385af0eb4678342d320cc60",
-    "spec_eval.py": "e71ba71294982997460e5f9557b741bd8fb48e2ff3b6f851dc72dda5ee86595e",
+    "spec_eval.py": "1243d3f4fdbb508c1ff44332309a3e58df4df61c72ae46d3145021870bfe5ab8",
     "client_adapter.py": "41e7d940b1d6896e2e02464868dc65ab1e00e44dbcf972846b5d5bb70163b390",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
     "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54",
-    "arms.py": "90d0e9cf59c12c08d42ec4f7cbcfd94839df9bf364ddddcdddf45de83bc8e438",
+    "arms.py": "2cab0ba4c399e9a15a088296bb34c2b7b29f46eec73147c662297501b8f9c814",
     "drive_c.py": "f3fbc64b501c1e789e1da379cc64c290adeaa1312202ebd4c383f2f5d2f786de",
     "arm_c_config.json": "cfec1a7c42c153ac0264cd4d286fcea692e8da62d68298e2ca1256c148ce9966",
     "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",
-    "sandbox.py": "7391305e49d3b2148a7a1941a12269253743beb9404fe0e24cdc4ab7c5c4558d",
+    "sandbox.py": "2972603a66843b09eeb7efb71d86176c18a5b006c49e6b111a4a279e99e500f6",
     "bundle.py": "58efb837437eaae33ee8a3aeaf9ef543ec8acfd61704a689326caa397efced42",
     "anonymize.py": "55913debdf5bb513a278d167232f2c54cde16df06083f047d61688fcdf090dfc",
     "judge.py": "de5f29245c2fd734da502b17084f04eda550ea9acc99f71d6c8dbf19ee8a411a",

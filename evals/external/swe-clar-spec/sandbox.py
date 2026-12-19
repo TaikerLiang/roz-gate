@@ -321,11 +321,28 @@ class Docker:
 
     def stop(self):
         """The container, its doors, then its network: every process a call
-        left behind ends with them."""
-        for name in [self.name, *self.doors]:
-            self._docker("rm", "-f", PREFIX + name, check=False)
-        if self.egress:
-            self._docker("network", "rm", internal(self.name), check=False)
+        left behind ends with them. Whatever of them a startup that failed
+        part way had made is removed the same way. Then each is looked for by
+        name: returns what is left (or could not be checked), [] when all is
+        gone. Docker answers "No such container" and "network ... not found"
+        for one that is gone (shown on Docker 29)."""
+        containers = [PREFIX + name for name in [self.name, *self.doors]]
+        networks = [internal(self.name)] if self.egress else []
+        for name in containers:
+            self._docker("rm", "-f", name, check=False)
+        for name in networks:
+            self._docker("network", "rm", name, check=False)
+        left = []
+        for kind, name in [("container", n) for n in containers] + [
+            ("network", n) for n in networks
+        ]:
+            seen = self._docker(kind, "inspect", name, check=False)
+            said = (seen.stderr or "").strip()
+            if seen.returncode == 0:
+                left.append(f"{kind} {name} still exists")
+            elif "no such" not in said.lower() and "not found" not in said.lower():
+                left.append(f"{kind} {name} could not be checked: {said}")
+        return left
 
 
 class Local:
@@ -390,3 +407,4 @@ class Local:
 
     def stop(self):
         self.stopped = True
+        return []

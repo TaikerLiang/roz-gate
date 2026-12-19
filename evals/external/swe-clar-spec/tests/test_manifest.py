@@ -729,6 +729,9 @@ class Recorder:
 
     def __call__(self, argv, **kw):
         self.calls.append(list(argv))
+        if argv[1:3] in (["container", "inspect"], ["network", "inspect"]):
+            # gone, as Docker says after a removal
+            return subprocess.CompletedProcess(argv, 1, "", "Error: No such object")
         out = ""
         if argv[:2] == ["docker", "inspect"]:
             create = [c for c in self.calls if c[:2] == ["docker", "create"]][-1]
@@ -901,6 +904,9 @@ class TestEntryPoints(Case):
                 ["docker", "rm", "-f", "spec479-judge-J-1"],
                 ["docker", "rm", "-f", door],
                 ["docker", "network", "rm", "spec479-judge-J-1-net"],
+                ["docker", "container", "inspect", "spec479-judge-J-1"],
+                ["docker", "container", "inspect", door],
+                ["docker", "network", "inspect", "spec479-judge-J-1-net"],
             ],
         )  # fmt: skip
         # the judge's CLI is given the proxy
@@ -908,6 +914,33 @@ class TestEntryPoints(Case):
                                              "NO_PROXY": "forge"})  # fmt: skip
         self.assertEqual([x for x in run.calls[0] if str(self.tmp) in x], [])
         self.assertNotIn("sk-evaluator-4567", json.dumps(run.calls))
+
+    def test_a_judge_container_whose_start_fails_is_removed_and_what_is_left_recorded(self):
+        class Failing(Recorder):
+            def __call__(self, argv, **kw):
+                if argv[1:3] == ["start", "spec479-judge-J-1"]:
+                    self.calls.append(list(argv))
+                    raise subprocess.CalledProcessError(1, argv)
+                if argv[1:3] == ["container", "inspect"] and argv[3].endswith("-egress"):
+                    self.calls.append(list(argv))
+                    return subprocess.CompletedProcess(argv, 0, "[]", "")
+                return super().__call__(argv, **kw)
+
+        run = Failing()
+        work = self.tmp / "J-1" / "work"
+        (self.tmp / "J-1" / "record").mkdir(parents=True)
+        work.mkdir()
+        evaluator = spec_eval.judge_evaluator(self.manifest, KEYS, run=run)
+        with self.assertRaises(subprocess.CalledProcessError):
+            with evaluator(work):
+                self.fail("no call is made in a container that did not start")
+        door = "spec479-judge-J-1-egress"
+        removed = [c[-1] for c in run.calls if c[1:3] in (["rm", "-f"], ["network", "rm"])]
+        self.assertEqual(removed, ["spec479-judge-J-1", door, "spec479-judge-J-1-net"])
+        self.assertEqual(
+            json.loads((self.tmp / "J-1" / "record" / "cleanup.json").read_text()),
+            {"left": [f"container {door} still exists"]},
+        )
 
     def sealed(self, name, belongs=None, **outcome):
         """A sealed run of the schedule, as an earlier invocation left it:
@@ -947,10 +980,15 @@ class TestEntryPoints(Case):
                 "kw": {},
             }
 
-        def arm(spec, *a, setup=None, **kw):
-            # as `arms.run` does: the evaluator is there before anything else
-            self.dialogues.append(setup() if setup else None)
-            return run(spec, seen)
+        def arm(spec, *a, setup=None, teardown=None, **kw):
+            # as `arms.run` does: the evaluator is there before anything else,
+            # and gone after the run, whatever ended it
+            try:
+                self.dialogues.append(setup() if setup else None)
+                return run(spec, seen)
+            finally:
+                if teardown:
+                    teardown()
 
         self.dialogues = []
         for run_id in sealed:
@@ -1158,6 +1196,39 @@ class TestEntryPoints(Case):
         asked = []
         self.generate(self.ran, sealed=schedule[:2], budget=lambda *a: asked.append(a[1]))
         self.assertEqual(len(asked), len(schedule) - 2)
+
+    def test_a_cleanup_that_failed_refuses_generate_and_judge_until_resolved(self):
+        out = self.tmp / "out"
+        run_dir = self.sealed("01-FIXTURE-2-A-r1")
+        os.chmod(run_dir, 0o755)
+        (run_dir / "cleanup.json").write_text('{"left": ["container spec479-x still exists"]}')
+        os.chmod(run_dir / spec_eval.bundle.SEAL, 0o644)
+        (run_dir / spec_eval.bundle.SEAL).unlink()
+        spec_eval.bundle.seal(run_dir)
+        said = (
+            "runs/01-FIXTURE-2-A-r1/cleanup.json records a cleanup that failed (container "
+            "spec479-x still exists): remove what it names by hand, then add "
+            f'"runs/01-FIXTURE-2-A-r1/cleanup.json" to {out / spec_eval.RESOLVED}'
+        )
+        limits = {"run_wall_seconds": 600, "judgment_timeout_seconds": 300}
+        for what in ("A", "B", "judgment"):
+            self.assertEqual(spec_eval.budget(out, what, limits), said)
+        args = mock.Mock(manifest=self.path, upstream=self.tmp, out=out)
+        started = []
+        with (
+            mock.patch.object(spec_eval.judge, "judge", lambda *a, **kw: started.append(a)),
+            redirect_stderr(io.StringIO()) as err,
+        ):
+            self.assertEqual(spec_eval.judge_run(args, self.manifest, limits, "DIGEST"), 1)
+        self.assertEqual((started, err.getvalue()), ([], f"judge stopped: {said}\n"))
+        # a judgment's record counts the same way
+        (out / spec_eval.RESOLVED).write_text('["runs/01-FIXTURE-2-A-r1/cleanup.json"]')
+        self.assertIsNone(spec_eval.uncleaned(out))
+        record = out / "judgments" / "J-1" / "record"
+        record.mkdir(parents=True)
+        (record / "cleanup.json").write_text('{"left": ["network spec479-y-net still exists"]}')
+        self.assertIn("judgments/J-1/record/cleanup.json records a cleanup that failed",
+                      spec_eval.budget(out, "A", limits))  # fmt: skip
 
     def test_the_budget_is_read_from_what_stands_sealed(self):
         out = self.tmp / "out"

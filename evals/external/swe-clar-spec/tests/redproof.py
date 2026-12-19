@@ -2397,8 +2397,8 @@ MUTANTS = [
     (
         "arms.py",
         "the sandbox is left running",
-        "        finally:\n            box.stop()",
-        "        finally:\n            pass",
+        "        finally:\n            left = box.stop() or []",
+        "        finally:\n            left = []",
         "test_arms",
         [
             "TestOutcomes.test_the_sandbox_is_removed_after_a_good_run_too",
@@ -2701,8 +2701,8 @@ MUTANTS = [
     (
         "sandbox.py",
         "the container is stopped, not removed",
-        '            self._docker("rm", "-f", PREFIX + name, check=False)',
-        '            self._docker("stop", PREFIX + name, check=False)',
+        '            self._docker("rm", "-f", name, check=False)',
+        '            self._docker("stop", name, check=False)',
         "test_arms",
         ["TestCommandLines.test_the_docker_sandbox_runs_these_command_lines"],
     ),
@@ -3321,8 +3321,8 @@ MUTANTS = [
     (
         "spec_eval.py",
         "the judge's container is left running",
-        "        finally:\n            box.stop()\n",
-        "        finally:\n            pass\n",
+        "            left = box.stop()\n            if left:\n",
+        "            left = []\n            if left:\n",
         "test_manifest",
         ["TestEntryPoints.test_the_judges_container_has_no_mount_and_is_removed"],
     ),
@@ -3361,8 +3361,8 @@ MUTANTS = [
     (
         "spec_eval.py",
         "the evaluator's container outlives a broken run",
-        '            if made["evaluator"]:\n                made["evaluator"].stop()',
-        "            pass",
+        'teardown=made["evaluator"].stop if made["evaluator"] else None,',
+        "teardown=lambda: [],",
         "test_manifest",
         [
             "TestEntryPoints.test_the_evaluators_container_is_removed_when_a_run_breaks",
@@ -4008,8 +4008,15 @@ MUTANTS = [
     (
         "arms.py",
         "a traceback is written for every run",
-        '            with open(run_dir / ERROR, "x") as f:\n                f.write(traceback.format_exc())\n        finally:\n            box.stop()',  # noqa: E501
-        "        finally:\n            box.stop()\n            (run_dir / ERROR).write_text('')",
+        (
+            '            with open(run_dir / ERROR, "x") as f:\n'
+            "                f.write(traceback.format_exc())\n"
+            "        finally:\n            left = box.stop() or []"
+        ),
+        (
+            "        finally:\n            left = box.stop() or []\n"
+            "            (run_dir / ERROR).write_text('')"
+        ),
         "test_arms",
         ["TestOutcomes.test_a_run_that_ends_on_no_exception_has_no_traceback"],
     ),
@@ -4077,8 +4084,8 @@ MUTANTS = [
     (
         "spec_eval.py",
         "the evaluator is started outside the run",
-        'setup=evaluator if made["evaluator"] else None, **made["kw"],',
-        '**made["kw"],',
+        '            setup=evaluator if made["evaluator"] else None,\n',
+        "",
         "test_manifest",
         [
             "TestEntryPoints.test_the_dialogue_is_made_by_the_runs_setup",
@@ -4765,6 +4772,113 @@ MUTANTS = [
         "test_e2e",
         ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
     ),
+    # ---- PR 4: container lifecycle (Paul's review) ----
+    (
+        "sandbox.py",
+        "a container or network that is still there is not reported",
+        "            if seen.returncode == 0:\n                left.append",
+        "            if False:\n                left.append",
+        "test_arms",
+        ["TestCommandLines.test_what_a_stop_leaves_is_reported"],
+    ),
+    (
+        "sandbox.py",
+        "a check that could not be made reads as gone",
+        '            elif "no such" not in said.lower() and "not found" not in said.lower():\n',
+        "            elif False:\n",
+        "test_arms",
+        ["TestCommandLines.test_what_a_stop_leaves_is_reported"],
+    ),
+    (
+        "sandbox.py",
+        "a network that is gone reads as could not be checked",
+        ' and "not found" not in said.lower():\n',
+        ":\n",
+        "test_arms",
+        ["TestCommandLines.test_a_startup_that_fails_at_any_step_is_removed_whole"],
+    ),
+    (
+        "sandbox.py",
+        "a stop removes no door",
+        "        containers = [PREFIX + name for name in [self.name, *self.doors]]\n",
+        "        containers = [PREFIX + self.name]\n",
+        "test_arms",
+        ["TestCommandLines.test_a_startup_that_fails_at_any_step_is_removed_whole"],
+    ),
+    (
+        "spec_eval.py",
+        "the judge's container is started outside the try that stops it",
+        "        try:\n            box.start()\n            yield {",
+        "        box.start()\n        try:\n            yield {",
+        "test_manifest",
+        [
+            "TestEntryPoints.test_a_judge_container_whose_start_fails_is_removed_and_what_is_left_recorded"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "what the judge's container left is not recorded",
+        "            left = box.stop()\n            if left:\n",
+        "            left = box.stop()\n            if False:\n",
+        "test_manifest",
+        [
+            "TestEntryPoints.test_a_judge_container_whose_start_fails_is_removed_and_what_is_left_recorded"
+        ],
+    ),
+    (
+        "arms.py",
+        "the evaluator is not torn down by the run",
+        "            if teardown:\n                left += teardown() or []\n",
+        "",
+        "test_arms",
+        [
+            "TestDirectArms.test_an_evaluator_whose_start_fails_is_torn_down_too",
+            "TestDirectArms.test_what_a_cleanup_left_is_sealed_with_the_run",
+        ],
+    ),
+    (
+        "arms.py",
+        "what a cleanup left is not sealed with the run",
+        '        files[CLEANUP] = {"left": left}\n',
+        "        pass\n",
+        "test_arms",
+        ["TestDirectArms.test_what_a_cleanup_left_is_sealed_with_the_run"],
+    ),
+    (
+        "spec_eval.py",
+        "generate gives the run no teardown",
+        'teardown=made["evaluator"].stop if made["evaluator"] else None,',
+        "teardown=None,",
+        "test_manifest",
+        [
+            "TestEntryPoints.test_generate_runs_the_schedule_in_its_order",
+            "TestEntryPoints.test_the_evaluators_container_is_removed_when_a_run_breaks",
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "a failed cleanup does not refuse the next run",
+        "    failed = uncleaned(out)\n    if failed:\n        return failed\n",
+        "",
+        "test_manifest",
+        ["TestEntryPoints.test_a_cleanup_that_failed_refuses_generate_and_judge_until_resolved"],
+    ),
+    (
+        "spec_eval.py",
+        "a resolved cleanup still refuses",
+        "        if rel not in done:\n",
+        "        if True:\n",
+        "test_manifest",
+        ["TestEntryPoints.test_a_cleanup_that_failed_refuses_generate_and_judge_until_resolved"],
+    ),
+    (
+        "spec_eval.py",
+        "a judgment's failed cleanup is not seen",
+        'out.glob("judgments/*/record/" + arms.CLEANUP)',
+        'out.glob("judgments/*/none/" + arms.CLEANUP)',
+        "test_manifest",
+        ["TestEntryPoints.test_a_cleanup_that_failed_refuses_generate_and_judge_until_resolved"],
+    ),
     # ---- PR 4: a reservation holds the grace of a call cut at its limit (Codex P2) ----
     (
         "ledger.py",
@@ -5057,8 +5171,8 @@ MUTANTS = [
     (
         "sandbox.py",
         "a container's doors are left behind",
-        "        for name in [self.name, *self.doors]:",
-        "        for name in [self.name]:",
+        "        for name in containers:\n",
+        "        for name in containers[:1]:\n",
         "test_arms",
         [
             "TestCommandLines.test_a_container_with_doors_runs_these_command_lines",
@@ -5070,8 +5184,8 @@ MUTANTS = [
     (
         "sandbox.py",
         "a container's network is left behind",
-        '            self._docker("network", "rm", internal(self.name), check=False)\n',
-        "",
+        '            self._docker("network", "rm", name, check=False)\n',
+        "            pass\n",
         "test_arms",
         [
             "TestCommandLines.test_a_container_with_doors_runs_these_command_lines",
@@ -5160,10 +5274,10 @@ MUTANTS = [
         "spec_eval.py",
         "the judge's container has no doors",
         (
-            '            egress=doors(manifest, "evaluator"),\n        )  # fmt: skip\n        '
-            "box.start()"
+            '            egress=doors(manifest, "evaluator"),\n'
+            "        )  # fmt: skip\n        try:\n            box.start()"
         ),
-        "        )  # fmt: skip\n        box.start()",
+        "        )  # fmt: skip\n        try:\n            box.start()",
         "test_manifest",
         ["TestEntryPoints.test_the_judges_container_has_no_mount_and_is_removed"],
     ),

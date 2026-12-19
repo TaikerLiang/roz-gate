@@ -71,6 +71,7 @@ RELAY = (
 ORACLE = "# Reference requirements\nThese are the complete requirements of this task."
 NEEDED = ("process_timeout_seconds", "run_wall_seconds")
 ERROR = "error.txt"  # the traceback of a run that ended on an exception
+CLEANUP = "cleanup.json"  # what a container's removal left: nothing more starts
 
 
 OutOfTime = client_adapter.OutOfTime  # the run's wall limit passed before a call could start
@@ -234,14 +235,16 @@ def now():
 
 def run(
     spec, ctx, box, candidate, limits, run_dir, meta=None, dialogue=None, clarification=None,
-    plugin=None, setup=None,
+    plugin=None, setup=None, teardown=None,
 ):  # fmt: skip
     """One run, to its sealed directory. `run_dir` must not hold a run. `meta`
     is recorded as given (the protocol and runtime the run belongs to).
     `dialogue` is arm B's and C's, `clarification` upstream's prompt for B,
     `plugin` arm C's (`drive_c.run`). `setup`, when given, is called first
     and returns the dialogue: what it raises ends the run like any other
-    failure of the sandbox, sealed."""
+    failure of the sandbox, sealed. `teardown`, when given, is called after
+    the box is stopped (the evaluator's container: `generate`). What either
+    stop reports left behind goes to `cleanup.json`, sealed with the run."""
     run_dir, arm = Path(run_dir), spec["arm"]
     (run_dir / "raw" / "claude").mkdir(parents=True)
     needed = NEEDED + {"B": ("arm_b_turns_per_run",), "C": ("arm_c_rounds_per_run",)}.get(arm, ())
@@ -306,7 +309,9 @@ def run(
             with open(run_dir / ERROR, "x") as f:
                 f.write(traceback.format_exc())
         finally:
-            box.stop()
+            left = box.stop() or []
+            if teardown:
+                left += teardown() or []
         artifact = bundle.collect(fetched, run_dir)
     outcome, reason = failed or (
         ("completed", None) if artifact["files"] else ("no_artifact", None)
@@ -358,6 +363,8 @@ def run(
             ]
         ],
     }
+    if left:
+        files[CLEANUP] = {"left": left}
     for name, content in files.items():
         with open(run_dir / name, "x") as f:
             f.write(json.dumps(content, indent=2) + "\n")

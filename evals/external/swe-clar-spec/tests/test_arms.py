@@ -152,6 +152,34 @@ class TestDirectArms(RunCase):
         kept = json.loads((run_dir / bundle.MANIFEST).read_text())
         self.assertEqual(kept["skipped"], ["pipe"])
 
+    def test_what_a_cleanup_left_is_sealed_with_the_run(self):
+        box = sandbox.Local(self.tmp / "left.box", [str(CODE / "fake_cli" / "claude")],
+                            image=self.image())  # fmt: skip
+        box.stop = lambda: ["container spec479-a still exists"]
+        teardown = lambda: ["network spec479-b-net still exists"]  # noqa: E731
+        out, run_dir, _ = self.generate("A", [self.turn("Done.", wrote())], box=box,
+                                        teardown=teardown)  # fmt: skip
+        self.assertEqual(out["outcome"], "completed")
+        self.assertEqual(
+            json.loads((run_dir / arms.CLEANUP).read_text()),
+            {"left": ["container spec479-a still exists", "network spec479-b-net still exists"]},
+        )
+        self.assertEqual(bundle.verify(run_dir), [])
+        _, clean, _ = self.generate("A", [self.turn("Done.", wrote())], name="clean")
+        self.assertFalse((clean / arms.CLEANUP).exists())
+
+    def test_an_evaluator_whose_start_fails_is_torn_down_too(self):
+        torn = []
+
+        def setup():
+            raise subprocess.CalledProcessError(1, ["docker", "start", "spec479-e"])
+
+        calls = [self.turn("Done.", wrote())]
+        out, run_dir, _ = self.generate("A", calls, setup=setup, teardown=lambda: torn.append(1))
+        self.assertEqual((out["outcome"], out["reason"]), ("infrastructure", "CalledProcessError"))
+        self.assertEqual(torn, [1])
+        self.assertEqual(bundle.verify(run_dir), [])
+
     def test_a_check_that_hangs_ends_the_run_sealed(self):
         # the walk after the run never returns: past the bound, infrastructure
         walk, walks = native.walk_box, []
@@ -447,7 +475,9 @@ class TestContainerMismatch(RunCase):
             ("container_mismatch", "spec479-01-T-A-r1", ["1 mount(s)"]),
         )
         self.assertIn(found["class"], arms.proc.INTEGRITY)
-        self.assertEqual([a[1] for a in run.argvs], ["create", "start", "inspect", "rm"])
+        self.assertEqual(
+            [a[1] for a in run.argvs], ["create", "start", "inspect", "rm", "container"]
+        )  # the last: the check that it is gone
         bundle.verify(run_dir)
 
     def test_an_evaluator_container_that_is_not_the_one_asked_for_makes_no_call(self):
@@ -1326,16 +1356,19 @@ class Recorder:
     is what `docker inspect` prints; `has` what the container says of a path
     `Docker.get` asks about ("present", "absent", or nothing at all)."""
 
-    def __init__(self, inspect="[]", has="present", **codes):
+    def __init__(self, inspect="[]", has="present", left=(), **codes):
         self.argvs, self.codes, self.inspect, self.has = (
             [],
             codes,
             inspect,
             has,
         )  # codes by subcommand
+        self.left = left  # what `docker container/network inspect` still finds after a stop
 
     def __call__(self, argv, **kw):
         self.argvs.append(argv)
+        if argv[1] in ("container", "network") and argv[2] == "inspect":
+            return gone(argv, argv[3] in self.left)
         code = self.codes.get(argv[1], 0)
         if code and kw.get("check"):
             raise subprocess.CalledProcessError(code, argv)
@@ -1343,6 +1376,14 @@ class Recorder:
         if sandbox.HAS in argv and not code:
             out = self.has + "\n" if self.has else ""
         return subprocess.CompletedProcess(argv, code, out, "")
+
+
+def gone(argv, left=False):
+    """Docker's answer to `docker container/network inspect` after a removal."""
+    if left:
+        return subprocess.CompletedProcess(argv, 0, "[]", "")
+    said = "No such container: %s" if argv[1] == "container" else "network %s not found"
+    return subprocess.CompletedProcess(argv, 1, "", "Error response from daemon: " + said % argv[3])
 
 
 class DoorRecorder(Recorder):
@@ -1401,6 +1442,56 @@ class TestCommandLines(unittest.TestCase):
                             ("-w", "/workspace"), ("--user", "1000:1000")):  # fmt: skip
             self.assertEqual(argv[argv.index(flag) + 1], value)
         self.assertEqual(argv.count("--network"), 1)
+
+    def test_a_startup_that_fails_at_any_step_is_removed_whole(self):
+        # every command start() issues, failing in turn: what was made by then
+        # (networks, doors, the container) is removed by stop(), and found gone
+        steps = len(self.started(DoorRecorder()).argvs)
+        for k in range(steps):
+            with self.subTest(failing=k):
+                run = DoorRecorder()
+                calls = run.__call__
+
+                def failing(argv, k=k, calls=calls, run=run, **kw):
+                    if len(run.argvs) == k:
+                        run.argvs.append(argv)
+                        raise subprocess.CalledProcessError(1, argv)
+                    return calls(argv, **kw)
+
+                run.__call__ = failing
+                box = self.doored(failing)
+                with self.assertRaises(subprocess.CalledProcessError):
+                    box.start()
+                self.assertEqual(box.stop(), [])
+                made = [a[a.index("--name") + 1] for a in run.argvs if a[1] == "create"]
+                made += [a[-1] for a in run.argvs if a[1:3] == ["network", "create"]]
+                removed = [a[-1] for a in run.argvs
+                           if a[1:3] == ["rm", "-f"] or a[1:3] == ["network", "rm"]]  # fmt: skip
+                self.assertTrue(set(made) <= set(removed), (made, removed))
+
+    def started(self, run):
+        self.doored(run).start()
+        return run
+
+    def test_what_a_stop_leaves_is_reported(self):
+        run = DoorRecorder(left=("spec479-r-egress", "spec479-r-net"))
+        box = self.doored(run)
+        box.start()
+        self.assertEqual(
+            box.stop(),
+            ["container spec479-r-egress still exists", "network spec479-r-net still exists"],
+        )
+
+        def daemon_down(argv, **kw):
+            if argv[2:3] == ["inspect"]:
+                return subprocess.CompletedProcess(argv, 1, "", "Cannot connect to the daemon")
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        box = sandbox.Docker("r", [], "/workspace", ["claude"], run=daemon_down)
+        self.assertEqual(
+            box.stop(),
+            ["container spec479-r could not be checked: Cannot connect to the daemon"],
+        )
 
     def test_a_check_in_a_container_is_bounded(self):
         kept = []
@@ -1553,6 +1644,7 @@ class TestCommandLines(unittest.TestCase):
                 ],
                 ["docker", "cp", "spec479-r:/workspace/specification", "/host/out"],
                 ["docker", "rm", "-f", "spec479-r"],
+                ["docker", "container", "inspect", "spec479-r"],
             ],
         )
         self.assertEqual(
@@ -1593,6 +1685,10 @@ class TestCommandLines(unittest.TestCase):
                 ["docker", "rm", "-f", proxy],
                 ["docker", "rm", "-f", forge],
                 ["docker", "network", "rm", "spec479-r-net"],
+                ["docker", "container", "inspect", "spec479-r"],
+                ["docker", "container", "inspect", proxy],
+                ["docker", "container", "inspect", forge],
+                ["docker", "network", "inspect", "spec479-r-net"],
             ],
         )  # fmt: skip
         # the CLI gets the proxy, and the forge past it, by value; a credential by name

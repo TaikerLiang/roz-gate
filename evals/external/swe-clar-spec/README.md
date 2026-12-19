@@ -964,6 +964,25 @@ and goes on with the next one. **Nothing is retried**, and the run is not
 made again. Only a driver that is killed leaves an unsealed directory, and
 `generate` stops at one until the maintainer has looked at it.
 
+**Every container is removed, or the removal's failure is on record.** Each
+container (the candidate's, a run's evaluator, the judge's, their doors and
+internal networks) is started inside the `try` whose `finally` removes it,
+so a startup that fails part way removes whatever it had made. After the
+removal each is looked for by name (`docker container inspect`, `docker
+network inspect`). Docker 29 answers "No such container" and "network ...
+not found" for one that is gone (shown model-free). Anything still there, or
+that could not be checked, is written to the run's `cleanup.json` (a
+judgment's `record/cleanup.json`) and sealed with it. While one stands,
+`generate` and `judge` refuse:
+
+    generate stopped before <run>: runs/<run>/cleanup.json records a cleanup
+    that failed (container spec479-… still exists): remove what it names by
+    hand, then add "runs/<run>/cleanup.json" to <out>/cleanup-resolved.json
+
+There is no switch. The maintainer removes the leftovers by hand and lists
+the record in `<out>/cleanup-resolved.json` (a JSON list of paths under
+`--out`), which lifts that refusal and no other.
+
 These names replace the six this page gave at revision 2, which were written
 before the arms existed. A failed run keeps its history and its reason and
 is never run again to get a specification. Nothing is retried.
