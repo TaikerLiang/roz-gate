@@ -36,8 +36,9 @@ credential variable) has no value. `judge` refuses on the same grounds.
 Past the refusal, `generate` runs the schedule in its frozen order, one run
 at a time, each in a container of its own (`prepare`, `arms.run`). A run
 that is sealed is never run again, and it is verified before it is passed
-over (`standing`): changed since its seal, or recording an integrity
-violation, it stops the schedule. A directory that exists unsealed stops it
+over (`standing`): changed since its seal, generated under another protocol
+or runtime configuration, or recording an integrity violation, it stops the
+schedule. A directory that exists unsealed stops it
 too. `--run` may name only the next run that is not sealed.
 `judge` judges one sealed run once, in a new directory (`judge.py`). Neither
 has a switch for a scripted CLI or for `sandbox.Local`: the tests reach the
@@ -451,17 +452,26 @@ def stopped(run_id, violations):
     return f"generate stopped: {run_id} records an integrity violation: {said}"
 
 
-def standing(run_dir, run_id):
+def standing(run_dir, run_id, current):
     """Why a sealed run of the schedule stops it, or None. The schedule's
     order is frozen: a run is started only when every run before it stands
-    sealed and unchanged, is the run its directory is named for, and records
-    no integrity violation."""
+    sealed and unchanged, is the run its directory is named for, was
+    generated under the protocol and runtime configuration in force
+    (`current`: `meta`), and records no integrity violation."""
     changed = bundle.verify(run_dir)
     if changed:
         return f"generate stopped: {run_id} is not as it was sealed: " + "; ".join(changed)
     outcome = json.loads((run_dir / "outcome.json").read_text())
     if outcome.get("run_id") != run_id:
         return f"generate stopped: the directory of {run_id} holds another run"
+    path = run_dir / "manifest.json"
+    recorded = json.loads(path.read_text()) if path.is_file() else {}
+    for key in ("protocol_revision", "protocol_digest", "runtime_digest"):
+        if recorded.get(key) is None or recorded[key] != current[key]:
+            return (
+                f"generate stopped: {run_id} was generated under another protocol or "
+                "runtime configuration"
+            )
     if outcome["integrity_violations"]:
         return stopped(run_id, outcome["integrity_violations"])
 
@@ -477,7 +487,7 @@ def generate(args, manifest, limits, digest):
     for entry in planned(manifest, selection):
         run_dir = Path(args.out).resolve() / "runs" / entry["run_id"]
         if (run_dir / bundle.SEAL).is_file():
-            problem = standing(run_dir, entry["run_id"])
+            problem = standing(run_dir, entry["run_id"], meta(manifest, digest))
             if problem:
                 print(problem, file=sys.stderr)
                 return 1

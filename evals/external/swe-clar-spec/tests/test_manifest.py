@@ -837,10 +837,13 @@ class TestEntryPoints(Case):
         self.assertEqual([x for x in run.calls[0] if str(self.tmp) in x], [f"{w}:{w}", w])
         self.assertNotIn("sk-evaluator-4567", json.dumps(run.calls))
 
-    def sealed(self, name, **outcome):
-        """A sealed run of the schedule, as an earlier invocation left it."""
+    def sealed(self, name, belongs=None, **outcome):
+        """A sealed run of the schedule, as an earlier invocation left it:
+        under the configuration `generate` is called with, or `belongs`."""
         run_id, run_dir = name, self.tmp / "out" / "runs" / name
         run_dir.mkdir(parents=True)
+        current = spec_eval.meta(self.manifest, "DIGEST")
+        (run_dir / "manifest.json").write_text(json.dumps({**current, **(belongs or {})}))
         record = {"run_id": run_id, "outcome": "completed", "integrity_violations": [], **outcome}
         (run_dir / "outcome.json").write_text(json.dumps(record))
         spec_eval.bundle.seal(run_dir)
@@ -1003,6 +1006,39 @@ class TestEntryPoints(Case):
                 f"generate stopped: {schedule[1]} records an integrity violation: "
                 "candidate model_mismatch\n",
             )
+
+    def test_a_sealed_run_of_another_configuration_stops_the_schedule(self):
+        schedule = self.manifest["design"]["schedule"]
+        for what, belongs in (
+            ("another protocol digest", {"protocol_digest": "ANOTHER"}),
+            ("another protocol revision", {"protocol_revision": 2}),
+            ("another runtime digest", {"runtime_digest": "0" * 64}),
+            ("no runtime digest", {"runtime_digest": None}),
+            ("neither digest", {"protocol_digest": None, "runtime_digest": None}),
+        ):
+            with self.subTest(what):
+                self.setUp()
+                self.sealed(schedule[0])
+                self.sealed(schedule[1], belongs=belongs)
+                for only in (None, schedule[2]):
+                    code, err = self.generate(self.ran, only=only)
+                    self.assertEqual((code, self.ids()), (1, []))
+                    self.assertEqual(
+                        err,
+                        f"generate stopped: {schedule[1]} was generated under another protocol "
+                        "or runtime configuration\n",
+                    )
+
+    def test_a_sealed_run_with_no_manifest_stops_the_schedule(self):
+        schedule = self.manifest["design"]["schedule"]
+        run_dir = self.tmp / "out" / "runs" / schedule[0]
+        run_dir.mkdir(parents=True)
+        record = {"run_id": schedule[0], "integrity_violations": []}
+        (run_dir / "outcome.json").write_text(json.dumps(record))
+        spec_eval.bundle.seal(run_dir)
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, self.ids()), (1, []))
+        self.assertIn("was generated under another protocol or runtime configuration", err)
 
     def test_a_directory_that_holds_another_run_stops_the_schedule(self):
         schedule = self.manifest["design"]["schedule"]

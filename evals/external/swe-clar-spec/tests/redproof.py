@@ -3567,6 +3567,50 @@ MUTANTS = [
             "TestStopBoundary.test_an_index_flag_does_not_hide_a_changed_file",
         ],
     ),
+    # ---- spec_eval.py: a sealed run belongs to the configuration in force ----
+    (
+        "spec_eval.py",
+        "a sealed run of another configuration is passed over",
+        "        if recorded.get(key) is None or recorded[key] != current[key]:",
+        "        if False:",
+        "test_manifest",
+        [
+            "TestEntryPoints.test_a_sealed_run_of_another_configuration_stops_the_schedule",
+            "TestEntryPoints.test_a_sealed_run_with_no_manifest_stops_the_schedule",
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "the runtime digest of a sealed run is not compared",
+        '    for key in ("protocol_revision", "protocol_digest", "runtime_digest"):',
+        '    for key in ("protocol_revision", "protocol_digest"):',
+        "test_manifest",
+        ["TestEntryPoints.test_a_sealed_run_of_another_configuration_stops_the_schedule"],
+    ),
+    (
+        "spec_eval.py",
+        "the protocol digest of a sealed run is not compared",
+        '    for key in ("protocol_revision", "protocol_digest", "runtime_digest"):',
+        '    for key in ("protocol_revision", "runtime_digest"):',
+        "test_manifest",
+        ["TestEntryPoints.test_a_sealed_run_of_another_configuration_stops_the_schedule"],
+    ),
+    (
+        "spec_eval.py",
+        "the protocol revision of a sealed run is not compared",
+        '    for key in ("protocol_revision", "protocol_digest", "runtime_digest"):',
+        '    for key in ("protocol_digest", "runtime_digest"):',
+        "test_manifest",
+        ["TestEntryPoints.test_a_sealed_run_of_another_configuration_stops_the_schedule"],
+    ),
+    (
+        "spec_eval.py",
+        "a sealed run with no manifest crashes generate",
+        "    recorded = json.loads(path.read_text()) if path.is_file() else {}",
+        "    recorded = json.loads(path.read_text())",
+        "test_manifest",
+        ["TestEntryPoints.test_a_sealed_run_with_no_manifest_stops_the_schedule"],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break
