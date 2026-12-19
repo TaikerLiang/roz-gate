@@ -2707,10 +2707,39 @@ MUTANTS = [
     (
         "arms.py",
         "arm C runs without a round limit",
-        'needed = NEEDED + (("arm_c_rounds_per_run",) if arm == "C" else ())',
-        "needed = NEEDED",
+        '"C": ("arm_c_rounds_per_run",)}',
+        "}",
         "test_arms",
         ["TestArmCOutcomes.test_arm_c_needs_its_round_limit"],
+    ),
+    (
+        "arms.py",
+        "arm B runs without a turn limit",
+        '{"B": ("arm_b_turns_per_run",), "C"',
+        '{"C"',
+        "test_arms",
+        ["TestClarify.test_arm_b_needs_its_turn_limit"],
+    ),
+    (
+        "arms.py",
+        "arm B's turn limit allows one turn more",
+        'if len(call.records) >= call.limits["arm_b_turns_per_run"]:',
+        'if len(call.records) > call.limits["arm_b_turns_per_run"]:',
+        "test_arms",
+        [
+            "TestClarify.test_arm_b_ends_before_a_turn_past_its_limit_and_keeps_what_was_written",
+        ],
+    ),
+    (
+        "arms.py",
+        "arm B's turn limit ends a run that finished on its last turn",
+        "            return failed\n        if not said.strip():",
+        (
+            '            return failed if len(call.records) < 2 else ("round_limit", "x")\n'
+            "        if not said.strip():"
+        ),
+        "test_arms",
+        ["TestClarify.test_a_run_that_finishes_on_its_last_allowed_turn_is_complete"],
     ),
     # ---- judge.py: validation, blindness, re-judgment, what is judged ----
     (
@@ -3867,6 +3896,322 @@ MUTANTS = [
         "test_egress",
         ["TestSource.test_it_imports_the_standard_library_only_and_answers_no_dns"],
     ),
+    # ---- PR 4: the ledger and the aggregate limits ----
+    (
+        "ledger.py",
+        "a directory is counted without its seal",
+        "            if changed:\n                raise Unreadable(",
+        "            if False:\n                raise Unreadable(",
+        "test_ledger",
+        [
+            "TestCalls.test_a_directory_that_is_not_sealed_is_not_skipped",
+            "TestCalls.test_a_run_changed_after_its_seal_is_not_counted_as_recorded",
+            "TestCalls.test_a_judgment_that_is_not_sealed_is_not_skipped",
+        ],
+    ),
+    (
+        "ledger.py",
+        "the judgments are not in the ledger",
+        'for kind in ("runs", "judgments"):',
+        'for kind in ("runs",):',
+        "test_ledger",
+        [
+            "TestCalls.test_every_call_on_record_is_read_with_where_it_was_made",
+            "TestTally.test_calls_are_counted_by_role_and_judgments_apart",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a call does not say where it was made",
+        'rows += [{"where": directory.name, **u} for u in usage]',
+        "rows += usage",
+        "test_ledger",
+        ["TestCalls.test_every_call_on_record_is_read_with_where_it_was_made"],
+    ),
+    (
+        "ledger.py",
+        "an empty output directory cannot be read",
+        "for directory in sorted(root.iterdir()) if root.is_dir() else []:",
+        "for directory in sorted(root.iterdir()):",
+        "test_ledger",
+        ["TestCalls.test_nothing_on_record_is_an_empty_ledger"],
+    ),
+    (
+        "ledger.py",
+        "a lower bound is taken for the whole",
+        'OBSERVED = ("measured", "derived")',
+        'OBSERVED = ("measured", "derived", "partial")',
+        "test_ledger",
+        [
+            "TestTally.test_a_cost_that_was_not_observed_is_not_inferred",
+            "TestTally.test_tokens_reported_in_part_are_not_observed",
+        ],
+    ),
+    (
+        "ledger.py",
+        "usage that was not reported counts as none used",
+        'return field["value"] if field["class"] in OBSERVED else None',
+        'return field["value"] or 0',
+        "test_ledger",
+        [
+            "TestTally.test_a_cost_that_was_not_observed_is_not_inferred",
+            "TestRefusal.test_usage_that_was_not_observed_refuses_the_next_run",
+        ],
+    ),
+    (
+        "ledger.py",
+        "the CLI's own estimate is not taken as observed",
+        'OBSERVED = ("measured", "derived")',
+        'OBSERVED = ("measured",)',
+        "test_ledger",
+        ["TestTally.test_the_candidates_cost_is_summed_where_it_was_reported"],
+    ),
+    (
+        "ledger.py",
+        "the output tokens are not counted",
+        'for k in ("input_tokens", "output_tokens")]',
+        'for k in ("input_tokens",)]',
+        "test_ledger",
+        [
+            "TestTally.test_the_evaluators_tokens_are_its_calls_and_the_judges",
+            "TestTally.test_tokens_reported_in_part_are_not_observed",
+        ],
+    ),
+    (
+        "ledger.py",
+        "the judge's tokens are not counted",
+        'total(by["evaluator"] + by["judge"], tokens)',
+        'total(by["evaluator"], tokens)',
+        "test_ledger",
+        ["TestTally.test_the_evaluators_tokens_are_its_calls_and_the_judges"],
+    ),
+    (
+        "ledger.py",
+        "the Supervisor's calls are not counted",
+        '("evaluator", ("client", "supervisor")),',
+        '("evaluator", ("client",)),',
+        "test_ledger",
+        ["TestTally.test_calls_are_counted_by_role_and_judgments_apart"],
+    ),
+    (
+        "ledger.py",
+        "wall time is the candidate's only",
+        'total(rows, lambda r: observed(r["timing"]["wall_seconds"]))',
+        'total(by["candidate"], lambda r: observed(r["timing"]["wall_seconds"]))',
+        "test_ledger",
+        ["TestTally.test_wall_time_is_every_calls"],
+    ),
+    (
+        "ledger.py",
+        "a limit declared unenforced is enforced",
+        '"enforced": limits.get(k) not in (None, NOT_ENFORCED),',
+        '"enforced": limits.get(k) is not None,',
+        "test_ledger",
+        [
+            "TestTally.test_each_limit_says_whether_it_is_enforced",
+            "TestRefusal.test_a_limit_that_is_not_enforced_is_not_compared",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a limit with no value is enforced",
+        '"enforced": limits.get(k) not in (None, NOT_ENFORCED),',
+        '"enforced": limits.get(k) != NOT_ENFORCED,',
+        "test_ledger",
+        [
+            "TestTally.test_each_limit_says_whether_it_is_enforced",
+            "TestRefusal.test_a_limit_that_is_not_enforced_is_not_compared",
+        ],
+    ),
+    (
+        "ledger.py",
+        "nothing is reserved for the next run",
+        "elif used + add > limit:",
+        "elif used > limit:",
+        "test_ledger",
+        [
+            "TestRefusal.test_a_count_is_reserved_before_the_run",
+            "TestRefusal.test_the_evaluators_calls_are_reserved_for_the_arms_that_have_a_client",
+            "TestRefusal.test_wall_time_is_reserved",
+            "TestRefusal.test_a_judgment_is_reserved",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a run that would exactly reach a limit is refused",
+        "elif used + add > limit:",
+        "elif used + add >= limit:",
+        "test_ledger",
+        [
+            "TestRefusal.test_a_count_is_reserved_before_the_run",
+            "TestRefusal.test_wall_time_is_reserved",
+        ],
+    ),
+    (
+        "ledger.py",
+        "every next run is refused",
+        "        add = most.get(key)",
+        "        add = limit + 1",
+        "test_ledger",
+        ["TestRefusal.test_within_every_limit_the_next_one_may_start"],
+    ),
+    (
+        "ledger.py",
+        "unobserved usage does not stop anything",
+        '        if row["unobserved_calls"]:',
+        "        if False:",
+        "test_ledger",
+        ["TestRefusal.test_usage_that_was_not_observed_refuses_the_next_run"],
+    ),
+    (
+        "ledger.py",
+        "a usage limit may be passed before it stops anything",
+        "            if used >= limit:",
+        "            if used > limit:",
+        "test_ledger",
+        ["TestRefusal.test_a_usage_limit_that_is_reached_refuses_the_next_run"],
+    ),
+    (
+        "ledger.py",
+        "an exchange's first attempt is not counted",
+        'attempts = limits["supervisor_revisions_per_reply"] + 1',
+        'attempts = limits["supervisor_revisions_per_reply"]',
+        "test_ledger",
+        ["TestWorstCase.test_an_exchange_is_two_calls_an_attempt_and_a_run_has_its_question_limit"],
+    ),
+    (
+        "ledger.py",
+        "an attempt is taken for one call",
+        'limits["client_questions_per_run"] * 2 * attempts',
+        'limits["client_questions_per_run"] * attempts',
+        "test_ledger",
+        ["TestWorstCase.test_an_exchange_is_two_calls_an_attempt_and_a_run_has_its_question_limit"],
+    ),
+    (
+        "ledger.py",
+        "arm B is taken to make one candidate call",
+        '            turns = limits["arm_b_turns_per_run"]',
+        "            turns = 1",
+        "test_ledger",
+        [
+            "TestWorstCase.test_arm_b_makes_at_most_its_turns",
+            "TestRefusal.test_arm_bs_candidate_calls_are_reserved_too",
+        ],
+    ),
+    (
+        "ledger.py",
+        "arm C is taken to make one candidate call",
+        '            turns = limits["arm_c_rounds_per_run"]',
+        "            turns = 1",
+        "test_ledger",
+        [
+            "TestWorstCase.test_arm_c_makes_one_candidate_call_a_round",
+            "TestRefusal.test_a_count_is_reserved_before_the_run",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a judgment reserves no time",
+        '(0, 0, 1, limits["judgment_timeout_seconds"])',
+        "(0, 0, 1, 0)",
+        "test_ledger",
+        [
+            "TestWorstCase.test_a_judgment_is_one_call_within_its_timeout",
+            "TestRefusal.test_wall_time_is_reserved",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a judgment is not reserved",
+        '(0, 0, 1, limits["judgment_timeout_seconds"])',
+        '(0, 0, 0, limits["judgment_timeout_seconds"])',
+        "test_ledger",
+        ["TestRefusal.test_a_judgment_is_reserved"],
+    ),
+    (
+        "ledger.py",
+        "a run reserves no time",
+        '(turns, evaluator, 0, limits["run_wall_seconds"])',
+        "(turns, evaluator, 0, 0)",
+        "test_ledger",
+        [
+            "TestWorstCase.test_a_direct_run_is_one_candidate_call_within_the_runs_wall_limit",
+            "TestRefusal.test_wall_time_is_reserved",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a refusal does not say what its worst case follows from",
+        " (from {json.dumps(inputs, sort_keys=True)})",
+        "",
+        "test_ledger",
+        ["TestRefusal.test_a_count_is_reserved_before_the_run"],
+    ),
+    (
+        "spec_eval.py",
+        "generate does not ask the pilot's budget",
+        'problem = budget(args.out, entry["arm"], limits)',
+        "problem = None",
+        "test_manifest",
+        ["TestEntryPoints.test_the_pilots_budget_is_asked_before_every_run_and_stops_the_schedule"],
+    ),
+    (
+        "spec_eval.py",
+        "the budget is asked for another arm's worst case",
+        'problem = budget(args.out, entry["arm"], limits)',
+        'problem = budget(args.out, "A", limits)',
+        "test_manifest",
+        ["TestEntryPoints.test_the_pilots_budget_is_asked_before_every_run_and_stops_the_schedule"],
+    ),
+    (
+        "spec_eval.py",
+        "a sealed run is refused by the budget it used",
+        (
+            "                print(problem, file=sys.stderr)\n"
+            "                return 1\n"
+            "            continue\n"
+        ),
+        (
+            "                print(problem, file=sys.stderr)\n"
+            "                return 1\n"
+            '            budget(args.out, entry["arm"], limits)\n'
+            "            continue\n"
+        ),
+        "test_manifest",
+        ["TestEntryPoints.test_a_sealed_run_is_passed_over_without_asking_the_budget"],
+    ),
+    (
+        "spec_eval.py",
+        "a ledger that cannot be read stops nothing",
+        '        return f"the ledger cannot be read: {unreadable}"',
+        "        return None",
+        "test_manifest",
+        ["TestEntryPoints.test_the_budget_is_read_from_what_stands_sealed"],
+    ),
+    (
+        "spec_eval.py",
+        "judge does not ask the pilot's budget",
+        'problem = budget(args.out, "judgment", limits)',
+        "problem = None",
+        "test_manifest",
+        ["TestEntryPoints.test_judge_asks_the_budget_before_it_starts_anything"],
+    ),
+    (
+        "spec_eval.py",
+        "the ledger command hides a directory it cannot read",
+        '            print(f"ledger refused: {unreadable}", file=sys.stderr)\n            return 1',
+        "            return 0",
+        "test_manifest",
+        ["TestEntryPoints.test_the_ledger_is_printed_without_a_model_or_an_approval"],
+    ),
+    (
+        "spec_eval.py",
+        "a count may be left unenforced",
+        "if v == ledger.NOT_ENFORCED and k not in ledger.USAGE:",
+        "if False:",
+        "test_manifest",
+        ["TestEntryPoints.test_only_a_usage_limit_may_be_left_unenforced"],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break
@@ -3898,6 +4243,7 @@ def all_tests():
         "test_arms",
         "test_judge",
         "test_egress",
+        "test_ledger",
     ]
     return sorted(walk(unittest.defaultTestLoader.loadTestsFromNames(names)))
 

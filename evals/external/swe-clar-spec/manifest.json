@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "195607fc75b3f0d30e4f056cd939fecaed85aec6e69e59f440ef91840c4c718a",
+    "protocol_digest": "8f7f07b0063675ba82b1c4c6c826c39a89ced0acee5fac157c18d8096f021ecb",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -19,7 +19,7 @@
       "1": "PR #480 (merged 2026-12-16): the protocol and the CLI adapters. 2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid. 2026-12-16, again, after the maintainer's review of the PR (P2-1 to P2-3: the protocol digest and the freeze refusal; no reported model identity; a conflicting session id): spec_eval.py, cli_claude.py, cli_codex.py and README.md changed, the revision stays 1 for the same reason, and protocol_digest is new.",
       "2": "2026-12-16, PR 2 of #479: the shared Client/Supervisor adapter, the decision policy and arm C's holder join the frozen files; the pins join the protocol digest; spec_eval.py binds an execution approval to the runtime configuration as well. No execution manifest freeze existed and nothing had run. Frozen again on 2026-12-16 after the maintainer's four rulings on PR #481 (rulings, *_2026_12_16: client_answer, message_after_a_request, invalid_envelope, evaluator_isolation); the revision stays 2, as the PR was not merged. Hashes from earlier commits of the PR are not valid. Frozen again on 2026-12-17 after the maintainer's review of the PR at 49bfe1e (the identity of a recommendation request, and rulings.title_markers_2026_12_17); the revision stays 2 for the same reason. Frozen again on 2026-12-18 after the ruling on explicit request ids (rulings.recommendation_request_id_2026_12_18); the revision stays 2 for the same reason.",
       "3": "2026-12-18, PR 3 of #479: the four arms, arm C's driver and its configuration, the task-context loader, the sandbox command lines, the bundle, the judge and rubric v0 join the frozen files, with #439's forge server and client, the two modules those and its holder import (submit.py, askhuman.py) and the replay forge stub, which arm C runs unchanged; limits.json gains arm_c_rounds_per_run (null); spec_eval.py gains generate and judge, and the containers (all null) join the runtime digest; the run outcomes are renamed (README, Artifact and outcome contracts). No execution manifest freeze existed, no container was started and nothing had run.",
-      "4": "2026-12-19, PR 4 of #479, frozen again with each of its commits: an exchange the run's limit stops is kept in dialogue/partial.jsonl, usage.json holds every call of a run with its role, and every run that starts is sealed, an exception ending it as infrastructure with its traceback (the setup of the evaluator's container included); an infrastructure outcome ends the invocation. egress.py, the allow-list proxy a run's network is to leave through, joins the frozen files. No execution manifest freeze existed and no model had been called."
+      "4": "2026-12-19, PR 4 of #479, frozen again with each of its commits: an exchange the run's limit stops is kept in dialogue/partial.jsonl, usage.json holds every call of a run with its role, and every run that starts is sealed, an exception ending it as infrastructure with its traceback (the setup of the evaluator's container included); an infrastructure outcome ends the invocation. egress.py, the allow-list proxy a run's network is to leave through, joins the frozen files. ledger.py joins them too: limits.json gains six aggregate limits (pilot_*, all null), read against the sealed runs and judgments before every run and every judgment, and arm_b_turns_per_run (null), which ends an arm B run as round_limit before a turn past it (ruling of 2026-12-19: a reply the policy rejects costs no Client question, so the turns were bounded by the wall limit only). No execution manifest freeze existed and no model had been called."
     }
   },
   "execution_freeze": {
@@ -151,19 +151,19 @@
   },
   "limits": {
     "file": "limits.json",
-    "sha256_without_approved_by": "4d4ae802ab2c5c2948806681eaaa1a60b413d3bd4029c81a7769beaa1438401a"
+    "sha256_without_approved_by": "027a666503d28c429358353baec237304c56e35c16900420baf05dfae671d594"
   },
   "frozen_files": {
-    "README.md": "be67b975259ca00dc7009493db8854282ecb258de08a787ce206dc4ff089e8a2",
+    "README.md": "9f2e8a00434e27d641f958a73d7dd49fc7fcf627bf7ecf2a8ad55506d1ee217b",
     "proc.py": "44146e4ed3b567a6d4b78a234490b8c1a769b9ffe1a60f4707fe42c447c02f98",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "b6301381235460352985e06e603a906cbbe0ca2023dd584ccaf967ee2cc71308",
-    "spec_eval.py": "fd0f0a250851c8e754b8dca82185a0f4649575b420a09a16c108e43b31546895",
+    "spec_eval.py": "3b51e6f181fbca5f6b8235dcac5470794f5004cc0f618eb5a6e72558b67b4778",
     "client_adapter.py": "ea5237f4b947b32e745b9bcfba5490550ad270e0e77d1bc51f265ec8c8586020",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
     "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54",
-    "arms.py": "a1deecd02ca0b00068c335fd964df25cc48cd89df347efd1ef81838035d37b17",
+    "arms.py": "58735b97d107d3219a41965b8db79d8a8094b94ae5e288cdc92fca0e92efddde",
     "drive_c.py": "f35680c9d445c3d742e9d01e38094f69a796e640a8e5f9ba8cc9f0bf09b15b44",
     "arm_c_config.json": "8180e93fe6a918122a0fb82c974c538787bd45274c23d9d97e0488fb65afb818",
     "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",
@@ -177,7 +177,8 @@
     "../hil-bench/askhuman.py": "d5bdc52315da09025881ec80942671dec1908cd58b72eb2c8f2bc83660171d12",
     "../hil-bench/forge_client.py": "fdbbac799ff47170aeafc11648a4646ca82c4d982781a2f8264b304576ed9cc8",
     "../../replay/forge-stub/gh": "6efc589ca9c943c35e5d0c739a67615a691d16e9306b9b86e730884eef21b21e",
-    "egress.py": "797157935deab9bcd0980e4ef44c44db1288aff799d01de386c3c7a36f03d023"
+    "egress.py": "797157935deab9bcd0980e4ef44c44db1288aff799d01de386c3c7a36f03d023",
+    "ledger.py": "a0aa38af6ea8179185113a6bc4e949fc028628485b43206f6957dec11fe22eb1"
   },
   "rulings": {
     "by": "the maintainer, 2026-12-15 and 2026-12-16 (#479)",

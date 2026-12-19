@@ -6,6 +6,7 @@
     python3 spec_eval.py generate --manifest manifest.json --upstream <checkout> --out <dir>
     python3 spec_eval.py judge --manifest manifest.json --upstream <checkout> --out <dir> \
         --run-dir <dir>/runs/<run id>
+    python3 spec_eval.py ledger --manifest manifest.json --out <dir>    # model-free
 
 `generate` and `judge` call a model, in containers. Both refuse unless the
 execution manifest freeze stands (`refusal`); as the manifest is committed,
@@ -61,6 +62,7 @@ import arms
 import bundle
 import client_adapter
 import judge
+import ledger
 import proc
 import sandbox
 import task_context
@@ -298,6 +300,8 @@ def refusal(manifest, limits, versions, digest):
     for k, v in limits.items():
         if v is None and k != "approved_by":
             reasons.append(f"limit {k} has no value")
+        if v == ledger.NOT_ENFORCED and k not in ledger.USAGE:
+            reasons.append(f"limit {k} may not be left unenforced: only a usage limit may")
     for role in ("candidate", "evaluator"):
         m = manifest["models"][role]
         if not m["model_id"] or m["confirmed"] is not True:
@@ -476,6 +480,16 @@ def standing(run_dir, run_id, current):
         return stopped(run_id, outcome["integrity_violations"])
 
 
+def budget(out, what, limits):
+    """Why the pilot's aggregate limits do not let the next run of arm
+    `what`, or the next `judgment`, start; None when they do. Read from what
+    stands sealed under `out`, every time."""
+    try:
+        return ledger.refusal(ledger.tally(ledger.calls(out), limits), what, limits)
+    except ledger.Unreadable as unreadable:
+        return f"the ledger cannot be read: {unreadable}"
+
+
 def generate(args, manifest, limits, digest):
     """The live path. Reached only past `refusal`. The schedule is walked in
     its order; `--run` may name only the next run that is not sealed."""
@@ -501,6 +515,10 @@ def generate(args, manifest, limits, digest):
                 f"which is {entry['run_id']}",
                 file=sys.stderr,
             )
+            return 1
+        problem = budget(args.out, entry["arm"], limits)
+        if problem:
+            print(f"generate stopped before {entry['run_id']}: {problem}", file=sys.stderr)
             return 1
         ctx = task_context.load(args.upstream, entry["task"], selection)
         made = prepare(entry, manifest, base, limits, digest, ctx, texts, args.out, os.environ)
@@ -562,6 +580,10 @@ def judge_run(args, manifest, limits, digest):
     """The live path. Reached only past `refusal`."""
     base = args.manifest.parent
     selection = json.loads((base / manifest["design"]["task_selection"]["file"]).read_text())
+    problem = budget(args.out, "judgment", limits)
+    if problem:
+        print(f"judge stopped: {problem}", file=sys.stderr)
+        return 1
     try:
         directory = judge.judge(
             args.run_dir, lambda task: task_context.load(args.upstream, task, selection),
@@ -583,7 +605,7 @@ def judge_run(args, manifest, limits, digest):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("check", "freeze", "generate", "judge"):
+    for name in ("check", "freeze", "generate", "judge", "ledger"):
         s = sub.add_parser(name)
         s.add_argument("--manifest", type=Path, required=True)
         if name != "freeze":
@@ -592,6 +614,8 @@ def main():
         if name in ("generate", "judge"):
             s.add_argument("--upstream", type=Path, help="the pinned upstream checkout")
             s.add_argument("--out", type=Path, help="where runs/ and judgments/ are kept")
+        if name == "ledger":
+            s.add_argument("--out", type=Path, required=True, help="where runs/ is kept")
         if name == "generate":
             s.add_argument("--run", help="one run id of the schedule; all of them without it")
         if name == "judge":
@@ -628,6 +652,14 @@ def main():
         }
         print(json.dumps(report, indent=2))
         return 1 if problems else 0
+    if args.cmd == "ledger":
+        # no model and nothing started: what stands sealed, against the limits
+        try:
+            print(json.dumps(ledger.tally(ledger.calls(args.out), limits), indent=2))
+        except ledger.Unreadable as unreadable:
+            print(f"ledger refused: {unreadable}", file=sys.stderr)
+            return 1
+        return 0
     late = None
     if not (problems or refused):
         path = args.manifest.parent / manifest["design"]["task_selection"]["file"]

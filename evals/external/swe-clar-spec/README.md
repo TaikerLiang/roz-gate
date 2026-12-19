@@ -246,8 +246,15 @@ Client and Supervisor configuration (B and C); the recommended-option policy
   every run with a dialogue records the open requests, the unresolved items
   and the decisions by source, so the report can show both. The holder and
   the policy are not changed to remove the asymmetry.
-- **Bounds.** B is bounded by the question limit and the run's wall time; C
-  also by `arm_c_rounds_per_run`. A and O are one call.
+- **Bounds.** B is bounded by `arm_b_turns_per_run` (its candidate calls,
+  the first one included), the question limit and the run's wall time; C by
+  `arm_c_rounds_per_run`, the question limit and the wall time. A and O are
+  one call. B's turn limit exists because a reply the decision policy
+  rejects (`reply_rejected`) costs no Client question: without it only the
+  wall limit would end a loop of such turns, and the pilot's candidate-call
+  budget could not be reserved for a B run. B stops before the turn past
+  its limit is sent to the Client, so no question is spent on an answer the
+  candidate would never read.
 - **The forge's fixed names.** #439's `seed` route gives arm C's repository
   the name `hil-bench/task` and its issue the title "HiL-Bench task", with no
   parameter for either. The candidate in arm C can read both.
@@ -729,7 +736,8 @@ extension, and its bytes are unchanged.
 | `timeout` | a call's limit or the run's wall limit |
 | `dialogue_ended` | B: the Client's side ended on a terminal error, the question limit included |
 | `blocked` | C: the holder may not move (an unresolved decision, a terminal error, an open recommendation request at a gate, a `blocked` label) |
-| `stalled`, `round_limit` | C: two rounds changed nothing; the rounds ran out |
+| `stalled` | C: two rounds changed nothing |
+| `round_limit` | B: its turns ran out (`arm_b_turns_per_run`); C: its rounds ran out (`arm_c_rounds_per_run`) |
 | `protocol_failure`, `invalid` | C: #439's reading of the forge (the specification is not ready by the loop's own check; an ambiguous record) |
 | `boundary_violation` | C: an implementer was dispatched, or a product file changed (§ The stop boundary) |
 | `infrastructure` | the sandbox or the forge failed, the specification could not be fetched, or the run ended on any other exception (`reason`: its type) |
@@ -792,8 +800,26 @@ under the protocol revision, protocol digest and runtime digest in force
 records no integrity violation; otherwise `generate` stops there, as it does at a
 directory that exists unsealed. The first run that is not sealed is the
 next one, and `--run` may name that run only: any other id is refused with
-the id of the next. The pilot's ledger and its aggregate limits are not
-built here (PR 4).
+the id of the next.
+
+**The pilot's ledger** (`ledger.py`, `spec_eval.py ledger --out <dir>`) is
+not a file of its own: it is read, every time, from the sealed runs and
+judgments under `--out`, each verified against its seal first; a directory
+that is unsealed or changed is not skipped, and nothing further starts.
+Six aggregate limits in `limits.json`, all `null` until proposed:
+`pilot_candidate_calls`, `pilot_evaluator_calls`, `pilot_judgments` and
+`pilot_wall_seconds` are counts and time the driver measures itself, so a
+run or a judgment starts only if the most it can add still fits
+(`ledger.worst_case`, its inputs printed on a refusal): no overshoot.
+`pilot_candidate_cost_usd` and `pilot_evaluator_tokens` are usage, which no
+CLI caps in flight: they are compared after the fact, so the overshoot is
+one run, and neither is a spend guarantee. Usage that was not observed is
+never inferred: such a call adds nothing and is counted as
+`unobserved_calls`, and while a usage limit is in force and one stands,
+nothing further starts until the maintainer decides. Only a usage limit may
+be set to `not_enforced`. `generate` asks before every run and `judge`
+before every judgment; a refusal exits 1 and starts nothing. No limit is
+ever raised by the code.
 
 ### The stop boundary (`drive_c.py`)
 
@@ -899,8 +925,9 @@ written against, the frozen files' hashes and the limits' hash.
 - **Limits** (`limits.json`) are proposals. `approved_by` is empty. Two have
   a ruled value (one recommendation follow-up, no infrastructure retry); the
   resource limits are `null` until `LIVE-PREFLIGHT-PROPOSAL.md` (PR 4)
-  proposes them, `arm_c_rounds_per_run` (the passes of one arm C run) among
-  them.
+  proposes them, `arm_b_turns_per_run` (the candidate calls of one arm B
+  run), `arm_c_rounds_per_run` (the passes of one arm C run) and the six
+  aggregate `pilot_*` limits (§ The pilot's ledger) among them.
 - **Containers** (`containers`): § Execution placement. All `null`.
   No CLI here exposes a reliable hard token or money cap, so every limit is
   one that can be enforced from outside the model process, and none is a
@@ -911,7 +938,7 @@ H=evals/external/swe-clar-spec
 python3 $H/spec_eval.py check --manifest $H/manifest.json     # the protocol freeze holds; needs the git history
 python3 $H/spec_eval.py generate --manifest $H/manifest.json  # refuses
 python3 $H/spec_eval.py judge --manifest $H/manifest.json --run-dir <run>  # refuses
-for t in cli manifest client policy holder bundle arms judge; do python3 $H/tests/test_$t.py || break; done
+for t in cli manifest client policy holder bundle arms judge egress ledger; do python3 $H/tests/test_$t.py || break; done
 uv run --no-project --with pyyaml python $H/tests/test_context.py
 uv run --no-project --with pyyaml python $H/tests/redproof.py   # several minutes
 # by hand, with the pinned checkout and a Python that has upstream's requirements:
@@ -946,6 +973,7 @@ nothing.
 | `task_context.py` | what a run may know of a task, from an allow-list of files; never an acceptance test |
 | `sandbox.py` | the `docker` command lines of the candidate's and the evaluator's containers; `Local`, the tests' stand-in |
 | `egress.py` | the allow-list proxy: the one door out of a run's network |
+| `ledger.py` | the pilot's ledger, read from what stands sealed, and its aggregate limits |
 | `bundle.py`, `anonymize.py` | the specification as delivered, hashed and sealed; the judge's view of it |
 | `judge.py`, `rubric-v0.md` | one blind, validated judgment per call; the initial rubric |
 | `cli_claude.py` | the adapter over `claude -p` |
@@ -955,7 +983,7 @@ nothing.
 | `holder.py` | arm C's trusted holder, on #439's |
 | `proc.py` | what the two share: the child's environment, the bounded process, the raw event file, the telemetry labels |
 | `fake_cli/` | `claude` and `codex` stand-ins that play a script file (`fake.py`): the only "model" in any test here |
-| `tests/` | `test_cli.py` (the adapters on the fakes), `test_manifest.py` (preflight and refusal, on the made-up manifest in `fixtures/`), `test_client.py`, `test_policy.py` and `test_holder.py` (on the scripted replies of `scripted.py`, an invented task, and the replay forge stub in `forge.py`), `test_context.py` (the loader on an invented task tree; needs PyYAML), `test_bundle.py`, `test_arms.py` (the four arms on the scripted candidate of `runs.py`, in `sandbox.Local`; arm C on a made-up plugin and #439's forge), `test_judge.py`, `test_egress.py` (the proxy against loopback stand-ins), `contract_upstream.py` (by hand, against the pinned checkout), `redproof.py` (each test fails on a seeded mutant; `--jobs N` tries N at a time) |
+| `tests/` | `test_cli.py` (the adapters on the fakes), `test_manifest.py` (preflight and refusal, on the made-up manifest in `fixtures/`), `test_client.py`, `test_policy.py` and `test_holder.py` (on the scripted replies of `scripted.py`, an invented task, and the replay forge stub in `forge.py`), `test_context.py` (the loader on an invented task tree; needs PyYAML), `test_bundle.py`, `test_arms.py` (the four arms on the scripted candidate of `runs.py`, in `sandbox.Local`; arm C on a made-up plugin and #439's forge), `test_judge.py`, `test_egress.py` (the proxy against loopback stand-ins), `test_ledger.py` (the ledger on invented sealed runs), `contract_upstream.py` (by hand, against the pinned checkout), `redproof.py` (each test fails on a seeded mutant; `--jobs N` tries N at a time) |
 
 ## What is not claimed
 

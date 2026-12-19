@@ -698,6 +698,14 @@ KEYS = {"FIXTURE_CANDIDATE_KEY": "sk-candidate-0123", "FIXTURE_EVALUATOR_KEY": "
 ARM_C = {"common": {"forge": "github", "test": "none"}, "tasks": {"FIXTURE-1": {"test": "t1"}}}
 
 
+USED = {
+    "role": "candidate",
+    "call": 1,
+    "usage": {"cost_usd_estimate": {"value": 0.5, "class": "derived"}},
+    "timing": {"wall_seconds": {"value": 12.5, "class": "measured"}},
+}
+
+
 class Recorder:
     """Stands where `subprocess.run` does and starts nothing."""
 
@@ -849,7 +857,7 @@ class TestEntryPoints(Case):
         spec_eval.bundle.seal(run_dir)
         return run_dir
 
-    def generate(self, run, sealed=(), only=None):
+    def generate(self, run, sealed=(), only=None, budget=lambda *a: None):
         """`spec_eval.generate` with every part that would start something
         replaced; returns (code, stderr). `self.seen` is what happened, in
         order: an evaluator's container started or removed, a run id given to
@@ -893,6 +901,7 @@ class TestEntryPoints(Case):
             mock.patch.object(spec_eval.task_context, "load", lambda *a: {}),
             mock.patch.object(spec_eval.client_adapter, "Dialogue", lambda *a: "DIALOGUE"),
             mock.patch.object(spec_eval.arms, "run", arm),
+            mock.patch.object(spec_eval, "budget", budget),
             redirect_stdout(io.StringIO()),
             redirect_stderr(io.StringIO()) as err,
         ):
@@ -937,6 +946,7 @@ class TestEntryPoints(Case):
             record = {"error": error, "integrity_violation": violation}
             (directory / "record" / "manifest.json").write_text(json.dumps(record))
             with (
+                mock.patch.object(spec_eval, "budget", lambda *a: None),
                 mock.patch.object(spec_eval.judge, "judge", lambda *a, **kw: directory),
                 redirect_stdout(io.StringIO()),
                 redirect_stderr(io.StringIO()) as err,
@@ -1062,6 +1072,86 @@ class TestEntryPoints(Case):
         code, err = self.generate(self.ran)
         self.assertEqual((code, err, self.ids()), (0, "", schedule[1:]))
 
+    def test_the_pilots_budget_is_asked_before_every_run_and_stops_the_schedule(self):
+        schedule = self.manifest["design"]["schedule"]
+        asked = []
+
+        def budget(out, what, limits):
+            asked.append(what)
+            return "the budget pilot_wall_seconds would not hold" if len(asked) == 3 else None
+
+        code, err = self.generate(self.ran, budget=budget)
+        self.assertEqual((code, self.ids()), (1, schedule[:2]))
+        self.assertEqual(asked, [x.split("-")[-2] for x in schedule[:3]])
+        self.assertEqual(
+            err,
+            f"generate stopped before {schedule[2]}: the budget pilot_wall_seconds would "
+            "not hold\n",
+        )
+
+    def test_a_sealed_run_is_passed_over_without_asking_the_budget(self):
+        schedule = self.manifest["design"]["schedule"]
+        asked = []
+        self.generate(self.ran, sealed=schedule[:2], budget=lambda *a: asked.append(a[1]))
+        self.assertEqual(len(asked), len(schedule) - 2)
+
+    def test_the_budget_is_read_from_what_stands_sealed(self):
+        out = self.tmp / "out"
+        limits = {
+            "run_wall_seconds": 600,
+            "pilot_candidate_calls": 1,
+            "pilot_wall_seconds": 100000,
+        }
+        self.assertIsNone(spec_eval.budget(out, "A", limits))
+        run_dir = out / "runs" / "01-FIXTURE-2-A-r1"
+        run_dir.mkdir(parents=True)
+        (run_dir / "usage.json").write_text(json.dumps([USED]))
+        self.assertEqual(
+            spec_eval.budget(out, "A", limits),
+            "the ledger cannot be read: runs/01-FIXTURE-2-A-r1: not sealed",
+        )
+        spec_eval.bundle.seal(run_dir)
+        self.assertIn("pilot_candidate_calls would not hold", spec_eval.budget(out, "A", limits))
+
+    def test_judge_asks_the_budget_before_it_starts_anything(self):
+        args = mock.Mock(manifest=self.path, upstream=self.tmp, out=self.tmp / "out")
+        started = []
+        with (
+            mock.patch.object(spec_eval, "budget", lambda out, what, limits: f"no {what}"),
+            mock.patch.object(spec_eval.judge, "judge", lambda *a, **kw: started.append(a)),
+            redirect_stderr(io.StringIO()) as err,
+        ):
+            code = spec_eval.judge_run(args, self.manifest, {}, "DIGEST")
+        self.assertEqual((code, started, err.getvalue()), (1, [], "judge stopped: no judgment\n"))
+
+    def test_the_ledger_is_printed_without_a_model_or_an_approval(self):
+        out = self.tmp / "out"
+        run_dir = out / "runs" / "01-FIXTURE-2-A-r1"
+        run_dir.mkdir(parents=True)
+        (run_dir / "usage.json").write_text(json.dumps([USED]))
+        spec_eval.bundle.seal(run_dir)
+        self.withdraw()
+        code, said, _ = self.main("ledger", "--out", str(out))
+        table = json.loads(said)
+        self.assertEqual((code, table["pilot_candidate_calls"]["used"]), (0, 1))
+        self.assertEqual(table["pilot_wall_seconds"]["used"], 12.5)
+        os.chmod(run_dir / "usage.json", 0o644)
+        (run_dir / "usage.json").write_text("[]")
+        code, said, err = self.main("ledger", "--out", str(out))
+        self.assertEqual((code, said), (1, ""))
+        self.assertIn("ledger refused: runs/01-FIXTURE-2-A-r1: usage.json: changed", err)
+
+    def test_only_a_usage_limit_may_be_left_unenforced(self):
+        self.edit("limits.json", lambda d: d.update(pilot_evaluator_tokens="not_enforced"))
+        self.freeze()
+        self.assertEqual(self.refused(), [])
+        self.edit("limits.json", lambda d: d.update(pilot_judgments="not_enforced"))
+        self.freeze()
+        self.assertEqual(
+            self.refused(),
+            ["limit pilot_judgments may not be left unenforced: only a usage limit may"],
+        )
+
     def test_the_dialogue_is_made_by_the_runs_setup(self):
         self.generate(self.ran)
         arms_of = [x.split("-")[-2] for x in self.manifest["design"]["schedule"]]
@@ -1131,6 +1221,8 @@ class TestCommittedManifest(unittest.TestCase):
             for key in keys:
                 self.assertIsNone(self.manifest["containers"][role][key])
                 self.assertIn(f"containers.{role}.{key} has no value", reasons)
+        self.assertIsNone(limits["arm_b_turns_per_run"])
+        self.assertIn("limit arm_b_turns_per_run has no value", "\n".join(reasons))
         self.assertIsNone(limits["arm_c_rounds_per_run"])
         self.assertIn("limit arm_c_rounds_per_run has no value", "\n".join(reasons))
 

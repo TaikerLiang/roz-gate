@@ -35,7 +35,7 @@ CONFIG = {
 CANDIDATE = "candidate-model"
 KEY = {"CANDIDATE_KEY": "sk-fake-0123456789"}
 INIT = {"type": "system", "subtype": "init", "model": CANDIDATE}
-RUN_LIMITS = {**LIMITS, "run_wall_seconds": 60, "arm_c_rounds_per_run": 8}
+RUN_LIMITS = {**LIMITS, "run_wall_seconds": 60, "arm_b_turns_per_run": 8, "arm_c_rounds_per_run": 8}
 SPEC_TEXT = "# Specification\n\nBoxes are stacked by colour.\n"
 CLARIFICATION = "clarification system text"
 

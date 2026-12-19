@@ -171,6 +171,28 @@ class TestClarify(RunCase):
         self.assertEqual(out["dialogue"]["decisions_by_source"], {"terminal_error": 1})
         self.assertTrue((run_dir / "raw" / "claude" / "001.jsonl").is_file())
 
+    def test_arm_b_ends_before_a_turn_past_its_limit_and_keeps_what_was_written(self):
+        # recommendation lines naming no open request: the policy rejects
+        # each one and asks the Client nothing, so only the turn limit ends it
+        calls = [self.turn("Recommended option [R009]: blue", wrote())] * 3
+        out, run_dir, _ = self.generate("B", calls, limits={"arm_b_turns_per_run": 3})
+        self.assertEqual((out["outcome"], out["reason"]), ("round_limit", "arm_b_turns_per_run"))
+        self.assertEqual((out["calls"], out["artifact_files"]), (3, 1))
+        self.assertEqual(out["dialogue"]["client_questions"], 0)
+        self.assertEqual(out["dialogue"]["exchanges"], 2)
+        self.assertEqual(out["dialogue"]["decisions_by_source"], {"reply_rejected": 2})
+
+    def test_a_run_that_finishes_on_its_last_allowed_turn_is_complete(self):
+        calls = [self.turn("Which colour?"), self.turn(DONE, wrote())]
+        out, _, _ = self.generate(
+            "B", calls, [*answered("Blue.")], limits={"arm_b_turns_per_run": 2}
+        )
+        self.assertEqual((out["outcome"], out["calls"]), ("completed", 2))
+
+    def test_arm_b_needs_its_turn_limit(self):
+        with self.assertRaises(ValueError):
+            self.generate("B", [self.turn(DONE, wrote())], limits={"arm_b_turns_per_run": None})
+
     def test_a_turn_that_says_nothing_fails_the_run(self):
         out, _, _ = self.generate("B", [self.turn("  \n")])
         self.assertEqual((out["outcome"], out["reason"]), ("agent_failed", "empty_turn"))

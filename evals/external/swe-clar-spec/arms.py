@@ -152,6 +152,12 @@ def clarify(call, text, dialogue):
             return failed
         if not said.strip():
             return "agent_failed", "empty_turn"
+        # the run's candidate calls, the first one included, are bounded: a
+        # reply the policy rejects costs no Client question, so without this
+        # only the wall limit would end the loop. Stopping before the Client
+        # is asked spends no question on an answer nobody would read
+        if len(call.records) >= call.limits["arm_b_turns_per_run"]:
+            return "round_limit", "arm_b_turns_per_run"
         turn += 1
         try:
             out = dialogue.ask("B%03d" % turn, said, "session", {"by": "candidate", "turn": turn})
@@ -233,7 +239,7 @@ def run(
     failure of the sandbox, sealed."""
     run_dir, arm = Path(run_dir), spec["arm"]
     (run_dir / "raw" / "claude").mkdir(parents=True)
-    needed = NEEDED + (("arm_c_rounds_per_run",) if arm == "C" else ())
+    needed = NEEDED + {"B": ("arm_b_turns_per_run",), "C": ("arm_c_rounds_per_run",)}.get(arm, ())
     call = Calls(box, candidate, limits, run_dir, needed)
 
     def agent_pass():

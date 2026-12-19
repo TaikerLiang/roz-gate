@@ -1,12 +1,19 @@
 {
-  "_note": "#479 pilot limits, PROPOSED, not approved. One file for all four arms and all 12 runs. Rulings (maintainer, 2026-12-15): a resource limit that has not been confirmed stays null; one recommendation follow-up per question; no infrastructure retry. The null values are proposed with LIVE-PREFLIGHT-PROPOSAL.md (PR 4 of #479); generate refuses while any is null or approved_by is empty. approved_by is the only field that may change after the protocol freeze (manifest.json hashes the rest). No CLI here exposes a reliable hard token or money cap: every limit below is enforced from outside the model process (time, counts), and none is a spend guarantee.",
+  "_note": "#479 pilot limits, PROPOSED, not approved. One file for all four arms and all 12 runs. Rulings (maintainer, 2026-12-15): a resource limit that has not been confirmed stays null; one recommendation follow-up per question; no infrastructure retry. The null values are proposed with LIVE-PREFLIGHT-PROPOSAL.md (PR 4 of #479); generate refuses while any is null or approved_by is empty. approved_by is the only field that may change after the protocol freeze (manifest.json hashes the rest). The six pilot_* values are the aggregate limits over all runs and judgments (ledger.py): the first four are counts and time the driver measures itself, enforced with the next run's worst case reserved; the last two are usage, compared after the fact, and each may be set to the string not_enforced by the maintainer. No CLI here exposes a reliable hard token or money cap: every limit below is enforced from outside the model process (time, counts), and none is a spend guarantee.",
   "approved_by": "",
   "process_timeout_seconds": null,
   "run_wall_seconds": null,
   "client_questions_per_run": null,
   "supervisor_revisions_per_reply": null,
   "recommendation_requests_per_question": 1,
+  "arm_b_turns_per_run": null,
   "arm_c_rounds_per_run": null,
   "judgment_timeout_seconds": null,
-  "infrastructure_retries_per_run": 0
+  "infrastructure_retries_per_run": 0,
+  "pilot_candidate_calls": null,
+  "pilot_evaluator_calls": null,
+  "pilot_judgments": null,
+  "pilot_wall_seconds": null,
+  "pilot_candidate_cost_usd": null,
+  "pilot_evaluator_tokens": null
 }
