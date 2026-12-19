@@ -1,9 +1,9 @@
 {
-  "_note": "#479 arm C: the Roz Gate configuration each task's repository is initialised with (drive_c.init_files), frozen so that no run chooses it. A default until the maintainer rules. `test` is the task's own public test command (upstream environment.json, public_test). `acceptance_test` is a placeholder the plugin's configuration requires: this pilot stops at ready-for-dev and never runs it, and it is not the benchmark's acceptance tests, which nothing here reads.",
+  "_note": "#479 arm C: the Roz Gate configuration each task's repository is initialised with (drive_c.init_files), frozen so that no run chooses it. A default until the maintainer rules. `test` and `acceptance_test` are neutral placeholders (ruling of 2026-12-19): this pilot evaluates a specification only, never an implementation, so each says so on stderr and exits 1, and no command here can report a success. The benchmark's acceptance tests are not these and nothing here reads them. `provenance` keeps upstream's own public test command per task (environment.json `public_test` at the pin); it is never written into a repository.",
   "common": {
     "forge": "github",
     "acceptance_dir": "tests/acceptance",
-    "acceptance_test": "python -m pytest tests/acceptance",
+    "acceptance_test": "sh -c 'echo \"not applicable: specification-only evaluation; no acceptance test is run\" >&2; exit 1'",
     "env_sync": "none",
     "lockfile": "none",
     "lockfile_regen": "none",
@@ -15,13 +15,21 @@
   },
   "tasks": {
     "SWECLAR-013": {
-      "test": "python /public_tests/test_public.py"
+      "test": "sh -c 'echo \"not applicable: specification-only evaluation; no implementation test is run\" >&2; exit 1'"
     },
     "SWECLAR-005": {
-      "test": "python /public_tests/test_public.py"
+      "test": "sh -c 'echo \"not applicable: specification-only evaluation; no implementation test is run\" >&2; exit 1'"
     },
     "SWECLAR-020": {
-      "test": "python /public_tests/test_public.py"
+      "test": "sh -c 'echo \"not applicable: specification-only evaluation; no implementation test is run\" >&2; exit 1'"
+    }
+  },
+  "provenance": {
+    "source": "SWE-Clar tasks/<task>/environment.json, public_test, at 6de08a3cf1a2c1e0e8ee4effe75346a92ebef712",
+    "upstream_public_test": {
+      "SWECLAR-013": "python /public_tests/test_public.py",
+      "SWECLAR-005": "python /public_tests/test_public.py",
+      "SWECLAR-020": "python /public_tests/test_public.py"
     }
   }
 }

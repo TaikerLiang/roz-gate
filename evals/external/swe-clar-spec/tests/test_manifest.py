@@ -15,6 +15,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,7 @@ from unittest import mock
 HERE = Path(__file__).resolve().parent
 CODE = Path(os.environ.get("SPEC_EVAL_DIR") or HERE.parent)
 sys.path.insert(0, str(CODE))
+import drive_c  # noqa: E402
 import spec_eval  # noqa: E402
 
 FAKES = {name: [str(CODE / "fake_cli" / name)] for name in ("claude", "codex")}
@@ -34,6 +36,9 @@ FAKES = {name: [str(CODE / "fake_cli" / name)] for name in ("claude", "codex")}
 
 # a fixed date: the throwaway commit's id, which the fixture's digest covers,
 # is the same in every run
+NOT_APPLICABLE = (
+    "sh -c 'echo \"not applicable: specification-only evaluation; no %s test is run\" >&2; exit 1'"
+)
 WHEN = {k: "2026-12-16T00:00:00Z" for k in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE")}
 
 
@@ -1231,10 +1236,43 @@ class TestCommittedManifest(unittest.TestCase):
         selection = json.loads((CODE / "task-selection.json").read_text())
         self.assertEqual(list(config["tasks"]), [t["id"] for t in selection["tasks"]])
         for task in config["tasks"].values():
-            self.assertEqual(task, {"test": "python /public_tests/test_public.py"})
+            self.assertEqual(task, {"test": NOT_APPLICABLE % "implementation"})
+        self.assertEqual(config["common"]["acceptance_test"], NOT_APPLICABLE % "acceptance")
         self.assertEqual(config["common"]["forge"], "github")
         for name in ("arm_c_config.json", "rubric-v0.md", "judge.py", "arms.py", "drive_c.py"):
             self.assertIn(name, self.manifest["frozen_files"])
+
+    def test_arm_cs_test_commands_say_they_do_not_apply_and_never_succeed(self):
+        # what drive_c.init_files writes, read back as the plugin's hooks read
+        # a config line (`^-\s*key:\s*(.+)$`), then run: quotes and colons survive
+        config = json.loads((CODE / "arm_c_config.json").read_text())
+        stamp = "<!-- roz-gate workflow-template v9 -->\n"
+        for task in config["tasks"]:
+            merged = {**config["common"], **config["tasks"][task]}
+            with mock.patch.object(drive_c, "git", return_value=stamp):
+                md = drive_c.init_files("repo", "commit", merged)["CLAUDE.md"]
+            self.assertNotIn("/public_tests", md)
+            self.assertNotIn("provenance", md)
+            for key in ("test", "acceptance_test"):
+                (line,) = re.findall(r"^-\s*%s:\s*(.+)$" % key, md, re.M)
+                self.assertEqual(line, merged[key])
+                done = subprocess.run(["sh", "-c", line], capture_output=True, text=True)
+                self.assertEqual((done.returncode, done.stdout), (1, ""))
+                self.assertIn("not applicable: specification-only evaluation", done.stderr)
+
+    def test_upstreams_own_test_command_is_kept_as_provenance_only(self):
+        config = json.loads((CODE / "arm_c_config.json").read_text())
+        provenance = config["provenance"]
+        self.assertIn("public_test", provenance["source"])
+        self.assertIn(
+            json.loads((CODE / "task-selection.json").read_text())["upstream_commit"],
+            provenance["source"],
+        )
+        self.assertEqual(
+            provenance["upstream_public_test"],
+            {task: "python /public_tests/test_public.py" for task in config["tasks"]},
+        )
+        self.assertNotIn("upstream_public_test", json.dumps([config["common"], config["tasks"]]))
 
     def test_every_module_a_frozen_file_imports_from_beside_it_is_frozen(self):
         frozen = self.manifest["frozen_files"]

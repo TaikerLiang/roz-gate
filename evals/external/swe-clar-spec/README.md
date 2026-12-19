@@ -688,9 +688,8 @@ Nothing below was run. The command lines are tested as text.
   usable owners and modes, and that `docker exec ... test -d` exits 1 for a
   missing `specification/` and with another code when the container or the
   daemon fails.
-- That the task images hold `git` and `python3`, that `/usr/local/bin` is on
-  the path (the forge client is put there as `gh`), and that `/public_tests` is where
-  `arm_c_config.json` expects it.
+- That the task images hold `git` and `python3`, and that `/usr/local/bin` is on
+  the path (the forge client is put there as `gh`).
 - That the container reaches the loopback-bound forge as
   `host.docker.internal`, and nothing else of the host.
 - That the plugin loads from `--plugin-dir` in the container, and the shape
@@ -843,9 +842,17 @@ a rerun. A violated run is not judged.
 
 `arm_c_config.json` is the Roz Gate configuration each task's repository is
 initialised with, frozen so that no run chooses it: the plugin's default
-personas, `specs_dir` `specs`, and as `test` the task's own public test
-command. `acceptance_test` is a placeholder the configuration requires; the
-pilot never reaches the stage that runs it.
+personas and `specs_dir` `specs`. Its `test` and `acceptance_test` are
+neutral placeholders (ruling of 2026-12-19): a command that writes "not
+applicable: specification-only evaluation; no implementation (acceptance)
+test is run" to stderr and exits 1. The pilot evaluates a specification,
+never an implementation, and no arm is given `/public_tests`, so the task's
+own public test command could only fail or be skipped; a command that can
+report a success (`true`) would let a pass look tested. Upstream's command
+(`python /public_tests/test_public.py`, `environment.json` `public_test` at
+the pin) is kept under `provenance`, which `drive_c.init_files` never writes
+into a repository. A test reads each placeholder back from the CLAUDE.md
+`init_files` writes, as the plugin's hooks read a config line, and runs it.
 
 ## Judgment (`judge.py`, `rubric-v0.md`)
 
@@ -969,7 +976,7 @@ nothing.
 | `spec_eval.py` | `check` (model-free preflight), `freeze` (the protocol freeze), `generate` and `judge` (the refusal, then the live path, which has never run) |
 | `arms.py` | one generation run of one arm, to its sealed directory; the delivery, relay and oracle texts |
 | `drive_c.py` | arm C's driver: the plugin at the pin on #439's forge, the holder between passes, the stop boundary |
-| `arm_c_config.json` | arm C's Roz Gate configuration, per task |
+| `arm_c_config.json` | arm C's Roz Gate configuration, per task, and upstream's test command as provenance |
 | `task_context.py` | what a run may know of a task, from an allow-list of files; never an acceptance test |
 | `sandbox.py` | the `docker` command lines of the candidate's and the evaluator's containers; `Local`, the tests' stand-in |
 | `egress.py` | the allow-list proxy: the one door out of a run's network |

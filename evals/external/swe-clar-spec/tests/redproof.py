@@ -3119,11 +3119,41 @@ MUTANTS = [
     ),
     (
         "arm_c_config.json",
-        "arm C's test command is another",
-        '"SWECLAR-005": {\n      "test": "python /public_tests/test_public.py"',
-        '"SWECLAR-005": {\n      "test": "pytest"',
+        "a task's test is upstream's own command again",
+        '"SWECLAR-005": {\n      "test": "sh -c',
+        '"SWECLAR-005": {\n      "test": "python /public_tests/test_public.py", "was": "sh -c',
         "test_manifest",
-        ["TestCommittedManifest.test_arm_c_is_configured_for_the_three_tasks_and_frozen"],
+        [
+            "TestCommittedManifest.test_arm_c_is_configured_for_the_three_tasks_and_frozen",
+            "TestCommittedManifest.test_arm_cs_test_commands_say_they_do_not_apply_and_never_succeed",
+        ],
+    ),
+    (
+        "arm_c_config.json",
+        "the acceptance placeholder reports a success",
+        'no acceptance test is run\\" >&2; exit 1',
+        'no acceptance test is run\\" >&2; exit 0',
+        "test_manifest",
+        [
+            "TestCommittedManifest.test_arm_c_is_configured_for_the_three_tasks_and_frozen",
+            "TestCommittedManifest.test_arm_cs_test_commands_say_they_do_not_apply_and_never_succeed",
+        ],
+    ),
+    (
+        "arm_c_config.json",
+        "upstream's command is dropped",
+        '"upstream_public_test": {',
+        '"upstream_public_test_": {',
+        "test_manifest",
+        ["TestCommittedManifest.test_upstreams_own_test_command_is_kept_as_provenance_only"],
+    ),
+    (
+        "arm_c_config.json",
+        "upstream's command joins a task's configuration",
+        '"SWECLAR-020": {\n      "test"',
+        '"SWECLAR-020": {\n      "upstream_public_test": "x",\n      "test"',
+        "test_manifest",
+        ["TestCommittedManifest.test_upstreams_own_test_command_is_kept_as_provenance_only"],
     ),
     # ---- drive_c.py: the sandbox's branch is not the host's choice ----
     (
