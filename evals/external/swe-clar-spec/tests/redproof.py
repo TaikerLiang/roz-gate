@@ -2,12 +2,14 @@
 """Red-proof the adapter and manifest tests (#479): each test must pass on this
 checkout and fail on a seeded mutant of the code it guards.
 
-    python3 tests/redproof.py [--json out.json]
+    python3 tests/redproof.py [--json out.json] [--jobs N]
 
 A mutant is this directory copied to a temporary one with one piece of text
 replaced; the test runs against the copy (SPEC_EVAL_DIR), beside a link to
 `hil-bench/`. A test with no
 mutant must be listed in GUARDS with the reason, or the run is BAD.
+A test runs once on the code as it is, and `--jobs` tries that many mutants
+at a time: the rows and the verdicts are the same at any number.
 No model, no network, no git history.
 """
 
@@ -19,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -3723,7 +3726,7 @@ MUTANTS = [
         "if False:",
         "test_manifest",
         [
-            "TestEntryPoints.test_an_infrastructure_outcome_ends_the_invocation_and_a_later_one_goes_on"
+            "TestEntryPoints.test_an_infrastructure_outcome_ends_the_invocation_and_a_later_one_goes_on"  # noqa: E501
         ],
     ),
     (
@@ -3808,12 +3811,27 @@ def run(module, test, code_dir):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", type=Path)
+    parser.add_argument(
+        "--jobs", type=int, default=1, help="mutants tried at once; each has its own copy"
+    )
     args = parser.parse_args()
     results, bad, proved = [], 0, set(GUARDS)
-    with tempfile.TemporaryDirectory(prefix="spec-eval-redproof-") as tmp:
+    with (
+        tempfile.TemporaryDirectory(prefix="spec-eval-redproof-") as tmp,
+        ThreadPoolExecutor(args.jobs) as pool,
+    ):
         # the manifest freezes the replay forge stub by its path from here
         (Path(tmp) / "replay").symlink_to(CODE.parents[1] / "replay")
-        for n, (target, what, original, mutant, module, tests) in enumerate(MUTANTS):
+        # a test is run on the code as it is once, whatever the number of its mutants
+        wanted = sorted({(m[4], test) for m in MUTANTS for test in m[5]})
+        current = dict(zip(wanted, pool.map(lambda w: run(*w, CODE), wanted)))
+        # one that failed beside the others is run again alone: under load a
+        # timing test can fail for the load's sake, and a row is BAD only
+        # when its test fails on this code by itself
+        current.update({w: run(*w, CODE) for w, (ok, _why) in current.items() if not ok})
+
+        def tried(numbered):
+            n, (target, what, original, mutant, module, tests) = numbered
             code = Path(tmp) / ("mutant-%d" % n) / CODE.name
             shutil.copytree(CODE, code, ignore=shutil.ignore_patterns("tests", "__pycache__"))
             # holder.py imports #439's from beside this directory
@@ -3821,17 +3839,24 @@ def main():
             src = (code / target).read_text()
             assert src.count(original) == 1, original
             (code / target).write_text(src.replace(original, mutant))
+            rows = []
             for test in tests:
-                now_ok, now_why = run(module, test, CODE)
+                now_ok, now_why = current[module, test]
                 mut_ok, mut_why = run(module, test, code)
-                row = {
-                    "test": f"{module}.{test}",
-                    "current": "pass" if now_ok else "FAIL",
-                    "mutant": what,
-                    "on_mutant": "pass" if mut_ok else "fail",
-                    "reason": mut_why if now_ok else now_why,
-                    "ok": now_ok and not mut_ok,
-                }
+                rows.append(
+                    {
+                        "test": f"{module}.{test}",
+                        "current": "pass" if now_ok else "FAIL",
+                        "mutant": what,
+                        "on_mutant": "pass" if mut_ok else "fail",
+                        "reason": mut_why if now_ok else now_why,
+                        "ok": now_ok and not mut_ok,
+                    }
+                )
+            return rows
+
+        for rows in pool.map(tried, enumerate(MUTANTS)):
+            for row in rows:
                 proved.add(row["test"])
                 bad += not row["ok"]
                 results.append(row)
