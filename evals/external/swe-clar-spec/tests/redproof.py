@@ -4621,6 +4621,34 @@ MUTANTS = [
         "test_manifest",
         ["TestEntryPoints.test_the_export_writes_files_without_a_model_and_refuses_a_changed_run"],
     ),
+    # ---- PR 4: end to end ----
+    (
+        "history.py",
+        "a judgment is not tied to its run (end to end)",
+        '            by_id[j["run"]["run_id"]]["judgments"].append(j["judgment_id"])',
+        "            pass",
+        "test_e2e",
+        ["TestEndToEnd.test_four_arms_run_judged_and_read_back_consistently"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "judgments are not exported (end to end)",
+        (
+            '    traces += [("judgment", j["judgment_id"], judgment_trace(lf, j))'
+            ' for j in h["judgments"]]\n'
+        ),
+        "",
+        "test_e2e",
+        ["TestEndToEnd.test_four_arms_run_judged_and_read_back_consistently"],
+    ),
+    (
+        "report.py",
+        "no ordinal table is written (end to end)",
+        "    for n in range(1, max(map(len, nth.values()), default=0) + 1):",
+        "    for n in range(1, 1):",
+        "test_e2e",
+        ["TestEndToEnd.test_four_arms_run_judged_and_read_back_consistently"],
+    ),
     # ---- PR 4: the report ----
     (
         "bundle.py",
@@ -5393,6 +5421,7 @@ def all_tests():
         "test_history",
         "test_export",
         "test_report",
+        "test_e2e",
     ]
     return sorted(walk(unittest.defaultTestLoader.loadTestsFromNames(names)))
 
