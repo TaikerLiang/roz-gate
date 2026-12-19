@@ -3757,6 +3757,116 @@ MUTANTS = [
         "test_client",
         ["TestRunLimit.test_a_dialogue_nothing_stopped_has_no_partial_exchange"],
     ),
+    # ---- PR 4: the allow-list proxy ----
+    (
+        "egress.py",
+        "the allow-list is not consulted",
+        "if target(asked) not in self.server.allow:",
+        "if False:",
+        "test_egress",
+        [
+            "TestAllowList.test_a_host_that_is_not_listed_is_refused",
+            "TestAllowList.test_another_port_of_a_listed_host_is_refused",
+            "TestAllowList.test_an_ip_literal_is_refused_unless_it_is_listed",
+            "TestForward.test_a_forward_is_no_way_round_the_allow_list",
+        ],
+    ),
+    (
+        "egress.py",
+        "a listed name allows every name that ends in it",
+        "if target(asked) not in self.server.allow:",
+        "if not any(target(asked)[0].endswith(h) and target(asked)[1] == p for h, p in self.server.allow):",  # noqa: E501
+        "test_egress",
+        ["TestAllowList.test_the_match_is_exact"],
+    ),
+    (
+        "egress.py",
+        "a listed name allows every name that starts with it",
+        "if target(asked) not in self.server.allow:",
+        "if not any(asked.lower().startswith(h) and target(asked)[1] == p for h, p in self.server.allow):",  # noqa: E501
+        "test_egress",
+        ["TestAllowList.test_the_match_is_exact"],
+    ),
+    (
+        "egress.py",
+        "the port is not part of the match",
+        "if target(asked) not in self.server.allow:",
+        "if target(asked)[0] not in {h for h, _ in self.server.allow}:",
+        "test_egress",
+        ["TestAllowList.test_another_port_of_a_listed_host_is_refused"],
+    ),
+    (
+        "egress.py",
+        "a host name is matched by its case",
+        "    return host.lower(), int(port)",
+        "    return host, int(port)",
+        "test_egress",
+        ["TestAllowList.test_a_host_name_matches_in_any_case"],
+    ),
+    (
+        "egress.py",
+        "nothing is allowed",
+        "self.allow, self.log = frozenset(allow), log",
+        "self.allow, self.log = frozenset(), log",
+        "test_egress",
+        ["TestAllowList.test_a_listed_host_and_port_gets_a_tunnel"],
+    ),
+    (
+        "egress.py",
+        "another method is passed on as a tunnel",
+        'if words[0] != "CONNECT" or not asked:',
+        "if not asked:",
+        "test_egress",
+        ["TestAllowList.test_any_other_method_is_refused"],
+    ),
+    (
+        "egress.py",
+        "an unreachable target reads as a refusal",
+        'return self.reply("502 Bad Gateway")',
+        'return self.reply("403 Forbidden")',
+        "test_egress",
+        ["TestAllowList.test_a_listed_target_that_cannot_be_reached_is_said_so"],
+    ),
+    (
+        "egress.py",
+        "the log keeps the request's head",
+        '            say(self.server.log, target=asked, verdict="refused")',
+        '            say(self.server.log, target=asked, verdict="refused", head=head.decode("latin-1"))',  # noqa: E501
+        "test_egress",
+        ["TestLog.test_the_log_holds_the_target_and_the_verdict_and_nothing_else"],
+    ),
+    (
+        "egress.py",
+        "what is not a target is logged as it came",
+        'say(self.server.log, target="invalid", verdict="refused")',
+        'say(self.server.log, target=" ".join(words), verdict="refused")',
+        "test_egress",
+        ["TestLog.test_what_is_not_a_target_is_not_logged_as_one"],
+    ),
+    (
+        "egress.py",
+        "a forward goes nowhere",
+        "upstream = socket.create_connection(self.server.to, timeout=TIMEOUT)",
+        "raise OSError()",
+        "test_egress",
+        ["TestForward.test_a_forward_reaches_its_one_target"],
+    ),
+    (
+        "egress.py",
+        "a forward is always there",
+        "servers += [Forward((host, int(p)), target(to), log) for p, to in forwards]",
+        "servers += [Forward((host, int(p)), target(to), log) for p, to in [*forwards, ('0', 'localhost:1')]]",  # noqa: E501
+        "test_egress",
+        ["TestForward.test_without_a_forward_nothing_listens_but_the_proxy"],
+    ),
+    (
+        "egress.py",
+        "it answers on UDP too",
+        "import threading\n",
+        "import threading\n\nUDP = socket.SOCK_DGRAM\n",
+        "test_egress",
+        ["TestSource.test_it_imports_the_standard_library_only_and_answers_no_dns"],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break
@@ -3787,6 +3897,7 @@ def all_tests():
         "test_bundle",
         "test_arms",
         "test_judge",
+        "test_egress",
     ]
     return sorted(walk(unittest.defaultTestLoader.loadTestsFromNames(names)))
 

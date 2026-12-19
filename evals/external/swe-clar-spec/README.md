@@ -281,8 +281,7 @@ host directory (`sandbox.Local`, which the entry points cannot select).
   the manifest gives and passed by name (`docker exec -e NAME`); its value
   is never in a command line, a file here or a record.
 - **Network.** The network is a parameter, one for the candidate and one
-  for the evaluator. **The mechanism that limits what a network reaches (an
-  allow-list) is not built**: it is PR 4's, with the isolation probes.
+  for the evaluator. What it may reach is § Network allow-list.
 - **Ground truth** (reference requirements, hidden tests, reference
   implementation) is never copied into a candidate container. Arm O's
   reference requirements are the one exception, and only those.
@@ -296,6 +295,28 @@ host directory (`sandbox.Local`, which the entry points cannot select).
 
 Isolation is a property to be shown by probes with positive and negative
 controls (PR 4), not an instruction in a prompt.
+
+### Network allow-list (`egress.py`)
+
+A container of the pilot is to sit on an internal docker network, which has
+no route out, and reach the outside through one door: `egress.py`, a
+process in a second container that is also on a network with a route. It
+does two things, to a list fixed when it starts:
+
+- `CONNECT host:port` opens a tunnel when `host:port` is on the allow-list.
+  The match is exact: no suffix, no wildcard, no other port, and an IP
+  literal only when that literal is listed. Anything else is answered
+  `403`, any other method `405`. What goes through a tunnel is not read.
+- `--forward port=host:port` relays every connection to `port` to that one
+  target: arm C's forge on the host, and nothing else of the host.
+
+It answers no DNS question and resolves a name only to open an allowed
+connection. Its log is one line per attempt, the target (`host:port`) and
+the verdict, and never a header, a body or a byte of a tunnel. Standard
+library only. `tests/test_egress.py` shows each of these against loopback
+stand-ins. Whether a container on an internal network can in fact reach
+nothing but this door is a property of Docker, to be shown by the probes in
+a real container.
 
 ## Models and CLIs
 
@@ -924,6 +945,7 @@ nothing.
 | `arm_c_config.json` | arm C's Roz Gate configuration, per task |
 | `task_context.py` | what a run may know of a task, from an allow-list of files; never an acceptance test |
 | `sandbox.py` | the `docker` command lines of the candidate's and the evaluator's containers; `Local`, the tests' stand-in |
+| `egress.py` | the allow-list proxy: the one door out of a run's network |
 | `bundle.py`, `anonymize.py` | the specification as delivered, hashed and sealed; the judge's view of it |
 | `judge.py`, `rubric-v0.md` | one blind, validated judgment per call; the initial rubric |
 | `cli_claude.py` | the adapter over `claude -p` |
@@ -933,7 +955,7 @@ nothing.
 | `holder.py` | arm C's trusted holder, on #439's |
 | `proc.py` | what the two share: the child's environment, the bounded process, the raw event file, the telemetry labels |
 | `fake_cli/` | `claude` and `codex` stand-ins that play a script file (`fake.py`): the only "model" in any test here |
-| `tests/` | `test_cli.py` (the adapters on the fakes), `test_manifest.py` (preflight and refusal, on the made-up manifest in `fixtures/`), `test_client.py`, `test_policy.py` and `test_holder.py` (on the scripted replies of `scripted.py`, an invented task, and the replay forge stub in `forge.py`), `test_context.py` (the loader on an invented task tree; needs PyYAML), `test_bundle.py`, `test_arms.py` (the four arms on the scripted candidate of `runs.py`, in `sandbox.Local`; arm C on a made-up plugin and #439's forge), `test_judge.py`, `contract_upstream.py` (by hand, against the pinned checkout), `redproof.py` (each test fails on a seeded mutant) |
+| `tests/` | `test_cli.py` (the adapters on the fakes), `test_manifest.py` (preflight and refusal, on the made-up manifest in `fixtures/`), `test_client.py`, `test_policy.py` and `test_holder.py` (on the scripted replies of `scripted.py`, an invented task, and the replay forge stub in `forge.py`), `test_context.py` (the loader on an invented task tree; needs PyYAML), `test_bundle.py`, `test_arms.py` (the four arms on the scripted candidate of `runs.py`, in `sandbox.Local`; arm C on a made-up plugin and #439's forge), `test_judge.py`, `test_egress.py` (the proxy against loopback stand-ins), `contract_upstream.py` (by hand, against the pinned checkout), `redproof.py` (each test fails on a seeded mutant; `--jobs N` tries N at a time) |
 
 ## What is not claimed
 
