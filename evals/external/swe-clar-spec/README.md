@@ -218,6 +218,12 @@ same ids the images hold).
   the run as `boundary_violation` (`workspace_changed`), the paths in
   `violations`, what it would otherwise have ended as in `ended_as`. `.git`
   is left out because git may rewrite its own files on a mere `git status`.
+  Only a regular file is read: a FIFO, a socket or a device is compared by
+  its kind and mode and never opened (a FIFO's open waits for a writer), so
+  one the starter does not have is a change like any other. Every such check
+  in the container (this walk, the repository's, arm C's clone and trees)
+  is bounded by `sandbox.SH_TIMEOUT` (300 s): past it the run ends
+  `infrastructure` (`TimeoutExpired`), sealed, and is never left unsealed.
 - **C**: the forge's origin is built on the same native commit (same id),
   arm C's initialisation commit on top, default branch `main`. In the
   disposable container the image's `.git` is removed and a new repository
@@ -818,6 +824,10 @@ and `stop`.
   (`chmod a+r,go-w`, as root), as `put` already did. Nothing is copied into
   a candidate's workspace: `native.check`, through `sandbox.Docker`, found
   task 013's to be the native repository of the pinned starter.
+- What `docker cp` out brings of a FIFO, a socket or a device in a
+  delivered `specification/`. Whatever it brings, the bundle opens only
+  regular files and lists the rest in `skipped` (`Local.get`, the tests'
+  stand-in, brings a FIFO as a FIFO).
 - **Shown (4c), and fixed:** `docker exec ... test -d` exits 1 for a missing
   directory, and `docker exec` also exits 1 when the container is gone or
   stopped. `get` therefore reads the answer from what the probe prints

@@ -4765,6 +4765,47 @@ MUTANTS = [
         "test_e2e",
         ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
     ),
+    # ---- PR 4: a FIFO is never opened, a check never hangs (Codex P2) ----
+    (
+        "native.py",
+        "the walk opens every file but a directory or a link",
+        "        elif stat.S_ISREG(st.st_mode):\n",
+        "        elif True:\n",
+        "test_arms",
+        ["TestDirectArms.test_a_fifo_in_the_workspace_is_a_change_and_never_opened"],
+    ),
+    (
+        "native.py",
+        "a special file reads as an empty regular file",
+        '            kind, data = stat.filemode(st.st_mode)[0], b""\n',
+        '            kind, data = "f", b""\n',
+        "test_arms",
+        ["TestNativeWorkspace.test_a_special_file_is_its_kind_and_mode_never_an_empty_file"],
+    ),
+    (
+        "sandbox.py",
+        "a check in a container is not bounded",
+        "check=check,\n            timeout=SH_TIMEOUT,\n        )  # fmt: skip\n\n    def put(",
+        "check=check,\n        )  # fmt: skip\n\n    def put(",
+        "test_arms",
+        ["TestCommandLines.test_a_check_in_a_container_is_bounded"],
+    ),
+    (
+        "sandbox.py",
+        "a check in the tests' stand-in is not bounded",
+        "capture_output=True, text=True,\n            timeout=SH_TIMEOUT,\n",
+        "capture_output=True, text=True,\n",
+        "test_arms",
+        ["TestDirectArms.test_a_check_that_hangs_ends_the_run_sealed"],
+    ),
+    (
+        "sandbox.py",
+        "a FIFO in a fetched directory is left out",
+        "        os.mkfifo(dest)\n",
+        "        pass\n",
+        "test_arms",
+        ["TestDirectArms.test_a_fifo_in_the_specification_is_fetched_unopened_and_not_kept"],
+    ),
     # ---- PR 4: every call that ran is accounted for (Codex P2) ----
     (
         "cli_codex.py",

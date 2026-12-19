@@ -122,6 +122,51 @@ class TestDirectArms(RunCase):
                 [(v["path"], v["change"]) for v in out["violations"]], [("app.py", change)]
             )
 
+    def test_a_fifo_in_the_workspace_is_a_change_and_never_opened(self):
+        # opening a FIFO waits for a writer: the walk reads its kind alone. A
+        # short bound makes a walk that opened it fail here, not hang
+        with mock.patch.object(sandbox, "SH_TIMEOUT", 10):
+            for name, script, change in (
+                ("added", "mkfifo pipe", "added"),
+                ("replaced", "rm app.py && mkfifo app.py", "changed"),
+            ):
+                out, run_dir, _ = self.generate(
+                    "A", [self.turn("Done.", wrote(), {"sh": script})], name=name
+                )
+                self.assertEqual(
+                    (out["outcome"], out["reason"], out["ended_as"]),
+                    ("boundary_violation", "workspace_changed", "completed"),
+                )
+                path = "pipe" if name == "added" else "app.py"
+                self.assertEqual(
+                    out["violations"],
+                    [{"kind": "workspace_changed", "path": path, "change": change}],
+                )
+                self.assertEqual(bundle.verify(run_dir), [])
+
+    def test_a_fifo_in_the_specification_is_fetched_unopened_and_not_kept(self):
+        steps = [{"sh": "mkfifo specification/pipe"}]
+        with mock.patch.object(sandbox, "SH_TIMEOUT", 10):
+            out, run_dir, _ = self.generate("A", [self.turn("Done.", wrote(), *steps)])
+        self.assertEqual((out["outcome"], out["artifact_files"]), ("completed", 1))
+        kept = json.loads((run_dir / bundle.MANIFEST).read_text())
+        self.assertEqual(kept["skipped"], ["pipe"])
+
+    def test_a_check_that_hangs_ends_the_run_sealed(self):
+        # the walk after the run never returns: past the bound, infrastructure
+        walk, walks = native.walk_box, []
+
+        def hangs_second(box):
+            walks.append(box)
+            return walk(box) if len(walks) == 1 else box.sh("sleep 30")
+
+        with mock.patch.object(sandbox, "SH_TIMEOUT", 0.5):
+            with mock.patch.object(native, "walk_box", hangs_second):
+                out, run_dir, _ = self.generate("A", [self.turn("Done.", wrote())])
+        self.assertEqual((out["outcome"], out["reason"]), ("infrastructure", "TimeoutExpired"))
+        self.assertEqual(bundle.verify(run_dir), [])
+        self.assertIn("TimeoutExpired", (run_dir / arms.ERROR).read_text())
+
     def test_git_and_the_specification_are_not_a_workspace_change(self):
         steps = [{"sh": "git status >/dev/null && git tag x && mkdir -p specification/a"}]
         out, _, _ = self.generate("A", [self.turn("Done.", wrote(), *steps)])
@@ -310,6 +355,17 @@ class TestEvaluatorPlace(RunCase):
 
 
 class TestNativeWorkspace(RunCase):
+    def test_a_special_file_is_its_kind_and_mode_never_an_empty_file(self):
+        empty, fifo = self.tmp / "empty", self.tmp / "fifo"
+        empty.mkdir()
+        fifo.mkdir()
+        (empty / "x").write_bytes(b"")
+        os.mkfifo(fifo / "x")
+        os.chmod(empty / "x", 0o644)
+        os.chmod(fifo / "x", 0o644)
+        self.assertEqual(native.walk(fifo)["x"][0], "p")
+        self.assertNotEqual(native.walk(empty)["x"], native.walk(fifo)["x"])
+
     def mismatch(self, change):
         self.n_images = getattr(self, "n_images", 0) + 1
         image = self.tmp / f"changed-image-{self.n_images}"
@@ -1345,6 +1401,17 @@ class TestCommandLines(unittest.TestCase):
                             ("-w", "/workspace"), ("--user", "1000:1000")):  # fmt: skip
             self.assertEqual(argv[argv.index(flag) + 1], value)
         self.assertEqual(argv.count("--network"), 1)
+
+    def test_a_check_in_a_container_is_bounded(self):
+        kept = []
+
+        def run(argv, **kw):
+            kept.append(kw)
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        sandbox.Docker("b", [], "/workspace", [], run=run).sh("true")
+        self.assertEqual(kept[0]["timeout"], sandbox.SH_TIMEOUT)
+        self.assertTrue(0 < sandbox.SH_TIMEOUT < float("inf"))
 
     def test_an_image_is_named_by_its_id(self):
         for image in ("sweclar-sweclar-013:prepared", "sha256:abc", None):

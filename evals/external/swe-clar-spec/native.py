@@ -37,7 +37,9 @@ STAMP = {
 
 # the same few lines read the starter on the host and the workspace in a
 # container: every entry under the working directory but `.git`, its kind,
-# its mode and the sha256 of its content (a link: of its target)
+# its mode and the sha256 of its content (a link: of its target). Only a
+# regular file is opened: a FIFO, a socket or a device is its kind alone, so
+# reading one never blocks (a FIFO's open waits for a writer)
 WALK = r"""
 import hashlib, json, os, stat
 out = {}
@@ -51,8 +53,10 @@ for root, dirs, files in os.walk("."):
             kind, data = "l", os.readlink(path).encode()
         elif stat.S_ISDIR(st.st_mode):
             kind, data = "d", b""
-        else:
+        elif stat.S_ISREG(st.st_mode):
             kind, data = "f", open(path, "rb").read()
+        else:
+            kind, data = stat.filemode(st.st_mode)[0], b""
         out[path] = [kind, oct(stat.S_IMODE(st.st_mode)), hashlib.sha256(data).hexdigest()]
 print(json.dumps(out, sort_keys=True))
 """

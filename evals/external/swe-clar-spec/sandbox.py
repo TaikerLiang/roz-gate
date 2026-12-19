@@ -41,10 +41,12 @@ the live-preflight proposal is ruled).
 """
 
 import json
+import os
 import posixpath
 import re
 import secrets
 import shutil
+import stat
 import subprocess
 import tempfile
 from pathlib import Path
@@ -61,6 +63,21 @@ PROXY_PORT, FORGE_PORT = 3128, 8080
 EGRESS = "/opt/spec479/egress.py"
 # what a CLI is given: the proxy, and the forge past it. No secret: by value
 PROXY_ENV = {"HTTPS_PROXY": "http://%s:%d" % (PROXY, PROXY_PORT), "NO_PROXY": FORGE}
+# the bound of every check's script in a container (`sh`): the workspace's
+# walk, its repository, arm C's clone and trees. A check that hangs ends the
+# run `infrastructure`, sealed, never a run left unsealed
+SH_TIMEOUT = 300
+
+
+def copy_entry(source, dest):
+    """One entry of a directory fetched by `Local.get`: a regular file
+    copied; a FIFO made anew, unopened (opening one waits for a writer); any
+    other kind (a socket, a device) left out. Only the tests use it."""
+    mode = os.lstat(source).st_mode
+    if stat.S_ISREG(mode):
+        shutil.copy2(source, dest)
+    elif stat.S_ISFIFO(mode):
+        os.mkfifo(dest)
 
 
 class ContainerMismatch(RuntimeError):
@@ -195,8 +212,8 @@ class Docker:
         self.name, self.create, self.workdir, self.cli_argv = name, create, workdir, list(cli)
         self.run, self.egress, self.doors = run, egress, []
 
-    def _docker(self, *argv, check=True):
-        return self.run(["docker", *argv], check=check, capture_output=True, text=True)
+    def _docker(self, *argv, check=True, **kw):
+        return self.run(["docker", *argv], check=check, capture_output=True, text=True, **kw)
 
     def path(self, path):
         return posixpath.join(self.workdir, path)
@@ -244,9 +261,13 @@ class Docker:
         return FORGE, FORGE_PORT
 
     def sh(self, script, check=True):
+        """A check's script in the container, bounded by `SH_TIMEOUT`: past it
+        `subprocess.TimeoutExpired` is raised (the run ends `infrastructure`,
+        sealed) and `stop` ends what the script left running."""
         return self._docker(
-            "exec", "-w", self.workdir, PREFIX + self.name, "sh", "-c", script, check=check
-        )
+            "exec", "-w", self.workdir, PREFIX + self.name, "sh", "-c", script, check=check,
+            timeout=SH_TIMEOUT,
+        )  # fmt: skip
 
     def put(self, source, dest):
         """The content of a host directory into a directory of the container.
@@ -334,8 +355,9 @@ class Local:
         if not (root.is_relative_to(temp) and root != temp and cwd.is_relative_to(root)):
             raise RuntimeError(f"Local.sh refused: {cwd} is not a box under {temp}")
         return subprocess.run(
-            ["sh", "-c", script], cwd=self.workdir, check=check, capture_output=True, text=True
-        )
+            ["sh", "-c", script], cwd=self.workdir, check=check, capture_output=True, text=True,
+            timeout=SH_TIMEOUT,
+        )  # fmt: skip
 
     def put(self, source, dest):
         shutil.copytree(source, self.path(dest), dirs_exist_ok=True)
@@ -356,7 +378,8 @@ class Local:
             return True
         if not self.path(path).is_dir():
             return False
-        shutil.copytree(self.path(path), dest, symlinks=True)
+        # as `docker cp` brings them: a FIFO comes as a FIFO, never opened
+        shutil.copytree(self.path(path), dest, symlinks=True, copy_function=copy_entry)
         return True
 
     def cli(self, env_names=()):

@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "6ea1a13d66888713514daf49b54bc8845313bc3c1c77744bae4192ef4588bc7d",
+    "protocol_digest": "9bb5d90a7fa1ace3f65ffd0a54bf5de37f86964683c0e60d251bdc592ba5fe48",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -156,7 +156,7 @@
     "sha256_without_approved_by": "414010e5a0f068fd5f1b2232e4e074d9e8c49ac1ca98bdfd6b358aacc3992fa8"
   },
   "frozen_files": {
-    "README.md": "5d57e508710c83fc01176e7925d49da0e578f736790c7746ad82bad51b458d3b",
+    "README.md": "98f45607aa692a62a33f4021e8edebb7b05a0411292847128a03af39b733e69d",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "f344ad2316d5f38db122ff6a894738e078135b60a385af0eb4678342d320cc60",
@@ -169,7 +169,7 @@
     "drive_c.py": "f3fbc64b501c1e789e1da379cc64c290adeaa1312202ebd4c383f2f5d2f786de",
     "arm_c_config.json": "cfec1a7c42c153ac0264cd4d286fcea692e8da62d68298e2ca1256c148ce9966",
     "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",
-    "sandbox.py": "6730bc49f186e55e96ce6c9ba7ea79f83bc82af7e7c7304a54bcb33c2d1d4059",
+    "sandbox.py": "7391305e49d3b2148a7a1941a12269253743beb9404fe0e24cdc4ab7c5c4558d",
     "bundle.py": "58efb837437eaae33ee8a3aeaf9ef543ec8acfd61704a689326caa397efced42",
     "anonymize.py": "55913debdf5bb513a278d167232f2c54cde16df06083f047d61688fcdf090dfc",
     "judge.py": "de5f29245c2fd734da502b17084f04eda550ea9acc99f71d6c8dbf19ee8a411a",
@@ -182,7 +182,7 @@
     "egress.py": "797157935deab9bcd0980e4ef44c44db1288aff799d01de386c3c7a36f03d023",
     "ledger.py": "071cbcc8b4c422754fdc2ae9d92b53dae3f5667629f8e75744a5dec6771e1318",
     "history.py": "50025460337b348d03872aaf4a697888d27b4eebcb2cd8d12f503997361fa76b",
-    "native.py": "9808bcb617528cdd27252b7f1cbb19a6a0a095d55a5210b248ae6a3922d251e2",
+    "native.py": "1ff8f6e0621ad69f69ad2234d11725f2734d249a126ea338d18cbcc05c1360eb",
     "langfuse_payloads.py": "08ee28b4cb0bcc48097530631044db9329d3d7c0c0db605f6b3ad92df03d5211",
     "report.py": "fcddb7087393862bc0ab7298d237833e450d7ad1b2314486019fadddddf9b7f9"
   },
