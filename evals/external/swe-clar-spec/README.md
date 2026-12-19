@@ -312,9 +312,11 @@ conditions. It does not isolate any Roz Gate component.
 
 ## Execution placement
 
-`sandbox.py` builds every `docker` command line. **None has run**: no
-container was started in this PR, and the tests replace the sandbox with a
-host directory (`sandbox.Local`, which the entry points cannot select).
+`sandbox.py` builds every `docker` command line. **None has run**. The only
+containers started in this PR were the model-free, `--network none` checks
+recorded in `live-preflight-proposal.md` § 1. The tests replace the sandbox
+with a host directory (`sandbox.Local`, which the entry points cannot
+select).
 
 - **Candidate** (`claude -p`, arms A, B, C, O): each run in its own
   container, workspace and session. `docker create` carries the task's own
@@ -415,7 +417,7 @@ ruled).
 A rebuild from the same context reuses every layer (the platform manifest
 is the same) but not the image id: BuildKit adds a provenance attestation
 with its own timestamp to the index. A fresh context also gives the copied
-files new mtimes, so new layers. `LIVE-PREFLIGHT-PROPOSAL.md` proposes how to
+files new mtimes, so new layers. `live-preflight-proposal.md` proposes how to
 pin them.
 
 ### The adapters
@@ -753,23 +755,31 @@ The pilot cannot be proposed for execution while these stand:
 
 ### Verifiable only with a real container
 
-Nothing below was run. The command lines are tested as text.
+None of `sandbox.py`'s command lines has run; they are tested as text.
+What the model-free checks of `live-preflight-proposal.md` § 1 already
+showed is said where it applies.
 
-- That `claude` and `codex` exist and run in the images, where
-  (`containers.*.cli`), and that `claude -p` runs unattended as the image's
-  user (root) and may write files there (`containers.candidate.extra_args`).
+- That `claude -p` runs unattended as uid 1000 (`--user 1000:1000`; the
+  image's own `USER` stays `0:0`) and may write files there
+  (`containers.candidate.extra_args`). Both CLIs exist and run by name in
+  the images, as uid 1000 (shown model-free).
 - That a session resumes across two `docker exec` calls (arm B's turns).
 - That `docker rm -f` ends every process of a call that timed out: the
   adapter's process group is the `docker exec` client's, not the
   container's.
-- That `docker cp` carries the workspace in and the specification out with
-  usable owners and modes, and that `docker exec ... test -d` exits 1 for a
+- That `docker cp` carries the specification out with usable owners and
+  modes (nothing is copied in: the image's own workspace is checked, and
+  `native.check` found it to be the pinned starter in all three task
+  images), and that `docker exec ... test -d` exits 1 for a
   missing `specification/` and with another code when the container or the
   daemon fails.
-- That the task images hold `git` and `python3`, and that `/usr/local/bin` is on
-  the path (the forge client is put there as `gh`).
-- That the container reaches the loopback-bound forge as
-  `host.docker.internal`, and nothing else of the host.
+- That the forge client, put in `/usr/local/bin` as `gh`, runs there. The
+  task images hold `git` and `python3`, and `/usr/local/bin` is on the path
+  (shown model-free).
+- That the container reaches the loopback-bound forge, and nothing else of
+  the host. On an internal network this has to go through the egress
+  container's `--forward` port, which is not yet wired in
+  (`live-preflight-proposal.md` § 5).
 - That the plugin loads from `--plugin-dir` in the container, and the shape
   of a sub-agent dispatch in real stream-json: the stop-boundary check reads
   `subagent_type` of a tool call, which is the adapter's assumption.
@@ -1078,7 +1088,7 @@ written against, the frozen files' hashes and the limits' hash.
   and their hash are in the manifest; `check` reproduces them.
 - **Limits** (`limits.json`) are proposals. `approved_by` is empty. Two have
   a ruled value (one recommendation follow-up, no infrastructure retry); the
-  resource limits are `null` until `LIVE-PREFLIGHT-PROPOSAL.md` (PR 4)
+  resource limits are `null` until `live-preflight-proposal.md` (PR 4)
   proposes them, `arm_b_turns_per_run` (the candidate calls of one arm B
   run), `arm_c_rounds_per_run` (the passes of one arm C run) and the six
   aggregate `pilot_*` limits (§ The pilot's ledger) among them.
@@ -1109,8 +1119,11 @@ write (`--out`). The directory of every selected task must be exactly the
 pinned tree: a changed, added, untracked or ignored file there, or an index
 entry git is told not to compare (assume-unchanged, skip-worktree), refuses
 the command, by the task's name and never by a path. Neither has an option that selects a scripted CLI or a
-sandbox other than a container: the tests drive `arms.run` and `judge.judge`
-directly, on `fake_cli/` and `sandbox.Local`. Merging this directory approves
+sandbox other than a container. The tests reach `fake_cli/` and
+`sandbox.Local` only by `unittest.mock.patch` of `sandbox.Docker` and the CLI
+version check (`tests/test_e2e.py`, which also shows that no switch, manifest
+key or name in `spec_eval.py`'s code selects them), or by calling `arms.run`
+and `judge.judge` directly. Merging this directory approves
 nothing.
 
 ## Files
@@ -1120,6 +1133,7 @@ nothing.
 | `manifest.json` | the pilot manifest, above: the protocol freeze, the execution manifest freeze's state, the rulings |
 | `task-selection.json` | the approved tasks, the fallback order and the judgment scope; structure only |
 | `limits.json` | the limits, **proposed**: `approved_by` is the only field that may change after the freeze |
+| `live-preflight-proposal.md` | the model-free preparation's findings, and the proposed images, `containers` values, limits, network probes and live calls, each awaiting a ruling |
 | `spec_eval.py` | `check` (model-free preflight), `freeze` (the protocol freeze), `generate` and `judge` (the refusal, then the live path, which has never run) |
 | `arms.py` | one generation run of one arm, to its sealed directory; the delivery, relay and oracle texts |
 | `drive_c.py` | arm C's driver: the plugin at the pin on #439's forge, the holder between passes, the stop boundary |
