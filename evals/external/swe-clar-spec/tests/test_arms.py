@@ -14,6 +14,7 @@ import json
 import os
 import subprocess
 import sys
+import tarfile
 import time
 import unittest
 from pathlib import Path
@@ -22,6 +23,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from runs import (  # noqa: E402
     CLARIFICATION,
+    CODE,
     INIT,
     KEY,
     SPEC_TEXT,
@@ -278,6 +280,26 @@ class TestOutcomes(RunCase):
         self.assertEqual(out["outcome"], "completed")
         self.assertTrue(before + 59 < seen[0] < time.monotonic() + 60)
 
+    def test_a_specification_that_cannot_be_fetched_is_infrastructure_with_no_artifact(self):
+        class HalfCopied(sandbox.Local):
+            def get(self, path, dest):
+                Path(dest).mkdir()
+                (Path(dest) / "half.md").write_text("half a spec")
+                raise subprocess.CalledProcessError(1, ["docker", "cp"])
+
+        box = HalfCopied(self.tmp / "half.box", [str(CODE / "fake_cli" / "claude")])
+        out, run_dir, _ = self.generate("A", [self.turn("Done.", wrote())], box=box)
+        self.assertEqual((out["outcome"], out["reason"]), ("infrastructure", "CalledProcessError"))
+        self.assertEqual((out["calls"], out["artifact_files"]), (1, 0))
+        self.assertEqual(list((run_dir / "artifacts").iterdir()), [])
+        self.assertEqual(bundle.verify(run_dir), [])
+
+    def test_a_run_that_did_not_complete_keeps_the_specification_it_left(self):
+        calls = [[{"emit": INIT}, wrote(), {"sleep": 30}]]
+        out, run_dir, _ = self.generate("A", calls, limits={"process_timeout_seconds": 2})
+        self.assertEqual((out["outcome"], out["artifact_files"]), ("timeout", 1))
+        self.assertEqual((run_dir / "artifacts" / "spec.md").read_text(), SPEC_TEXT)
+
     def test_a_sandbox_that_fails_is_infrastructure_and_nothing_is_retried(self):
         class Broken(sandbox.Local):
             starts = 0
@@ -408,6 +430,54 @@ class TestArmC(ArmCCase):
         self.assertEqual(text, "# Spec #1\n\nBoxes are stacked by colour.\n")
         self.assertEqual(out["artifact_files"], 1)
         self.assertRegex(out["spec_head"], "^[0-9a-f]{40}$")
+
+    def test_a_spec_head_with_no_specs_directory_has_no_specification(self):
+        move = "mv specs elsewhere && git add elsewhere && mkdir specs"
+        out, run_dir, _ = self.run_c([{"sh": SUMMARY}], [spec(before=move)])
+        self.assertNotIn("artifact_error", out)
+        self.assertNotEqual(out["outcome"], "infrastructure")
+        self.assertEqual(out["artifact_files"], 0)
+
+    def test_a_specification_that_cannot_be_unpacked_is_infrastructure(self):
+        real = drive_c.tarfile.open
+
+        def broken(path, *a, **kw):
+            if Path(path).name != "fetched.tar":  # the plugin's own archive is read
+                return real(path, *a, **kw)
+            raise tarfile.TarError("cannot be read")
+
+        with mock.patch.object(drive_c.tarfile, "open", broken):
+            out, run_dir, _ = self.good()
+        self.assertEqual((out["outcome"], out["reason"]), ("infrastructure", "artifact_extraction"))
+        self.assertEqual((out["artifact_error"], out["ended_as"]), ("TarError", "completed"))
+        self.assertEqual((out["gates"], out["rounds"]), (["ready-for-spec", "ready-for-dev"], 2))
+        self.assertEqual((out["artifact_files"], bundle.verify(run_dir)), (0, []))
+
+    def test_a_specification_half_unpacked_is_not_the_artifact(self):
+        real = drive_c.tarfile.open
+
+        class Half:
+            def __init__(self, archive):
+                self.archive = archive
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                self.archive.close()
+
+            def extractall(self, path, **kw):
+                self.archive.extractall(path, **kw)
+                raise OSError("the disk filled")
+
+        def half(path, *a, **kw):
+            archive = real(path, *a, **kw)
+            return Half(archive) if Path(path).name == "fetched.tar" else archive
+
+        with mock.patch.object(drive_c.tarfile, "open", half):
+            out, run_dir, _ = self.good()
+        self.assertEqual((out["outcome"], out["artifact_error"]), ("infrastructure", "OSError"))
+        self.assertEqual(list((run_dir / "artifacts").iterdir()), [])
 
     def test_each_pass_is_a_new_patrol_session_with_the_plugin(self):
         self.good()
@@ -696,12 +766,12 @@ class TestArmCOutcomes(ArmCCase):
 class Recorder:
     """Stands where `subprocess.run` does: keeps the command lines."""
 
-    def __init__(self, code=0):
-        self.argvs, self.code = [], code
+    def __init__(self, **codes):
+        self.argvs, self.codes = [], codes  # exit codes by docker subcommand
 
     def __call__(self, argv, **kw):
         self.argvs.append(argv)
-        return subprocess.CompletedProcess(argv, self.code, "", "")
+        return subprocess.CompletedProcess(argv, self.codes.get(argv[1], 0), "", "")
 
 
 class TestCommandLines(unittest.TestCase):
@@ -771,6 +841,7 @@ class TestCommandLines(unittest.TestCase):
                 ["docker", "exec", "spec479-r", "mkdir", "-p", "/root/plugin"],
                 ["docker", "cp", "/host/plugin/.", "spec479-r:/root/plugin"],
                 ["docker", "exec", "-w", "/workspace", "spec479-r", "sh", "-c", "git status"],
+                ["docker", "exec", "spec479-r", "test", "-d", "/workspace/specification"],
                 ["docker", "cp", "spec479-r:/workspace/specification", "/host/out"],
                 ["docker", "rm", "-f", "spec479-r"],
             ],
@@ -780,8 +851,19 @@ class TestCommandLines(unittest.TestCase):
         )
 
     def test_a_directory_the_container_lacks_is_not_fetched(self):
-        box = sandbox.Docker("r", [], "/workspace", ["claude"], run=Recorder(code=1))
+        run = Recorder(exec=1)
+        box = sandbox.Docker("r", [], "/workspace", ["claude"], run=run)
         self.assertFalse(box.get("specification", "/host/out"))
+        self.assertEqual([argv[1] for argv in run.argvs], ["exec"])  # nothing is copied
+
+    def test_a_directory_that_cannot_be_fetched_is_a_failure_not_an_absence(self):
+        for codes in ({"cp": 1}, {"exec": 125}, {"exec": 2}):
+            run = Recorder(**codes)
+            box = sandbox.Docker("r", [], "/workspace", ["claude"], run=run)
+            with self.assertRaises(subprocess.CalledProcessError):
+                box.get("specification", "/host/out")
+            # a probe that failed is not followed by a copy
+            self.assertEqual(len(run.argvs), 2 if "cp" in codes else 1)
 
 
 if __name__ == "__main__":

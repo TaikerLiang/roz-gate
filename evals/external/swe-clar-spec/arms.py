@@ -19,7 +19,8 @@ its specification (`bundle.collect`), `outcome.json`, and the seal.
     timeout         a call's limit or the run's wall limit
     dialogue_ended  B: the Client's side ended on a terminal error, the
                     question limit included
-    infrastructure  the sandbox or the forge failed; nothing is retried
+    infrastructure  the sandbox or the forge failed, or the specification
+                    could not be fetched; nothing is retried
     boundary_violation, blocked, stalled, round_limit, protocol_failure,
     invalid         C only: `drive_c.py`
 
@@ -37,6 +38,7 @@ records both.
 
 import ast
 import json
+import os
 import subprocess
 import tempfile
 import time
@@ -249,8 +251,9 @@ def run(
                     failed = direct(call, prompt(arm, ctx))
             except OutOfTime:
                 failed = ("timeout", "run_wall_seconds")
-            if arm != "C":
-                box.get(DELIVERY_DIR, fetched)
+            # fetched whole or not at all: a copy that fails leaves no artifact
+            if arm != "C" and box.get(DELIVERY_DIR, Path(tmp) / "partial"):
+                os.replace(Path(tmp) / "partial", fetched)
         except FAILED as error:
             failed = ("infrastructure", type(error).__name__)
         finally:

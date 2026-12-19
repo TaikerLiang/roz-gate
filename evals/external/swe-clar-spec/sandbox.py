@@ -100,10 +100,19 @@ class Docker:
         self._docker("cp", f"{Path(source)}/.", f"{PREFIX}{self.name}:{self.path(dest)}")
 
     def get(self, path, dest):
-        """A directory of the container to a new host directory; False when
-        the container has none."""
-        done = self._docker("cp", f"{PREFIX}{self.name}:{self.path(path)}", str(dest), check=False)
-        return done.returncode == 0
+        """A directory of the container to a new host directory. False only
+        when the container is shown to have none (`test -d` says so); any
+        other failure, of the probe or of the copy, raises: a directory that
+        could not be fetched is never taken for one that is not there."""
+        probe = self._docker("exec", PREFIX + self.name, "test", "-d", self.path(path), check=False)
+        if probe.returncode == 1:
+            return False
+        if probe.returncode:
+            raise subprocess.CalledProcessError(probe.returncode, probe.args)
+        copy = self._docker("cp", f"{PREFIX}{self.name}:{self.path(path)}", str(dest), check=False)
+        if copy.returncode:
+            raise subprocess.CalledProcessError(copy.returncode, copy.args)
+        return True
 
     def cli(self, env_names=()):
         return exec_prefix(self.name, self.workdir, env_names, self.cli_argv)
@@ -138,6 +147,7 @@ class Local:
         shutil.copytree(source, self.path(dest), dirs_exist_ok=True)
 
     def get(self, path, dest):
+        # the same contract as Docker.get: absent is False, a failed copy raises
         if not self.path(path).is_dir():
             return False
         shutil.copytree(self.path(path), dest, symlinks=True)

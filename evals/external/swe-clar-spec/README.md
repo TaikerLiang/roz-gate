@@ -657,8 +657,9 @@ Nothing below was run. The command lines are tested as text.
   adapter's process group is the `docker exec` client's, not the
   container's.
 - That `docker cp` carries the workspace in and the specification out with
-  usable owners and modes, and that a missing `specification/` reads as
-  "none" and not as a failure.
+  usable owners and modes, and that `docker exec ... test -d` exits 1 for a
+  missing `specification/` and with another code when the container or the
+  daemon fails.
 - That the task images hold `git` and `python3`, that `/usr/local/bin` is on
   the path (the forge client is put there as `gh`), and that `/public_tests` is where
   `arm_c_config.json` expects it.
@@ -708,7 +709,19 @@ extension, and its bytes are unchanged.
 | `stalled`, `round_limit` | C: two rounds changed nothing; the rounds ran out |
 | `protocol_failure`, `invalid` | C: #439's reading of the forge (the specification is not ready by the loop's own check; an ambiguous record) |
 | `boundary_violation` | C: an implementer was dispatched, or a product file changed (§ The stop boundary) |
-| `infrastructure` | the sandbox or the forge failed |
+| `infrastructure` | the sandbox or the forge failed, or the specification could not be fetched |
+
+**The outcome and the artifact are recorded apart.** `outcome` says how the
+run ended; `artifact_files` and the bundle say what specification it left. A
+run that did not complete keeps the files it left, and they are judged only
+when the caller names the run (`judge --explicit`). **A specification that is
+not there is not one that could not be fetched**: the sandbox reports "none"
+only when the container is shown to have no `specification/` directory
+(`test -d`), and arm C only when the spec head has no `specs_dir`. Any
+failure of the copy, the archive or the unpacking ends the run as
+`infrastructure` with an empty bundle (in arm C with `artifact_error`, and
+`ended_as` for what it would have been). A directory is fetched whole or not
+at all, so a half-copied one is never the artifact.
 
 **An integrity violation is not an ordinary failure.** Three adapter error
 classes say that a call was not shown to be the approved instrument:

@@ -2471,10 +2471,10 @@ MUTANTS = [
     (
         "sandbox.py",
         "a failed copy is taken for a specification",
-        "        return done.returncode == 0",
-        "        return True",
+        "        if copy.returncode:",
+        "        if False:",
         "test_arms",
-        ["TestCommandLines.test_a_directory_the_container_lacks_is_not_fetched"],
+        ["TestCommandLines.test_a_directory_that_cannot_be_fetched_is_a_failure_not_an_absence"],
     ),
     # ---- drive_c.py: arm C, the stop boundary and its outcomes ----
     (
@@ -3430,6 +3430,81 @@ MUTANTS = [
         '"integrity_violation": bool(call["error"]),',
         "test_judge",
         ["TestJudgment.test_a_failed_call_says_whether_it_was_an_integrity_violation"],
+    ),
+    # ---- an artifact that is absent is not one that could not be fetched ----
+    (
+        "sandbox.py",
+        "a probe that failed reads as an absent directory",
+        "        if probe.returncode == 1:",
+        "        if probe.returncode:",
+        "test_arms",
+        ["TestCommandLines.test_a_directory_that_cannot_be_fetched_is_a_failure_not_an_absence"],
+    ),
+    (
+        "sandbox.py",
+        "an absent directory is a failure",
+        "        if probe.returncode == 1:",
+        "        if False:",
+        "test_arms",
+        ["TestCommandLines.test_a_directory_the_container_lacks_is_not_fetched"],
+    ),
+    (
+        "sandbox.py",
+        "a failed probe is followed by a copy",
+        "        if probe.returncode:\n            raise",
+        "        if False:\n            raise",
+        "test_arms",
+        ["TestCommandLines.test_a_directory_that_cannot_be_fetched_is_a_failure_not_an_absence"],
+    ),
+    (
+        "arms.py",
+        "a half-copied directory is the artifact",
+        'box.get(DELIVERY_DIR, Path(tmp) / "partial"):',
+        "box.get(DELIVERY_DIR, fetched) and False:",
+        "test_arms",
+        [
+            "TestOutcomes.test_a_specification_that_cannot_be_fetched_is_infrastructure_with_no_artifact"
+        ],
+    ),
+    (
+        "arms.py",
+        "a run that did not complete loses its specification",
+        'if arm != "C" and box.get(',
+        'if arm != "C" and not failed and box.get(',
+        "test_arms",
+        ["TestOutcomes.test_a_run_that_did_not_complete_keeps_the_specification_it_left"],
+    ),
+    (
+        "drive_c.py",
+        "a head with no specs directory is archived",
+        "                if listed.strip():",
+        "                if True:",
+        "test_arms",
+        ["TestArmC.test_a_spec_head_with_no_specs_directory_has_no_specification"],
+    ),
+    (
+        "drive_c.py",
+        "an extraction failure is a note beside the outcome",
+        '            failed = ("infrastructure", "artifact_extraction")',
+        "            pass",
+        "test_arms",
+        ["TestArmC.test_a_specification_that_cannot_be_unpacked_is_infrastructure"],
+    ),
+    (
+        "drive_c.py",
+        "a half-unpacked specification is the artifact",
+        'archive.extractall(part, filter="data")\n                    os.replace(part, fetched)',
+        'archive.extractall(fetched, filter="data")',
+        "test_arms",
+        ["TestArmC.test_a_specification_half_unpacked_is_not_the_artifact"],
+    ),
+    (
+        "drive_c.py",
+        "a failed unpacking escapes the driver",
+        "except (subprocess.CalledProcessError, tarfile.TarError, OSError) as error:",
+        "except (subprocess.CalledProcessError, tarfile.TarError) as error:",
+        "test_arms",
+        ["TestArmC.test_a_specification_half_unpacked_is_not_the_artifact"],
     ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are

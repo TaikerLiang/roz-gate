@@ -38,7 +38,11 @@ an unresolved decision, a terminal error of the dialogue, an open
 recommendation request at a gate, or a `blocked` label), `stalled` (two
 rounds changed neither the forge nor a ref), `round_limit`,
 `protocol_failure` (#439's: the specification is not ready by the loop's own
-check), `invalid` (an ambiguous record, or a gate the forge does not show).
+check), `invalid` (an ambiguous record, or a gate the forge does not show). A spec
+head whose `specs_dir` cannot be archived or unpacked ends the run as
+`infrastructure` (`artifact_extraction`), with the error in `artifact_error`
+and what the run would have ended as in `ended_as`; a head that has no
+`specs_dir` simply has no specification.
 
 The plugin is installed as #439 installs it, without Harbor, which this host
 does not have: `plugin_tree` and `init_files` repeat `plugin_tar` and
@@ -395,17 +399,26 @@ def run(call, agent_pass, box, ctx, dialogue, limits, run_dir, fetched, plugin):
         if cr:
             ref = "refs/heads/" + cr["headRefName"]
             detail["spec_head"] = git(origin, "rev-parse", ref).strip()
-            tar = Path(fetched).with_suffix(".tar")
+            tar, part = Path(fetched).with_suffix(".tar"), Path(fetched).with_suffix(".part")
+            listed = git(origin, "ls-tree", "-d", "--name-only", detail["spec_head"], specs_dir)
             try:
-                git(origin, "archive", "-o", str(tar), detail["spec_head"], specs_dir)
-                with tarfile.open(tar) as archive:
-                    archive.extractall(fetched, filter="data")
-            except (subprocess.CalledProcessError, tarfile.TarError) as error:
+                # a head with no `specs_dir` has no specification; one that has
+                # it is fetched whole or not at all
+                if listed.strip():
+                    git(origin, "archive", "-o", str(tar), detail["spec_head"], specs_dir)
+                    with tarfile.open(tar) as archive:
+                        archive.extractall(part, filter="data")
+                    os.replace(part, fetched)
+            except (subprocess.CalledProcessError, tarfile.TarError, OSError) as error:
                 detail["artifact_error"] = type(error).__name__
         failed = (result["outcome"], result["reason"]) if result["outcome"] else None
         if violations:
             detail["ended_as"] = result["outcome"] or "completed"
             failed = ("boundary_violation", ", ".join(sorted({v["kind"] for v in violations})))
+        if "artifact_error" in detail:
+            # a specification that could not be fetched is no outcome of the candidate's
+            detail.setdefault("ended_as", failed[0] if failed else "completed")
+            failed = ("infrastructure", "artifact_extraction")
         return failed, detail
     finally:
         forge.stop()
