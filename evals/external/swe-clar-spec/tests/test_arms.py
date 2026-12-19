@@ -34,6 +34,7 @@ from runs import (  # noqa: E402
     bundle,
     client_adapter,
     drive_c,
+    ledger,
     native,
     result,
     sandbox,
@@ -202,6 +203,50 @@ class TestClarify(RunCase):
         self.assertEqual(out["artifact_files"], 1)
         self.assertEqual(out["dialogue"]["decisions_by_source"], {"terminal_error": 1})
         self.assertTrue((run_dir / "raw" / "claude" / "001.jsonl").is_file())
+
+    def test_an_evaluator_call_whose_output_is_lost_ends_arm_b_and_is_counted(self):
+        # the Client ran but its message could not be copied out: the exchange
+        # ends on a terminal error as for any failed call, and the call is in
+        # usage.json, so the ledger counts its spend
+        get = sandbox.Local.get
+
+        def unfetchable(place, path, *args):
+            if path == client_adapter.cli_codex.LAST_NAME:
+                raise subprocess.CalledProcessError(1, ["docker", "cp"])
+            return get(place, path, *args)
+
+        calls = [self.turn("Which colour?", wrote())]
+        with mock.patch.object(sandbox.Local, "get", unfetchable):
+            out, run_dir, _ = self.generate("B", calls, answered("Blue."))
+        self.assertEqual((out["outcome"], out["reason"]), ("dialogue_ended", "terminal_error"))
+        self.assertEqual(out["integrity_violations"], [])
+        usage = json.loads((run_dir / "usage.json").read_text())
+        self.assertEqual(
+            [(u["role"], u["error"]) for u in usage],
+            [("candidate", None), ("client", "output_unretrieved")],
+        )
+        self.assertEqual(usage[1]["usage"]["input_tokens"], {"value": 11, "class": "measured"})
+        self.assertIsNone(ledger.unaccounted(run_dir, usage))
+
+    def test_an_evaluator_call_before_a_failed_copy_in_is_counted(self):
+        # the Client ran; the Supervisor's schema cannot be copied in: the run
+        # ends as infrastructure and the Client's call is in usage.json all the same
+        put, seen = sandbox.Local.put_file, []
+
+        def flaky(place, *args):
+            seen.append(args)
+            if len(seen) == 2:
+                raise OSError("cp failed")
+            return put(place, *args)
+
+        calls = [self.turn("Which colour?", wrote())]
+        with mock.patch.object(sandbox.Local, "put_file", flaky):
+            out, run_dir, _ = self.generate("B", calls, answered("Blue."))
+        self.assertEqual((out["outcome"], out["reason"]), ("infrastructure", "OSError"))
+        self.assertEqual(out["dialogue"]["partial_exchanges"], 1)
+        usage = json.loads((run_dir / "usage.json").read_text())
+        self.assertEqual([u["role"] for u in usage], ["candidate", "client"])
+        self.assertIsNone(ledger.unaccounted(run_dir, usage))
 
     def test_arm_b_ends_before_a_turn_past_its_limit_and_keeps_what_was_written(self):
         # recommendation lines naming no open request: the policy rejects

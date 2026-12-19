@@ -9,6 +9,7 @@ directories, sealed as a real one is.
 
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -122,6 +123,38 @@ class TestCalls(Case):
         (directory / "usage.json").write_text(json.dumps([candidate()]))
         with self.assertRaisesRegex(ledger.Unreadable, "usage.json: changed after the seal"):
             ledger.calls(self.out)
+
+    def test_a_run_whose_raw_calls_outnumber_its_usage_is_refused(self):
+        # a call that ran and never reached usage.json is spend the ledger cannot see
+        for raw, listed, said in (
+            (("raw/claude/001.jsonl", "raw/claude/002.jsonl"), [candidate()],
+             "2 candidate call(s) on record, 1 in usage.json"),
+            (("raw/claude/001.jsonl", "dialogue/raw/001-01-client.jsonl"), [candidate()],
+             "1 evaluator call(s) on record, 0 in usage.json"),
+        ):  # fmt: skip
+            with self.subTest(said=said):
+                self.setUp()
+                directory = self.run_of("01-T-B-r1", *listed, seal=False)
+                for name in raw:
+                    (directory / name).parent.mkdir(parents=True, exist_ok=True)
+                    (directory / name).write_text("{}\n")
+                bundle.seal(directory)
+                with self.assertRaisesRegex(
+                    ledger.Unreadable, re.escape(f"runs/01-T-B-r1: accounting incomplete: {said}")
+                ):
+                    ledger.calls(self.out)
+
+    def test_a_run_whose_raw_calls_are_all_in_its_usage_is_read(self):
+        directory = self.run_of(
+            "01-T-B-r1", candidate(), evaluator(), evaluator("supervisor"), seal=False
+        )
+        for name in ("raw/claude/001.jsonl", "dialogue/raw/001-01-client.jsonl",
+                     "dialogue/raw/001-01-supervisor.jsonl", "raw/claude/001.stderr",
+                     "dialogue/raw/001-01-client.last"):  # fmt: skip
+            (directory / name).parent.mkdir(parents=True, exist_ok=True)
+            (directory / name).write_text("{}\n")
+        bundle.seal(directory)
+        self.assertEqual(len(ledger.calls(self.out)), 3)
 
     def test_a_judgment_that_is_not_sealed_is_not_skipped(self):
         (self.out / "judgments" / "J-1" / "record").mkdir(parents=True)

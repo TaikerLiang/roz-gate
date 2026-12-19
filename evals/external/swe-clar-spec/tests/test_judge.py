@@ -13,6 +13,7 @@ import datetime
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import unittest
 from contextlib import contextmanager
@@ -20,7 +21,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from runs import CODE, RUN_LIMITS, RunCase, bundle, judge, sandbox, wrote  # noqa: E402
+from runs import CODE, RUN_LIMITS, RunCase, bundle, judge, ledger, sandbox, wrote  # noqa: E402
 from scripted import MODEL, TURN, answered  # noqa: E402
 
 LIMITS = {**RUN_LIMITS, "judgment_timeout_seconds": 30}
@@ -246,6 +247,25 @@ class TestJudgment(JudgeCase):
         m = self.manifest(self.judge(run_dir, [{"exit": 3}]))
         self.assertEqual((m["error"], m["integrity_violation"]), ("nonzero_exit", False))
         self.assertFalse(self.manifest(self.judge(run_dir))["integrity_violation"])
+
+    def test_a_call_whose_output_cannot_be_copied_out_is_failed_sealed_and_counted(self):
+        # the judge ran: its judgment is sealed as failed, with the call's usage,
+        # and the ledger counts it (before, the directory was left unsealed)
+        run_dir = self.a_run()
+        failed = subprocess.CalledProcessError(1, ["docker", "cp"])
+        with mock.patch.object(sandbox.Local, "get", side_effect=failed):
+            directory = self.judge(run_dir)
+        m = self.manifest(directory)
+        self.assertEqual(
+            (m["status"], m["error"], m["integrity_violation"]),
+            ("failed", "output_unretrieved", False),
+        )
+        self.assertEqual(m["usage"]["input_tokens"], {"value": 11, "class": "measured"})
+        self.assertFalse((directory / "record" / "judgment.json").exists())
+        self.assertEqual(bundle.verify(directory), [])
+        (row,) = ledger.calls(self.tmp)  # its runs are elsewhere; its judgments here
+        self.assertEqual((row["role"], row["where"]), ("judge", directory.name))
+        self.assertEqual(row["usage"], m["usage"])
 
     def test_what_could_tell_the_arm_is_counted_and_left_in_place(self):
         run_dir = self.a_run(SPEC + "Written with Roz Gate, ready-for-dev.\n")

@@ -21,6 +21,7 @@ unavailable, never assumed.
 
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import proc
@@ -70,13 +71,18 @@ def parse_events(events):
     }
 
 
-def summarize(events, malformed, done, model, stderr_text, last_text, schema, resume):
+def summarize(
+    events, malformed, done, model, stderr_text, last_text, schema, resume, unretrieved=False
+):
     """What one call's events say, and the call's error class (None when it
     ended well). The classes, first match wins: cli_missing, model_mismatch,
-    session_mismatch, timeout, auth, nonzero_exit, malformed_output,
-    error_result. `session_mismatch` is a reported session other than the one
-    resumed, or two different sessions reported in one call; an id that is not
-    reported on a resume is `unavailable` and is not a mismatch. Unlike
+    session_mismatch, timeout, auth, nonzero_exit, error_result,
+    output_unretrieved, malformed_output. `output_unretrieved` is a call
+    that ran but whose final message could not be copied out of its place
+    (`unretrieved`): an ordinary failure, recorded with what its events say.
+    `session_mismatch` is a reported session other than the one resumed, or
+    two different sessions reported in one call; an id that is not reported
+    on a resume is `unavailable` and is not a mismatch. Unlike
     `cli_claude`, a call that reports no model does not fail here: no codex
     event is known to carry one, so the model is recorded `unavailable` and
     the limit is the live preflight's to lift (README)."""
@@ -105,6 +111,8 @@ def summarize(events, malformed, done, model, stderr_text, last_text, schema, re
         error = "nonzero_exit"
     elif seen["failed"]:
         error = "error_result"
+    elif unretrieved:
+        error = "output_unretrieved"
     elif malformed or not seen["completed"] or last_text is None or not session_id:
         error = "malformed_output"
     else:
@@ -154,8 +162,10 @@ def run(
     `place` is where the process works (`sandbox.Docker` or `sandbox.Local`):
     its directory is emptied and the schema copied in before the call, and
     the final message copied out after it, so the command line names only
-    that directory. A copy in that fails raises before any process starts; a
-    copy out that fails raises too, and is never taken for no message.
+    that directory. A copy in that fails raises before any process starts.
+    A copy out that fails is never taken for no message, and does not lose
+    the call: once the process has run there is always a record, here with
+    the error class `output_unretrieved`, its usage read from the events.
     Without `place` the process works in `cwd` itself (the adapter's tests)."""
     # absolute: the child writes the `-o` file from its own working directory
     raw_path = Path(raw_path).resolve()
@@ -177,12 +187,19 @@ def run(
         cwd = place.cwd
     version = proc.cli_version(cli, env)
     done = proc.run(argv, env, cwd, prompt, timeout, raw_path, stderr_path)
+    unretrieved = False
     if place is not None:
-        place.get(LAST_NAME, last_path, "-f")  # False: the CLI wrote none
+        try:
+            place.get(LAST_NAME, last_path, "-f")  # False: the CLI wrote none
+        except (subprocess.CalledProcessError, OSError):
+            unretrieved = True
     events, malformed = proc.read_events(raw_path)
-    last_text = last_path.read_text() if last_path.exists() else None
+    # what a failed copy may have left is not the call's answer
+    last_text = last_path.read_text() if last_path.exists() and not unretrieved else None
     stderr_text = stderr_path.read_text(errors="replace")
-    record = summarize(events, malformed, done, model, stderr_text, last_text, schema, resume)
+    record = summarize(
+        events, malformed, done, model, stderr_text, last_text, schema, resume, unretrieved
+    )
     return {
         "cli": "codex",
         "cli_version": version,

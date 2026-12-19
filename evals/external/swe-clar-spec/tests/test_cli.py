@@ -24,6 +24,7 @@ sys.path.insert(0, str(CODE))
 import cli_claude  # noqa: E402
 import cli_codex  # noqa: E402
 import proc  # noqa: E402
+import sandbox  # noqa: E402
 
 MODEL = "model-requested"
 INIT = {"type": "system", "subtype": "init", "model": MODEL}
@@ -554,6 +555,40 @@ class TestCredentialIsolation(Case):
         names = self.names(self.codex, CODEX_OK, env_allow=["OPENAI_API_KEY"])
         self.assertIn("OPENAI_API_KEY", names)
         self.assertFalse(names & (set(self.SECRETS) - {"OPENAI_API_KEY"}))
+
+
+class TestCodexCopyOut(Case):
+    """A codex call whose final message cannot be copied out of its place
+    (the container gone, say) ran all the same: it is recorded, and counted."""
+
+    def place(self, error):
+        class Unfetchable(sandbox.Local):
+            def get(self, path, dest, kind="-d"):
+                Path(dest).write_text("half a message")  # what a failed copy may leave
+                raise error
+
+        place = Unfetchable(self.tmp / f"place-{self.n}", [], "work")
+        place.start()
+        return place
+
+    def test_a_call_whose_message_cannot_be_copied_out_is_recorded_with_its_usage(self):
+        for error in (subprocess.CalledProcessError(1, ["docker", "cp"]), OSError("gone")):
+            record = self.codex(CODEX_OK, place=self.place(error))
+            self.assertEqual(record["error"], "output_unretrieved")
+            self.assertNotIn(record["error"], proc.INTEGRITY)
+            self.assertIsNone(record["output"]["text"])
+            self.assertEqual(record["exit_code"], 0)
+            self.assertEqual(
+                (record["usage"]["input_tokens"], record["usage"]["output_tokens"]),
+                ({"value": 11, "class": "measured"}, {"value": 22, "class": "measured"}),
+            )
+            self.assertTrue(Path(record["raw_events"]).is_file())
+
+    def test_an_integrity_violation_still_comes_first(self):
+        other = {**THREAD, "model": "another-model"}
+        steps = [{"emit": other}, {"emit": TURN}, {"last_message": "the answer"}]
+        error = subprocess.CalledProcessError(1, ["docker", "cp"])
+        self.assertEqual(self.codex(steps, place=self.place(error))["error"], "model_mismatch")
 
 
 if __name__ == "__main__":

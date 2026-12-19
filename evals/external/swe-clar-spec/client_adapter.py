@@ -431,14 +431,19 @@ class Dialogue:
             ]
             try:
                 client = self._respond(len(past) + 1, text, history)
-            except OutOfTime:
+            except Exception as error:
+                # the run's limit, or whatever else stops the exchange between
+                # two calls (a copy into the evaluator's place that fails): the
+                # calls already made are kept, so their spend is accounted for
                 cut = {
                     "question_id": question_id,
                     "thread": thread,
                     "origin": origin,
                     "asked": text,
                     "attempts": self.attempts,
-                    "ended": "run_wall_seconds",
+                    "ended": "run_wall_seconds"
+                    if isinstance(error, OutOfTime)
+                    else type(error).__name__,
                 }
                 with open(self.cut, "a") as f:
                     f.write(json.dumps(cut, ensure_ascii=False) + "\n")

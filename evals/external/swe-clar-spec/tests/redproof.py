@@ -2674,13 +2674,13 @@ MUTANTS = [
     (
         "cli_codex.py",
         "a failed copy out reads as no message",
-        '        place.get(LAST_NAME, last_path, "-f")  # False: the CLI wrote none',
-        "        try:\n"
-        '            place.get(LAST_NAME, last_path, "-f")\n'
-        "        except Exception:\n"
-        "            pass",
+        "            unretrieved = True\n",
+        "            pass\n",
         "test_client",
-        ["TestEvaluatorPlace.test_a_copy_out_that_fails_is_not_taken_for_no_message"],
+        [
+            "TestEvaluatorPlace."
+            "test_a_copy_out_that_fails_is_not_taken_for_no_message_and_the_call_is_kept"
+        ],
     ),
     (
         "cli_codex.py",
@@ -4764,6 +4764,151 @@ MUTANTS = [
         "",
         "test_e2e",
         ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
+    ),
+    # ---- PR 4: every call that ran is accounted for (Codex P2) ----
+    (
+        "cli_codex.py",
+        "a failed copy out raises and loses the call",
+        "        except (subprocess.CalledProcessError, OSError):\n",
+        "        except ():\n",
+        "test_cli",
+        [
+            "TestCodexCopyOut.test_a_call_whose_message_cannot_be_copied_out_is_recorded_with_its_usage"
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "a failed copy out raises and loses the dialogue's call",
+        "        except (subprocess.CalledProcessError, OSError):\n",
+        "        except ():\n",
+        "test_client",
+        [
+            "TestEvaluatorPlace."
+            "test_a_copy_out_that_fails_is_not_taken_for_no_message_and_the_call_is_kept"
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "a failed copy out raises and leaves the judgment unsealed",
+        "        except (subprocess.CalledProcessError, OSError):\n",
+        "        except ():\n",
+        "test_judge",
+        ["TestJudgment.test_a_call_whose_output_cannot_be_copied_out_is_failed_sealed_and_counted"],
+    ),
+    (
+        "cli_codex.py",
+        "a failed copy out raises and the run's call is not in usage.json",
+        "        except (subprocess.CalledProcessError, OSError):\n",
+        "        except ():\n",
+        "test_arms",
+        ["TestClarify.test_an_evaluator_call_whose_output_is_lost_ends_arm_b_and_is_counted"],
+    ),
+    (
+        "cli_codex.py",
+        "an unretrieved message is classed malformed_output",
+        '    elif unretrieved:\n        error = "output_unretrieved"\n',
+        "",
+        "test_cli",
+        [
+            "TestCodexCopyOut.test_a_call_whose_message_cannot_be_copied_out_is_recorded_with_its_usage"
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "an unretrieved message comes before an integrity violation",
+        '    if done["missing"]:\n        error = "cli_missing"\n',
+        '    if unretrieved:\n        error = "output_unretrieved"\n'
+        '    elif done["missing"]:\n        error = "cli_missing"\n',
+        "test_cli",
+        ["TestCodexCopyOut.test_an_integrity_violation_still_comes_first"],
+    ),
+    (
+        "cli_codex.py",
+        "what a failed copy left is read as the answer",
+        " if last_path.exists() and not unretrieved else None",
+        " if last_path.exists() else None",
+        "test_cli",
+        [
+            "TestCodexCopyOut.test_a_call_whose_message_cannot_be_copied_out_is_recorded_with_its_usage"
+        ],
+    ),
+    (
+        "client_adapter.py",
+        "an exchange stopped by an error other than the limit leaves no partial record",
+        "            except Exception as error:\n",
+        "            except OutOfTime as error:\n",
+        "test_client",
+        [
+            "TestEvaluatorPlace.test_a_call_made_before_a_copy_in_that_fails_is_kept",
+            "TestEvaluatorPlace.test_a_copy_in_that_fails_starts_no_process",
+        ],
+    ),
+    (
+        "client_adapter.py",
+        "an exchange stopped by an error other than the limit drops its calls from usage.json",
+        "            except Exception as error:\n",
+        "            except OutOfTime as error:\n",
+        "test_arms",
+        ["TestClarify.test_an_evaluator_call_before_a_failed_copy_in_is_counted"],
+    ),
+    (
+        "client_adapter.py",
+        "a partial exchange says the limit stopped it whatever did",
+        "                    else type(error).__name__,\n",
+        '                    else "run_wall_seconds",\n',
+        "test_client",
+        [
+            "TestEvaluatorPlace.test_a_call_made_before_a_copy_in_that_fails_is_kept",
+            "TestEvaluatorPlace.test_a_copy_in_that_fails_starts_no_process",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a run with unaccounted calls is read",
+        "                if missing:\n",
+        "                if False:\n",
+        "test_ledger",
+        ["TestCalls.test_a_run_whose_raw_calls_outnumber_its_usage_is_refused"],
+    ),
+    (
+        "ledger.py",
+        "one unaccounted call is let through",
+        "if raw > listed]",
+        "if raw > listed + 1]",
+        "test_ledger",
+        ["TestCalls.test_a_run_whose_raw_calls_outnumber_its_usage_is_refused"],
+    ),
+    (
+        "ledger.py",
+        "a run whose calls are all accounted for is refused",
+        "if raw > listed]",
+        "if raw >= listed]",
+        "test_ledger",
+        ["TestCalls.test_a_run_whose_raw_calls_are_all_in_its_usage_is_read"],
+    ),
+    (
+        "ledger.py",
+        "a candidate's stderr is counted as a call",
+        '(run_dir / "raw" / "claude").glob("*.jsonl")',
+        '(run_dir / "raw" / "claude").glob("*")',
+        "test_ledger",
+        ["TestCalls.test_a_run_whose_raw_calls_are_all_in_its_usage_is_read"],
+    ),
+    (
+        "ledger.py",
+        "an evaluator's final message is counted as a call",
+        '(run_dir / "dialogue" / "raw").glob("*.jsonl")',
+        '(run_dir / "dialogue" / "raw").glob("*")',
+        "test_ledger",
+        ["TestCalls.test_a_run_whose_raw_calls_are_all_in_its_usage_is_read"],
+    ),
+    (
+        "ledger.py",
+        "a Supervisor call is not counted as listed",
+        'roles.count("client") + roles.count("supervisor")',
+        'roles.count("client")',
+        "test_ledger",
+        ["TestCalls.test_a_run_whose_raw_calls_are_all_in_its_usage_is_read"],
     ),
     # ---- PR 4: the doors (4c) ----
     (

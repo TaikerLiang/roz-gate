@@ -43,6 +43,24 @@ class Unreadable(Exception):
     """A directory under `--out` whose usage cannot be taken as recorded."""
 
 
+def unaccounted(run_dir, usage):
+    """What a sealed run's raw call files hold that its `usage.json` does
+    not list, or None: each call that started left its raw events
+    (`raw/claude/NNN.jsonl`, `dialogue/raw/NNN-AA-role.jsonl`), and each
+    must be accounted for. A call that ran and was not is spend the ledger
+    cannot see."""
+    roles = [u["role"] for u in usage]
+    found = {
+        "candidate": (len(list((run_dir / "raw" / "claude").glob("*.jsonl"))),
+                      roles.count("candidate")),
+        "evaluator": (len(list((run_dir / "dialogue" / "raw").glob("*.jsonl"))),
+                      roles.count("client") + roles.count("supervisor")),
+    }  # fmt: skip
+    short = [f"{raw} {who} call(s) on record, {listed} in usage.json"
+             for who, (raw, listed) in found.items() if raw > listed]  # fmt: skip
+    return "; ".join(short) or None
+
+
 def calls(out):
     """Every model call under `out`, the runs' and then the judgments', each
     with where it was made, its role, its usage and its timing."""
@@ -55,6 +73,9 @@ def calls(out):
                 raise Unreadable(f"{kind}/{directory.name}: " + "; ".join(changed))
             if kind == "runs":
                 usage = json.loads((directory / "usage.json").read_text())
+                missing = unaccounted(directory, usage)
+                if missing:
+                    raise Unreadable(f"runs/{directory.name}: accounting incomplete: {missing}")
                 rows += [{"where": directory.name, **u} for u in usage]
             else:
                 record = json.loads((directory / "record" / "manifest.json").read_text())

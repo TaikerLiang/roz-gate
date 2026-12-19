@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "e66589929a829ddc9a77ef3d9cdd9d52437a216873a1128ce99d3c2f16109191",
+    "protocol_digest": "6ea1a13d66888713514daf49b54bc8845313bc3c1c77744bae4192ef4588bc7d",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -156,12 +156,12 @@
     "sha256_without_approved_by": "414010e5a0f068fd5f1b2232e4e074d9e8c49ac1ca98bdfd6b358aacc3992fa8"
   },
   "frozen_files": {
-    "README.md": "89cbf03cb091ce8edf6b6b356e11584309c52036d486a3c9fb05c955dffebebd",
+    "README.md": "5d57e508710c83fc01176e7925d49da0e578f736790c7746ad82bad51b458d3b",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
-    "cli_codex.py": "fdd29b3ccebf6b43e27c0e1b9f2ea18550c0183bd22c568b1182ca70058b3ac2",
+    "cli_codex.py": "f344ad2316d5f38db122ff6a894738e078135b60a385af0eb4678342d320cc60",
     "spec_eval.py": "e71ba71294982997460e5f9557b741bd8fb48e2ff3b6f851dc72dda5ee86595e",
-    "client_adapter.py": "ea5237f4b947b32e745b9bcfba5490550ad270e0e77d1bc51f265ec8c8586020",
+    "client_adapter.py": "41e7d940b1d6896e2e02464868dc65ab1e00e44dbcf972846b5d5bb70163b390",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
     "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54",
@@ -180,7 +180,7 @@
     "../hil-bench/forge_client.py": "fdbbac799ff47170aeafc11648a4646ca82c4d982781a2f8264b304576ed9cc8",
     "../../replay/forge-stub/gh": "6efc589ca9c943c35e5d0c739a67615a691d16e9306b9b86e730884eef21b21e",
     "egress.py": "797157935deab9bcd0980e4ef44c44db1288aff799d01de386c3c7a36f03d023",
-    "ledger.py": "a0aa38af6ea8179185113a6bc4e949fc028628485b43206f6957dec11fe22eb1",
+    "ledger.py": "071cbcc8b4c422754fdc2ae9d92b53dae3f5667629f8e75744a5dec6771e1318",
     "history.py": "50025460337b348d03872aaf4a697888d27b4eebcb2cd8d12f503997361fa76b",
     "native.py": "9808bcb617528cdd27252b7f1cbb19a6a0a095d55a5210b248ae6a3922d251e2",
     "langfuse_payloads.py": "08ee28b4cb0bcc48097530631044db9329d3d7c0c0db605f6b3ad92df03d5211",

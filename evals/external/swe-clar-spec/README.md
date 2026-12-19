@@ -333,8 +333,10 @@ host directory (`sandbox.Local`, which the entry points cannot select).
   in as `output.schema.json`, and after the call copies the final message
   (`-o /work/final-message.txt`) out; the event stream comes back over the
   `docker exec` client's stdout. A copy in that fails ends the run as
-  `infrastructure` before any model call; a copy out that fails raises too,
-  so it is never read as "the CLI wrote no message". On the host the
+  `infrastructure` before any model call. A copy out that fails is never
+  read as "the CLI wrote no message": the call is recorded with the error
+  class `output_unretrieved` and its usage (see **Every call that ran is
+  accounted for**). On the host the
   records stay where they were: `<run>/dialogue/` (role schemas, raw output,
   `exchanges.jsonl`) and the judgment's `work/` and `record/`. Nothing a
   role can see (its argv, working directory, variables, the files in
@@ -478,8 +480,9 @@ record. Both:
   `TMPDIR`, and the names the caller gives): nothing else is inherited;
 - classify the call: `cli_missing`, `model_mismatch`, `session_mismatch`,
   `timeout`, `auth`, `nonzero_exit`, `malformed_output`, `model_unreported`
-  (`claude` only), `error_result`, or no error. The first that applies, in
-  that order.
+  (`claude` only), `error_result`, `output_unretrieved` (`codex` only: a call
+  that ran and whose final message could not be copied out; never taken for
+  `malformed_output`), or no error. The first that applies, in that order.
 
 A good call needs a model identity that is reported and is the requested
 one. The two ways to lack it are kept apart:
@@ -897,7 +900,7 @@ at all, so a half-copied one is never the artifact.
 classes say that a call was not shown to be the approved instrument:
 `model_mismatch`, `model_unreported` and `session_mismatch`
 (`proc.INTEGRITY`). Every other class (`timeout`, `auth`, `nonzero_exit`,
-`malformed_output`, `error_result`, `cli_missing`) is an ordinary failure of
+`malformed_output`, `error_result`, `cli_missing`, `output_unretrieved`) is an ordinary failure of
 that call. A run in which a candidate, Client or Supervisor call ends in one
 still ends in its ordinary outcome and is sealed with its history, and
 `outcome.json` lists it in `integrity_violations` (role, call, class). After
@@ -926,7 +929,20 @@ between two calls is no exchange and leaves no line in `exchanges.jsonl`: what
 was asked and the attempts made go to `dialogue/partial.jsonl`, which nothing
 reads to number, answer or decide. The outcome counts them
 (`dialogue.partial_exchanges`) and `usage.json` holds their calls. A call the
-limit cut short is logged as that exchange's terminal error.
+limit cut short is logged as that exchange's terminal error. An exchange that
+anything else stops between two calls (a copy into the evaluator's place that
+fails) goes to `partial.jsonl` the same way, `ended` naming the exception, and
+the run ends `infrastructure`.
+
+**Every call that ran is accounted for.** A Client, Supervisor or judge call
+whose final message cannot be copied out of its container is recorded all the
+same, with the ordinary error class `output_unretrieved` and the usage its
+events report: the exchange ends on its terminal error (B `dialogue_ended`,
+C as for any failed evaluator call), a judgment is sealed `failed`. And the
+ledger checks every sealed run: raw call files (`raw/claude/*.jsonl`,
+`dialogue/raw/*.jsonl`) that outnumber the candidate's or the evaluator's
+rows in `usage.json` make it refuse every command that reads it
+("accounting incomplete") until the maintainer has looked.
 
 **Every run that starts is sealed.** Whatever is raised while a run is under
 way, by the sandbox, the forge, the evaluator's container or a defect of

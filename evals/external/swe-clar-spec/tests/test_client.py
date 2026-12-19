@@ -18,6 +18,7 @@ from unittest import mock
 
 CODE = Path(os.environ.get("SPEC_EVAL_DIR") or Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(CODE))
+import cli_codex  # noqa: E402
 import client_adapter  # noqa: E402
 import decision_policy  # noqa: E402
 from scripted import (  # noqa: E402
@@ -554,16 +555,61 @@ class TestEvaluatorPlace(Case):
         with mock.patch.object(type(self.place), "put_file", side_effect=OSError("cp failed")):
             with self.assertRaises(OSError):
                 d.ask("q1", Q, "t", HERE)
-        self.assertEqual((self.calls(), d.records(), d.partial()), (0, [], []))
+        self.assertEqual((self.calls(), d.records()), (0, []))
+        (cut,) = d.partial()
+        self.assertEqual(cut["ended"], "OSError")
+        self.assertNotIn("client_call", cut["attempts"][0])
 
-    def test_a_copy_out_that_fails_is_not_taken_for_no_message(self):
+    def test_a_call_made_before_a_copy_in_that_fails_is_kept(self):
+        # the Client ran; the Supervisor's schema cannot be copied in: the
+        # exchange is no exchange, and the Client's call is kept in partial.jsonl
         d = self.dialogue(answered("Blue."))
-        failed = subprocess.CalledProcessError(1, ["docker", "cp"])
-        with mock.patch.object(type(self.place), "get", side_effect=failed):
-            with self.assertRaises(subprocess.CalledProcessError):
+        put, seen = type(self.place).put_file, []
+
+        def flaky(place, *args):
+            seen.append(args)
+            if len(seen) == 2:
+                raise OSError("cp failed")
+            return put(place, *args)
+
+        with mock.patch.object(type(self.place), "put_file", flaky):
+            with self.assertRaises(OSError):
                 d.ask("q1", Q, "t", HERE)
-        self.assertEqual(self.calls(), 1)
-        self.assertEqual(d.records(), [])
+        self.assertEqual((self.calls(), d.records()), (1, []))
+        (cut,) = d.partial()
+        self.assertEqual(cut["ended"], "OSError")
+        self.assertEqual(cut["attempts"][0]["client_call"]["error"], None)
+        self.assertNotIn("supervisor_call", cut["attempts"][0])
+
+    def test_a_copy_out_that_fails_is_not_taken_for_no_message_and_the_call_is_kept(self):
+        # the Client's message, then (another dialogue) the Supervisor's, cannot
+        # be copied out: the call ran, so it is recorded like any failed call,
+        # usage and all, and the exchange ends on its terminal error
+        for failing, role in ((1, "client"), (2, "supervisor")):
+            d = self.dialogue(answered("Blue."), name=f"dialogue-{role}")
+            get, seen = type(self.place).get, []
+
+            def flaky(place, *args, failing=failing, get=get, seen=seen):
+                seen.append(args)
+                if len(seen) == failing:
+                    raise subprocess.CalledProcessError(1, ["docker", "cp"])
+                return get(place, *args)
+
+            with mock.patch.object(type(self.place), "get", flaky):
+                out = d.ask("q1", Q, "t", HERE)
+            self.assertEqual((out["source"], out["final_response"]), ("terminal_error", None))
+            self.assertEqual(self.calls(), failing)
+            (record,) = d.records()
+            self.assertEqual(record["client"]["error"], "client.supervision_failed")
+            call = record["attempts"][0][f"{role}_call"]
+            self.assertEqual(call["error"], "output_unretrieved")
+            self.assertNotIn(call["error"], cli_codex.proc.INTEGRITY)
+            self.assertEqual(
+                (call["usage"]["input_tokens"], call["usage"]["output_tokens"]),
+                ({"value": 11, "class": "measured"}, {"value": 22, "class": "measured"}),
+            )
+            with self.assertRaises(client_adapter.Terminated):
+                d.ask("q2", Q, "t", HERE)
 
     def test_a_message_the_cli_never_wrote_is_no_message(self):
         silent = [{"emit": {"type": "thread.started", "thread_id": "s"}}, {"emit": TURN}]

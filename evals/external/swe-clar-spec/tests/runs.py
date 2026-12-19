@@ -16,6 +16,7 @@ import bundle  # noqa: E402, F401
 import client_adapter  # noqa: E402
 import drive_c  # noqa: E402
 import judge  # noqa: E402, F401
+import ledger  # noqa: E402, F401
 import native  # noqa: E402
 import sandbox  # noqa: E402
 from scripted import KNOWLEDGE, LIMITS, MODEL, Case  # noqa: E402
