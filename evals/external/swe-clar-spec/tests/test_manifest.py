@@ -1197,6 +1197,25 @@ class TestEntryPoints(Case):
         self.generate(self.ran, sealed=schedule[:2], budget=lambda *a: asked.append(a[1]))
         self.assertEqual(len(asked), len(schedule) - 2)
 
+    def test_the_reports_current_conditions_are_the_approved_ones(self):
+        manifest = json.loads(self.path.read_text())
+        approved = manifest["execution_freeze"]
+        self.assertEqual(
+            spec_eval.conditions(manifest),
+            {
+                "rubric_version": spec_eval.judge.RUBRIC_VERSION,
+                "judge_model": "fake-evaluator",
+                "protocol_digest": approved["protocol_digest"],
+                "runtime_digest": approved["runtime_digest"],
+            },
+        )
+        # withdrawn, the digests it named are no one's: nothing is current
+        for change in (dict(state="not_established"), dict(approved_by="")):
+            withdrawn = json.loads(self.path.read_text())
+            withdrawn["execution_freeze"].update(change)
+            now = spec_eval.conditions(withdrawn)
+            self.assertEqual((now["protocol_digest"], now["runtime_digest"]), (None, None))
+
     def test_a_cleanup_that_failed_refuses_generate_and_judge_until_resolved(self):
         out = self.tmp / "out"
         run_dir = self.sealed("01-FIXTURE-2-A-r1")

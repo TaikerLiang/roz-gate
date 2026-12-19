@@ -29,6 +29,10 @@ SPEC = "# Specification\n\nBoxes are stacked by colour.\nLids stay off.\n"
 NOTES = "# Notes\n\nAn assumption: every box has a colour.\n"
 RUN_ID = "07-TASK-001-B-r1"
 PIN = {"commit": "a" * 40, "files": {"prompts.py": "b" * 64}}
+# the protocol and runtime a test's judgments are made under (`meta`), and
+# the current approved conditions that match them (`report.build`)
+JUDGED = {"protocol_digest": "p" * 64, "runtime_digest": "r" * 64}
+NOW = {"rubric_version": judge.RUBRIC_VERSION, "judge_model": MODEL, **JUDGED}
 
 
 def unit(ru_id, verdict="correct", doc="doc-02.md", excerpt="Boxes are stacked by colour."):
@@ -108,6 +112,7 @@ class JudgeCase(RunCase):
             }
 
         kw.setdefault("limits", LIMITS)
+        kw.setdefault("meta", JUDGED)
         out_root = kw.pop("out_root", self.tmp / "judgments")
         upstream = kw.pop("upstream", PIN)
         self.loaded = []

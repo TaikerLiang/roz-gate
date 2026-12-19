@@ -4772,6 +4772,55 @@ MUTANTS = [
         "test_e2e",
         ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
     ),
+    # ---- PR 4: judgments tallied only under the current conditions (Paul's review) ----
+    (
+        "report.py",
+        "a judgment with no recorded condition matches no approval",
+        "now.get(k) is not None and ",
+        "",
+        "test_report",
+        ["TestReport.test_a_judgment_under_other_conditions_is_exploratory_and_in_no_tally"],
+    ),
+    (
+        "report.py",
+        "a judgment under other conditions is tallied",
+        '    held = [j for j in h["judgments"] if current(j, now)]\n',
+        '    held = list(h["judgments"])\n',
+        "test_report",
+        ["TestReport.test_a_judgment_under_other_conditions_is_exploratory_and_in_no_tally"],
+    ),
+    (
+        "report.py",
+        "a judgment row does not state its conditions",
+        ', *(j["conditions"][k] for k in CONDITIONS)',
+        "",
+        "test_report",
+        ["TestReport.test_each_judgment_states_its_conditions"],
+    ),
+    (
+        "report.py",
+        "a tally does not state its conditions",
+        '            "",\n            stated,\n',
+        "",
+        "test_report",
+        ["TestReport.test_each_judgment_states_its_conditions"],
+    ),
+    (
+        "history.py",
+        "a judgment's protocol digest is not read",
+        '            "protocol_digest": record.get("protocol_digest"),\n',
+        '            "protocol_digest": None,\n',
+        "test_report",
+        ["TestReport.test_each_judgment_states_its_conditions"],
+    ),
+    (
+        "spec_eval.py",
+        "a withdrawn approval's digests are current",
+        '    if approved["state"] != "established" or not approved["approved_by"]:\n',
+        "    if False:\n",
+        "test_manifest",
+        ["TestEntryPoints.test_the_reports_current_conditions_are_the_approved_ones"],
+    ),
     # ---- PR 4: container lifecycle (Paul's review) ----
     (
         "sandbox.py",
@@ -5324,12 +5373,9 @@ MUTANTS = [
     (
         "report.py",
         "the judgments are taken last first",
+        ('    for j in sorted(held, key=lambda j: (j["started"] or "", j["judgment_id"])):'),
         (
-            '    for j in sorted(h["judgments"], key=lambda j:'
-            ' (j["started"] or "", j["judgment_id"])):'
-        ),
-        (
-            '    for j in reversed(sorted(h["judgments"], key=lambda j:'
+            "    for j in reversed(sorted(held, key=lambda j:"
             ' (j["started"] or "", j["judgment_id"]))):'
         ),
         "test_report",

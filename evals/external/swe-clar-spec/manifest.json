@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "d20370e01915bfdee79bd6b73e233ccbc91903b4d8acd8c16bf483c56c7dd409",
+    "protocol_digest": "3aeb58bf6d196fea57b5833dbd2e37f5c3c0fb09414fd3df9b5dc1aa3c243c39",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -156,11 +156,11 @@
     "sha256_without_approved_by": "414010e5a0f068fd5f1b2232e4e074d9e8c49ac1ca98bdfd6b358aacc3992fa8"
   },
   "frozen_files": {
-    "README.md": "4f1d9f6059282348c09204f6f95622ddd9a9ac762f6a6fd54bec899f62201137",
+    "README.md": "f12901ad99f7516d78b0073595d816c5345c672fb7b0434d554a37ff39a1995a",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "f344ad2316d5f38db122ff6a894738e078135b60a385af0eb4678342d320cc60",
-    "spec_eval.py": "1243d3f4fdbb508c1ff44332309a3e58df4df61c72ae46d3145021870bfe5ab8",
+    "spec_eval.py": "cb2320ce3c920f34f48f726dc7010b4960aff4403ec06644257bc05ac302417f",
     "client_adapter.py": "41e7d940b1d6896e2e02464868dc65ab1e00e44dbcf972846b5d5bb70163b390",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
@@ -181,10 +181,10 @@
     "../../replay/forge-stub/gh": "6efc589ca9c943c35e5d0c739a67615a691d16e9306b9b86e730884eef21b21e",
     "egress.py": "797157935deab9bcd0980e4ef44c44db1288aff799d01de386c3c7a36f03d023",
     "ledger.py": "28fe4a749984d742f48594e9500192bbb78c2852ea108025cc834b2621facdaf",
-    "history.py": "50025460337b348d03872aaf4a697888d27b4eebcb2cd8d12f503997361fa76b",
+    "history.py": "55a12dcbae035bd8ab12fdd77c9358cc347b07089ab2d5ef149af19c60f47f93",
     "native.py": "1ff8f6e0621ad69f69ad2234d11725f2734d249a126ea338d18cbcc05c1360eb",
     "langfuse_payloads.py": "08ee28b4cb0bcc48097530631044db9329d3d7c0c0db605f6b3ad92df03d5211",
-    "report.py": "fcddb7087393862bc0ab7298d237833e450d7ad1b2314486019fadddddf9b7f9"
+    "report.py": "271a7a1ab6e387e48b81aff858faf8c224f57a9cd3afca8db222db4fc753b1d3"
   },
   "rulings": {
     "by": "the maintainer, 2026-12-15 and 2026-12-16 (#479)",

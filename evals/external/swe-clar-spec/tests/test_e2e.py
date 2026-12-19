@@ -40,7 +40,7 @@ from runs import CODE, GH, result, wrote  # noqa: E402
 from scripted import LIMITS, PROMPTS, ROLES, TURN, answered  # noqa: E402
 from test_arms import DONE, SUMMARY, spec  # noqa: E402
 from test_history import HistoryCase  # noqa: E402
-from test_judge import output, unit  # noqa: E402
+from test_judge import NOW, output, unit  # noqa: E402
 from test_manifest import Case, git  # noqa: E402
 
 sys.path.insert(0, str(CODE))
@@ -113,7 +113,7 @@ class TestArms(HistoryCase):
             self.assertNotIn(json.dumps(prompt)[1:200], sent)
 
         text = report.build(self.out(), lambda task: {"RU-001": "hidden", "RU-002": "visible"},
-                            LIMITS)  # fmt: skip
+                            LIMITS, NOW)  # fmt: skip
         runs = text.split("## Runs\n\n", 1)[1].split("\n\n", 1)[0].splitlines()[2:]
         self.assertEqual([row.split(" | ")[2:4] for row in runs],
                          [[a, "completed"] for a in "ABCO"])  # fmt: skip

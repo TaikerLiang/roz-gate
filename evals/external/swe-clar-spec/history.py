@@ -143,6 +143,13 @@ def judgment_entry(directory):
         "problems": record["problems"],
         "explicit": record["explicit"],
         "judge_model": record["judge_model"],
+        # what a tally may combine it with: judgments under the same four only
+        "conditions": {
+            "rubric_version": record["rubric"]["version"],
+            "judge_model": record["judge_model"]["requested"],
+            "protocol_digest": record.get("protocol_digest"),
+            "runtime_digest": record.get("runtime_digest"),
+        },
         "cli_version": record["cli_version"],
         "started": record["started"],
         "ended": record["ended"],

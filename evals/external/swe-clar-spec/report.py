@@ -1,6 +1,6 @@
 """The pilot's report (#479, PR 4): Markdown, read from what stands sealed.
 
-    text = report.build(out, visibility, limits)  # visibility(task) -> {ru_id: visibility}
+    text = report.build(out, visibility, limits, current)  # visibility(task) -> {ru_id: ...}
     spec_eval.py report --manifest manifest.json --out <dir> --upstream <checkout> [--to <file>]
 
 Nothing in it is computed from a model, a clock or the host: the same sealed
@@ -18,12 +18,19 @@ What it holds, and nothing else:
   decisions by source, the open recommendation requests and `unresolved`
   items at the end, and the integrity violations.
 - **Outcomes by arm**: how many runs of each arm ended each way.
-- **Judgments**: one row each: the run, its arm, the status and, per
-  visibility, the count of each verdict.
+- **Judgments**: one row each: the run, its arm, the status, per
+  visibility the count of each verdict, and its conditions: the rubric
+  version, the judge model, the protocol digest and the runtime digest.
+  Only judgments whose four conditions are the current approved ones
+  (`current`: the manifest's execution approval, the evaluator model and
+  `judge.RUBRIC_VERSION`) are listed here; any other is listed under
+  **Judgments under other conditions**, labelled exploratory, and counted
+  in no tally. With no approval, every judgment is exploratory.
 - **Verdicts by arm and visibility, by judgment ordinal**: one table for
   every run's first `valid` judgment, one for the second, and so on, each
-  counting a run at most once and saying how many runs it covers. No
-  judgment is chosen as the result.
+  counting a run at most once and saying how many runs it covers, under
+  the current conditions only, which each table states. No judgment is
+  chosen as the result.
 - **The ledger**: per pilot limit, what is used (observed calls only), the
   limit, the calls that reported no figure, and whether it is enforced.
 - **Usage per call**: every model call's wall seconds, tokens and cost
@@ -111,7 +118,31 @@ def split(judgment, visibility):
     return out
 
 
-def build(out, visibility, limits):
+CONDITIONS = ("rubric_version", "judge_model", "protocol_digest", "runtime_digest")
+EXPLORATORY = "Judgments under other conditions (exploratory, in no tally)"
+
+
+def current(j, now):
+    """Whether judgment `j` was made under the current approved conditions."""
+    return all(now.get(k) is not None and j["conditions"][k] == now[k] for k in CONDITIONS)
+
+
+def judgment_rows(judgments, visibility):
+    if not judgments:
+        return ["None."]
+    rows = []
+    for j in judgments:
+        parts = split(j, visibility)  # an invalid or failed judgment has no units
+        verdicts = "; ".join("%s: %s" % (v, counts(c)) for v, c in sorted(parts.items()))
+        rows.append([j["judgment_id"], j["run"]["run_id"], j["run"]["arm"], j["status"],
+                     verdicts or "-", *(j["conditions"][k] for k in CONDITIONS)])  # fmt: skip
+    return table(["judgment", "run", "arm", "status", "verdicts by visibility",
+                  "rubric", "judge model", "protocol digest", "runtime digest"], rows)  # fmt: skip
+
+
+def build(out, visibility, limits, now):
+    """`now`: the current approved conditions (`CONDITIONS`), each None
+    when there is no approval."""
     h = history.read(out)
     lines = ["# SWE-Clar specification pilot: report", ""]
     revisions = sorted({str(r["protocol"]) for r in h["runs"]})
@@ -129,17 +160,17 @@ def build(out, visibility, limits):
         by_arm.setdefault(r["arm"], Counter())[r["outcome"]["outcome"]] += 1
     arm_rows = [[a, sum(c.values()), counts(c)] for a, c in sorted(by_arm.items())]
     lines += table(["arm", "runs", "outcomes"], arm_rows)
-    lines += ["", "## Judgments", ""]
-    rows, nth = [], {}
-    for j in h["judgments"]:
-        parts = split(j, visibility)  # an invalid or failed judgment has no units
-        verdicts = "; ".join("%s: %s" % (v, counts(c)) for v, c in sorted(parts.items()))
-        rows.append([j["judgment_id"], j["run"]["run_id"], j["run"]["arm"], j["status"],
-                     verdicts or "-"])  # fmt: skip
-    lines += table(["judgment", "run", "arm", "status", "verdicts by visibility"], rows)
+    held = [j for j in h["judgments"] if current(j, now)]
+    other = [j for j in h["judgments"] if not current(j, now)]
+    stated = "Conditions: " + ", ".join("%s %s" % (k, now.get(k)) for k in CONDITIONS) + "."
+    lines += ["", "## Judgments", "", stated, ""]
+    lines += judgment_rows(held, visibility)
+    lines += ["", "## " + EXPLORATORY, ""]
+    lines += judgment_rows(other, visibility)
+    nth = {}
     # each run's valid judgments in the order they were made: the n-th table
     # counts every run's n-th one, so no run weighs more for being judged again
-    for j in sorted(h["judgments"], key=lambda j: (j["started"] or "", j["judgment_id"])):
+    for j in sorted(held, key=lambda j: (j["started"] or "", j["judgment_id"])):
         if j["status"] == "valid":
             nth.setdefault(j["run"]["run_id"], []).append(j)
     for n in range(1, max(map(len, nth.values()), default=0) + 1):
@@ -151,6 +182,8 @@ def build(out, visibility, limits):
         lines += [
             "%d run(s) have one. A run's judgments are taken in the order they started"
             " (to the second, then by judgment id)." % len(runs),
+            "",
+            stated,
             "",
         ]
         lines += table(

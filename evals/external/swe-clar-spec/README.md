@@ -1040,8 +1040,14 @@ for `judge`. It holds one row per run (outcome and reason, what a violated
 run would have ended as, candidate calls, specification files, Client
 questions, decisions by source, open requests and `unresolved` items at the
 end, integrity violations), the outcomes by arm, and one row per judgment
-(status, verdicts per visibility). The verdicts by arm and visibility come
-by judgment ordinal: one table over every run's first `valid` judgment,
+(status, verdicts per visibility, and its conditions: rubric version, judge
+model, protocol digest, runtime digest). Only judgments made under the
+current approved conditions (`spec_eval.conditions`: the rubric, the
+evaluator model, and the execution approval's two digests) are in the main
+table and in any tally, which states them. Any other judgment is listed
+apart under "Judgments under other conditions (exploratory, in no tally)".
+Without an approval every judgment is exploratory. The verdicts by arm and
+visibility come by judgment ordinal: one table over every run's first `valid` judgment,
 one over the second, and so on, each counting a run at most once and
 saying how many runs it covers (a run's judgments in the order they
 started, to the second, then by id); no judgment is chosen as the result,

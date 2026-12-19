@@ -19,7 +19,7 @@ sys.path.insert(0, str(HERE))
 from runs import CODE, wrote  # noqa: E402
 from scripted import LIMITS, answered  # noqa: E402
 from test_history import HistoryCase  # noqa: E402
-from test_judge import NOTES, RUN_ID, SPEC, output, unit  # noqa: E402
+from test_judge import JUDGED, NOTES, NOW, RUN_ID, SPEC, output, unit  # noqa: E402
 
 sys.path.insert(0, str(CODE))
 import judge  # noqa: E402
@@ -40,8 +40,8 @@ def section(text, title):
     return [line for line in body.splitlines() if line]
 
 
-def build(out):
-    return report.build(out, visibility, LIMITS)
+def build(out, now=NOW):
+    return report.build(out, visibility, LIMITS, now)
 
 
 ONE = (
@@ -60,11 +60,12 @@ class TestReport(HistoryCase):
             row,
             f"| {RUN_ID} | TASK-001 | B | completed |  | 2 | 2 | 1 | client_answer 1 | 0 | 0 | 0 |",
         )
-        (judged,) = section(text, "Judgments")[2:]
-        self.assertTrue(judged.endswith("| B | valid | hidden: correct 1; visible: missing 1 |"))
+        (judged,) = section(text, "Judgments")[3:]
+        self.assertIn("| B | valid | hidden: correct 1; visible: missing 1 |", judged)
         self.assertEqual(
             section(text, FIRST),
-            [ONE % 1, "| arm | visibility | correct | partial | incorrect | missing |",
+            [ONE % 1, section(text, "Judgments")[0],
+             "| arm | visibility | correct | partial | incorrect | missing |",
              "|---|---|---|---|---|---|", "| B | hidden | 1 | 0 | 0 | 0 |",
              "| B | visible | 0 | 0 | 0 | 1 |"],
         )  # fmt: skip
@@ -81,8 +82,8 @@ class TestReport(HistoryCase):
         run_dir = self.a_run()
         self.judge(run_dir, reply=output(unit("RU-001"), unit("RU-001")))
         text = build(self.out())
-        (judged,) = section(text, "Judgments")[2:]
-        self.assertTrue(judged.endswith("| B | invalid | - |"))
+        (judged,) = section(text, "Judgments")[3:]
+        self.assertIn("| B | invalid | - |", judged)
         self.assertNotIn("## Verdicts by arm", text)
 
     def test_a_run_judged_twice_counts_once_in_each_ordinals_table(self):
@@ -98,16 +99,16 @@ class TestReport(HistoryCase):
         _, other, _ = self.generate("B", calls, answered("Blue."), name="other", run_id=OTHER)
         self.judge(other)
         text = build(self.out())
-        self.assertEqual(len(section(text, "Judgments")[2:]), 3)
+        self.assertEqual(len(section(text, "Judgments")[3:]), 3)
         first = section(text, FIRST)
         self.assertEqual(first[0], ONE % 2)
         self.assertEqual(
-            first[3:], ["| B | hidden | 1 | 0 | 0 | 1 |", "| B | visible | 0 | 0 | 0 | 2 |"]
+            first[4:], ["| B | hidden | 1 | 0 | 0 | 1 |", "| B | visible | 0 | 0 | 0 | 2 |"]
         )
         second = section(text, "Verdicts by arm and visibility: each run's valid judgment 2")
         self.assertEqual(second[0], ONE % 1)
         self.assertEqual(
-            second[3:], ["| B | hidden | 1 | 0 | 0 | 0 |", "| B | visible | 0 | 0 | 0 | 1 |"]
+            second[4:], ["| B | hidden | 1 | 0 | 0 | 0 |", "| B | visible | 0 | 0 | 0 | 1 |"]
         )
 
     def test_the_ledger_and_each_calls_usage_are_shown_and_nothing_unobserved_is_zero(self):
@@ -151,6 +152,47 @@ class TestReport(HistoryCase):
         (run_dir / "outcome.json").write_text("{}")
         with self.assertRaises(ledger.Unreadable):
             build(self.out())
+
+    def test_each_judgment_states_its_conditions(self):
+        self.judge(self.a_run())
+        text = build(self.out())
+        head, _, (row,) = section(text, "Judgments")[0], None, section(text, "Judgments")[3:]
+        self.assertEqual(
+            head,
+            "Conditions: rubric_version v0, judge_model %s, protocol_digest %s, runtime_digest "
+            "%s." % (NOW["judge_model"], NOW["protocol_digest"], NOW["runtime_digest"]),
+        )
+        self.assertTrue(row.endswith(
+            "| v0 | %s | %s | %s |" % (NOW["judge_model"], "p" * 64, "r" * 64)
+        ))  # fmt: skip
+        self.assertEqual(section(text, FIRST)[1], head)
+        self.assertEqual(section(text, report.EXPLORATORY), ["None."])
+
+    def test_a_judgment_under_other_conditions_is_exploratory_and_in_no_tally(self):
+        run_dir = self.a_run()
+        self.judge(run_dir)
+        for k, other in (("rubric_version", "v9"), ("judge_model", "another"),
+                         ("protocol_digest", "x"), ("runtime_digest", "y")):  # fmt: skip
+            with self.subTest(k):
+                text = build(self.out(), {**NOW, k: other})
+                self.assertEqual(section(text, "Judgments")[1:], ["None."])
+                (row,) = section(text, report.EXPLORATORY)[2:]
+                self.assertIn(f"| {RUN_ID} | B | valid |", row)
+                self.assertNotIn("## Verdicts by arm", text)
+        # with no approval nothing is current: every judgment is exploratory,
+        # one that records no digest too
+        unknown = {"conditions": {k: None for k in report.CONDITIONS}}
+        self.assertFalse(report.current(unknown, {k: None for k in report.CONDITIONS}))
+        text = build(self.out(), {**NOW, "protocol_digest": None, "runtime_digest": None})
+        self.assertEqual(len(section(text, report.EXPLORATORY)[2:]), 1)
+        self.assertNotIn("## Verdicts by arm", text)
+        # judged again under the current conditions: only that one is counted
+        self.judge(run_dir, meta={**JUDGED, "runtime_digest": "z" * 64})
+        text = build(self.out())
+        self.assertEqual(len(section(text, "Judgments")[3:]), 1)
+        self.assertEqual(len(section(text, report.EXPLORATORY)[2:]), 1)
+        self.assertEqual(section(text, FIRST)[0], ONE % 1)
+        self.assertNotIn("valid judgment 2", text)
 
     def test_a_cell_cannot_break_the_table(self):
         self.assertEqual(report.cell("a|b\nc"), "a\\|b c")
