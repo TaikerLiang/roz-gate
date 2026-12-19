@@ -254,6 +254,22 @@ class TestRunLimit(Case):
         self.assertNotIn("supervisor_call", attempt)
         self.assertEqual(d.records(), [])  # no exchange: nothing numbers or answers from it
 
+    def test_a_partial_exchange_never_holds_a_call_that_failed(self):
+        # a revision, then the limit before the second draft: the attempt kept
+        # is two calls that returned; a call that fails ends the exchange as a
+        # record (below), so it is never one of these
+        d = self.dialogue([draft("A."), revise(), *answered("Blue.")])
+        d.deadline = 10
+        with mock.patch.object(client_adapter, "time", Clock(0, 0, 100)):
+            with self.assertRaises(client_adapter.OutOfTime):
+                d.ask("Q1", "Which colour?", "t", HERE)
+        (cut,) = d.partial()
+        names = ("client_call", "supervisor_call")
+        calls = [a[k] for a in cut["attempts"] for k in names if k in a]
+        self.assertEqual([c["error"] for c in calls], [None, None])
+        self.assertEqual(len(cut["attempts"]), 2)  # the second never got its call
+        self.assertEqual(self.calls(), 2)
+
     def test_a_dialogue_nothing_stopped_has_no_partial_exchange(self):
         d = self.dialogue(answered("Blue."))
         d.ask("Q1", "Which colour?", "t", HERE)
@@ -269,6 +285,7 @@ class TestRunLimit(Case):
         self.assertLess(time.monotonic() - started, 15)
         self.assertEqual(out["source"], "terminal_error")
         self.assertEqual(d.records()[0]["attempts"][0]["client_call"]["error"], "timeout")
+        self.assertEqual(d.partial(), [])  # a call that failed: a record, never partial
 
     def test_a_call_keeps_its_own_limit_when_more_is_left(self):
         d = self.dialogue([[{"sleep": 20}]], process_timeout_seconds=1)

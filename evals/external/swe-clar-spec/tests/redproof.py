@@ -3786,6 +3786,29 @@ MUTANTS = [
         "test_client",
         ["TestRunLimit.test_a_dialogue_nothing_stopped_has_no_partial_exchange"],
     ),
+    (
+        "client_adapter.py",
+        "the attempt the limit stopped is kept as a failed call",
+        '                    "attempts": self.attempts,',
+        (
+            '                    "attempts": [{**a, "client_call": {"error": "timeout"}}'
+            " for a in self.attempts],"
+        ),
+        "test_client",
+        ["TestRunLimit.test_a_partial_exchange_never_holds_a_call_that_failed"],
+    ),
+    (
+        "client_adapter.py",
+        "a call the limit cut short is taken as the limit stopping the exchange",
+        "        return record, {k: record[k] for k in CALL_KEYS}",
+        (
+            '        if record["error"] == "timeout" and self.deadline is not None:\n'
+            "            raise OutOfTime()\n"
+            "        return record, {k: record[k] for k in CALL_KEYS}"
+        ),
+        "test_client",
+        ["TestRunLimit.test_a_call_gets_the_time_that_is_left_when_that_is_less"],
+    ),
     # ---- PR 4: the allow-list proxy ----
     (
         "egress.py",
