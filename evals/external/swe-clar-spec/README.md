@@ -45,8 +45,8 @@ frozen `../hil-bench/` (#439) and `../swe-clar/` (#464).
 
 | freeze | state | what it fixes | who makes it |
 |---|---|---|---|
-| **protocol freeze** | established, `protocol_revision` 3 | the pins, the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the holder, the arms and arm C's driver and configuration, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, and what arm C runs unchanged: #439's holder, forge server and client, the `submit.py` and `askhuman.py` they import, and the replay forge stub), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision | `spec_eval.py freeze` writes the hashes; `check` verifies them |
-| **execution manifest freeze** | **not established** | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
+| **protocol freeze** | established, `protocol_revision` 4 | the pins, the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the holder, the arms and arm C's driver and configuration, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, and what arm C runs unchanged: #439's holder, forge server and client, the `submit.py` and `askhuman.py` they import, and the replay forge stub), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision | `spec_eval.py freeze` writes the hashes; `check` verifies them |
+| **execution manifest freeze** | **established, not approved**: it names the protocol and runtime digests of 2026-12-20; its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
 
 The protocol freeze says what would be run. It authorizes nothing. A later PR
 that changes a frozen file, the selection or the limits raises
@@ -78,7 +78,10 @@ complete (all four PRs); a live preflight, itself separately approved, has
 verified the models and both CLIs; every limit has a value and is approved;
 and the maintainer formally approves the manifest at a named protocol
 revision, protocol digest and runtime digest. Until then `generate` and
-`judge` refuse.
+`judge` refuse. It is established with the digests of 2026-12-20 and an
+empty `approved_by`, as are the limits': `generate` refuses on those two
+alone (`execution manifest freeze is not approved`, `limits are proposed`),
+while the digests it names are still checked.
 
 ## Rulings (the maintainer, 2026-12-15 to 2026-12-18)
 
@@ -436,13 +439,14 @@ Upper case in a `CONNECT` target is the same host (`API.ANTHROPIC.COM:443`:
 
 ## Models and CLIs
 
-Both are **intended**, and none is confirmed until the live preflight, which
-needs its own approval. `manifest.json` records them with `confirmed: false`.
+Both were confirmed by the live smoke calls of 2026-12-20 (§ Live smoke
+results). `manifest.json` records them with `confirmed: true` and what
+confirmed each (`confirmed_by`).
 
 | role | model | through | identifier |
 |---|---|---|---|
-| candidate | Claude Opus 5.5 | `claude -p` | `claude-opus-5-5` (intended) |
-| Client, Supervisor, Judge | OpenAI GPT-6 Sol | `codex exec` | **not known**: `null` in the manifest, never guessed |
+| candidate | Claude Opus 5.5 | `claude -p` | `claude-opus-5-5` (confirmed: S1, T2) |
+| Client, Supervisor, Judge | OpenAI GPT-6 Sol | `codex exec` | `gpt-6-sol` (confirmed: S2b, T1) |
 
 There is no fallback anywhere. `--fallback-model` is never passed. A model a
 CLI reports that is not the one requested ends the call as `model_mismatch`.
@@ -767,19 +771,30 @@ stream-json of earlier runs. For `codex` they use the adapter's own
 assumption. A green run says nothing about either real CLI, and nothing
 about a model.
 
-**Real CLI integration verification has not been done.** It is the live
-preflight (Phase 7), which needs its own approval.
+### Live smoke results (2026-12-20)
+
+Five calls, in the pinned images' content, through each role's door, records
+under `~/.cache/roz-gate-research/479/preflight/` (no credential value in
+any of them):
+
+| call | what | observed |
+|---|---|---|
+| S1 | `claude -p` in candidate 013's image | the file asked for written; `claude-opus-5-5` |
+| S2 | `codex exec -m gpt-6-sol`, key as `OPENAI_API_KEY` | 401 Unauthorized in the `error`/`turn.failed` events: codex 0.46.0 `exec` ignores that name (the adapter now classifies it `auth`) |
+| S2b | the same, key as `CODEX_API_KEY` | succeeded; the events match `parse_events`; no event names a model |
+| T1 | S2b again, with the rollout file copied out | `turn_context` payload keys `approval_policy, cwd, model, sandbox_policy, summary`, model `gpt-6-sol`: `reported_model` measured. Usage 5461 in / 15 out; no reasoning-token or cost figure |
+| T2 | `claude -p --dangerously-skip-permissions` in 013's native `/workspace` | `native.check` [] before; afterwards `native.changed(…, ("specification",))` = [] and `git status` shows only `?? specification/`; claude writes only `$HOME/.claude`, `/tmp/claude-1000`, `/tmp/cc-socks`; `claude-opus-5-5`, cost estimate $0.038 |
+
+- **The workspace rule (proposal § 8)**: a pass leaves nothing beyond
+  `specification/`, so the rule stays strict, with no excluded path.
+- **Refused hosts**: the candidate's door refused `downloads.claude.ai:443`
+  and `http-intake.logs.us5.datadoghq.com:443`; the call went through. They
+  stay refused (not on the allow-list).
 
 ### Live-preflight blockers
 
-The pilot cannot be proposed for execution while these stand:
-
-1. **The `codex exec --json` event schema is not verified.** The installed
-   CLI does not document it. The adapter's whole belief about it is
-   `cli_codex.parse_events` (`thread.started` with `thread_id`,
-   `turn.completed` with `usage`, `turn.failed`, `error`).
-2. **The model identifier for GPT-6 Sol is not known.** It is `null` in the
-   manifest.
+Both are settled: the `codex exec --json` events are as `parse_events`
+assumes (S2b, T1), and GPT-6 Sol's identifier is `gpt-6-sol`.
 
 ### Also to verify at live preflight
 
@@ -1241,13 +1256,16 @@ written against, the frozen files' hashes and the limits' hash.
 - **Schedule.** One run at a time, in an order fixed by sha256 of the seed:
   the three tasks as blocks, the four arms inside each block. The 12 run ids
   and their hash are in the manifest; `check` reproduces them.
-- **Limits** (`limits.json`) are proposals. `approved_by` is empty. Two have
-  a ruled value (one recommendation follow-up, no infrastructure retry); the
-  resource limits are `null` until `live-preflight-proposal.md` (PR 4)
-  proposes them, `arm_b_turns_per_run` (the candidate calls of one arm B
-  run), `arm_c_rounds_per_run` (the passes of one arm C run) and the six
-  aggregate `pilot_*` limits (§ The pilot's ledger) among them.
-- **Containers** (`containers`): § Execution placement. All `null`.
+- **Limits** (`limits.json`) hold the values of `live-preflight-proposal.md`
+  § 6, `arm_b_turns_per_run` (the candidate calls of one arm B run),
+  `arm_c_rounds_per_run` (the passes of one arm C run) and the six aggregate
+  `pilot_*` limits (§ The pilot's ledger) among them. `approved_by` is empty.
+  `pilot_evaluator_tokens` (11,000,000, the worst case worked out there) is
+  confirmed with its cost: codex reports no cost, so the evaluator's cost is
+  its tokens × the maintainer's price.
+- **Containers** (`containers`): § Execution placement and § The images,
+  as the maintainer accepted them on 2026-12-20. The doors' network
+  `spec479-outside` is created once by name before the first run.
   No CLI here exposes a reliable hard token or money cap, so every limit is
   one that can be enforced from outside the model process, and none is a
   spend guarantee.

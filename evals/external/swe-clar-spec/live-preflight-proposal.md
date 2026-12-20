@@ -1,8 +1,9 @@
 # Live-preflight proposal (#479, PR 4)
 
-A proposal, not an approval. Nothing in it has been run against a model.
-The network probes (§ 4) ran on the maintainer's go of 2026-12-19, as TCP
-handshakes only. It sets out:
+A proposal, not an approval. The network probes (§ 4) ran on the
+maintainer's go of 2026-12-19, as TCP handshakes only; the live smoke calls
+of 2026-12-20 and what the maintainer accepted after them are in § 10. It
+sets out:
 
 - what the model-free preparation showed;
 - what still has to be built;
@@ -233,9 +234,44 @@ telemetry class, and "unobserved" where a figure is not reported.
   Arm C's check is on refs and the forge, not the index, so I expect no
   effect. L3 will show it.
 
-## 9. Blockers that stand
+## 9. Blockers (settled 2026-12-20, § 10)
 
-1. **The `codex exec --json` event schema** is not verified (L5).
-2. **The GPT-6 Sol model id** is unknown, and is left `null` rather than
-   guessed. **Ruling**: the id to try at L5. A wrong id is reported, not
-   replaced with another model.
+1. **The `codex exec --json` event schema**: as `parse_events` assumes (S2b,
+   T1).
+2. **The GPT-6 Sol model id**: `gpt-6-sol` (S2b, T1).
+
+## 10. Live smoke results and what was accepted (2026-12-20)
+
+Records under `~/.cache/roz-gate-research/479/preflight/{s1,s2,s2b,t1,t2}/`;
+no credential value in any of them.
+
+- **S1**: `claude -p` in candidate 013's image wrote the file asked for;
+  `claude-opus-5-5`.
+- **S2**: `codex exec -m gpt-6-sol` with the key as `OPENAI_API_KEY`: 401
+  Unauthorized, reported in the `error` and `turn.failed` events. codex
+  0.46.0 `exec` ignores that name; the evaluator's credential is
+  `CODEX_API_KEY` (§ 3, option (a)). The adapter now classifies such a 401
+  as `auth`.
+- **S2b**: the same with `CODEX_API_KEY`: succeeded. The events are as
+  `parse_events` assumes, and none names a model.
+- **T1**: S2b with the session's rollout file copied out: its `turn_context`
+  payload (keys `approval_policy, cwd, model, sandbox_policy, summary`) gave
+  `gpt-6-sol`, so the evaluator's model is measured. Usage 5461 in / 15 out;
+  no reasoning-token or cost figure.
+- **T2**: `claude -p --dangerously-skip-permissions` in 013's native
+  `/workspace`: `native.check` [] before; afterwards
+  `native.changed(…, ("specification",))` = [] and `git status` shows only
+  `?? specification/`. claude writes only `$HOME/.claude`,
+  `/tmp/claude-1000` and `/tmp/cc-socks`.
+- **§ 8**: a pass leaves nothing beyond `specification/`. The rule stays
+  strict, with no excluded path.
+- **Refused hosts**: the candidate's door refused `downloads.claude.ai:443`
+  and `http-intake.logs.us5.datadoghq.com:443`, and the call went through.
+  They stay refused.
+
+The maintainer accepted the container configuration of § 3 (images pinned
+as in § 2, built twice to one id each), the allow-lists, the credential
+names `ANTHROPIC_API_KEY` and `CODEX_API_KEY`, `--dangerously-skip-permissions`
+for claude in the container, and the limits of § 6, subject to the
+evaluator's usage and cost (`pilot_evaluator_tokens`). The execution freeze
+and the limits wait for the maintainer's `approved_by`.
