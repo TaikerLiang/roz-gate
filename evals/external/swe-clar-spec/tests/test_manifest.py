@@ -1476,7 +1476,7 @@ class TestCommittedManifest(unittest.TestCase):
             self.assertIsNone(m["reasoning"])
         self.assertEqual(
             [self.manifest["models"][r]["model_id"] for r in ("candidate", "evaluator")],
-            ["claude-opus-5-5", "gpt-6-sol"],
+            ["claude-opus-5-5", "gpt-5.6-luna"],
         )
 
     def test_arm_c_is_configured_for_the_three_tasks_and_frozen(self):

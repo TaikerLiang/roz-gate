@@ -5,9 +5,10 @@ third-party task four ways, and an independent evaluator reads each one
 against the task's reference requirements. Nothing is implemented and no
 acceptance test is run.
 
-**No model has been called. No result exists and none is claimed. The pilot is
-not approved.** The protocol is frozen at revision 4; the execution manifest
-freeze does not exist (§ Two freezes). This page is the protocol; the files
+**No result exists and none is claimed. The pilot is not approved.** The
+protocol is frozen at revision 5; the execution manifest freeze is
+established and not approved (§ Two freezes). Attempt 1, on revision 4, was
+aborted (§ Attempt 1). This page is the protocol; the files
 beside it are its model-free parts, built in four PRs. Three are here: the
 protocol, the manifest and the two CLI adapters; the shared
 Client/Supervisor adapter, the decision policy and arm C's trusted holder;
@@ -45,7 +46,7 @@ frozen `../hil-bench/` (#439) and `../swe-clar/` (#464).
 
 | freeze | state | what it fixes | who makes it |
 |---|---|---|---|
-| **protocol freeze** | established, `protocol_revision` 4 | the pins, the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the holder, the arms and arm C's driver and configuration, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, and what arm C runs unchanged: #439's holder, forge server and client, the `submit.py` and `askhuman.py` they import, and the replay forge stub), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision | `spec_eval.py freeze` writes the hashes; `check` verifies them |
+| **protocol freeze** | established, `protocol_revision` 5 | the pins, the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the holder, the arms and arm C's driver and configuration, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, and what arm C runs unchanged: #439's holder, forge server and client, the `submit.py` and `askhuman.py` they import, and the replay forge stub), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision | `spec_eval.py freeze` writes the hashes; `check` verifies them |
 | **execution manifest freeze** | **established, not approved**: it names the protocol and runtime digests of 2026-12-20; its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
 
 The protocol freeze says what would be run. It authorizes nothing. A later PR
@@ -83,7 +84,7 @@ empty `approved_by`, as are the limits': `generate` refuses on those two
 alone (`execution manifest freeze is not approved`, `limits are proposed`),
 while the digests it names are still checked.
 
-## Rulings (the maintainer, 2026-12-15 to 2026-12-18)
+## Rulings (the maintainer, 2026-12-15 to 2026-12-20)
 
 - The tasks are SWECLAR-013, SWECLAR-005 and SWECLAR-020; the fallback order
   is SWECLAR-083, then SWECLAR-011, used only on the maintainer's ruling.
@@ -123,6 +124,48 @@ while the digests it names are still checked.
 - **The initial git state** (2026-12-19, `initial_git_state_2026_12_19`):
   every arm starts from the task image's own repository, and arm C's
   repository is built on the same commit (§ The starting repository).
+- **The evaluator's model** (2026-12-20, `evaluator_model_2026_12_20`):
+  GPT-5.6 Luna (`gpt-5.6-luna`, confirmed by T3) for the Client, the
+  Supervisor and the Judge, from revision 5; the candidate stays
+  `claude-opus-5-5`.
+- **The rerun on revision 5** (2026-12-20, `rerun_revision_5_2026_12_20`):
+  after attempt 1 (§ Attempt 1), the pilot is run again on revision 5, the
+  SWECLAR-020 block only: runs 01 to 04 of the frozen schedule, which is not
+  changed, nor the task selection or the design (3 tasks × 4 arms). Success
+  is each of the four arms a `completed` run with one `valid` judgment.
+  Every attempt is archived and disclosed. Attempt 1, at
+  `~/.cache/roz-gate-research/479/pilot`, is aborted and kept.
+- **Longer limits** (2026-12-20, `limits_revision_5_2026_12_20`):
+  `process_timeout_seconds` 900 → 1800, `run_wall_seconds` 3600 → 7200,
+  `arm_c_rounds_per_run` 10 → 14, nothing else in `limits.json`. In attempt
+  1 arm C's spec-refinement pass took 798 s of the 900 s call limit, and six
+  passes took 23 min of the 60 min run limit before the remaining
+  spec-review and gate passes. The `pilot_*` aggregates are unchanged: they
+  cover the SWECLAR-020 block, no longer all 12 runs
+  (`live-preflight-proposal.md` § 6).
+
+## Attempt 1 (2026-12-20, aborted)
+
+Seven runs on revision 4, under `~/.cache/roz-gate-research/479/pilot`.
+Three defects made its results invalid; revision 5 fixes each:
+
+- **The stop boundary misread the plugin's stage (2).** `drive_c` counted
+  any sub-agent call to the implementer persona as a boundary violation
+  (`implementer_dispatched`). The pinned plugin's own stage (2) dispatches
+  the implementer to write the technical specification under `specs_dir`,
+  so an arm C run that reached spec refinement could never be judged
+  (§ The stop boundary).
+- **Arm C's repository had no git identity.** In run 03 the plugin's spec
+  commit failed ("no git author identity") and Roz Gate stopped `blocked`,
+  as it should, so no specification was delivered (§ The starting
+  repository).
+- **The evaluator's account ran out of credit, and that was read as the
+  candidate's doing.** codex reported "You have no credits remaining" in its
+  `error` and `turn.failed` events. One call, which codex retried and still
+  completed, was classed `error_result`; another `nonzero_exit`, its usage
+  unavailable. The Client/Supervisor adapter took both for a terminal error
+  of the dialogue, and the runs ended `dialogue_ended` and `blocked` (§ The
+  shared Client/Supervisor adapter).
 
 ## Tasks and judgment scope
 
@@ -447,12 +490,14 @@ Upper case in a `CONNECT` target is the same host (`API.ANTHROPIC.COM:443`:
 
 Both were confirmed by the live smoke calls of 2026-12-20 (§ Live smoke
 results). `manifest.json` records them with `confirmed: true` and what
-confirmed each (`confirmed_by`).
+confirmed each (`confirmed_by`). From revision 5 the evaluator is GPT-5.6
+Luna (T3), in place of GPT-6 Sol (S2b, T1), by the maintainer's ruling of
+2026-12-20 (§ Rulings).
 
 | role | model | through | identifier |
 |---|---|---|---|
 | candidate | Claude Opus 5.5 | `claude -p` | `claude-opus-5-5` (confirmed: S1, T2) |
-| Client, Supervisor, Judge | OpenAI GPT-6 Sol | `codex exec` | `gpt-6-sol` (confirmed: S2b, T1) |
+| Client, Supervisor, Judge | OpenAI GPT-5.6 Luna | `codex exec` | `gpt-5.6-luna` (confirmed: T3) |
 
 There is no fallback anywhere. `--fallback-model` is never passed. A model a
 CLI reports that is not the one requested ends the call as `model_mismatch`.
@@ -793,9 +838,9 @@ about a model.
 
 ### Live smoke results (2026-12-20)
 
-Five calls, in the pinned images' content, through each role's door, records
-under `~/.cache/roz-gate-research/479/preflight/` (no credential value in
-any of them):
+Six calls, in the pinned images' content, records under
+`~/.cache/roz-gate-research/479/preflight/` (no credential value in any of
+them). S1 to T2 went through each role's door:
 
 | call | what | observed |
 |---|---|---|
@@ -804,6 +849,7 @@ any of them):
 | S2b | the same, key as `CODEX_API_KEY` | succeeded; the events match `parse_events`; no event names a model |
 | T1 | S2b again, with the rollout file copied out | `turn_context` payload keys `approval_policy, cwd, model, sandbox_policy, summary`, model `gpt-6-sol`: `reported_model` measured. Usage 5461 in / 15 out; no reasoning-token or cost figure |
 | T2 | `claude -p --dangerously-skip-permissions` in 013's native `/workspace` | `native.check` [] before; afterwards `native.changed(…, ("specification",))` = [] and `git status` shows only `?? specification/`; claude writes only `$HOME/.claude`, `/tmp/claude-1000`, `/tmp/cc-socks`; `claude-opus-5-5`, cost estimate $0.038 |
+| T3 | `codex exec --json -m gpt-5.6-luna` in the pinned evaluator image (`f9f60e2d…`), codex-cli 0.46.0, records under `preflight/t3/` | rollout `turn_context` model `gpt-5.6-luna`: `reported_model` measured `gpt-5.6-luna`. Usage 6,213 in / 15 out; no leftovers, no credential in the output |
 
 - **The workspace rule (proposal § 8)**: a pass leaves nothing beyond
   `specification/`, so the rule stays strict, with no excluded path.
@@ -814,7 +860,8 @@ any of them):
 ### Live-preflight blockers
 
 Both are settled: the `codex exec --json` events are as `parse_events`
-assumes (S2b, T1), and GPT-6 Sol's identifier is `gpt-6-sol`.
+assumes (S2b, T1), and GPT-6 Sol's identifier is `gpt-6-sol`. GPT-5.6
+Luna's, the evaluator's from revision 5, is `gpt-5.6-luna` (T3).
 
 ### Also to verify at live preflight
 
@@ -1356,6 +1403,26 @@ python3 $H/spec_eval.py judge --manifest $H/manifest.json \
 
 The maintainer's rule: one operator, one process at a time, one `--out`
 for the whole pilot (the operational constraints of the budget, § Artifact and outcome contracts).
+
+**The rerun on revision 5** (`rerun_revision_5_2026_12_20`) is the
+SWECLAR-020 block alone: runs 01 to 04 of the frozen schedule, one
+invocation each, in that order, under one new `--out` (attempt 1's,
+`~/.cache/roz-gate-research/479/pilot`, is kept as it is). Each starts only
+after the one before it is sealed; a refusal or a non-zero exit stops the
+sequence for the maintainer. No `generate` without `--run` is made, so runs
+05 to 12 are not started:
+
+```sh
+gen() {
+  python3 $H/spec_eval.py generate --manifest $H/manifest.json \
+    --claude $H/containers/claude-version.sh --codex $H/containers/codex-version.sh \
+    --upstream <pinned checkout> --out <attempt 2 out> --run "$1"
+}
+gen 01-SWECLAR-020-O-r1
+gen 02-SWECLAR-020-B-r1
+gen 03-SWECLAR-020-C-r1
+gen 04-SWECLAR-020-A-r1
+```
 
 ## Files
 
