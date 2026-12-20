@@ -231,7 +231,12 @@ same ids the images hold).
   arm C's initialisation commit on top, default branch `main`. In the
   disposable container the image's `.git` is removed and a new repository
   fetches the origin and resets to `origin/main` (`drive_c.CLONE`), so
-  nothing of the image's repository is left. Before the first pass it is
+  nothing of the image's repository is left. It is given a git identity of
+  its own in its local config, `roz-gate candidate
+  <candidate@spec479.invalid>` (revision 5): the task image has none, and
+  the plugin commits in the repository and in its worktrees
+  (`.git/roz-gate/wt/…`). That config is in `.git`, so no path check sees
+  it. Before the first pass it is
   checked: `HEAD` is the initialisation commit and its parent the native
   commit, the branch is `main` tracking `origin/main`, the only refs are
   `main`, `origin/main` and `origin/HEAD`, no object is unreachable from
@@ -268,8 +273,9 @@ same ids the images hold).
 - **Arm C's repository is not the image's as it stands.** It is on the
   same native commit, with: a remote (`origin`, the forge's), arm C's
   initialisation commit on top, the branch `main` (upstream's is
-  `master`), the one open issue holding the public task, and the forge's
-  fixed repository name (§ Known unavoidable differences).
+  `master`), a repository-local git identity (revision 5), the one open
+  issue holding the public task, and the forge's fixed repository name
+  (§ Known unavoidable differences).
 
 ### Held equal
 

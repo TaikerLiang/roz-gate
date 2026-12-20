@@ -216,12 +216,15 @@ def b64(text):
 
 # the sandbox's repository, as `setup` leaves it: a fresh one (the image's
 # `.git` removed, so no object or reflog of it is left), on `main`,
-# tracking origin/main at arm C's base commit
+# tracking origin/main at arm C's base commit, with a git identity of its own:
+# the task image has none, and the plugin commits in the repository and its
+# worktrees (attempt 1, run 03: "no git author identity", revision 5)
 CLONE = (
     "rm -rf .git && git init -q -b main . && git remote add origin %s/git/origin.git && "
     "git fetch -q origin && "
     "git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main && "
-    "git reset -q --hard origin/main && git branch -q --set-upstream-to=origin/main main"
+    "git reset -q --hard origin/main && git branch -q --set-upstream-to=origin/main main && "
+    "git config user.name 'roz-gate candidate' && git config user.email candidate@spec479.invalid"
 )
 SEEN = (
     "printf 'head %s\\n' \"$(git rev-parse HEAD)\"; "
