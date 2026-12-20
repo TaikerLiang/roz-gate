@@ -1089,18 +1089,18 @@ MUTANTS = [
     (
         "client_adapter.py",
         "a review from a failed call (another session) is used",
-        'a["decision"] = "supervisor_unavailable"\n                return end('
+        'raise QuotaExhausted("supervisor")\n                return end('
         '"terminal", error="client.supervision_failed")',
-        'a["decision"] = "supervisor_unavailable"\n                call["error"] = None',
+        'raise QuotaExhausted("supervisor")\n                call["error"] = None',
         "test_client",
         ["TestTerminalErrors.test_a_review_from_another_session_is_not_used"],
     ),
     (
         "client_adapter.py",
         "a draft from a failed call (another model) is used",
-        'a["decision"] = "client_unavailable"\n                return end('
+        'raise QuotaExhausted("client")\n                return end('
         '"terminal", error="client.supervision_failed")',
-        'a["decision"] = "client_unavailable"\n                call["error"] = None',
+        'raise QuotaExhausted("client")\n                call["error"] = None',
         "test_client",
         ["TestTerminalErrors.test_a_draft_from_another_model_is_not_used"],
     ),
@@ -4341,8 +4341,8 @@ MUTANTS = [
     (
         "drive_c.py",
         "main tracks nothing",
-        ' && git branch -q --set-upstream-to=origin/main main"',
-        '"',
+        '"git reset -q --hard origin/main && git branch -q --set-upstream-to=origin/main main && "',
+        '"git reset -q --hard origin/main && "',
         "test_arms",
         ["TestArmC.test_the_sandbox_is_a_fresh_clone_of_main_on_the_native_commit"],
     ),
