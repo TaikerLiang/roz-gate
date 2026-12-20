@@ -511,11 +511,19 @@ one. The two ways to lack it are kept apart:
   call. It ranks with `model_mismatch`, ahead of a timeout: a call in the
   wrong session is never just a slow one. The id to continue with
   (`session_id`) is never a conflicting one.
-- `codex` has no `model_unreported`: no `codex exec --json` event is known
-  to carry a model, so failing on its absence would fail every call on an
-  assumption. Its reported model is recorded `unavailable`, never taken to
-  be the requested one, and whether the evaluator's model can be verified at
-  all is a live-preflight blocker below.
+- `codex` has no `model_unreported`: no `codex exec --json` event carries a
+  model (shown live 2026-12-20). After each call in a container the adapter
+  copies that session's rollout file, and only it
+  (`/home/evaluator/.codex/sessions/**/rollout-*-<thread_id>.jsonl`, the id
+  from `thread.started`), out beside the call's raw events as `<call>.rollout`,
+  and reads the model of each `turn_context` line's `payload`
+  (`cli_codex.rollout_models`). A model there other than the requested one is
+  `model_mismatch`. No file, or no model in it, leaves the reported model
+  `unavailable`, never taken to be the requested one, and not an error. That
+  record shape is read from the codex 0.46.0 binary's strings (the item tags
+  `session_meta`, `response_item`, `compacted`, `turn_context`, `event_msg`
+  and a six-field `TurnContextItem`), not from a live file: it is
+  unverified until the next approved live call.
 
 ### Telemetry classes
 
@@ -763,10 +771,10 @@ The pilot cannot be proposed for execution while these stand:
 - **Effective model**: that `claude`'s `system/init` event reports the model
   under exactly the requested identifier (the adapter compares the two
   strings; an alias resolved to another spelling would read as
-  `model_mismatch`); whether `codex exec --json` reports the model at all. If
-  it does not, the evaluator's effective model is `unavailable` and cannot be
-  verified from the events. If it does, every event's report is compared,
-  not the first one only.
+  `model_mismatch`). `codex exec --json` reports no model (2026-12-20): that
+  the rollout file's `turn_context` lines carry it, under the requested
+  identifier, is to verify at the next approved live call. Every report is
+  compared, not the first one only.
 - **CLI versions**: the adapters were written against `claude` 2.1.346 and
   `codex-cli` 0.46.0. `check` reports what is installed; `generate` refuses
   on any other version until the execution manifest freeze pins the verified
@@ -785,7 +793,9 @@ The pilot cannot be proposed for execution while these stand:
   a field's `description` (`client_answer`).
 - **Authentication**: which credential each CLI uses unattended, the variable
   that carries it, and the wording of an authentication failure (the `AUTH`
-  patterns in both adapters are guesses).
+  patterns in both adapters are guesses; codex reports a 401 in its `error`
+  and `turn.failed` events, not on stderr, and `AUTH` is matched against
+  both: shown live 2026-12-20).
 - **Models in assistant events**: which models real `claude -p` stream-json
   assistant events report (a sub-agent's or a helper model's messages, for
   instance) is not verified. The adapter treats any model other than the
@@ -796,8 +806,9 @@ The pilot cannot be proposed for execution while these stand:
 - **Reasoning**: the ruling is each CLI's default, so nothing is passed. The
   adapters can pass `claude --effort` and the codex config key
   `model_reasoning_effort`; the second is not in the installed help.
-- **Evaluator credentials**: how the codex credential enters the evaluator's
-  container. The live-preflight proposal (PR 4) has to say.
+- **Evaluator credentials**: the evaluator's credential reaches codex as
+  `CODEX_API_KEY` (codex 0.46.0 `exec` ignores `OPENAI_API_KEY`; shown live
+  2026-12-20).
 - **Invalid envelopes**: how often a role's output fails validation under
   `--output-schema`.
 
