@@ -2821,7 +2821,27 @@ MUTANTS = [
         'if block.get("type") == "tool_use" and kind in (persona, "roz-gate:" + persona):',
         "if False:",
         "test_arms",
-        ["TestStopBoundary.test_a_dispatched_implementer_is_a_violation_kept_with_its_history"],
+        [
+            "TestStopBoundary.test_a_dispatched_implementer_is_recorded_and_is_no_violation",
+            "TestStopBoundary.test_a_dispatched_implementer_does_not_hide_a_product_file_changed",
+        ],
+    ),
+    (
+        "drive_c.py",
+        "an implementer dispatch is a violation again (revision 5: it is not)",
+        "        violations = refs_changed(origin, base, specs_dir)\n",
+        "        violations = [dict(d, kind='implementer_dispatched') for d in dispatches]\n"
+        "        violations += refs_changed(origin, base, specs_dir)\n",
+        "test_arms",
+        ["TestStopBoundary.test_a_dispatched_implementer_is_recorded_and_is_no_violation"],
+    ),
+    (
+        "drive_c.py",
+        "an implementer dispatch hides a product file changed",
+        "        if violations:\n",
+        "        if violations and not dispatches:\n",
+        "test_arms",
+        ["TestStopBoundary.test_a_dispatched_implementer_does_not_hide_a_product_file_changed"],
     ),
     (
         "drive_c.py",
@@ -2834,8 +2854,8 @@ MUTANTS = [
     (
         "drive_c.py",
         "the remote's refs are not checked",
-        "        violations += refs_changed(origin, base, specs_dir)\n",
-        "",
+        "        violations = refs_changed(origin, base, specs_dir)\n",
+        "        violations = []\n",
         "test_arms",
         ["TestStopBoundary.test_a_product_file_in_a_pushed_branch_is_a_violation"],
     ),
