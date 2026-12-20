@@ -25,7 +25,7 @@
   },
   "execution_freeze": {
     "state": "established",
-    "approved_by": "",
+    "approved_by": "Paul Liang, 2026-12-20 (#479): the rerun under protocol revision 5 (evaluator gpt-5.6-luna), the SWECLAR-020 block (runs 01-04) only; entered by Claude on the maintainer's instruction",
     "protocol_revision": 5,
     "protocol_digest": "987160e0c0c3cb9dc8f55b8309bc5d73b2701eea5445f52b3d0dceca0303b533",
     "runtime_digest": "b75b103a5f8aad7c76cb5b948ea29981197985274777c65ac42c4072f4470396",
