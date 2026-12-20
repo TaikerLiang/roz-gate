@@ -6404,11 +6404,8 @@ MUTANTS = [
 GUARDS = [
     "test_manifest.TestCommittedManifest.test_frozen_files_and_limits_match",
     "test_manifest.TestCommittedManifest.test_design_is_three_tasks_four_arms_once",
-    "test_manifest.TestCommittedManifest.test_nothing_in_it_is_approved",
-    (
-        "test_manifest.TestCommittedManifest.test_the_execution_freeze_is_established_a"
-        "nd_not_approved"
-    ),
+    "test_manifest.TestCommittedManifest.test_the_limits_are_approved",
+    "test_manifest.TestCommittedManifest.test_the_execution_freeze_is_established_and_approved",
     "test_manifest.TestCommittedManifest.test_the_task_selection_is_approved_and_frozen_over",
 ]
 

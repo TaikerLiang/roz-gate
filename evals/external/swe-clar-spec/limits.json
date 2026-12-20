@@ -1,6 +1,6 @@
 {
   "_note": "#479 pilot limits, PROPOSED, not approved. One file for all four arms and all 12 runs. Rulings (maintainer, 2026-12-15): a resource limit that has not been confirmed stays null; one recommendation follow-up per question; no infrastructure retry. The values are those of live-preflight-proposal.md \u00a7 6, accepted by the maintainer on 2026-12-20 subject to the evaluator's usage and cost; pilot_evaluator_tokens is proposed in \u00a7 6 from the worst case and is confirmed with its cost (codex reports no cost: the evaluator's cost is its tokens times the maintainer's price). generate refuses while any is null or approved_by is empty. approved_by is the only field that may change after the protocol freeze (manifest.json hashes the rest). The six pilot_* values are the aggregate limits over all runs and judgments (ledger.py): the first four are counts and time the driver measures itself, enforced with the next run's worst case reserved; the last two are usage, compared after the fact, and each may be set to the string not_enforced by the maintainer. No CLI here exposes a reliable hard token or money cap: every limit below is enforced from outside the model process (time, counts), and none is a spend guarantee.",
-  "approved_by": "",
+  "approved_by": "Paul Liang, 2026-12-20 (#479): the formal 12-run pilot under the frozen protocol and runtime configuration; entered by Claude on the maintainer's written instruction",
   "process_timeout_seconds": 900,
   "run_wall_seconds": 3600,
   "client_questions_per_run": 8,

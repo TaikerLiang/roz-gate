@@ -24,7 +24,7 @@
   },
   "execution_freeze": {
     "state": "established",
-    "approved_by": "",
+    "approved_by": "Paul Liang, 2026-12-20 (#479): the formal 12-run pilot under the frozen protocol and runtime configuration; entered by Claude on the maintainer's written instruction",
     "protocol_revision": 4,
     "protocol_digest": "c1bf7bb89a35eeca8b1ace22f4c290710babc9a36908f1c69bd0095337b2830e",
     "runtime_digest": "d3ab52f449d1ba01df092b08b515f67182c68269032b396a810ca4d4db945d33",
