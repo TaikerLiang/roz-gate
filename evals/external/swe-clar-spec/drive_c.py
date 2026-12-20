@@ -15,18 +15,21 @@ forge's own holder channel.
 **The stop boundary.** The run ends when the holder has set `ready-for-dev`:
 the driver starts no pass after it. Only the holder can set that label (the
 forge refuses the agent), so nothing the plugin does after the gate can
-happen inside a run. That it did not happen before the gate either is then
-checked, on what the run left:
+happen inside a run. That no implementation happened before the gate either
+is then checked, on what the run left: no product file changed, that is, no
+path outside `specs_dir` differs from the initialisation commit, in any ref
+of the forge's remote, or in the sandbox's working tree and its worktrees
+(untracked files under `.claude/` aside: the plugin's own working files). A
+file git ignores counts, and so does one whose index entry is flagged
+unchanged: a working tree is read through a new index. A cache file a pass
+leaves is therefore a violation too; a false violation is preferred to a
+missed one.
 
-- no implementer was dispatched: no call's raw events hold a sub-agent call
-  whose `subagent_type` is the configured implementer persona;
-- no product file changed: no path outside `specs_dir` differs from the
-  initialisation commit, in any ref of the forge's remote, or in the
-  sandbox's working tree and its worktrees (untracked files under `.claude/`
-  aside: the plugin's own working files). A file git ignores counts, and so
-  does one whose index entry is flagged unchanged: a working tree is read
-  through a new index. A cache file a pass leaves is therefore a violation
-  too; a false violation is preferred to a missed one.
+A sub-agent call to the configured implementer persona is no violation: the
+pinned plugin's own stage (2) dispatches the implementer to write the
+technical specification under `specs_dir` (`references/next-stage-path-a.md`
+at the pin). Each one is kept as an observation, `implementer_dispatches`,
+beside the violations and never among them (revision 5).
 
 A finding is the outcome `boundary_violation`, never a crash: the run keeps
 its history, the offending paths are in `violations`, and what the run would
@@ -356,7 +359,8 @@ def drive(holder, agent_pass, rounds, deadline):
 
 
 def dispatched(run_dir, persona):
-    """Every sub-agent call to the implementer persona in the run's raw events."""
+    """Every sub-agent call to the implementer persona in the run's raw events:
+    an observation, not a violation (the plugin's stage (2) makes one)."""
     found = []
     for raw in sorted((Path(run_dir) / "raw" / "claude").glob("*.jsonl")):
         for event in proc.read_events(raw)[0]:
@@ -366,9 +370,7 @@ def dispatched(run_dir, persona):
                 given = block.get("input") if isinstance(block, dict) else None
                 kind = given.get("subagent_type") if isinstance(given, dict) else None
                 if block.get("type") == "tool_use" and kind in (persona, "roz-gate:" + persona):
-                    found.append(
-                        {"kind": "implementer_dispatched", "call": raw.stem, "subagent_type": kind}
-                    )
+                    found.append({"call": raw.stem, "subagent_type": kind})
     return found
 
 
@@ -447,8 +449,8 @@ def run(call, agent_pass, box, ctx, dialogue, limits, run_dir, fetched, plugin):
         holder = ForgeHolder(dialogue, Path(run_dir) / "holder" / "calls.jsonl", forge)
         result = drive(holder, agent_pass, limits["arm_c_rounds_per_run"], call.deadline)
         origin = forge.dir / "origin.git"
-        violations = dispatched(run_dir, config["personas"]["implementer"])
-        violations += refs_changed(origin, base, specs_dir)
+        dispatches = dispatched(run_dir, config["personas"]["implementer"])
+        violations = refs_changed(origin, base, specs_dir)
         violations += trees_changed(box, base, specs_dir)
         number, cr = holder.spec_cr(holder.state())
         detail = {
@@ -457,6 +459,7 @@ def run(call, agent_pass, box, ctx, dialogue, limits, run_dir, fetched, plugin):
             "gates": [r["gate"] for r in holder.records() if r["kind"] == "gate"],
             "spec_cr": number,
             "violations": violations,
+            "implementer_dispatches": dispatches,
         }
         if cr:
             ref = "refs/heads/" + cr["headRefName"]

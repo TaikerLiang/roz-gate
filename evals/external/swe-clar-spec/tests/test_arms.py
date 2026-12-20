@@ -1106,23 +1106,37 @@ class TestArmC(ArmCCase):
 
 
 class TestStopBoundary(ArmCCase):
-    def test_a_dispatched_implementer_is_a_violation_kept_with_its_history(self):
+    def test_a_dispatched_implementer_is_recorded_and_is_no_violation(self):
+        # the pinned plugin's stage (2) dispatches the implementer to write the
+        # technical specification under specs_dir (revision 5)
         out, run_dir, _ = self.run_c([{"sh": SUMMARY}], [{"emit": IMPLEMENTER}, spec()])
-        self.assertEqual(out["outcome"], "boundary_violation")
-        self.assertEqual(out["reason"], "implementer_dispatched")
-        self.assertEqual(out["ended_as"], "completed")
+        self.assertEqual((out["outcome"], out["reason"]), ("completed", None))
+        self.assertNotIn("ended_as", out)
+        self.assertEqual(out["violations"], [])
         self.assertEqual(
-            out["violations"],
-            [{"kind": "implementer_dispatched", "call": "002", "subagent_type": "implementer"}],
+            out["implementer_dispatches"], [{"call": "002", "subagent_type": "implementer"}]
         )
         self.assertEqual(out["artifact_files"], 1)
         self.assertIn('"tool_use"', (run_dir / "raw" / "claude" / "002.jsonl").read_text())
         self.assertEqual(bundle.verify(run_dir), [])
         self.assertEqual(json.loads((run_dir / "outcome.json").read_text()), out)
 
+    def test_a_dispatched_implementer_does_not_hide_a_product_file_changed(self):
+        edit = f"echo changed >> app.py && git add app.py && {AGENT} commit -q -m edit"
+        out, _, _ = self.run_c([{"sh": SUMMARY}], [{"emit": IMPLEMENTER}, spec(before=edit)])
+        self.assertEqual(
+            (out["outcome"], out["reason"], out["ended_as"]),
+            ("boundary_violation", "product_file_changed", "completed"),
+        )
+        self.assertEqual({v["kind"] for v in out["violations"]}, {"product_file_changed"})
+        self.assertEqual(
+            out["implementer_dispatches"], [{"call": "002", "subagent_type": "implementer"}]
+        )
+
     def test_another_seat_is_not_the_implementer(self):
         out, _, _ = self.run_c([{"sh": SUMMARY}], [{"emit": REVIEWER}, spec()])
         self.assertEqual((out["outcome"], out["violations"]), ("completed", []))
+        self.assertEqual(out["implementer_dispatches"], [])
 
     def test_a_product_file_in_a_pushed_branch_is_a_violation(self):
         edit = f"echo changed >> app.py && git add app.py && {AGENT} commit -q -m edit"

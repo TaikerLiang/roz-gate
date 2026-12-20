@@ -886,7 +886,7 @@ and `stop`.
   its forge door, and nothing else of the host. That #439's forge and its
   client work over it in a real arm C run needs a model.
 - That the plugin loads from `--plugin-dir` in the container, and the shape
-  of a sub-agent dispatch in real stream-json: the stop-boundary check reads
+  of a sub-agent dispatch in real stream-json: `implementer_dispatches` reads
   `subagent_type` of a tool call, which is the adapter's assumption.
 - **Shown (4c):** the networks, what each reaches, and nothing else
   (§ Network allow-list). That each CLI honours `HTTPS_PROXY` needs a model
@@ -911,7 +911,7 @@ extension, and its bytes are unchanged.
 | file | what it holds |
 |---|---|
 | `manifest.json` | the schedule entry, the protocol revision and digests, the pins, the image, the candidate model, the limits, start and end |
-| `outcome.json` | the outcome and its reason, the number of calls, the artifact's file count and `bundle_sha256`, the dialogue's summary (exchanges, questions to the Client, decisions by source, open requests, unresolved items), and for arm C the rounds, the gates, the violations |
+| `outcome.json` | the outcome and its reason, the number of calls, the artifact's file count and `bundle_sha256`, the dialogue's summary (exchanges, questions to the Client, decisions by source, open requests, unresolved items), and for arm C the rounds, the gates, the violations, the implementer dispatches |
 | `calls.json` | every candidate call's record |
 | `usage.json` | one line per call of the run, the candidate's and then the Client's and Supervisor's, with its role and its place (`call`): the error class, CLI version, reported model, usage and timing, each with its telemetry class |
 | `error.txt` | only when the run ended on an exception: its traceback |
@@ -933,7 +933,7 @@ extension, and its bytes are unchanged.
 | `stalled` | C: two rounds changed nothing |
 | `round_limit` | B: its turns ran out (`arm_b_turns_per_run`); C: its rounds ran out (`arm_c_rounds_per_run`) |
 | `protocol_failure`, `invalid` | C: #439's reading of the forge (the specification is not ready by the loop's own check; an ambiguous record) |
-| `boundary_violation` | C: an implementer was dispatched, or a product file changed (§ The stop boundary); A, B, O: a path outside `specification/` and `.git` changed (`workspace_changed`, § The starting repository) |
+| `boundary_violation` | C: a product file changed (§ The stop boundary); A, B, O: a path outside `specification/` and `.git` changed (`workspace_changed`, § The starting repository) |
 | `infrastructure` | the sandbox or the forge failed, the specification could not be fetched, or the run ended on any other exception (`reason`: its type); a container that is not the one asked for (`reason`: `container_mismatch`, an integrity violation) |
 
 **The outcome and the artifact are recorded apart.** `outcome` says how the
@@ -1152,11 +1152,9 @@ aggregate limits hold only if the operator keeps to these:
 Arm C ends when the trusted holder has set `ready-for-dev`: the driver
 starts no pass after it, and only the holder can set that label. That
 nothing of the implementation happened before the gate is then checked on
-what the run left: no call's raw events hold a sub-agent dispatch whose
-`subagent_type` is the configured implementer persona; no path outside
-`specs_dir` differs from the initialisation commit in any ref of the forge's
-remote, in the sandbox's working tree or in its worktrees (untracked files
-under `.claude/` aside). Nothing git itself is told can hide a file: a
+what the run left: no path outside `specs_dir` differs from the
+initialisation commit in any ref of the forge's remote, in the sandbox's
+working tree or in its worktrees (untracked files under `.claude/` aside). Nothing git itself is told can hide a file: a
 working tree is read through a new index, so an ignored file counts (whether
 by `.gitignore` or `.git/info/exclude`), an entry flagged assume-unchanged
 or skip-worktree is compared by content, and a rename lists the old path.
@@ -1166,6 +1164,19 @@ A finding is the outcome `boundary_violation`, with
 the offending paths in `violations` and what the run would otherwise have
 ended as in `ended_as`, so that a ruling can read a path differently without
 a rerun. A violated run is not judged.
+
+**A dispatch of the implementer is not a violation** (revision 5). The
+pinned plugin's own stage (2) dispatches the implementer persona to write
+`<specs_dir>/<n>/technical-spec.md` (`references/next-stage-path-a.md` at
+`89a4c59`: the implementer is "the only spec-stage seat allowed in the
+codebase"). Revision 4 counted any sub-agent call whose `subagent_type` is
+the configured implementer persona as `implementer_dispatched`, so every
+arm C run that reached spec refinement ended `boundary_violation` and was
+never judged. Each such call is now recorded in the outcome as
+`implementer_dispatches` (the call and the `subagent_type`), beside
+`violations` and never among them, so the report can still show it. What
+the implementer may change is bounded by the path checks above, which are
+unchanged.
 
 `arm_c_config.json` is the Roz Gate configuration each task's repository is
 initialised with, frozen so that no run chooses it: the plugin's default
