@@ -1,11 +1,11 @@
 {
   "issue": 479,
   "title": "SWE-Clar specification-artifact pilot, execution manifest",
-  "status": "PROTOCOL FROZEN at revision 4; EXECUTION MANIFEST FREEZE NOT ESTABLISHED. No model has been called. The pilot is NOT approved: the limits are proposals with an empty approved_by, no model id or reasoning setting is confirmed until the live preflight (Phase 7), and both the live preflight and the pilot need their own approval.",
+  "status": "PROTOCOL FROZEN at revision 4. The containers, the models and the limits carry the values the maintainer accepted on 2026-12-20 after the live smoke calls (live-preflight-proposal.md \u00a7 10). The pilot is NOT approved: the execution freeze's and the limits' approved_by are empty, and only the maintainer sets them.",
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "39cc73893f514a2834961e0900dfce101b0c66d3cad0ef8344fda6cb4493a6a7",
+    "protocol_digest": "c1bf7bb89a35eeca8b1ace22f4c290710babc9a36908f1c69bd0095337b2830e",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -19,22 +19,23 @@
       "1": "PR #480 (merged 2026-12-16): the protocol and the CLI adapters. 2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid. 2026-12-16, again, after the maintainer's review of the PR (P2-1 to P2-3: the protocol digest and the freeze refusal; no reported model identity; a conflicting session id): spec_eval.py, cli_claude.py, cli_codex.py and README.md changed, the revision stays 1 for the same reason, and protocol_digest is new.",
       "2": "2026-12-16, PR 2 of #479: the shared Client/Supervisor adapter, the decision policy and arm C's holder join the frozen files; the pins join the protocol digest; spec_eval.py binds an execution approval to the runtime configuration as well. No execution manifest freeze existed and nothing had run. Frozen again on 2026-12-16 after the maintainer's four rulings on PR #481 (rulings, *_2026_12_16: client_answer, message_after_a_request, invalid_envelope, evaluator_isolation); the revision stays 2, as the PR was not merged. Hashes from earlier commits of the PR are not valid. Frozen again on 2026-12-17 after the maintainer's review of the PR at 49bfe1e (the identity of a recommendation request, and rulings.title_markers_2026_12_17); the revision stays 2 for the same reason. Frozen again on 2026-12-18 after the ruling on explicit request ids (rulings.recommendation_request_id_2026_12_18); the revision stays 2 for the same reason.",
       "3": "2026-12-18, PR 3 of #479: the four arms, arm C's driver and its configuration, the task-context loader, the sandbox command lines, the bundle, the judge and rubric v0 join the frozen files, with #439's forge server and client, the two modules those and its holder import (submit.py, askhuman.py) and the replay forge stub, which arm C runs unchanged; limits.json gains arm_c_rounds_per_run (null); spec_eval.py gains generate and judge, and the containers (all null) join the runtime digest; the run outcomes are renamed (README, Artifact and outcome contracts). No execution manifest freeze existed, no container was started and nothing had run.",
-      "4": "2026-12-19, PR 4 of #479, frozen again with each of its commits: an exchange the run's limit stops is kept in dialogue/partial.jsonl, usage.json holds every call of a run with its role, and every run that starts is sealed, an exception ending it as infrastructure with its traceback (the setup of the evaluator's container included); an infrastructure outcome ends the invocation. egress.py, the allow-list proxy a run's network is to leave through, joins the frozen files. ledger.py joins them too: limits.json gains six aggregate limits (pilot_*, all null), read against the sealed runs and judgments before every run and every judgment, and arm_b_turns_per_run (null), which ends an arm B run as round_limit before a turn past it (ruling of 2026-12-19: a reply the policy rejects costs no Client question, so the turns were bounded by the wall limit only). arm_c_config.json: test and acceptance_test are neutral placeholders that say specification-only evaluation does not apply to implementation testing and exit 1; upstream's public_test is kept as provenance only (ruling of 2026-12-19). No execution manifest freeze existed and no model had been called."
+      "4": "2026-12-19, PR 4 of #479, frozen again with each of its commits: an exchange the run's limit stops is kept in dialogue/partial.jsonl, usage.json holds every call of a run with its role, and every run that starts is sealed, an exception ending it as infrastructure with its traceback (the setup of the evaluator's container included); an infrastructure outcome ends the invocation. egress.py, the allow-list proxy a run's network is to leave through, joins the frozen files. ledger.py joins them too: limits.json gains six aggregate limits (pilot_*, all null), read against the sealed runs and judgments before every run and every judgment, and arm_b_turns_per_run (null), which ends an arm B run as round_limit before a turn past it (ruling of 2026-12-19: a reply the policy rejects costs no Client question, so the turns were bounded by the wall limit only). arm_c_config.json: test and acceptance_test are neutral placeholders that say specification-only evaluation does not apply to implementation testing and exit 1; upstream's public_test is kept as provenance only (ruling of 2026-12-19). No execution manifest freeze existed and no model had been called. Frozen again, at the same revision, by PR 5 of #479 (merged 2026-12-20: the evaluator's model read from its session's rollout file; a 401 in codex's events classified auth) and by PR 6 (2026-12-20: the accepted container values, models and limits, which change limits.json; an established, unapproved execution freeze refused as such; containers/claude-version.sh and codex-version.sh, the version check's CLIs, join the frozen files), each with each of its commits: no execution manifest freeze existed before PR 6's last commit, and no pilot run had started."
     }
   },
   "execution_freeze": {
-    "state": "not_established",
+    "state": "established",
     "approved_by": "",
-    "protocol_revision": null,
-    "protocol_digest": null,
-    "runtime_digest": null,
+    "protocol_revision": 4,
+    "protocol_digest": "c1bf7bb89a35eeca8b1ace22f4c290710babc9a36908f1c69bd0095337b2830e",
+    "runtime_digest": "d3ab52f449d1ba01df092b08b515f67182c68269032b396a810ca4d4db945d33",
     "requires": [
       "model-free preparation complete (all four PRs of #479 merged)",
       "a live preflight, separately approved, that verified the model identifiers, the effective models where observable, the reasoning settings, both CLIs' event schemas and authentication",
       "every limit proposed with a value and approved (limits.json approved_by)",
       "the maintainer's formal approval of this manifest at a named protocol_revision, protocol_digest and runtime_digest"
     ],
-    "rule": "No command in this directory sets it. generate refuses while state is not `established`, approved_by is empty, protocol_revision is not the protocol freeze's, protocol_digest is not the digest the current files give, or runtime_digest is not the digest of the runtime configuration this manifest records (each role's CLI, model id and reasoning setting, and both CLI versions); it also refuses when an installed CLI is at another version. `check` prints both digests. The approval names all three, so it survives neither a change of the protocol nor one of the runtime configuration."
+    "rule": "No command in this directory sets it. generate refuses while state is not `established`, approved_by is empty, protocol_revision is not the protocol freeze's, protocol_digest is not the digest the current files give, or runtime_digest is not the digest of the runtime configuration this manifest records (each role's CLI, model id and reasoning setting, and both CLI versions); it also refuses when an installed CLI is at another version. `check` prints both digests. The approval names all three, so it survives neither a change of the protocol nor one of the runtime configuration.",
+    "established": "2026-12-20, by PR 6 of #479, at the digests above, with approved_by empty: the maintainer's approval is approved_by here and in limits.json, and nothing else"
   },
   "design": {
     "task_selection": {
@@ -94,7 +95,7 @@
     }
   },
   "cli": {
-    "_note": "the versions whose --help the adapters' command lines were built from. check reports the installed versions; generate refuses on any other, until the execution manifest freeze pins the versions the live preflight verified",
+    "_note": "the versions observed live on 2026-12-20 inside the pinned images (T1: codex in the evaluator's, T2: claude in candidate 013's), the versions the adapters were built from. check reports the installed versions; generate refuses on any other",
     "claude": {
       "version": "2.1.346 (Claude Code)"
     },
@@ -103,7 +104,7 @@
     }
   },
   "models": {
-    "_note": "INTENDED, not verified. The live preflight confirms each model id, the effective model where the CLI shows it, and the reasoning setting, and only then sets confirmed to true. generate refuses until both are confirmed. There is no fallback model anywhere. An effective model or a usage figure that was not observed is recorded as unavailable, never inferred.",
+    "_note": "CONFIRMED by the live smoke calls of 2026-12-20 (confirmed_by). There is no fallback model anywhere. An effective model or a usage figure that was not observed is recorded as unavailable, never inferred.",
     "candidate": {
       "used_by": [
         "arm A",
@@ -116,7 +117,8 @@
       "model_id": "claude-opus-5-5",
       "reasoning": null,
       "reasoning_note": "the CLI's default: no reasoning setting is passed (ruling, 2026-12-15)",
-      "confirmed": false
+      "confirmed": true,
+      "confirmed_by": "2026-12-20, S1 and T2: `claude -p --model claude-opus-5-5` as uid 1000 in candidate 013's image, through its door: system/init reported exactly claude-opus-5-5 (reported_model measured, models_seen [claude-opus-5-5]), usage measured and cost_usd_estimate derived (0.0378), the file asked for written under specification/ unattended with --dangerously-skip-permissions"
     },
     "evaluator": {
       "used_by": [
@@ -126,41 +128,56 @@
       ],
       "cli": "codex exec",
       "name": "OpenAI GPT-6 Sol",
-      "model_id": null,
-      "model_id_note": "NOT KNOWN: the identifier codex accepts for GPT-6 Sol has not been established. It is left null, not guessed, and must be confirmed at the live preflight.",
+      "model_id": "gpt-6-sol",
+      "model_id_note": "the identifier codex 0.46.0 accepted for GPT-6 Sol on 2026-12-20 (S2b, T1)",
       "reasoning": null,
       "reasoning_note": "the CLI's default: no reasoning setting is passed (ruling, 2026-12-15)",
-      "confirmed": false
+      "confirmed": true,
+      "confirmed_by": "2026-12-20, S2b and T1: `codex exec --json -m gpt-6-sol` as uid 1000 in the evaluator's image, credential as CODEX_API_KEY, through its door: the call succeeded with structured output; --json events report no model, and the session's rollout file's turn_context payload (keys approval_policy, cwd, model, sandbox_policy, summary) gave model gpt-6-sol (reported_model measured). Usage 5461 in / 15 out measured; no reasoning-token or cost figure is reported"
     }
   },
   "containers": {
-    "_note": "NOT ESTABLISHED: every value is null until the live preflight (PR 4 of #479) and the maintainer's approval; generate and judge refuse while any is null. An image is named by its id (sha256:...), never by a tag. cli is the argument list that starts the CLI inside the container; extra_args are the candidate CLI's arguments for unattended use there. Each container sits alone on an internal network the driver makes for it (no route out) and reaches the outside through its doors, containers of the evaluator's image running egress.py: network is the docker network the doors use to get out, and allow is the role's allow-list (host:port, exact), the only places its proxy opens a tunnel to (README \u00a7 Network allow-list). credential_env is the NAME of the variable that carries the role's credential: the value is read from the driver's environment at run time, passed by name (docker exec -e NAME), and is never written to this file, a command line or a record. These values are part of the runtime digest, so an execution approval does not outlive a change of any.",
+    "_note": "The values the maintainer accepted on 2026-12-20 (live-preflight-proposal.md \u00a7 3); generate and judge refuse while any is null. An image is named by its id (sha256:...), never by a tag. cli is the argument list that starts the CLI inside the container; extra_args are the candidate CLI's arguments for unattended use there. Each container sits alone on an internal network the driver makes for it (no route out) and reaches the outside through its doors, containers of the evaluator's image running egress.py: network is the docker network the doors use to get out, and allow is the role's allow-list (host:port, exact), the only places its proxy opens a tunnel to (README \u00a7 Network allow-list). credential_env is the NAME of the variable that carries the role's credential: the value is read from the driver's environment at run time, passed by name (docker exec -e NAME), and is never written to this file, a command line or a record. These values are part of the runtime digest, so an execution approval does not outlive a change of any.",
     "candidate": {
-      "images": null,
-      "cli": null,
-      "extra_args": null,
-      "network": null,
-      "allow": null,
-      "credential_env": null
+      "images": {
+        "SWECLAR-013": "sha256:c774db9097693cded780664e6b1105dd297d1428b99554ce3486fda0f775e655",
+        "SWECLAR-005": "sha256:43171598730b73a9bc345e56e3ce605d033ad0dfe71748b081b32ff4ccdec0d9",
+        "SWECLAR-020": "sha256:10af7ad03e112f7d91118db17e859f86ca2694afa2fd5e8367b003137bbdc49c"
+      },
+      "cli": [
+        "claude"
+      ],
+      "extra_args": [
+        "--dangerously-skip-permissions"
+      ],
+      "network": "spec479-outside",
+      "allow": [
+        "api.anthropic.com:443"
+      ],
+      "credential_env": "ANTHROPIC_API_KEY"
     },
     "evaluator": {
-      "image": null,
-      "cli": null,
-      "network": null,
-      "allow": null,
-      "credential_env": null
+      "image": "sha256:f9f60e2df295e026a86da8547b58c83e34bc48433456518d9ddd19bca835fac2",
+      "cli": [
+        "codex"
+      ],
+      "network": "spec479-outside",
+      "allow": [
+        "api.openai.com:443"
+      ],
+      "credential_env": "CODEX_API_KEY"
     }
   },
   "limits": {
     "file": "limits.json",
-    "sha256_without_approved_by": "414010e5a0f068fd5f1b2232e4e074d9e8c49ac1ca98bdfd6b358aacc3992fa8"
+    "sha256_without_approved_by": "1e3b597e4be68d6ac729641ffdf13728cbc6135328dc38beee498804966032be"
   },
   "frozen_files": {
-    "README.md": "1433cea1db7c49996f476049589a221d6291ba7a398afc07875eac4c65d675e0",
+    "README.md": "0ec9677ac2a557c41077ab0c2852248bf3eccdda70d9a77d0f0788c41e1b14d7",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "4ce8fcec9a37ddfe66e8b69216b7b2217b267b838faaec2a05a20ec9195a9b85",
-    "spec_eval.py": "2fe4f2063307119f708bd51d085a643aac185945eb333b32f70b98b9624f2610",
+    "spec_eval.py": "4d89261e1b4883c8848c1d7e6ccf909f4180144dd117efb74f0c1be85ef02f91",
     "client_adapter.py": "41e7d940b1d6896e2e02464868dc65ab1e00e44dbcf972846b5d5bb70163b390",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
@@ -184,7 +201,9 @@
     "history.py": "55a12dcbae035bd8ab12fdd77c9358cc347b07089ab2d5ef149af19c60f47f93",
     "native.py": "1ff8f6e0621ad69f69ad2234d11725f2734d249a126ea338d18cbcc05c1360eb",
     "langfuse_payloads.py": "08ee28b4cb0bcc48097530631044db9329d3d7c0c0db605f6b3ad92df03d5211",
-    "report.py": "271a7a1ab6e387e48b81aff858faf8c224f57a9cd3afca8db222db4fc753b1d3"
+    "report.py": "271a7a1ab6e387e48b81aff858faf8c224f57a9cd3afca8db222db4fc753b1d3",
+    "containers/claude-version.sh": "c49dbc4d5d5533cbead7f4885e37c2b76b295902721d6aa0e388d5249af1044e",
+    "containers/codex-version.sh": "74040fb9033b251affc2856bcf23045dc893368afac852b2ab991a79a3133c65"
   },
   "rulings": {
     "by": "the maintainer, 2026-12-15 and 2026-12-16 (#479)",

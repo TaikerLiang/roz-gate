@@ -819,24 +819,27 @@ MUTANTS = [
     (
         "spec_eval.py",
         "generate: starts with no execution manifest freeze",
-        'if execution["state"] != "established" or not execution["approved_by"]:',
-        "if False:",
+        '    if execution["state"] != "established":\n        reasons.append(',
+        "    if False:\n        reasons.append(",
         "test_manifest",
         ["TestGenerateRefusal.test_no_execution_freeze_refuses_generate"],
     ),
     (
         "spec_eval.py",
         "generate: an execution freeze nobody approved counts",
-        'if execution["state"] != "established" or not execution["approved_by"]:',
-        'if execution["state"] != "established":',
+        '        if not execution["approved_by"]:',
+        "        if False:",
         "test_manifest",
         ["TestGenerateRefusal.test_no_execution_freeze_refuses_generate"],
     ),
     (
         "spec_eval.py",
         "generate: an execution freeze for an older protocol revision counts",
-        'elif execution["protocol_revision"] != manifest["protocol_freeze"]["protocol_revision"]:',
-        "elif False:",
+        (
+            '        if execution["protocol_revision"] != '
+            'manifest["protocol_freeze"]["protocol_revision"]:'
+        ),
+        "        if False:",
         "test_manifest",
         [
             (
@@ -844,6 +847,15 @@ MUTANTS = [
                 "for_another_protocol_revision_refuses_generate"
             )
         ],
+    ),
+    (
+        "spec_eval.py",
+        "generate: the digests of a freeze nobody approved are not checked",
+        '"execution manifest freeze is for another protocol revision")\n        elif',
+        '"execution manifest freeze is for another protocol revision")\n'
+        '        elif not execution["approved_by"]:\n            pass\n        elif',
+        "test_manifest",
+        ["TestGenerateRefusal.test_no_execution_freeze_refuses_generate"],
     ),
     (
         "spec_eval.py",
@@ -3238,10 +3250,7 @@ MUTANTS = [
         '            if manifest["containers"][role][k] is None:',
         "            if False:",
         "test_manifest",
-        [
-            "TestGenerateRefusal.test_a_container_setting_with_no_value_refuses",
-            "TestCommittedManifest.test_no_container_setting_is_established",
-        ],
+        ["TestGenerateRefusal.test_a_container_setting_with_no_value_refuses"],
     ),
     (
         "spec_eval.py",
@@ -5373,7 +5382,7 @@ MUTANTS = [
         '    "candidate": ("images", "cli", "extra_args", "network", "allow", "credential_env"),',
         '    "candidate": ("images", "cli", "extra_args", "network", "credential_env"),',
         "test_manifest",
-        ["TestCommittedManifest.test_no_container_setting_is_established"],
+        ["TestCommittedManifest.test_the_container_settings_are_the_accepted_ones"],
     ),
     (
         "spec_eval.py",
@@ -6258,16 +6267,147 @@ MUTANTS = [
         "test_cli",
         ["TestErrors.test_codex_auth_failure_reported_in_its_events"],
     ),
+    (
+        "containers/claude-version.sh",
+        "the claude wrapper takes any argument",
+        'if [ "$#" -ne 1 ] || [ "$1" != "--version" ]; then',
+        "if false; then",
+        "test_manifest",
+        ["TestVersionWrappers.test_any_argument_but_version_is_refused_and_runs_nothing"],
+    ),
+    (
+        "containers/codex-version.sh",
+        "the codex wrapper takes any argument",
+        'if [ "$#" -ne 1 ] || [ "$1" != "--version" ]; then',
+        "if false; then",
+        "test_manifest",
+        ["TestVersionWrappers.test_any_argument_but_version_is_refused_and_runs_nothing"],
+    ),
+    (
+        "containers/claude-version.sh",
+        "the claude wrapper runs an amd64 image as another platform",
+        "--user 1000:1000 --platform linux/amd64 \\",
+        "--user 1000:1000 \\",
+        "test_manifest",
+        ["TestVersionWrappers.test_claude_runs_each_pinned_candidate_image_by_the_manifest_s_ids"],
+    ),
+    (
+        "containers/claude-version.sh",
+        "the claude wrapper's container has a network",
+        "docker run --rm --network none --user 1000:1000",
+        "docker run --rm --user 1000:1000",
+        "test_manifest",
+        ["TestVersionWrappers.test_claude_runs_each_pinned_candidate_image_by_the_manifest_s_ids"],
+    ),
+    (
+        "containers/codex-version.sh",
+        "the codex wrapper's container has a network",
+        "docker run --rm --network none --user 1000:1000",
+        "docker run --rm --user 1000:1000",
+        "test_manifest",
+        ["TestVersionWrappers.test_codex_runs_the_pinned_evaluator_image_by_the_manifest_s_id"],
+    ),
+    (
+        "containers/claude-version.sh",
+        "the claude wrapper runs as root",
+        "--network none --user 1000:1000 --platform",
+        "--network none --user 0:0 --platform",
+        "test_manifest",
+        ["TestVersionWrappers.test_claude_runs_each_pinned_candidate_image_by_the_manifest_s_ids"],
+    ),
+    (
+        "containers/codex-version.sh",
+        "the codex wrapper runs as root",
+        "--network none --user 1000:1000 --name",
+        "--network none --user 0:0 --name",
+        "test_manifest",
+        ["TestVersionWrappers.test_codex_runs_the_pinned_evaluator_image_by_the_manifest_s_id"],
+    ),
+    (
+        "containers/claude-version.sh",
+        "the claude wrapper's image ids are not the manifest's",
+        '    print(c["images"][task])',
+        '    print("sha256:" + "a" * 64)',
+        "test_manifest",
+        ["TestVersionWrappers.test_claude_runs_each_pinned_candidate_image_by_the_manifest_s_ids"],
+    ),
+    (
+        "containers/codex-version.sh",
+        "the codex wrapper's image id is not the manifest's",
+        'print(c["image"])',
+        'print("sha256:" + "c" * 64)',
+        "test_manifest",
+        ["TestVersionWrappers.test_codex_runs_the_pinned_evaluator_image_by_the_manifest_s_id"],
+    ),
+    (
+        "containers/claude-version.sh",
+        "the claude wrapper's CLI is not the manifest's",
+        'print(" ".join(c["cli"]))',
+        'print("claude")',
+        "test_manifest",
+        ["TestVersionWrappers.test_claude_runs_each_pinned_candidate_image_by_the_manifest_s_ids"],
+    ),
+    (
+        "containers/claude-version.sh",
+        "the claude wrapper takes a tag",
+        "        sha256:*) ;;",
+        "        *) ;;",
+        "test_manifest",
+        ["TestVersionWrappers.test_a_tag_or_no_image_is_refused"],
+    ),
+    (
+        "containers/codex-version.sh",
+        "the codex wrapper takes a tag",
+        "    sha256:*) ;;",
+        "    *) ;;",
+        "test_manifest",
+        ["TestVersionWrappers.test_a_tag_or_no_image_is_refused"],
+    ),
+    (
+        "containers/claude-version.sh",
+        "the claude wrapper answers with no image",
+        'if [ -z "$ids" ]; then',
+        "if false; then",
+        "test_manifest",
+        ["TestVersionWrappers.test_a_tag_or_no_image_is_refused"],
+    ),
+    (
+        "containers/claude-version.sh",
+        "candidate images that disagree pass",
+        'elif [ "$line" != "$first" ]; then',
+        "elif false; then",
+        "test_manifest",
+        ["TestVersionWrappers.test_candidate_images_that_disagree_are_refused"],
+    ),
+    (
+        "containers/claude-version.sh",
+        "the claude wrapper's answer is not the image's",
+        "printf '%s\\n' \"$first\"",
+        "printf 'x\\n'",
+        "test_manifest",
+        [
+            "TestVersionWrappers.test_claude_runs_each_pinned_candidate_image_by_the_manifest_s_ids",
+            "TestVersionWrappers.test_the_version_check_reads_them",
+        ],
+    ),
+    (
+        "containers/codex-version.sh",
+        "the codex wrapper's answer is not the image's",
+        "$cli --version\n",
+        "$cli --help\n",
+        "test_manifest",
+        ["TestVersionWrappers.test_codex_runs_the_pinned_evaluator_image_by_the_manifest_s_id"],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break
 GUARDS = [
     "test_manifest.TestCommittedManifest.test_frozen_files_and_limits_match",
     "test_manifest.TestCommittedManifest.test_design_is_three_tasks_four_arms_once",
-    "test_manifest.TestCommittedManifest.test_nothing_in_it_is_approved_or_confirmed",
+    "test_manifest.TestCommittedManifest.test_nothing_in_it_is_approved",
     (
-        "test_manifest.TestCommittedManifest.test_the_protocol_is_frozen_and_th"
-        "e_execution_manifest_is_not"
+        "test_manifest.TestCommittedManifest.test_the_execution_freeze_is_established_a"
+        "nd_not_approved"
     ),
     "test_manifest.TestCommittedManifest.test_the_task_selection_is_approved_and_frozen_over",
 ]

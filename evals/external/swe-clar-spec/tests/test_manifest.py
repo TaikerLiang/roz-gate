@@ -485,7 +485,25 @@ class TestGenerateRefusal(Case):
     def test_no_execution_freeze_refuses_generate(self):
         reason = ["execution manifest freeze is not established"]
         self.edit("manifest.json", lambda m: m["execution_freeze"].update(approved_by=""))
-        self.assertEqual(self.refused(), reason)
+        self.assertEqual(
+            self.refused(), ["execution manifest freeze is not approved: approved_by is empty"]
+        )
+        # the digests an unapproved freeze names are still checked
+        (self.dir / "frozen.txt").write_text("edited after the freeze\n")
+        self.withdraw()
+        spec_eval.freeze(self.path)
+        self.edit("manifest.json", lambda m: m["execution_freeze"].update(state="established"))
+        self.edit("limits.json", lambda d: d.update(approved_by="fixture"))
+        self.assertEqual(
+            self.refused(),
+            [
+                "execution manifest freeze is not approved: approved_by is empty",
+                "execution manifest freeze is for another protocol digest",
+            ],
+        )
+        code, _, err = self.main("generate")
+        self.assertEqual(code, 1)
+        self.assertIn("generate refused: execution manifest freeze is not approved", err)
         self.edit(
             "manifest.json",
             lambda m: m["execution_freeze"].update(state="not_established", approved_by="x"),
@@ -1389,7 +1407,7 @@ class TestEntryPoints(Case):
 
 
 class TestCommittedManifest(unittest.TestCase):
-    """The pilot manifest as committed: frozen, proposed, and not runnable."""
+    """The pilot manifest as committed: frozen, set, and not runnable until approved."""
 
     PATH = CODE / "manifest.json"
 
@@ -1407,32 +1425,59 @@ class TestCommittedManifest(unittest.TestCase):
         )
         self.assertEqual(d["runs"], d["tasks_count"] * len(d["arms"]) * d["repetitions"])
 
-    def test_nothing_in_it_is_approved_or_confirmed(self):
+    def test_nothing_in_it_is_approved(self):
         limits = json.loads((CODE / self.manifest["limits"]["file"]).read_text())
         self.assertEqual(limits["approved_by"], "")
         digest = spec_eval.protocol_digest(self.manifest, CODE)
         self.assertEqual(digest, self.manifest["protocol_freeze"]["protocol_digest"])
-        reasons = spec_eval.refusal(self.manifest, limits, {}, digest)
-        self.assertIn("execution manifest freeze is not established", reasons)
-        self.assertIn("limits are proposed, not approved: approved_by is empty", reasons)
-        self.assertIn("candidate model is not confirmed by a live preflight", reasons)
-        self.assertIn("evaluator model is not confirmed by a live preflight", reasons)
+        # every value is set: only the approvals are missing
+        self.assertEqual(
+            spec_eval.refusal(self.manifest, limits, {}, digest),
+            [
+                "execution manifest freeze is not approved: approved_by is empty",
+                "limits are proposed, not approved: approved_by is empty",
+            ],
+        )
 
-    def test_no_container_setting_is_established(self):
-        limits = json.loads((CODE / "limits.json").read_text())
-        reasons = spec_eval.refusal(self.manifest, limits, {}, "")
-        # the doors' outside network and allow-list are settings like the rest
+    def test_the_container_settings_are_the_accepted_ones(self):
+        c = self.manifest["containers"]
+        self.assertEqual(
+            {role: {k: c[role][k] for k in keys} for role, keys in spec_eval.CONTAINER.items()},
+            {
+                "candidate": {
+                    "images": {
+                        "SWECLAR-013": "sha256:c774db9097693cded780664e6b1105dd29"
+                        "7d1428b99554ce3486fda0f775e655",
+                        "SWECLAR-005": "sha256:43171598730b73a9bc345e56e3ce605d03"
+                        "3ad0dfe71748b081b32ff4ccdec0d9",
+                        "SWECLAR-020": "sha256:10af7ad03e112f7d91118db17e859f86ca"
+                        "2694afa2fd5e8367b003137bbdc49c",
+                    },
+                    "cli": ["claude"],
+                    "extra_args": ["--dangerously-skip-permissions"],
+                    "network": "spec479-outside",
+                    "allow": ["api.anthropic.com:443"],
+                    "credential_env": "ANTHROPIC_API_KEY",
+                },
+                "evaluator": {
+                    "image": "sha256:f9f60e2df295e026a86da8547b58c83e34"
+                    "bc48433456518d9ddd19bca835fac2",
+                    "cli": ["codex"],
+                    "network": "spec479-outside",
+                    "allow": ["api.openai.com:443"],
+                    "credential_env": "CODEX_API_KEY",
+                },
+            },
+        )
         for role in ("candidate", "evaluator"):
-            for key in ("network", "allow"):
-                self.assertIn(f"containers.{role}.{key} has no value", reasons)
-        for role, keys in spec_eval.CONTAINER.items():
-            for key in keys:
-                self.assertIsNone(self.manifest["containers"][role][key])
-                self.assertIn(f"containers.{role}.{key} has no value", reasons)
-        self.assertIsNone(limits["arm_b_turns_per_run"])
-        self.assertIn("limit arm_b_turns_per_run has no value", "\n".join(reasons))
-        self.assertIsNone(limits["arm_c_rounds_per_run"])
-        self.assertIn("limit arm_c_rounds_per_run has no value", "\n".join(reasons))
+            m = self.manifest["models"][role]
+            self.assertIs(m["confirmed"], True)
+            self.assertIn("2026-12-20", m["confirmed_by"])
+            self.assertIsNone(m["reasoning"])
+        self.assertEqual(
+            [self.manifest["models"][r]["model_id"] for r in ("candidate", "evaluator")],
+            ["claude-opus-5-5", "gpt-6-sol"],
+        )
 
     def test_arm_c_is_configured_for_the_three_tasks_and_frozen(self):
         config = json.loads((CODE / "arm_c_config.json").read_text())
@@ -1490,7 +1535,7 @@ class TestCommittedManifest(unittest.TestCase):
                 if (CODE / beside).is_file():
                     self.assertIn(beside.as_posix(), frozen, f"{rel} imports {module}")
 
-    def test_the_protocol_is_frozen_and_the_execution_manifest_is_not(self):
+    def test_the_execution_freeze_is_established_and_not_approved(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
         self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 4)
         execution = self.manifest["execution_freeze"]
@@ -1502,7 +1547,13 @@ class TestCommittedManifest(unittest.TestCase):
                 execution["protocol_digest"],
                 execution["runtime_digest"],
             ),
-            ("not_established", "", None, None, None),
+            (
+                "established",
+                "",
+                4,
+                spec_eval.protocol_digest(self.manifest, CODE),
+                spec_eval.runtime_digest(self.manifest),
+            ),
         )
 
     def test_the_task_selection_is_approved_and_frozen_over(self):
@@ -1519,6 +1570,128 @@ class TestCommittedManifest(unittest.TestCase):
             ],
         )
         self.assertEqual(len(self.manifest["design"]["schedule"]), 12)
+
+
+# a stand-in for `docker` on PATH: its argv, one JSON line each, into STUB_LOG
+# when set; it prints "other" for an image of zeros, else its CLI's name
+STUB = """#!/bin/sh
+if [ -n "${STUB_LOG:-}" ]; then
+    python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "$@" >> "$STUB_LOG"
+fi
+for a in "$@"; do last2=$prev; prev=$a; done
+case "$*" in *sha256:0000*) echo other;; *) echo "stub 1.0 ($last2)";; esac
+"""
+
+
+class TestVersionWrappers(unittest.TestCase):
+    """containers/claude-version.sh and codex-version.sh: `generate --claude`
+    and `--codex` point at them, so the version check reads the pinned
+    images' CLIs. No docker here: a stub stands in for it."""
+
+    IMAGES = {"T-2": "sha256:" + "b" * 64, "T-1": "sha256:" + "a" * 64}
+    EVALUATOR = "sha256:" + "c" * 64
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="spec-eval-wrap-"))
+        (self.tmp / "containers").mkdir()
+        for name in ("claude-version.sh", "codex-version.sh"):
+            shutil.copy2(CODE / "containers" / name, self.tmp / "containers" / name)
+        self.write(self.IMAGES, self.EVALUATOR)
+        stub = self.tmp / "bin" / "docker"
+        stub.parent.mkdir()
+        stub.write_text(STUB)
+        stub.chmod(0o755)
+        self.log = self.tmp / "docker.log"
+        self.env = {**os.environ, "PATH": f"{stub.parent}:{os.environ['PATH']}",
+                    "STUB_LOG": str(self.log)}  # fmt: skip
+
+    def write(self, images, evaluator, cli=("claude",)):
+        containers = {
+            "candidate": {"images": images, "cli": list(cli)},
+            "evaluator": {"image": evaluator, "cli": ["codex"]},
+        }
+        (self.tmp / "manifest.json").write_text(json.dumps({"containers": containers}))
+
+    def run_wrapper(self, name, *args):
+        done = subprocess.run([str(self.tmp / "containers" / name), *args], env=self.env,
+                              capture_output=True, text=True)  # fmt: skip
+        calls = (
+            [json.loads(x) for x in self.log.read_text().splitlines()] if self.log.exists() else []
+        )
+        return done, calls
+
+    def test_any_argument_but_version_is_refused_and_runs_nothing(self):
+        for name in ("claude-version.sh", "codex-version.sh"):
+            for args in ((), ("-p", "hi"), ("--version", "x"), ("--help",), ("--version=1",)):
+                with self.subTest(name=name, args=args):
+                    done, calls = self.run_wrapper(name, *args)
+                    self.assertEqual(done.returncode, 2)
+                    self.assertIn("only --version is accepted", done.stderr)
+                    self.assertEqual((done.stdout, calls), ("", []))
+
+    def test_claude_runs_each_pinned_candidate_image_by_the_manifest_s_ids(self):
+        done, calls = self.run_wrapper("claude-version.sh", "--version")
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual(done.stdout, "stub 1.0 (claude)\n")
+        self.assertEqual([c[-3] for c in calls], [self.IMAGES["T-1"], self.IMAGES["T-2"]])
+        for c in calls:
+            name = c[c.index("--name") + 1]
+            self.assertRegex(name, r"^spec479-version-[0-9a-f]{12}$")
+            self.assertEqual(
+                c[:9] + c[10:],
+                ["run", "--rm", "--network", "none", "--user", "1000:1000",
+                 "--platform", "linux/amd64", "--name", c[-3], "claude", "--version"],
+            )  # fmt: skip
+        self.assertNotEqual(calls[0][9], calls[1][9])
+        # a re-pin is read, never a stale id: the ids and the CLI are the manifest's
+        self.log.unlink()
+        self.write({"T-9": "sha256:" + "d" * 64}, self.EVALUATOR, cli=("cl", "-x"))
+        done, calls = self.run_wrapper("claude-version.sh", "--version")
+        self.assertEqual(done.returncode, 0)
+        self.assertEqual([c[-4:] for c in calls], [["sha256:" + "d" * 64, "cl", "-x", "--version"]])
+
+    def test_codex_runs_the_pinned_evaluator_image_by_the_manifest_s_id(self):
+        done, calls = self.run_wrapper("codex-version.sh", "--version")
+        self.assertEqual((done.returncode, done.stdout), (0, "stub 1.0 (codex)\n"))
+        (c,) = calls
+        self.assertRegex(c[7], r"^spec479-version-[0-9a-f]{12}$")
+        self.assertEqual(
+            c[:7] + c[8:],
+            ["run", "--rm", "--network", "none", "--user", "1000:1000", "--name",
+             self.EVALUATOR, "codex", "--version"],
+        )  # fmt: skip
+        self.log.unlink()
+        self.write(self.IMAGES, "sha256:" + "e" * 64)
+        self.assertEqual(
+            self.run_wrapper("codex-version.sh", "--version")[1][0][8], "sha256:" + "e" * 64
+        )
+
+    def test_a_tag_or_no_image_is_refused(self):
+        self.write({"T-1": "spec479-candidate:latest"}, "spec479-evaluator:latest")
+        for name in ("claude-version.sh", "codex-version.sh"):
+            done, calls = self.run_wrapper(name, "--version")
+            self.assertEqual((done.returncode, done.stdout, calls), (1, "", []))
+            self.assertIn("is not an image id", done.stderr)
+        self.write({}, None)
+        for name in ("claude-version.sh", "codex-version.sh"):
+            done, calls = self.run_wrapper(name, "--version")
+            self.assertEqual((done.returncode, done.stdout, calls), (1, "", []))
+
+    def test_candidate_images_that_disagree_are_refused(self):
+        self.write({"T-1": "sha256:" + "a" * 64, "T-2": "sha256:" + "0" * 64}, self.EVALUATOR)
+        done, _ = self.run_wrapper("claude-version.sh", "--version")
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertIn("different versions", done.stderr)
+
+    def test_the_version_check_reads_them(self):
+        # what `check` and `generate --claude … --codex …` run, in the
+        # child environment spec_eval gives a CLI (PATH, HOME, LANG, TMPDIR)
+        wrappers = {
+            n: [str(self.tmp / "containers" / f"{n}-version.sh")] for n in ("claude", "codex")
+        }
+        with mock.patch.dict(os.environ, {"PATH": self.env["PATH"]}):
+            versions = spec_eval.cli_versions(wrappers)
+        self.assertEqual(versions, {"claude": "stub 1.0 (claude)", "codex": "stub 1.0 (codex)"})
 
 
 if __name__ == "__main__":

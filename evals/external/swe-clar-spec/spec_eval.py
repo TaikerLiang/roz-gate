@@ -34,8 +34,8 @@ and no command here sets it. An approval never survives a change of either:
 whose digests are not the ones the current files and manifest give.
 
 `generate` runs the same checks and the refusal (`refusal`): it does not start
-while the execution manifest freeze is not established, the limits'
-`approved_by` is empty, a limit has no value, a model is not confirmed by the
+while the execution manifest freeze is not established or its `approved_by`
+is empty, the limits' `approved_by` is empty, a limit has no value, a model is not confirmed by the
 live preflight, or a container setting (image, CLI, network, the name of the
 credential variable) has no value. `judge` refuses on the same grounds.
 
@@ -297,14 +297,19 @@ def refusal(manifest, limits, versions, digest):
     live preflight confirms each model."""
     reasons = []
     execution = manifest["execution_freeze"]
-    if execution["state"] != "established" or not execution["approved_by"]:
+    if execution["state"] != "established":
         reasons.append("execution manifest freeze is not established")
-    elif execution["protocol_revision"] != manifest["protocol_freeze"]["protocol_revision"]:
-        reasons.append("execution manifest freeze is for another protocol revision")
-    elif execution["protocol_digest"] != digest:
-        reasons.append("execution manifest freeze is for another protocol digest")
-    elif execution["runtime_digest"] != runtime_digest(manifest):
-        reasons.append("execution manifest freeze is for another runtime configuration")
+    else:
+        # established and not yet approved is its own reason: the digests it
+        # names are still checked, so an approval would hold for these files
+        if not execution["approved_by"]:
+            reasons.append("execution manifest freeze is not approved: approved_by is empty")
+        if execution["protocol_revision"] != manifest["protocol_freeze"]["protocol_revision"]:
+            reasons.append("execution manifest freeze is for another protocol revision")
+        elif execution["protocol_digest"] != digest:
+            reasons.append("execution manifest freeze is for another protocol digest")
+        elif execution["runtime_digest"] != runtime_digest(manifest):
+            reasons.append("execution manifest freeze is for another runtime configuration")
     if not limits.get("approved_by"):
         reasons.append("limits are proposed, not approved: approved_by is empty")
     for k, v in limits.items():
