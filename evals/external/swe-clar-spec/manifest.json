@@ -1,11 +1,11 @@
 {
   "issue": 479,
   "title": "SWE-Clar specification-artifact pilot, execution manifest",
-  "status": "PROTOCOL FROZEN at revision 4; EXECUTION MANIFEST FREEZE NOT ESTABLISHED. No model has been called. The pilot is NOT approved: the limits are proposals with an empty approved_by, no model id or reasoning setting is confirmed until the live preflight (Phase 7), and both the live preflight and the pilot need their own approval.",
+  "status": "PROTOCOL FROZEN at revision 4. The containers, the models and the limits carry the values the maintainer accepted on 2026-12-20 after the live smoke calls (live-preflight-proposal.md \u00a7 10). The pilot is NOT approved: the execution freeze's and the limits' approved_by are empty, and only the maintainer sets them.",
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "1ed90b2054b2c3ca8d2e7326d5ea5e0930e94c83f836c8b3f9e7fe600c45b43f",
+    "protocol_digest": "19f05d01d11fbe919e91cc840845a0b74ce80af618e764031ca718ae35688bd9",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -94,7 +94,7 @@
     }
   },
   "cli": {
-    "_note": "the versions whose --help the adapters' command lines were built from. check reports the installed versions; generate refuses on any other, until the execution manifest freeze pins the versions the live preflight verified",
+    "_note": "the versions observed live on 2026-12-20 inside the pinned images (T1: codex in the evaluator's, T2: claude in candidate 013's), the versions the adapters were built from. check reports the installed versions; generate refuses on any other",
     "claude": {
       "version": "2.1.346 (Claude Code)"
     },
@@ -103,7 +103,7 @@
     }
   },
   "models": {
-    "_note": "INTENDED, not verified. The live preflight confirms each model id, the effective model where the CLI shows it, and the reasoning setting, and only then sets confirmed to true. generate refuses until both are confirmed. There is no fallback model anywhere. An effective model or a usage figure that was not observed is recorded as unavailable, never inferred.",
+    "_note": "CONFIRMED by the live smoke calls of 2026-12-20 (confirmed_by). There is no fallback model anywhere. An effective model or a usage figure that was not observed is recorded as unavailable, never inferred.",
     "candidate": {
       "used_by": [
         "arm A",
@@ -116,7 +116,8 @@
       "model_id": "claude-opus-5-5",
       "reasoning": null,
       "reasoning_note": "the CLI's default: no reasoning setting is passed (ruling, 2026-12-15)",
-      "confirmed": false
+      "confirmed": true,
+      "confirmed_by": "2026-12-20, S1 and T2: `claude -p --model claude-opus-5-5` as uid 1000 in candidate 013's image, through its door: system/init reported exactly claude-opus-5-5 (reported_model measured, models_seen [claude-opus-5-5]), usage measured and cost_usd_estimate derived (0.0378), the file asked for written under specification/ unattended with --dangerously-skip-permissions"
     },
     "evaluator": {
       "used_by": [
@@ -126,34 +127,49 @@
       ],
       "cli": "codex exec",
       "name": "OpenAI GPT-6 Sol",
-      "model_id": null,
-      "model_id_note": "NOT KNOWN: the identifier codex accepts for GPT-6 Sol has not been established. It is left null, not guessed, and must be confirmed at the live preflight.",
+      "model_id": "gpt-6-sol",
+      "model_id_note": "the identifier codex 0.46.0 accepted for GPT-6 Sol on 2026-12-20 (S2b, T1)",
       "reasoning": null,
       "reasoning_note": "the CLI's default: no reasoning setting is passed (ruling, 2026-12-15)",
-      "confirmed": false
+      "confirmed": true,
+      "confirmed_by": "2026-12-20, S2b and T1: `codex exec --json -m gpt-6-sol` as uid 1000 in the evaluator's image, credential as CODEX_API_KEY, through its door: the call succeeded with structured output; --json events report no model, and the session's rollout file's turn_context payload (keys approval_policy, cwd, model, sandbox_policy, summary) gave model gpt-6-sol (reported_model measured). Usage 5461 in / 15 out measured; no reasoning-token or cost figure is reported"
     }
   },
   "containers": {
-    "_note": "NOT ESTABLISHED: every value is null until the live preflight (PR 4 of #479) and the maintainer's approval; generate and judge refuse while any is null. An image is named by its id (sha256:...), never by a tag. cli is the argument list that starts the CLI inside the container; extra_args are the candidate CLI's arguments for unattended use there. Each container sits alone on an internal network the driver makes for it (no route out) and reaches the outside through its doors, containers of the evaluator's image running egress.py: network is the docker network the doors use to get out, and allow is the role's allow-list (host:port, exact), the only places its proxy opens a tunnel to (README \u00a7 Network allow-list). credential_env is the NAME of the variable that carries the role's credential: the value is read from the driver's environment at run time, passed by name (docker exec -e NAME), and is never written to this file, a command line or a record. These values are part of the runtime digest, so an execution approval does not outlive a change of any.",
+    "_note": "The values the maintainer accepted on 2026-12-20 (live-preflight-proposal.md \u00a7 3); generate and judge refuse while any is null. An image is named by its id (sha256:...), never by a tag. cli is the argument list that starts the CLI inside the container; extra_args are the candidate CLI's arguments for unattended use there. Each container sits alone on an internal network the driver makes for it (no route out) and reaches the outside through its doors, containers of the evaluator's image running egress.py: network is the docker network the doors use to get out, and allow is the role's allow-list (host:port, exact), the only places its proxy opens a tunnel to (README \u00a7 Network allow-list). credential_env is the NAME of the variable that carries the role's credential: the value is read from the driver's environment at run time, passed by name (docker exec -e NAME), and is never written to this file, a command line or a record. These values are part of the runtime digest, so an execution approval does not outlive a change of any.",
     "candidate": {
-      "images": null,
-      "cli": null,
-      "extra_args": null,
-      "network": null,
-      "allow": null,
-      "credential_env": null
+      "images": {
+        "SWECLAR-013": "sha256:c774db9097693cded780664e6b1105dd297d1428b99554ce3486fda0f775e655",
+        "SWECLAR-005": "sha256:43171598730b73a9bc345e56e3ce605d033ad0dfe71748b081b32ff4ccdec0d9",
+        "SWECLAR-020": "sha256:10af7ad03e112f7d91118db17e859f86ca2694afa2fd5e8367b003137bbdc49c"
+      },
+      "cli": [
+        "claude"
+      ],
+      "extra_args": [
+        "--dangerously-skip-permissions"
+      ],
+      "network": "spec479-outside",
+      "allow": [
+        "api.anthropic.com:443"
+      ],
+      "credential_env": "ANTHROPIC_API_KEY"
     },
     "evaluator": {
-      "image": null,
-      "cli": null,
-      "network": null,
-      "allow": null,
-      "credential_env": null
+      "image": "sha256:f9f60e2df295e026a86da8547b58c83e34bc48433456518d9ddd19bca835fac2",
+      "cli": [
+        "codex"
+      ],
+      "network": "spec479-outside",
+      "allow": [
+        "api.openai.com:443"
+      ],
+      "credential_env": "CODEX_API_KEY"
     }
   },
   "limits": {
     "file": "limits.json",
-    "sha256_without_approved_by": "414010e5a0f068fd5f1b2232e4e074d9e8c49ac1ca98bdfd6b358aacc3992fa8"
+    "sha256_without_approved_by": "1e3b597e4be68d6ac729641ffdf13728cbc6135328dc38beee498804966032be"
   },
   "frozen_files": {
     "README.md": "a62430e31fad2b7f23aefe57ed4184a8e4d0f04c58d68b1004442636e085bae6",

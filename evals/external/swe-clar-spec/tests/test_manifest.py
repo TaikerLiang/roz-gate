@@ -1407,32 +1407,59 @@ class TestCommittedManifest(unittest.TestCase):
         )
         self.assertEqual(d["runs"], d["tasks_count"] * len(d["arms"]) * d["repetitions"])
 
-    def test_nothing_in_it_is_approved_or_confirmed(self):
+    def test_nothing_in_it_is_approved(self):
         limits = json.loads((CODE / self.manifest["limits"]["file"]).read_text())
         self.assertEqual(limits["approved_by"], "")
         digest = spec_eval.protocol_digest(self.manifest, CODE)
         self.assertEqual(digest, self.manifest["protocol_freeze"]["protocol_digest"])
-        reasons = spec_eval.refusal(self.manifest, limits, {}, digest)
-        self.assertIn("execution manifest freeze is not established", reasons)
-        self.assertIn("limits are proposed, not approved: approved_by is empty", reasons)
-        self.assertIn("candidate model is not confirmed by a live preflight", reasons)
-        self.assertIn("evaluator model is not confirmed by a live preflight", reasons)
+        # every value is set: only the approvals are missing
+        self.assertEqual(
+            spec_eval.refusal(self.manifest, limits, {}, digest),
+            [
+                "execution manifest freeze is not established",
+                "limits are proposed, not approved: approved_by is empty",
+            ],
+        )
 
-    def test_no_container_setting_is_established(self):
-        limits = json.loads((CODE / "limits.json").read_text())
-        reasons = spec_eval.refusal(self.manifest, limits, {}, "")
-        # the doors' outside network and allow-list are settings like the rest
+    def test_the_container_settings_are_the_accepted_ones(self):
+        c = self.manifest["containers"]
+        self.assertEqual(
+            {role: {k: c[role][k] for k in keys} for role, keys in spec_eval.CONTAINER.items()},
+            {
+                "candidate": {
+                    "images": {
+                        "SWECLAR-013": "sha256:c774db9097693cded780664e6b1105dd29"
+                        "7d1428b99554ce3486fda0f775e655",
+                        "SWECLAR-005": "sha256:43171598730b73a9bc345e56e3ce605d03"
+                        "3ad0dfe71748b081b32ff4ccdec0d9",
+                        "SWECLAR-020": "sha256:10af7ad03e112f7d91118db17e859f86ca"
+                        "2694afa2fd5e8367b003137bbdc49c",
+                    },
+                    "cli": ["claude"],
+                    "extra_args": ["--dangerously-skip-permissions"],
+                    "network": "spec479-outside",
+                    "allow": ["api.anthropic.com:443"],
+                    "credential_env": "ANTHROPIC_API_KEY",
+                },
+                "evaluator": {
+                    "image": "sha256:f9f60e2df295e026a86da8547b58c83e34"
+                    "bc48433456518d9ddd19bca835fac2",
+                    "cli": ["codex"],
+                    "network": "spec479-outside",
+                    "allow": ["api.openai.com:443"],
+                    "credential_env": "CODEX_API_KEY",
+                },
+            },
+        )
         for role in ("candidate", "evaluator"):
-            for key in ("network", "allow"):
-                self.assertIn(f"containers.{role}.{key} has no value", reasons)
-        for role, keys in spec_eval.CONTAINER.items():
-            for key in keys:
-                self.assertIsNone(self.manifest["containers"][role][key])
-                self.assertIn(f"containers.{role}.{key} has no value", reasons)
-        self.assertIsNone(limits["arm_b_turns_per_run"])
-        self.assertIn("limit arm_b_turns_per_run has no value", "\n".join(reasons))
-        self.assertIsNone(limits["arm_c_rounds_per_run"])
-        self.assertIn("limit arm_c_rounds_per_run has no value", "\n".join(reasons))
+            m = self.manifest["models"][role]
+            self.assertIs(m["confirmed"], True)
+            self.assertIn("2026-12-20", m["confirmed_by"])
+            self.assertIsNone(m["reasoning"])
+        self.assertEqual(
+            [self.manifest["models"][r]["model_id"] for r in ("candidate", "evaluator")],
+            ["claude-opus-5-5", "gpt-6-sol"],
+        )
 
     def test_arm_c_is_configured_for_the_three_tasks_and_frozen(self):
         config = json.loads((CODE / "arm_c_config.json").read_text())

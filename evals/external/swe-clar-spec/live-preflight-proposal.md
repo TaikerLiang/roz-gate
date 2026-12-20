@@ -156,9 +156,47 @@ or judgments beyond one per run plus headroom.
 | `pilot_candidate_calls` | 66 | A and O: 3 × 1 each; B and C: 3 × 10 each |
 | `pilot_evaluator_calls` | 288 | B and C: 6 runs × 8 questions × 2 calls × 3 attempts |
 | `pilot_judgments` | 15 | 12, plus 3 for judgments ended by infrastructure |
-| `pilot_wall_seconds` | 57600 | 12 × 3600 + 15 × 900 = 56700, rounded up to 16 h |
+| `pilot_wall_seconds` | 57600 | 12 × 3605 + 15 × 905 = 56835 (each with `proc.GRACE`, 5 s), rounded up to 16 h |
 | `pilot_candidate_cost_usd` | 100 | the CLI's own estimate, compared after the fact. **Ruling**: a figure, or `not_enforced` on a subscription |
-| `pilot_evaluator_tokens` | `not_enforced` unless L5 shows codex reports usage | an enforced usage limit with unobserved calls stops the pilot (`ledger.refusal`) |
+| `pilot_evaluator_tokens` | 11000000 | T1 showed codex reports input and output tokens: the worst case below, rounded up. **Ruling**: confirmed with its cost |
+
+### The evaluator's tokens (`pilot_evaluator_tokens`)
+
+The ledger counts `input_tokens + output_tokens` of every Client, Supervisor
+and Judge call. codex reports no cost, so the evaluator's cost is these
+tokens × the maintainer's price per token, stated as such, never a figure
+codex gave. The worst case is the 288 evaluator calls and 15 judgments the
+limits above allow, each one model turn (T1 took one), with these
+assumptions:
+
+- prompt sizes measured from the pinned upstream texts and each task's
+  context (characters, role prompt + JSON payload with an empty
+  conversation): Client 21,261 / 30,713 / 63,426 and Supervisor 22,849 /
+  32,244 / 65,004 for 013 / 005 / 020; the Judge's prompt without the
+  specification 7,971 / 9,981 / 25,693;
+- 3 characters a token (prose is nearer 4: this errs high);
+- per question q (1 to 8) each prompt grows by the conversation so far,
+  (q − 1) × 9,000 characters (a candidate message of 6,000 and a reply of
+  3,000), and carries 12,000 more for the current message, the previous
+  draft and the instruction;
+- codex's own input per call: 5,461 tokens (T1's whole input, for an
+  87-character prompt); output 2,000 tokens a role call and 4,000 a
+  judgment, reasoning included;
+- a specification of up to 100,000 characters per judgment, every
+  judgment priced at the largest task (020).
+
+| part | arithmetic | tokens |
+|---|---|---|
+| one run's role input, task t | 3 attempts × Σq=1..8 [(client_t + supervisor_t) + 2 × ((q−1) × 9,000 + 12,000)] chars | 013: 3,146,640; 005: 3,598,968; 020: 5,170,320 chars |
+| role input, 6 runs (B and C) | 2 × (3,146,640 + 3,598,968 + 5,170,320) = 23,831,856 chars ÷ 3 | 7,943,952 |
+| codex's own input and the output | 288 × (5,461 + 2,000) | 2,148,768 |
+| judgments | 15 × ((25,693 + 100,000) ÷ 3 + 5,461 + 4,000) | 770,380 |
+| **total** | | **10,863,100**, proposed as 11,000,000 |
+
+It is a worst case only if each codex call takes one model turn. A call
+that runs tools sends its context again for every turn, and nothing bounds
+the number of turns. In practice, far fewer than 8 questions × 3 attempts
+are expected.
 
 ## 7. The live preflight: about 12 calls, needs its own approval
 

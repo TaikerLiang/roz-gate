@@ -3238,10 +3238,7 @@ MUTANTS = [
         '            if manifest["containers"][role][k] is None:',
         "            if False:",
         "test_manifest",
-        [
-            "TestGenerateRefusal.test_a_container_setting_with_no_value_refuses",
-            "TestCommittedManifest.test_no_container_setting_is_established",
-        ],
+        ["TestGenerateRefusal.test_a_container_setting_with_no_value_refuses"],
     ),
     (
         "spec_eval.py",
@@ -5373,7 +5370,7 @@ MUTANTS = [
         '    "candidate": ("images", "cli", "extra_args", "network", "allow", "credential_env"),',
         '    "candidate": ("images", "cli", "extra_args", "network", "credential_env"),',
         "test_manifest",
-        ["TestCommittedManifest.test_no_container_setting_is_established"],
+        ["TestCommittedManifest.test_the_container_settings_are_the_accepted_ones"],
     ),
     (
         "spec_eval.py",
@@ -6264,7 +6261,7 @@ MUTANTS = [
 GUARDS = [
     "test_manifest.TestCommittedManifest.test_frozen_files_and_limits_match",
     "test_manifest.TestCommittedManifest.test_design_is_three_tasks_four_arms_once",
-    "test_manifest.TestCommittedManifest.test_nothing_in_it_is_approved_or_confirmed",
+    "test_manifest.TestCommittedManifest.test_nothing_in_it_is_approved",
     (
         "test_manifest.TestCommittedManifest.test_the_protocol_is_frozen_and_th"
         "e_execution_manifest_is_not"
