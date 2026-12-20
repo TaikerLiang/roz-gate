@@ -59,7 +59,9 @@ def parse_events(events):
     - `{"type": "thread.started", "thread_id": ...}` names the session;
     - `{"type": "turn.completed", "usage": {...}}` ends a turn and carries its
       token usage (the `USAGE` names);
-    - `{"type": "turn.failed"}` or `{"type": "error"}` is a failed turn;
+    - `{"type": "turn.failed"}` or `{"type": "error"}` is a failed turn; its
+      message (`error.message`, `message`) is kept, as stderr is, for `AUTH`
+      (a 401 is reported there, not on stderr: live smoke s2, 2026-12-20);
     - any event with a top-level `model` string reports an effective model
       (none is known to: the model is then unavailable). Every one is kept.
     """
@@ -67,6 +69,9 @@ def parse_events(events):
     for e in events:
         by_type.setdefault(e.get("type"), []).append(e)
     turns = by_type.get("turn.completed", [])
+    errors = [e.get("message") for e in by_type.get("error", [])]
+    errors += [e["error"].get("message") for e in by_type.get("turn.failed", [])
+               if isinstance(e.get("error"), dict)]  # fmt: skip
     return {
         "sessions": [e.get("thread_id") for e in by_type.get("thread.started", [])],
         "models": list(
@@ -74,6 +79,7 @@ def parse_events(events):
         ),
         "completed": bool(turns),
         "failed": bool(by_type.get("turn.failed") or by_type.get("error")),
+        "errors": [m for m in errors if isinstance(m, str)],
         "usage": [e["usage"] for e in turns if isinstance(e.get("usage"), dict)],
     }
 
@@ -157,7 +163,7 @@ def summarize(
         error = "session_mismatch"
     elif done["timed_out"]:
         error = "timeout"
-    elif AUTH.search(stderr_text):
+    elif any(AUTH.search(text) for text in [stderr_text, *seen["errors"]]):
         error = "auth"
     elif done["exit_code"] != 0:
         error = "nonzero_exit"

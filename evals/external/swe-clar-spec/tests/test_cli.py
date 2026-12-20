@@ -412,6 +412,26 @@ class TestErrors(Case):
         r = self.codex([{"stderr": "Not logged in. Run codex login\n"}, {"exit": 1}])
         self.assertEqual(r["error"], "auth")
 
+    def test_codex_auth_failure_reported_in_its_events(self):
+        # the shape of live smoke s2 (2026-12-20, the key under the wrong
+        # name): the 401 is in the events, not on stderr
+        status = "last status: 401 Unauthorized"
+        retry = {"type": "error", "message": f"stream error: exceeded retry limit, {status}; "
+                 "retrying 1/5 in 218ms…"}  # fmt: skip
+        failed = {"type": "turn.failed", "error": {"message": f"exceeded retry limit, {status}"}}
+        empty = "Warning: no last agent message; wrote empty content to final-message.txt\n"
+        start = [{"emit": THREAD}, {"emit": {"type": "turn.started"}}]
+        end = [{"stderr": empty}, {"last_message": ""}, {"exit": 1}]
+        for events in ([retry, failed], [failed], [retry]):
+            r = self.codex([*start, *[{"emit": e} for e in events], *end])
+            self.assertEqual(r["error"], "auth")
+        other = {
+            "type": "turn.failed",
+            "error": {"message": "exceeded retry limit, last status: 500"},
+        }
+        r = self.codex([*start, {"emit": other}, *end])
+        self.assertEqual(r["error"], "nonzero_exit")
+
     def test_error_result(self):
         failed = {**RESULT, "is_error": True, "subtype": "error_during_execution"}
         r = self.claude([{"emit": INIT}, {"emit": failed}])

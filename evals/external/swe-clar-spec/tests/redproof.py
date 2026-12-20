@@ -6234,6 +6234,30 @@ MUTANTS = [
         "test_cli",
         ["TestCodexRollout.test_no_file_is_unavailable_not_an_error"],
     ),
+    (
+        "cli_codex.py",
+        "auth: a 401 in codex's events is not an authentication failure",
+        'elif any(AUTH.search(text) for text in [stderr_text, *seen["errors"]]):',
+        "elif AUTH.search(stderr_text):",
+        "test_cli",
+        ["TestErrors.test_codex_auth_failure_reported_in_its_events"],
+    ),
+    (
+        "cli_codex.py",
+        "auth: a turn.failed event's message is not read",
+        'errors += [e["error"].get("message")',
+        'errors += [e["error"].get("detail")',
+        "test_cli",
+        ["TestErrors.test_codex_auth_failure_reported_in_its_events"],
+    ),
+    (
+        "cli_codex.py",
+        "auth: an error event's message is not read",
+        'errors = [e.get("message") for e in by_type.get("error", [])]',
+        'errors = [e.get("detail") for e in by_type.get("error", [])]',
+        "test_cli",
+        ["TestErrors.test_codex_auth_failure_reported_in_its_events"],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break

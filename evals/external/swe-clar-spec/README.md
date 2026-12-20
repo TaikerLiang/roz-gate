@@ -793,7 +793,9 @@ The pilot cannot be proposed for execution while these stand:
   a field's `description` (`client_answer`).
 - **Authentication**: which credential each CLI uses unattended, the variable
   that carries it, and the wording of an authentication failure (the `AUTH`
-  patterns in both adapters are guesses).
+  patterns in both adapters are guesses; codex reports a 401 in its `error`
+  and `turn.failed` events, not on stderr, and `AUTH` is matched against
+  both: shown live 2026-12-20).
 - **Models in assistant events**: which models real `claude -p` stream-json
   assistant events report (a sub-agent's or a helper model's messages, for
   instance) is not verified. The adapter treats any model other than the
@@ -804,8 +806,9 @@ The pilot cannot be proposed for execution while these stand:
 - **Reasoning**: the ruling is each CLI's default, so nothing is passed. The
   adapters can pass `claude --effort` and the codex config key
   `model_reasoning_effort`; the second is not in the installed help.
-- **Evaluator credentials**: how the codex credential enters the evaluator's
-  container. The live-preflight proposal (PR 4) has to say.
+- **Evaluator credentials**: the evaluator's credential reaches codex as
+  `CODEX_API_KEY` (codex 0.46.0 `exec` ignores `OPENAI_API_KEY`; shown live
+  2026-12-20).
 - **Invalid envelopes**: how often a role's output fails validation under
   `--output-schema`.
 
