@@ -1407,7 +1407,7 @@ class TestEntryPoints(Case):
 
 
 class TestCommittedManifest(unittest.TestCase):
-    """The pilot manifest as committed: frozen, proposed, and not runnable."""
+    """The pilot manifest as committed: frozen, set, and not runnable until approved."""
 
     PATH = CODE / "manifest.json"
 
@@ -1434,7 +1434,7 @@ class TestCommittedManifest(unittest.TestCase):
         self.assertEqual(
             spec_eval.refusal(self.manifest, limits, {}, digest),
             [
-                "execution manifest freeze is not established",
+                "execution manifest freeze is not approved: approved_by is empty",
                 "limits are proposed, not approved: approved_by is empty",
             ],
         )
@@ -1535,7 +1535,7 @@ class TestCommittedManifest(unittest.TestCase):
                 if (CODE / beside).is_file():
                     self.assertIn(beside.as_posix(), frozen, f"{rel} imports {module}")
 
-    def test_the_protocol_is_frozen_and_the_execution_manifest_is_not(self):
+    def test_the_execution_freeze_is_established_and_not_approved(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
         self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 4)
         execution = self.manifest["execution_freeze"]
@@ -1547,7 +1547,13 @@ class TestCommittedManifest(unittest.TestCase):
                 execution["protocol_digest"],
                 execution["runtime_digest"],
             ),
-            ("not_established", "", None, None, None),
+            (
+                "established",
+                "",
+                4,
+                spec_eval.protocol_digest(self.manifest, CODE),
+                spec_eval.runtime_digest(self.manifest),
+            ),
         )
 
     def test_the_task_selection_is_approved_and_frozen_over(self):
