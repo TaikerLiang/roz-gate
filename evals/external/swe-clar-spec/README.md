@@ -452,9 +452,8 @@ for a maintainer decision. There is no model gateway and no direct API call.
 ### The images (`containers/`)
 
 The CLIs' versions are the containers' versions. Each was built with no
-network from a context holding only checked files, and none is in the
-manifest yet (`containers` stays `null` until the live-preflight proposal is
-ruled).
+network from a context holding only checked files, and the manifest names
+each by its id (`containers`).
 
 | image | from | adds | inputs (sha256) |
 |---|---|---|---|
@@ -462,10 +461,27 @@ ruled).
 | `spec479-evaluator:0.46.0` | `python:3.12-slim-bookworm@sha256:98cf8a2f…` | `codex` 0.46.0 (aarch64 musl), user `evaluator` uid 1000, `/work` owned by it, `/opt/spec479/egress.py` | codex tarball 9b65f923…a6ed, `egress.py` |
 
 A rebuild from the same context reuses every layer (the platform manifest
-is the same) but not the image id: BuildKit adds a provenance attestation
-with its own timestamp to the index. A fresh context also gives the copied
-files new mtimes, so new layers. `live-preflight-proposal.md` proposes how to
-pin them.
+is the same) but, by default, not the image id: BuildKit adds a provenance
+attestation with its own timestamp to the index. So they are pinned as the
+maintainer ruled (2026-12-20, `live-preflight-proposal.md` § 2): each image
+built with `--provenance=false --sbom=false` from a fresh context whose
+files' mtimes are fixed (`touch -t 200001010000`), twice, and pinned only
+when both builds give the same id (tags `…-pin`; the commands are in the
+host's docker log):
+
+| image | id (built twice, the same) |
+|---|---|
+| `spec479-evaluator:0.46.0-pin` | `sha256:f9f60e2df295e026a86da8547b58c83e34bc48433456518d9ddd19bca835fac2` |
+| `spec479-candidate-013:2.1.346-pin` | `sha256:c774db9097693cded780664e6b1105dd297d1428b99554ce3486fda0f775e655` |
+| `spec479-candidate-005:2.1.346-pin` | `sha256:43171598730b73a9bc345e56e3ce605d033ad0dfe71748b081b32ff4ccdec0d9` |
+| `spec479-candidate-020:2.1.346-pin` | `sha256:10af7ad03e112f7d91118db17e859f86ca2694afa2fd5e8367b003137bbdc49c` |
+
+Each id is the platform manifest of the image built on 2026-12-19 (the
+layers came from the build cache), so the smoke calls of 2026-12-20, which
+ran on those images by their index ids, ran on the same content. A
+container created by each pinned id passes `sandbox.mismatches` (checked
+for the evaluator and candidate 013). The images of 2026-12-19 are kept,
+under their old tags, until the maintainer asks for their removal by id.
 
 ### The adapters
 
