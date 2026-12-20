@@ -1537,7 +1537,7 @@ class TestCommittedManifest(unittest.TestCase):
 
     def test_the_execution_freeze_is_established_and_not_approved(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
-        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 4)
+        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 5)
         execution = self.manifest["execution_freeze"]
         self.assertEqual(
             (
@@ -1550,7 +1550,7 @@ class TestCommittedManifest(unittest.TestCase):
             (
                 "established",
                 "",
-                4,
+                5,
                 spec_eval.protocol_digest(self.manifest, CODE),
                 spec_eval.runtime_digest(self.manifest),
             ),

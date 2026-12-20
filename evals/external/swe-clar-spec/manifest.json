@@ -1,11 +1,11 @@
 {
   "issue": 479,
   "title": "SWE-Clar specification-artifact pilot, execution manifest",
-  "status": "PROTOCOL FROZEN at revision 4. The containers, the models and the limits carry the values the maintainer accepted on 2026-12-20 after the live smoke calls (live-preflight-proposal.md \u00a7 10). The pilot is NOT approved: the execution freeze's and the limits' approved_by are empty, and only the maintainer sets them.",
+  "status": "PROTOCOL FROZEN at revision 5. The containers, the models and the limits carry the values the maintainer accepted on 2026-12-20 after the live smoke calls (live-preflight-proposal.md \u00a7 10), as revision 5 changes them (rulings evaluator_model_2026_12_20, limits_revision_5_2026_12_20). The pilot is NOT approved: the execution freeze's and the limits' approved_by are empty, and only the maintainer sets them.",
   "protocol_freeze": {
     "state": "established",
-    "protocol_revision": 4,
-    "protocol_digest": "c1bf7bb89a35eeca8b1ace22f4c290710babc9a36908f1c69bd0095337b2830e",
+    "protocol_revision": 5,
+    "protocol_digest": "987160e0c0c3cb9dc8f55b8309bc5d73b2701eea5445f52b3d0dceca0303b533",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -19,15 +19,16 @@
       "1": "PR #480 (merged 2026-12-16): the protocol and the CLI adapters. 2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid. 2026-12-16, again, after the maintainer's review of the PR (P2-1 to P2-3: the protocol digest and the freeze refusal; no reported model identity; a conflicting session id): spec_eval.py, cli_claude.py, cli_codex.py and README.md changed, the revision stays 1 for the same reason, and protocol_digest is new.",
       "2": "2026-12-16, PR 2 of #479: the shared Client/Supervisor adapter, the decision policy and arm C's holder join the frozen files; the pins join the protocol digest; spec_eval.py binds an execution approval to the runtime configuration as well. No execution manifest freeze existed and nothing had run. Frozen again on 2026-12-16 after the maintainer's four rulings on PR #481 (rulings, *_2026_12_16: client_answer, message_after_a_request, invalid_envelope, evaluator_isolation); the revision stays 2, as the PR was not merged. Hashes from earlier commits of the PR are not valid. Frozen again on 2026-12-17 after the maintainer's review of the PR at 49bfe1e (the identity of a recommendation request, and rulings.title_markers_2026_12_17); the revision stays 2 for the same reason. Frozen again on 2026-12-18 after the ruling on explicit request ids (rulings.recommendation_request_id_2026_12_18); the revision stays 2 for the same reason.",
       "3": "2026-12-18, PR 3 of #479: the four arms, arm C's driver and its configuration, the task-context loader, the sandbox command lines, the bundle, the judge and rubric v0 join the frozen files, with #439's forge server and client, the two modules those and its holder import (submit.py, askhuman.py) and the replay forge stub, which arm C runs unchanged; limits.json gains arm_c_rounds_per_run (null); spec_eval.py gains generate and judge, and the containers (all null) join the runtime digest; the run outcomes are renamed (README, Artifact and outcome contracts). No execution manifest freeze existed, no container was started and nothing had run.",
-      "4": "2026-12-19, PR 4 of #479, frozen again with each of its commits: an exchange the run's limit stops is kept in dialogue/partial.jsonl, usage.json holds every call of a run with its role, and every run that starts is sealed, an exception ending it as infrastructure with its traceback (the setup of the evaluator's container included); an infrastructure outcome ends the invocation. egress.py, the allow-list proxy a run's network is to leave through, joins the frozen files. ledger.py joins them too: limits.json gains six aggregate limits (pilot_*, all null), read against the sealed runs and judgments before every run and every judgment, and arm_b_turns_per_run (null), which ends an arm B run as round_limit before a turn past it (ruling of 2026-12-19: a reply the policy rejects costs no Client question, so the turns were bounded by the wall limit only). arm_c_config.json: test and acceptance_test are neutral placeholders that say specification-only evaluation does not apply to implementation testing and exit 1; upstream's public_test is kept as provenance only (ruling of 2026-12-19). No execution manifest freeze existed and no model had been called. Frozen again, at the same revision, by PR 5 of #479 (merged 2026-12-20: the evaluator's model read from its session's rollout file; a 401 in codex's events classified auth) and by PR 6 (2026-12-20: the accepted container values, models and limits, which change limits.json; an established, unapproved execution freeze refused as such; containers/claude-version.sh and codex-version.sh, the version check's CLIs, join the frozen files), each with each of its commits: no execution manifest freeze existed before PR 6's last commit, and no pilot run had started."
+      "4": "2026-12-19, PR 4 of #479, frozen again with each of its commits: an exchange the run's limit stops is kept in dialogue/partial.jsonl, usage.json holds every call of a run with its role, and every run that starts is sealed, an exception ending it as infrastructure with its traceback (the setup of the evaluator's container included); an infrastructure outcome ends the invocation. egress.py, the allow-list proxy a run's network is to leave through, joins the frozen files. ledger.py joins them too: limits.json gains six aggregate limits (pilot_*, all null), read against the sealed runs and judgments before every run and every judgment, and arm_b_turns_per_run (null), which ends an arm B run as round_limit before a turn past it (ruling of 2026-12-19: a reply the policy rejects costs no Client question, so the turns were bounded by the wall limit only). arm_c_config.json: test and acceptance_test are neutral placeholders that say specification-only evaluation does not apply to implementation testing and exit 1; upstream's public_test is kept as provenance only (ruling of 2026-12-19). No execution manifest freeze existed and no model had been called. Frozen again, at the same revision, by PR 5 of #479 (merged 2026-12-20: the evaluator's model read from its session's rollout file; a 401 in codex's events classified auth) and by PR 6 (2026-12-20: the accepted container values, models and limits, which change limits.json; an established, unapproved execution freeze refused as such; containers/claude-version.sh and codex-version.sh, the version check's CLIs, join the frozen files), each with each of its commits: no execution manifest freeze existed before PR 6's last commit, and no pilot run had started.",
+      "5": "2026-12-20, after attempt 1 of the pilot (7 runs on revision 4, aborted and kept: rulings.rerun_revision_5_2026_12_20): an implementer dispatch is recorded as implementer_dispatches and is no boundary violation (drive_c.py); arm C's repository gets a repository-local git identity (drive_c.CLONE); a codex call whose account is out of credit or quota is the class quota, and a Client or Supervisor call of that class ends the run as infrastructure (cli_codex.py, client_adapter.py); the evaluator is gpt-5.6-luna (rulings.evaluator_model_2026_12_20, runtime only); limits.json raises process_timeout_seconds, run_wall_seconds and arm_c_rounds_per_run (rulings.limits_revision_5_2026_12_20). Revision 4's execution freeze, established and never approved, was set aside so that freeze could run, and was established again at revision 5's digests with approved_by empty."
     }
   },
   "execution_freeze": {
     "state": "established",
     "approved_by": "",
-    "protocol_revision": 4,
-    "protocol_digest": "c1bf7bb89a35eeca8b1ace22f4c290710babc9a36908f1c69bd0095337b2830e",
-    "runtime_digest": "d3ab52f449d1ba01df092b08b515f67182c68269032b396a810ca4d4db945d33",
+    "protocol_revision": 5,
+    "protocol_digest": "987160e0c0c3cb9dc8f55b8309bc5d73b2701eea5445f52b3d0dceca0303b533",
+    "runtime_digest": "b75b103a5f8aad7c76cb5b948ea29981197985274777c65ac42c4072f4470396",
     "requires": [
       "model-free preparation complete (all four PRs of #479 merged)",
       "a live preflight, separately approved, that verified the model identifiers, the effective models where observable, the reasoning settings, both CLIs' event schemas and authentication",
@@ -35,7 +36,7 @@
       "the maintainer's formal approval of this manifest at a named protocol_revision, protocol_digest and runtime_digest"
     ],
     "rule": "No command in this directory sets it. generate refuses while state is not `established`, approved_by is empty, protocol_revision is not the protocol freeze's, protocol_digest is not the digest the current files give, or runtime_digest is not the digest of the runtime configuration this manifest records (each role's CLI, model id and reasoning setting, and both CLI versions); it also refuses when an installed CLI is at another version. `check` prints both digests. The approval names all three, so it survives neither a change of the protocol nor one of the runtime configuration.",
-    "established": "2026-12-20, by PR 6 of #479, at the digests above, with approved_by empty: the maintainer's approval is approved_by here and in limits.json, and nothing else"
+    "established": "2026-12-20, by PR 6 of #479 at revision 4; established again for revision 5 (2026-12-20) at the digests above, with approved_by empty: the maintainer's approval is approved_by here and in limits.json, and nothing else"
   },
   "design": {
     "task_selection": {
@@ -170,20 +171,20 @@
   },
   "limits": {
     "file": "limits.json",
-    "sha256_without_approved_by": "1e3b597e4be68d6ac729641ffdf13728cbc6135328dc38beee498804966032be"
+    "sha256_without_approved_by": "63db314f5f74a25349b926d1f060541ece5bad9034a711077e5068474a25a90c"
   },
   "frozen_files": {
-    "README.md": "0ec9677ac2a557c41077ab0c2852248bf3eccdda70d9a77d0f0788c41e1b14d7",
+    "README.md": "5a512442d8603b7187bcccb61b2a60ffe9861d86638f1166cf838ad9cfdf9a94",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
-    "cli_codex.py": "4ce8fcec9a37ddfe66e8b69216b7b2217b267b838faaec2a05a20ec9195a9b85",
+    "cli_codex.py": "d5f29238c991874fe2218a1de641721e2e361bc77e32c453f4c82b16069c0560",
     "spec_eval.py": "4d89261e1b4883c8848c1d7e6ccf909f4180144dd117efb74f0c1be85ef02f91",
-    "client_adapter.py": "41e7d940b1d6896e2e02464868dc65ab1e00e44dbcf972846b5d5bb70163b390",
+    "client_adapter.py": "11ee44ea8ae5806424811b142c2cc8c3c76d6bb5bf7f7c03501ed09fb5a0b389",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
     "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54",
     "arms.py": "2cab0ba4c399e9a15a088296bb34c2b7b29f46eec73147c662297501b8f9c814",
-    "drive_c.py": "f3fbc64b501c1e789e1da379cc64c290adeaa1312202ebd4c383f2f5d2f786de",
+    "drive_c.py": "63391d90a307df0fbee4a1cabbbf131c3e9f0cfe7b2052b98e61123361f59678",
     "arm_c_config.json": "cfec1a7c42c153ac0264cd4d286fcea692e8da62d68298e2ca1256c148ce9966",
     "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",
     "sandbox.py": "2972603a66843b09eeb7efb71d86176c18a5b006c49e6b111a4a279e99e500f6",
