@@ -511,7 +511,10 @@ record. Both:
 - build the child's environment from an allow-list (`PATH`, `HOME`, `LANG`,
   `TMPDIR`, and the names the caller gives): nothing else is inherited;
 - classify the call: `cli_missing`, `model_mismatch`, `session_mismatch`,
-  `timeout`, `auth`, `nonzero_exit`, `malformed_output`, `model_unreported`
+  `timeout`, `auth`, `quota` (`codex` only: the account is out of credit or
+  quota, on stderr or in an `error` / `turn.failed` event's message, whether
+  codex then exits non-zero or completes its turn after its own retries;
+  revision 5), `nonzero_exit`, `malformed_output`, `model_unreported`
   (`claude` only), `error_result`, `output_unretrieved` (`codex` only: a call
   that ran and whose final message could not be copied out; never taken for
   `malformed_output`), or no error. The first that applies, in that order.
@@ -602,8 +605,19 @@ later question is asked:
 | `client.supervision_exhausted` | the revision limit is reached | the same |
 | `client.supervisor_exhausted` | the review is not a valid envelope | after one repair turn |
 | `client.invalid_client_output` | the draft is not a valid envelope | a new draft, counted |
-| `client.supervision_failed` | a call ended in an adapter error class, `session_mismatch` and `model_mismatch` included: its output is never used | retryable |
+| `client.supervision_failed` | a call ended in an adapter error class, `session_mismatch` and `model_mismatch` included, `quota` excepted: its output is never used | retryable |
 | `client.question_limit` | `client_questions_per_run` is reached | no such limit |
+
+**An account out of credit is not the dialogue's end** (revision 5). A
+Client or Supervisor call of class `quota` raises `QuotaExhausted` instead:
+no terminal error is logged, the exchange goes to `partial.jsonl` with its
+calls (`ended`: `QuotaExhausted`), and the run ends `infrastructure`
+(`QuotaExhausted`), sealed, which stops `generate`. In attempt 1 such calls
+were classed `error_result` and `nonzero_exit`, and the runs ended
+`dialogue_ended` and `blocked`, as if the candidate had caused it. A judge
+call of class `quota` is a `failed` judgment, as for any failed call.
+`cli_claude` has no such class: a candidate call whose account is out of
+credit still ends in an ordinary class, and the run `agent_failed`.
 
 **Prompts.** None is kept here. `upstream_texts` reads them from the checkout
 at run time, from files whose sha256 the manifest pins
@@ -940,7 +954,7 @@ extension, and its bytes are unchanged.
 | `round_limit` | B: its turns ran out (`arm_b_turns_per_run`); C: its rounds ran out (`arm_c_rounds_per_run`) |
 | `protocol_failure`, `invalid` | C: #439's reading of the forge (the specification is not ready by the loop's own check; an ambiguous record) |
 | `boundary_violation` | C: a product file changed (§ The stop boundary); A, B, O: a path outside `specification/` and `.git` changed (`workspace_changed`, § The starting repository) |
-| `infrastructure` | the sandbox or the forge failed, the specification could not be fetched, or the run ended on any other exception (`reason`: its type); a container that is not the one asked for (`reason`: `container_mismatch`, an integrity violation) |
+| `infrastructure` | the sandbox or the forge failed, the specification could not be fetched, an evaluator call found its account out of credit (`QuotaExhausted`), or the run ended on any other exception (`reason`: its type); a container that is not the one asked for (`reason`: `container_mismatch`, an integrity violation) |
 
 **The outcome and the artifact are recorded apart.** `outcome` says how the
 run ended; `artifact_files` and the bundle say what specification it left. A
@@ -959,7 +973,8 @@ classes say that a call was not shown to be the approved instrument:
 `model_mismatch`, `model_unreported` and `session_mismatch`
 (`proc.INTEGRITY`). Every other class (`timeout`, `auth`, `nonzero_exit`,
 `malformed_output`, `error_result`, `cli_missing`, `output_unretrieved`) is an ordinary failure of
-that call. A run in which a candidate, Client or Supervisor call ends in one
+that call; `quota` of an evaluator call ends the run `infrastructure` (§ The
+shared Client/Supervisor adapter). A run in which a candidate, Client or Supervisor call ends in one
 still ends in its ordinary outcome and is sealed with its history, and
 `outcome.json` lists it in `integrity_violations` (role, call, class). After
 sealing such a run `generate` starts no later run and exits non-zero, and

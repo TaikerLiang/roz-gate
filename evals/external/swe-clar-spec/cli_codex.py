@@ -37,6 +37,11 @@ SCHEMA_NAME, LAST_NAME = "output.schema.json", "final-message.txt"
 # shown live 2026-12-20. Only that one file is ever copied out
 SESSIONS = "/home/evaluator/.codex/sessions"
 AUTH = re.compile(r"(?i)not logged in|unauthorized|invalid api key|codex login")
+# the evaluator's account out of credit or quota (attempt 1 of the pilot,
+# 2026-12-20: "You have no credits remaining" in the error and turn.failed
+# events): not the candidate's doing, so the run ends `infrastructure`
+# (`client_adapter.QuotaExhausted`)
+QUOTA = re.compile(r"(?i)no credits remaining|insufficient_quota|exceeded your current quota")
 USAGE = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
 
 
@@ -61,7 +66,8 @@ def parse_events(events):
       token usage (the `USAGE` names);
     - `{"type": "turn.failed"}` or `{"type": "error"}` is a failed turn; its
       message (`error.message`, `message`) is kept, as stderr is, for `AUTH`
-      (a 401 is reported there, not on stderr: live smoke s2, 2026-12-20);
+      and `QUOTA` (a 401 is reported there, not on stderr: live smoke s2,
+      2026-12-20; so is a credit failure: attempt 1 of the pilot);
     - any event with a top-level `model` string reports an effective model
       (none is known to: the model is then unavailable). Every one is kept.
     """
@@ -132,10 +138,13 @@ def summarize(
 ):  # fmt: skip
     """What one call's events say, and the call's error class (None when it
     ended well). The classes, first match wins: cli_missing, model_mismatch,
-    session_mismatch, timeout, auth, nonzero_exit, error_result,
-    output_unretrieved, malformed_output. `output_unretrieved` is a call
-    that ran but whose final message could not be copied out of its place
-    (`unretrieved`): an ordinary failure, recorded with what its events say.
+    session_mismatch, timeout, auth, quota, nonzero_exit, error_result,
+    output_unretrieved, malformed_output. `quota` is a credit or quota
+    failure of the account, on stderr or in an event's message, whether codex
+    then exits non-zero or reports a completed turn after its own retries.
+    `output_unretrieved` is a call that ran but whose final message could not
+    be copied out of its place (`unretrieved`): an ordinary failure, recorded
+    with what its events say.
     `session_mismatch` is a reported session other than the one resumed, or
     two different sessions reported in one call; an id that is not reported
     on a resume is `unavailable` and is not a mismatch. No codex event
@@ -165,6 +174,8 @@ def summarize(
         error = "timeout"
     elif any(AUTH.search(text) for text in [stderr_text, *seen["errors"]]):
         error = "auth"
+    elif any(QUOTA.search(text) for text in [stderr_text, *seen["errors"]]):
+        error = "quota"
     elif done["exit_code"] != 0:
         error = "nonzero_exit"
     elif seen["failed"]:
