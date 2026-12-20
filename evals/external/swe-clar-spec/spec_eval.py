@@ -6,6 +6,12 @@
     python3 spec_eval.py generate --manifest manifest.json --upstream <checkout> --out <dir>
     python3 spec_eval.py judge --manifest manifest.json --upstream <checkout> --out <dir> \
         --run-dir <dir>/runs/<run id>
+    python3 spec_eval.py ledger --manifest manifest.json --out <dir>    # model-free
+    python3 spec_eval.py history --manifest manifest.json --out <dir> [--run <id>]  # model-free
+    python3 spec_eval.py export --manifest manifest.json --out <dir> --to <new dir> [--run <id>]
+        # Langfuse payload files, model-free, sent nowhere
+    python3 spec_eval.py report --manifest manifest.json --out <dir> --upstream <checkout> \
+        [--to <new file>]  # model-free
 
 `generate` and `judge` call a model, in containers. Both refuse unless the
 execution manifest freeze stands (`refusal`); as the manifest is committed,
@@ -60,8 +66,12 @@ from pathlib import Path
 import arms
 import bundle
 import client_adapter
+import history
 import judge
+import langfuse_payloads
+import ledger
 import proc
+import report
 import sandbox
 import task_context
 
@@ -74,11 +84,13 @@ SHA1 = re.compile(r"[0-9a-f]{40}")
 KINDS = {"undefined_behaviour": "excluded", "known_tension": "normal"}
 # what the manifest must say of each role's container before anything runs
 CONTAINER = {
-    "candidate": ("images", "cli", "extra_args", "network", "credential_env"),
-    "evaluator": ("image", "cli", "network", "credential_env"),
+    "candidate": ("images", "cli", "extra_args", "network", "allow", "credential_env"),
+    "evaluator": ("image", "cli", "network", "allow", "credential_env"),
 }
 STUB = "evals/replay/forge-stub/gh"
 ARM_C = "arm_c_config.json"
+# under --out, written by hand: the cleanup.json files whose leftovers were removed
+RESOLVED = "cleanup-resolved.json"
 
 
 def sha256(path):
@@ -298,6 +310,8 @@ def refusal(manifest, limits, versions, digest):
     for k, v in limits.items():
         if v is None and k != "approved_by":
             reasons.append(f"limit {k} has no value")
+        if v == ledger.NOT_ENFORCED and k not in ledger.USAGE:
+            reasons.append(f"limit {k} may not be left unenforced: only a usage limit may")
     for role in ("candidate", "evaluator"):
         m = manifest["models"][role]
         if not m["model_id"] or m["confirmed"] is not True:
@@ -367,6 +381,15 @@ def meta(manifest, digest):
     }
 
 
+def doors(manifest, role):
+    """A role's container's doors (`sandbox.Docker`'s `egress`): the
+    evaluator's image runs them, on the role's outside network, with the
+    role's allow-list."""
+    c = manifest["containers"]
+    return {"image": c["evaluator"]["image"], "outside": c[role]["network"],
+            "allow": c[role]["allow"]}  # fmt: skip
+
+
 def prepare(entry, manifest, base, limits, digest, ctx, texts, out, environ):
     """Everything one live run is made of, and nothing started: the run's
     directory, the candidate's container, what `arms.run` is given, and, for
@@ -377,13 +400,17 @@ def prepare(entry, manifest, base, limits, digest, ctx, texts, out, environ):
     cand, ev = manifest["containers"]["candidate"], manifest["containers"]["evaluator"]
     task = ctx["environment"]
     run_dir = Path(out).resolve() / "runs" / run_id
+    # a container's name is seen on its network: it names no run and no arm
+    name = sandbox.opaque()
     create = sandbox.candidate_create(
-        run_id, cand["images"][entry["task"]], task["platform"], task["resources"],
-        cand["network"], task["workdir"],
+        name, cand["images"][entry["task"]], task["platform"], task["resources"],
+        sandbox.internal(name), task["workdir"],
     )  # fmt: skip
     made = {
         "run_dir": run_dir,
-        "box": sandbox.Docker(run_id, create, task["workdir"], cand["cli"]),
+        "box": sandbox.Docker(
+            name, create, task["workdir"], cand["cli"], egress=doors(manifest, "candidate")
+        ),
         "candidate": {
             "model": manifest["models"]["candidate"]["model_id"],
             "extra": cand["extra_args"],
@@ -395,15 +422,17 @@ def prepare(entry, manifest, base, limits, digest, ctx, texts, out, environ):
     }
     if arm in "BC":
         d = run_dir / "dialogue"
-        name = "eval-" + run_id
+        name = sandbox.opaque()
         made["evaluator"] = sandbox.Docker(
-            name, sandbox.evaluator_create(name, ev["image"], ev["network"], d), str(d), ev["cli"]
-        )
+            name, sandbox.evaluator_create(name, ev["image"], sandbox.internal(name)),
+            sandbox.EVALUATOR_DIR, ev["cli"], egress=doors(manifest, "evaluator"),
+        )  # fmt: skip
         codex = {
             "model": manifest["models"]["evaluator"]["model_id"],
             "cwd": d,
             "cli": made["evaluator"].cli([ev["credential_env"]]),
             "env_extra": {ev["credential_env"]: environ[ev["credential_env"]]},
+            "place": made["evaluator"],
         }
         made["dialogue"] = (d, ctx["knowledge"], texts, limits, codex)
     if arm == "B":
@@ -476,6 +505,41 @@ def standing(run_dir, run_id, current):
         return stopped(run_id, outcome["integrity_violations"])
 
 
+def uncleaned(out):
+    """A run or judgment under `out` whose containers were not all removed
+    (its `cleanup.json`), and that the maintainer has not marked resolved in
+    `out/cleanup-resolved.json` (a list of those files' paths under `out`),
+    as the refusal reads; None when there is none. There is no switch: the
+    maintainer removes what it names by hand, then lists it."""
+    out = Path(out)
+    resolved = out / RESOLVED
+    done = json.loads(resolved.read_text()) if resolved.is_file() else []
+    for path in sorted(out.glob("runs/*/" + arms.CLEANUP)) + sorted(
+        out.glob("judgments/*/record/" + arms.CLEANUP)
+    ):
+        rel = path.relative_to(out).as_posix()
+        if rel not in done:
+            left = "; ".join(json.loads(path.read_text())["left"])
+            return (
+                f"{rel} records a cleanup that failed ({left}): remove what it names by "
+                f'hand, then add "{rel}" to {resolved}'
+            )
+
+
+def budget(out, what, limits):
+    """Why the pilot's aggregate limits do not let the next run of arm
+    `what`, or the next `judgment`, start; None when they do. Read from what
+    stands sealed under `out`, every time. A cleanup that failed and is not
+    resolved refuses first."""
+    failed = uncleaned(out)
+    if failed:
+        return failed
+    try:
+        return ledger.refusal(ledger.tally(ledger.calls(out), limits), what, limits)
+    except ledger.Unreadable as unreadable:
+        return f"the ledger cannot be read: {unreadable}"
+
+
 def generate(args, manifest, limits, digest):
     """The live path. Reached only past `refusal`. The schedule is walked in
     its order; `--run` may name only the next run that is not sealed."""
@@ -502,24 +566,33 @@ def generate(args, manifest, limits, digest):
                 file=sys.stderr,
             )
             return 1
+        problem = budget(args.out, entry["arm"], limits)
+        if problem:
+            print(f"generate stopped before {entry['run_id']}: {problem}", file=sys.stderr)
+            return 1
         ctx = task_context.load(args.upstream, entry["task"], selection)
         made = prepare(entry, manifest, base, limits, digest, ctx, texts, args.out, os.environ)
-        dialogue = None
-        try:
-            if made["evaluator"]:
-                dialogue = client_adapter.Dialogue(*made["dialogue"])
-                made["evaluator"].start()
-            run = {k: entry[k] for k in ("run_id", "task", "arm")}
-            record = arms.run(
-                run, ctx, made["box"], made["candidate"], limits, run_dir, dialogue=dialogue,
-                **made["kw"],
-            )  # fmt: skip
-        finally:
-            if made["evaluator"]:
-                made["evaluator"].stop()
+
+        def evaluator(made=made):
+            made["evaluator"].start()
+            return client_adapter.Dialogue(*made["dialogue"])
+
+        # the evaluator is started and stopped inside the run, so what its
+        # removal leaves is sealed with it
+        run = {k: entry[k] for k in ("run_id", "task", "arm")}
+        record = arms.run(
+            run, ctx, made["box"], made["candidate"], limits, run_dir,
+            setup=evaluator if made["evaluator"] else None,
+            teardown=made["evaluator"].stop if made["evaluator"] else None, **made["kw"],
+        )  # fmt: skip
         print(json.dumps({k: record[k] for k in ("run_id", "outcome", "reason")}), flush=True)
         if record["integrity_violations"]:
             print(stopped(entry["run_id"], record["integrity_violations"]), file=sys.stderr)
+            return 1
+        if record["outcome"] == "infrastructure":
+            # sealed, and a later invocation passes over it: nothing is retried
+            reason = f"{entry['run_id']} ended as infrastructure ({record['reason']})"
+            print(f"generate stopped: {reason}", file=sys.stderr)
             return 1
         if args.run:
             return 0
@@ -530,24 +603,34 @@ def generate(args, manifest, limits, digest):
 
 
 def judge_evaluator(manifest, environ, run=subprocess.run):
-    """The judge's container, for `judge.judge`: started on the judgment's
-    working directory, which is all it mounts, and removed after the call."""
+    """The judge's container, for `judge.judge`: no mount; the call's schema
+    goes in and its final message comes out by copy (`cli_codex`, `place`),
+    and the container is removed after the call."""
     ev = manifest["containers"]["evaluator"]
 
     @contextmanager
     def evaluator(work):
         name = "judge-" + Path(work).parent.name
-        create = sandbox.evaluator_create(name, ev["image"], ev["network"], work)
-        box = sandbox.Docker(name, create, str(Path(work).resolve()), ev["cli"], run=run)
-        box.start()
+        create = sandbox.evaluator_create(name, ev["image"], sandbox.internal(name))
+        box = sandbox.Docker(
+            name, create, sandbox.EVALUATOR_DIR, ev["cli"], run=run,
+            egress=doors(manifest, "evaluator"),
+        )  # fmt: skip
         try:
+            box.start()
             yield {
                 "model": manifest["models"]["evaluator"]["model_id"],
                 "cli": box.cli([ev["credential_env"]]),
                 "env_extra": {ev["credential_env"]: environ[ev["credential_env"]]},
+                "place": box,
             }
         finally:
-            box.stop()
+            # a startup that failed part way is removed too; what is left is
+            # recorded in the judgment, which `judge` then seals
+            left = box.stop()
+            if left:
+                path = Path(work).parent / "record" / arms.CLEANUP
+                path.write_text(json.dumps({"left": left}, indent=2) + "\n")
 
     return evaluator
 
@@ -556,6 +639,10 @@ def judge_run(args, manifest, limits, digest):
     """The live path. Reached only past `refusal`."""
     base = args.manifest.parent
     selection = json.loads((base / manifest["design"]["task_selection"]["file"]).read_text())
+    problem = budget(args.out, "judgment", limits)
+    if problem:
+        print(f"judge stopped: {problem}", file=sys.stderr)
+        return 1
     try:
         directory = judge.judge(
             args.run_dir, lambda task: task_context.load(args.upstream, task, selection),
@@ -574,10 +661,32 @@ def judge_run(args, manifest, limits, digest):
     return 0
 
 
+def conditions(manifest, digest):
+    """The conditions a judgment must have been made under to be counted in
+    the report's tallies: the rubric, the judge model, and the approved
+    protocol and runtime digests. None without an approval that still holds
+    for this protocol (`digest`) and runtime configuration: then none is."""
+    approved = manifest["execution_freeze"]
+    if (
+        approved["state"] != "established"
+        or not approved["approved_by"]
+        or approved["protocol_revision"] != manifest["protocol_freeze"]["protocol_revision"]
+        or approved["protocol_digest"] != digest
+        or approved["runtime_digest"] != runtime_digest(manifest)
+    ):
+        approved = {"protocol_digest": None, "runtime_digest": None}
+    return {
+        "rubric_version": judge.RUBRIC_VERSION,
+        "judge_model": manifest["models"]["evaluator"]["model_id"],
+        "protocol_digest": approved["protocol_digest"],
+        "runtime_digest": approved["runtime_digest"],
+    }
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("check", "freeze", "generate", "judge"):
+    for name in ("check", "freeze", "generate", "judge", "ledger", "history", "export", "report"):
         s = sub.add_parser(name)
         s.add_argument("--manifest", type=Path, required=True)
         if name != "freeze":
@@ -586,6 +695,15 @@ def main():
         if name in ("generate", "judge"):
             s.add_argument("--upstream", type=Path, help="the pinned upstream checkout")
             s.add_argument("--out", type=Path, help="where runs/ and judgments/ are kept")
+        if name in ("ledger", "history", "export", "report"):
+            s.add_argument("--out", type=Path, required=True, help="where runs/ is kept")
+        if name in ("history", "export"):
+            s.add_argument("--run", help="one run and its judgments")
+        if name == "export":
+            s.add_argument("--to", type=Path, required=True, help="a new directory for the files")
+        if name == "report":
+            s.add_argument("--upstream", type=Path, required=True, help="the pinned checkout")
+            s.add_argument("--to", type=Path, help="a new file for the report; stdout without")
         if name == "generate":
             s.add_argument("--run", help="one run id of the schedule; all of them without it")
         if name == "judge":
@@ -608,7 +726,7 @@ def main():
     )
     refused = refusal(manifest, limits, versions, digest)
     if args.cmd == "check":
-        report = {
+        checked = {
             "problems": problems,
             "protocol_freeze": {
                 "protocol_revision": manifest["protocol_freeze"]["protocol_revision"],
@@ -620,8 +738,57 @@ def main():
             "cli_versions": versions,
             "generate_refused": refused,
         }
-        print(json.dumps(report, indent=2))
+        print(json.dumps(checked, indent=2))
         return 1 if problems else 0
+    if args.cmd == "history":
+        # no model and nothing started: what stands sealed, in order
+        try:
+            print(json.dumps(history.read(args.out, args.run), indent=2, ensure_ascii=False))
+        except ledger.Unreadable as unreadable:
+            print(f"history refused: {unreadable}", file=sys.stderr)
+            return 1
+        return 0
+    if args.cmd == "export":
+        # no model, no network: files a separate, approved step may send
+        try:
+            index = langfuse_payloads.write(args.out, args.to, args.run)
+        except (ledger.Unreadable, FileExistsError) as refused:
+            print(f"export refused: {refused}", file=sys.stderr)
+            return 1
+        print(json.dumps(index, indent=2))
+        return 0
+    if args.cmd == "report":
+        # no model: the sealed evidence and the pinned upstream's unit visibility
+        path = args.manifest.parent / manifest["design"]["task_selection"]["file"]
+        selection = json.loads(path.read_text())
+        late = upstream(args, manifest, [t["id"] for t in selection["tasks"]])
+        if late:
+            print(f"report refused: {late}", file=sys.stderr)
+            return 1
+
+        def visibility(task):
+            units = task_context.load(args.upstream, task, selection)["knowledge"]
+            return {u["ru_id"]: u["benchmark_visibility"] for u in units["requirement_units"]}
+
+        try:
+            text = report.build(args.out, visibility, limits, conditions(manifest, digest))
+        except ledger.Unreadable as unreadable:
+            print(f"report refused: {unreadable}", file=sys.stderr)
+            return 1
+        if args.to:
+            with open(args.to, "x") as f:
+                f.write(text)
+        else:
+            print(text, end="")
+        return 0
+    if args.cmd == "ledger":
+        # no model and nothing started: what stands sealed, against the limits
+        try:
+            print(json.dumps(ledger.tally(ledger.calls(args.out), limits), indent=2))
+        except ledger.Unreadable as unreadable:
+            print(f"ledger refused: {unreadable}", file=sys.stderr)
+            return 1
+        return 0
     late = None
     if not (problems or refused):
         path = args.manifest.parent / manifest["design"]["task_selection"]["file"]

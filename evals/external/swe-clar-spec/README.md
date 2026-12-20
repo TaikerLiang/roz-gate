@@ -6,7 +6,7 @@ against the task's reference requirements. Nothing is implemented and no
 acceptance test is run.
 
 **No model has been called. No result exists and none is claimed. The pilot is
-not approved.** The protocol is frozen at revision 3; the execution manifest
+not approved.** The protocol is frozen at revision 4; the execution manifest
 freeze does not exist (§ Two freezes). This page is the protocol; the files
 beside it are its model-free parts, built in four PRs. Three are here: the
 protocol, the manifest and the two CLI adapters; the shared
@@ -115,7 +115,11 @@ revision, protocol digest and runtime digest. Until then `generate` and
   blocks on mixed or restated questions are accepted for the pilot, rather
   than false approvals.
 - **Evaluator isolation** (2026-12-16): the evaluator roles run in their own
-  container (§ Execution placement).
+  container (§ Execution placement). **No mount** for it
+  (`evaluator_no_mount_2026_12_19`): files go in and out by copy.
+- **The initial git state** (2026-12-19, `initial_git_state_2026_12_19`):
+  every arm starts from the task image's own repository, and arm C's
+  repository is built on the same commit (§ The starting repository).
 
 ## Tasks and judgment scope
 
@@ -191,6 +195,51 @@ The relay paragraph (`arms.RELAY`), arm B only:
 Arm O's heading (`arms.ORACLE`) is "Reference requirements", with one
 sentence: "These are the complete requirements of this task."
 
+### The starting repository (`native.py`)
+
+The task image's `/workspace` already holds the pinned starter, committed
+once as upstream's `environments/prepare_task.py` commits it: `git init`,
+`git add -A`, "Independent starter" by `Benchmark
+<benchmark@example.test>` at 2000-01-01T00:00:00Z, on `master`, no remote.
+That commit is rebuilt on the host from the pinned starter with the same
+recipe, bit for bit, so its id is known before a container starts
+(SWECLAR-013 `98a7025`, SWECLAR-005 `a1ccc28`, SWECLAR-020 `19c5f8d`, the
+same ids the images hold).
+
+- **A, B and O** use that repository as it is: nothing is copied over it.
+  Before the first model call the container's workspace is compared with
+  the pinned starter (every path but `.git`: the file set, each file's
+  sha256 and mode) and its repository with the native commit (`HEAD` is
+  that commit, the branch is `master`, it is the only ref, and the status
+  is clean). Any difference ends the run as `infrastructure` /
+  `container_mismatch`, an integrity violation, with no model call. After
+  the run the same comparison, `.git` and `specification/` excepted, finds
+  what else the candidate changed: any path added, removed or changed ends
+  the run as `boundary_violation` (`workspace_changed`), the paths in
+  `violations`, what it would otherwise have ended as in `ended_as`. `.git`
+  is left out because git may rewrite its own files on a mere `git status`.
+  Only a regular file is read: a FIFO, a socket or a device is compared by
+  its kind and mode and never opened (a FIFO's open waits for a writer), so
+  one the starter does not have is a change like any other. Every such check
+  in the container (this walk, the repository's, arm C's clone and trees)
+  is bounded by `sandbox.SH_TIMEOUT` (300 s): past it the run ends
+  `infrastructure` (`TimeoutExpired`), sealed, and is never left unsealed.
+- **C**: the forge's origin is built on the same native commit (same id),
+  arm C's initialisation commit on top, default branch `main`. In the
+  disposable container the image's `.git` is removed and a new repository
+  fetches the origin and resets to `origin/main` (`drive_c.CLONE`), so
+  nothing of the image's repository is left. Before the first pass it is
+  checked: `HEAD` is the initialisation commit and its parent the native
+  commit, the branch is `main` tracking `origin/main`, the only refs are
+  `main`, `origin/main` and `origin/HEAD`, no object is unreachable from
+  them, and the reflog holds this setup's entry alone. The plugin under
+  `/opt/spec479/roz-gate` must be readable and `gh` mode 0755 for the
+  candidate's user (ruling D; a copy outside the workspace is made so by
+  root). Any difference is `container_mismatch`. A starter that holds a
+  file its own ignore rules match is refused (`infrastructure`): the native
+  commit leaves it out and arm C's checks, which read git, could not see
+  it change. None of the three pinned starters holds one.
+
 ### Declared differences from upstream
 
 - **Upstream's clarification prompt names two tools that do not exist
@@ -213,6 +262,11 @@ sentence: "These are the complete requirements of this task."
   and nothing of the tests.
 - **A specification is the deliverable**, where upstream's task ends in an
   implementation.
+- **Arm C's repository is not the image's as it stands.** It is on the
+  same native commit, with: a remote (`origin`, the forge's), arm C's
+  initialisation commit on top, the branch `main` (upstream's is
+  `master`), the one open issue holding the public task, and the forge's
+  fixed repository name (§ Known unavoidable differences).
 
 ### Held equal
 
@@ -246,8 +300,15 @@ Client and Supervisor configuration (B and C); the recommended-option policy
   every run with a dialogue records the open requests, the unresolved items
   and the decisions by source, so the report can show both. The holder and
   the policy are not changed to remove the asymmetry.
-- **Bounds.** B is bounded by the question limit and the run's wall time; C
-  also by `arm_c_rounds_per_run`. A and O are one call.
+- **Bounds.** B is bounded by `arm_b_turns_per_run` (its candidate calls,
+  the first one included), the question limit and the run's wall time; C by
+  `arm_c_rounds_per_run`, the question limit and the wall time. A and O are
+  one call. B's turn limit exists because a reply the decision policy
+  rejects (`reply_rejected`) costs no Client question: without it only the
+  wall limit would end a loop of such turns, and the pilot's candidate-call
+  budget could not be reserved for a B run. B stops before the turn past
+  its limit is sent to the Client, so no question is spent on an answer the
+  candidate would never read.
 - **The forge's fixed names.** #439's `seed` route gives arm C's repository
   the name `hil-bench/task` and its issue the title "HiL-Bench task", with no
   parameter for either. The candidate in arm C can read both.
@@ -257,45 +318,121 @@ conditions. It does not isolate any Roz Gate component.
 
 ## Execution placement
 
-`sandbox.py` builds every `docker` command line. **None has run**: no
-container was started in this PR, and the tests replace the sandbox with a
+`sandbox.py` builds every `docker` command line. No run has used them: the
+containers started in this PR were model-free checks, the 4c probes and
+`sandbox.Docker` itself among them (§ Network allow-list,
+`live-preflight-proposal.md` § 1). The tests replace the sandbox with a
 host directory (`sandbox.Local`, which the entry points cannot select).
 
 - **Candidate** (`claude -p`, arms A, B, C, O): each run in its own
   container, workspace and session. `docker create` carries the task's own
   platform and resource limits (`environment.json`), one network, **no mount
-  and no variable**. The workspace is copied in, the specification is copied
-  out, and `docker rm -f` ends it, after a timeout too.
+  and no variable**. Nothing is copied into the workspace: the image's own
+  is checked before the first call (§ The starting repository). The
+  specification is copied out, and `docker rm -f` ends it, after a timeout
+  too.
 - **Evaluator roles** (`codex exec`: Client, Supervisor, Judge): in a
-  container of their own with **one mount, their own working directory**.
-  For the Client and Supervisor of a run that is `<run>/dialogue/` (the role
-  schemas, their raw output, `exchanges.jsonl`); for the Judge it is the
-  judgment's `work/`, which holds its output schema and nothing else when
-  the call starts. Ground truth reaches them in the prompt. No upstream
-  checkout and no acceptance test is in the container. (Ruling of
-  2026-12-16, replacing the one of 2026-12-14.)
+  container of their own, as uid 1000, with **no mount at all** (ruling
+  `evaluator_no_mount_2026_12_19`, replacing the one-mount ruling of
+  2026-12-16). Their working directory is `/work`, a plain directory of the
+  container. For each call `cli_codex` empties it, copies the output schema
+  in as `output.schema.json`, and after the call copies the final message
+  (`-o /work/final-message.txt`) out; the event stream comes back over the
+  `docker exec` client's stdout. A copy in that fails ends the run as
+  `infrastructure` before any model call. A copy out that fails is never
+  read as "the CLI wrote no message": the call is recorded with the error
+  class `output_unretrieved` and its usage (see **Every call that ran is
+  accounted for**). On the host the
+  records stay where they were: `<run>/dialogue/` (role schemas, raw output,
+  `exchanges.jsonl`) and the judgment's `work/` and `record/`. Nothing a
+  role can see (its argv, working directory, variables, the files in
+  `/work`, its prompt) names the run, the arm or the host's user. Neither
+  does a container's name: Docker's DNS gives it to anyone on the network
+  who asks for the name behind an address (shown by the 4c probes), so a
+  run's containers have names that name nothing (`sandbox.opaque`, 12 hex
+  digits; the judge's is `judge-<judgment id>`, which names no run). The
+  hostname is the container's id. Ground truth reaches them in
+  the prompt. No upstream checkout and no acceptance test is in the
+  container. `sandbox.Local` keeps the same contract for the tests.
 - **Images, CLI locations, networks, credentials**: `manifest.json`,
   `containers`. All `null`; `generate` and `judge` refuse while any is. An
   image is named by its id, never by a tag. A credential enters at one
   point: its variable is read from the driver's environment under the name
   the manifest gives and passed by name (`docker exec -e NAME`); its value
   is never in a command line, a file here or a record.
-- **Network.** The network is a parameter, one for the candidate and one
-  for the evaluator. **The mechanism that limits what a network reaches (an
-  allow-list) is not built**: it is PR 4's, with the isolation probes.
+- **Network.** Each container sits alone on an internal network of its own,
+  which the driver makes and removes with it, and reaches the outside only
+  through its doors (§ Network allow-list). The manifest gives each role
+  the network its doors use to get out (`network`) and its allow-list
+  (`allow`).
 - **Ground truth** (reference requirements, hidden tests, reference
   implementation) is never copied into a candidate container. Arm O's
   reference requirements are the one exception, and only those.
 - **Arm C's forge** is #439's, a process on the host bound to loopback; its
   state and git remote stay in the run directory. The candidate's container
-  reaches its HTTP port (`host.docker.internal`) and holds #439's forge
-  client as its `gh`.
+  reaches its HTTP port only through its forge door (`forge:8080`,
+  `sandbox.Docker.forward`), and holds #439's forge client as its `gh`.
 - A candidate reaches the Client through the driver's relay (B) or the
   forge (C) and nothing else of the evaluator: no other arm's artifacts, no
   judgment, no holder state, no evaluator credential or log.
 
 Isolation is a property to be shown by probes with positive and negative
 controls (PR 4), not an instruction in a prompt.
+
+### Network allow-list (`egress.py`)
+
+A container of the pilot sits on an internal docker network of its own,
+which has no route out, and reaches the outside through its doors:
+`egress.py` in containers of the evaluator's image, each on that network
+under its door's name and on the role's outside network. `sandbox.Docker`
+makes the network and the doors before the container, checks each by
+`docker inspect` (image, user, no mount, exactly its networks, its door's
+name), and removes them after it. The `egress` door has the role's
+allow-list; arm C's `forge` door relays to the forge's port and has an empty
+allow-list. A CLI is given `HTTPS_PROXY=http://egress:3128` and
+`NO_PROXY=forge` on its `docker exec` line (no secret, so by value).
+`egress.py` does two things, to a list fixed when it starts:
+
+- `CONNECT host:port` opens a tunnel when `host:port` is on the allow-list.
+  The match is exact: no suffix, no wildcard, no other port, and an IP
+  literal only when that literal is listed. Anything else is answered
+  `403`, any other method `405`. What goes through a tunnel is not read.
+- `--forward port=host:port` relays every connection to `port` to that one
+  target: arm C's forge on the host, and nothing else of the host.
+
+It answers no DNS question and resolves a name only to open an allowed
+connection. Its log is one line per attempt, the target (`host:port`) and
+the verdict, and never a header, a body or a byte of a tunnel. Standard
+library only. `tests/test_egress.py` shows each of these against loopback
+stand-ins.
+
+**The 4c probes** (2026-12-19, model-free, no credential; TCP handshakes
+and the proxy's status line only; log and results in
+`~/.cache/roz-gate-research/479/`). The positive control held: a container
+on the default bridge reached `example.com:443`, `api.anthropic.com:443`,
+`api.openai.com:443`, `1.1.1.1:53` and the host's stand-in. Then, from a
+candidate container and an evaluator container on internal networks, by
+hand and again through `sandbox.Docker` and each CLI's own `docker exec`
+line:
+
+| probe | candidate | evaluator |
+|---|---|---|
+| `CONNECT` its own API host `:443` through its door | `api.anthropic.com`: 200 | `api.openai.com`: 200 |
+| `CONNECT` the other role's API host, `example.com`, another port, an IP literal, a trailing dot, a subdomain, the host's name | 403 each | 403 each |
+| a request other than `CONNECT` | 405 | 405 |
+| a direct TCP connection, by name or by IP (`1.1.1.1`, the host's gateway `192.168.65.254`) | fails: no route | fails: no route |
+| the forge: its door's relay | the host's stand-in answers | (no forge door): refused |
+| the host directly (`host.docker.internal`, by name or IP, any port) | fails | fails |
+| bind mounts in `/proc/self/mountinfo` | none (only Docker's own `hostname`, `hosts`, `resolv.conf`) | none |
+| uid, hostname, environment | 1000; the container's id; the image's own variables and the two proxy variables, nothing naming a run | the same |
+
+DNS on an internal network, recorded as found and not tuned: Docker's
+resolver (`127.0.0.11`) answers for the containers on that network (the
+doors, by their names and by container name) and fails every other name
+("temporary failure in name resolution"). A reverse lookup of a door's
+address returns its container's name and network: hence `sandbox.opaque`.
+Upper case in a `CONNECT` target is the same host (`API.ANTHROPIC.COM:443`:
+200).
 
 ## Models and CLIs
 
@@ -311,6 +448,24 @@ There is no fallback anywhere. `--fallback-model` is never passed. A model a
 CLI reports that is not the one requested ends the call as `model_mismatch`.
 A model that cannot be selected or verified is reported and stops the work
 for a maintainer decision. There is no model gateway and no direct API call.
+
+### The images (`containers/`)
+
+The CLIs' versions are the containers' versions. Each was built with no
+network from a context holding only checked files, and none is in the
+manifest yet (`containers` stays `null` until the live-preflight proposal is
+ruled).
+
+| image | from | adds | inputs (sha256) |
+|---|---|---|---|
+| `spec479-candidate-<task>:2.1.346` | the task's prepared image (#464), checked by id before the build | `/usr/local/bin/claude` 0755, one layer; the base's layers are an exact prefix and its config is unchanged (USER 0:0 kept; runs pass `--user 1000:1000`) | `claude-linux-x64` b76dfbed…0d06, Claude Code 2.1.346 |
+| `spec479-evaluator:0.46.0` | `python:3.12-slim-bookworm@sha256:98cf8a2f…` | `codex` 0.46.0 (aarch64 musl), user `evaluator` uid 1000, `/work` owned by it, `/opt/spec479/egress.py` | codex tarball 9b65f923…a6ed, `egress.py` |
+
+A rebuild from the same context reuses every layer (the platform manifest
+is the same) but not the image id: BuildKit adds a provenance attestation
+with its own timestamp to the index. A fresh context also gives the copied
+files new mtimes, so new layers. `live-preflight-proposal.md` proposes how to
+pin them.
 
 ### The adapters
 
@@ -331,8 +486,9 @@ record. Both:
   `TMPDIR`, and the names the caller gives): nothing else is inherited;
 - classify the call: `cli_missing`, `model_mismatch`, `session_mismatch`,
   `timeout`, `auth`, `nonzero_exit`, `malformed_output`, `model_unreported`
-  (`claude` only), `error_result`, or no error. The first that applies, in
-  that order.
+  (`claude` only), `error_result`, `output_unretrieved` (`codex` only: a call
+  that ran and whose final message could not be copied out; never taken for
+  `malformed_output`), or no error. The first that applies, in that order.
 
 A good call needs a model identity that is reported and is the requested
 one. The two ways to lack it are kept apart:
@@ -647,30 +803,54 @@ The pilot cannot be proposed for execution while these stand:
 
 ### Verifiable only with a real container
 
-Nothing below was run. The command lines are tested as text.
+What needs a model is still unverified by a real run; what the model-free
+checks of `live-preflight-proposal.md` § 1 and the 4c probes (§ Network
+allow-list) showed is said where it applies. `sandbox.Docker` itself ran
+in the probes: its doors, its checks, `get`, `put`, `put_file`, `forward`
+and `stop`.
 
-- That `claude` and `codex` exist and run in the images, where
-  (`containers.*.cli`), and that `claude -p` runs unattended as the image's
-  user (root) and may write files there (`containers.candidate.extra_args`).
+- That `claude -p` runs unattended as uid 1000 (`--user 1000:1000`; the
+  image's own `USER` stays `0:0`) and may write files there
+  (`containers.candidate.extra_args`). Both CLIs exist and run by name in
+  the images, as uid 1000 (shown model-free).
 - That a session resumes across two `docker exec` calls (arm B's turns).
-- That `docker rm -f` ends every process of a call that timed out: the
-  adapter's process group is the `docker exec` client's, not the
-  container's.
-- That `docker cp` carries the workspace in and the specification out with
-  usable owners and modes, and that `docker exec ... test -d` exits 1 for a
-  missing `specification/` and with another code when the container or the
-  daemon fails.
-- That the task images hold `git` and `python3`, that `/usr/local/bin` is on
-  the path (the forge client is put there as `gh`), and that `/public_tests` is where
-  `arm_c_config.json` expects it.
-- That the container reaches the loopback-bound forge as
-  `host.docker.internal`, and nothing else of the host.
+- **Shown (4c):** `docker rm -f` ends every process of a call: a `docker
+  exec` running a shell and two children ended in 0.1 s (client exit 137)
+  and the container was gone.
+- **Shown (4c):** `docker cp` out keeps the container's modes (0644, 0750,
+  0600 as written) and gives the host's user the files. `docker cp` in
+  keeps the host's owner and mode: a 0600 file put in `/work` was not
+  readable by uid 1000, so `put_file` now makes what it puts readable
+  (`chmod a+r,go-w`, as root), as `put` already did. Nothing is copied into
+  a candidate's workspace: `native.check`, through `sandbox.Docker`, found
+  task 013's to be the native repository of the pinned starter.
+- What `docker cp` out brings of a FIFO, a socket or a device in a
+  delivered `specification/`. Whatever it brings, the bundle opens only
+  regular files and lists the rest in `skipped` (`Local.get`, the tests'
+  stand-in, brings a FIFO as a FIFO).
+- **Shown (4c), and fixed:** `docker exec ... test -d` exits 1 for a missing
+  directory, and `docker exec` also exits 1 when the container is gone or
+  stopped. `get` therefore reads the answer from what the probe prints
+  (`present` or `absent`), never from an exit code: anything else raises.
+- **Shown (4c):** uid 1000 cannot read `/public_tests` or `/private` (0700,
+  root) or `/opt/sweclar`'s `harness.py`, `open_scoring_support.py` (0600)
+  and `sealed_support/` (0700); `preflight.py` (0644) is readable. Checked
+  by `access` and `open` on the directories; nothing in them was listed or
+  read.
+- That the forge client, put in `/usr/local/bin` as `gh`, runs there. The
+  task images hold `git` and `python3`, and `/usr/local/bin` is on the path
+  (shown model-free).
+- **Shown (4c):** the container reaches the loopback-bound forge through
+  its forge door, and nothing else of the host. That #439's forge and its
+  client work over it in a real arm C run needs a model.
 - That the plugin loads from `--plugin-dir` in the container, and the shape
   of a sub-agent dispatch in real stream-json: the stop-boundary check reads
   `subagent_type` of a tool call, which is the adapter's assumption.
-- The networks: that each exists and what it reaches (PR 4's allow-list).
-- That the evaluator's container, with one mount, lets `codex exec` write
-  its output there and nowhere else that matters.
+- **Shown (4c):** the networks, what each reaches, and nothing else
+  (§ Network allow-list). That each CLI honours `HTTPS_PROXY` needs a model
+  call (L1, L5 of the proposal).
+- That `codex exec` as uid 1000 writes its `-o` file in `/work` of a
+  container with no mount, and that `docker cp` brings it out.
 
 ## Artifact and outcome contracts
 
@@ -690,9 +870,11 @@ extension, and its bytes are unchanged.
 |---|---|
 | `manifest.json` | the schedule entry, the protocol revision and digests, the pins, the image, the candidate model, the limits, start and end |
 | `outcome.json` | the outcome and its reason, the number of calls, the artifact's file count and `bundle_sha256`, the dialogue's summary (exchanges, questions to the Client, decisions by source, open requests, unresolved items), and for arm C the rounds, the gates, the violations |
-| `calls.json`, `usage.json` | every candidate call's record; per call the error class, CLI version, reported model, usage and timing, each with its telemetry class |
+| `calls.json` | every candidate call's record |
+| `usage.json` | one line per call of the run, the candidate's and then the Client's and Supervisor's, with its role and its place (`call`): the error class, CLI version, reported model, usage and timing, each with its telemetry class |
+| `error.txt` | only when the run ended on an exception: its traceback |
 | `raw/claude/` | the raw events of every call |
-| `dialogue/` | B and C: `exchanges.jsonl` and the roles' raw output |
+| `dialogue/` | B and C: `exchanges.jsonl`, `partial.jsonl` when the run's limit stopped an exchange, and the roles' raw output |
 | `forge/`, `holder/` | C: the forge's state and git remote; the holder's log |
 | `artifacts/`, `artifact-manifest.json` | the specification as delivered |
 
@@ -706,10 +888,11 @@ extension, and its bytes are unchanged.
 | `timeout` | a call's limit or the run's wall limit |
 | `dialogue_ended` | B: the Client's side ended on a terminal error, the question limit included |
 | `blocked` | C: the holder may not move (an unresolved decision, a terminal error, an open recommendation request at a gate, a `blocked` label) |
-| `stalled`, `round_limit` | C: two rounds changed nothing; the rounds ran out |
+| `stalled` | C: two rounds changed nothing |
+| `round_limit` | B: its turns ran out (`arm_b_turns_per_run`); C: its rounds ran out (`arm_c_rounds_per_run`) |
 | `protocol_failure`, `invalid` | C: #439's reading of the forge (the specification is not ready by the loop's own check; an ambiguous record) |
-| `boundary_violation` | C: an implementer was dispatched, or a product file changed (§ The stop boundary) |
-| `infrastructure` | the sandbox or the forge failed, or the specification could not be fetched |
+| `boundary_violation` | C: an implementer was dispatched, or a product file changed (§ The stop boundary); A, B, O: a path outside `specification/` and `.git` changed (`workspace_changed`, § The starting repository) |
+| `infrastructure` | the sandbox or the forge failed, the specification could not be fetched, or the run ended on any other exception (`reason`: its type); a container that is not the one asked for (`reason`: `container_mismatch`, an integrity violation) |
 
 **The outcome and the artifact are recorded apart.** `outcome` says how the
 run ended; `artifact_files` and the bundle say what specification it left. A
@@ -727,7 +910,7 @@ at all, so a half-copied one is never the artifact.
 classes say that a call was not shown to be the approved instrument:
 `model_mismatch`, `model_unreported` and `session_mismatch`
 (`proc.INTEGRITY`). Every other class (`timeout`, `auth`, `nonzero_exit`,
-`malformed_output`, `error_result`, `cli_missing`) is an ordinary failure of
+`malformed_output`, `error_result`, `cli_missing`, `output_unretrieved`) is an ordinary failure of
 that call. A run in which a candidate, Client or Supervisor call ends in one
 still ends in its ordinary outcome and is sealed with its history, and
 `outcome.json` lists it in `integrity_violations` (role, call, class). After
@@ -736,14 +919,69 @@ it keeps refusing while that run stands in the schedule. A judge call that
 ends in one is a `failed` judgment marked `integrity_violation`, and `judge`
 exits non-zero. Nothing is retried and no other model is tried.
 
+A fourth class, `container_mismatch`, is found before any call: after
+`docker start` each container is inspected (`sandbox.Docker.start`), and one
+whose image, user, network or working directory is not what its `docker
+create` asked for, or that has any mount or privilege, raises
+`sandbox.ContainerMismatch`. The run ends as `infrastructure` with reason
+`container_mismatch`, no model call made in any container, and is sealed
+with the problems in `integrity_violations` (role `container`); `generate`
+stops as for the others. A judge's container that mismatches leaves its
+judgment directory unsealed, which stops `judge` and the ledger until the
+maintainer looks.
+
 **The run's wall limit bounds the evaluator's calls too**, in B and through
 C's holder: past it no Client or Supervisor call starts, and one that starts
 before it gets the time that is left when that is less than
 `process_timeout_seconds`. Either way the run ends `timeout`
 (`run_wall_seconds`), not `dialogue_ended` or `blocked`. An exchange stopped
-between two calls leaves no line in `exchanges.jsonl` (the raw output of the
-calls it made stays under `dialogue/raw/`); a call the limit cut short is
-logged as that exchange's terminal error.
+between two calls is no exchange and leaves no line in `exchanges.jsonl`: what
+was asked and the attempts made go to `dialogue/partial.jsonl`, which nothing
+reads to number, answer or decide. The outcome counts them
+(`dialogue.partial_exchanges`) and `usage.json` holds their calls. A call the
+limit cut short is logged as that exchange's terminal error. An exchange that
+anything else stops between two calls (a copy into the evaluator's place that
+fails) goes to `partial.jsonl` the same way, `ended` naming the exception, and
+the run ends `infrastructure`.
+
+**Every call that ran is accounted for.** A Client, Supervisor or judge call
+whose final message cannot be copied out of its container is recorded all the
+same, with the ordinary error class `output_unretrieved` and the usage its
+events report: the exchange ends on its terminal error (B `dialogue_ended`,
+C as for any failed evaluator call), a judgment is sealed `failed`. And the
+ledger checks every sealed run: raw call files (`raw/claude/*.jsonl`,
+`dialogue/raw/*.jsonl`) that outnumber the candidate's or the evaluator's
+rows in `usage.json` make it refuse every command that reads it
+("accounting incomplete") until the maintainer has looked.
+
+**Every run that starts is sealed.** Whatever is raised while a run is under
+way, by the sandbox, the forge, the evaluator's container or a defect of
+this code, ends it as `infrastructure` with the exception's type as the
+reason and its traceback in `error.txt`, and the directory is sealed with the
+history it has. `generate` then exits non-zero and starts no later run in
+that invocation. The sealed run stands: a later invocation passes over it
+and goes on with the next one. **Nothing is retried**, and the run is not
+made again. Only a driver that is killed leaves an unsealed directory, and
+`generate` stops at one until the maintainer has looked at it.
+
+**Every container is removed, or the removal's failure is on record.** Each
+container (the candidate's, a run's evaluator, the judge's, their doors and
+internal networks) is started inside the `try` whose `finally` removes it,
+so a startup that fails part way removes whatever it had made. After the
+removal each is looked for by name (`docker container inspect`, `docker
+network inspect`). Docker 29 answers "No such container" and "network ...
+not found" for one that is gone (shown model-free). Anything still there, or
+that could not be checked, is written to the run's `cleanup.json` (a
+judgment's `record/cleanup.json`) and sealed with it. While one stands,
+`generate` and `judge` refuse:
+
+    generate stopped before <run>: runs/<run>/cleanup.json records a cleanup
+    that failed (container spec479-… still exists): remove what it names by
+    hand, then add "runs/<run>/cleanup.json" to <out>/cleanup-resolved.json
+
+There is no switch. The maintainer removes the leftovers by hand and lists
+the record in `<out>/cleanup-resolved.json` (a JSON list of paths under
+`--out`), which lifts that refusal and no other.
 
 These names replace the six this page gave at revision 2, which were written
 before the arms existed. A failed run keeps its history and its reason and
@@ -757,8 +995,115 @@ under the protocol revision, protocol digest and runtime digest in force
 records no integrity violation; otherwise `generate` stops there, as it does at a
 directory that exists unsealed. The first run that is not sealed is the
 next one, and `--run` may name that run only: any other id is refused with
-the id of the next. The pilot's ledger and its aggregate limits are not
-built here (PR 4).
+the id of the next.
+
+**The execution history** (`history.py`, `spec_eval.py history --out <dir>
+[--run <id>]`) is read the same way, from the sealed runs and judgments,
+each verified first, and nothing of it is stored. A run's events are its
+candidate calls in order (each one's prompt, kept beside its raw events as
+`raw/claude/NNN.prompt.txt`, its answer, session, model, usage and timing),
+the dialogue's exchanges and the exchanges the limit stopped, each after
+the candidate turn it came from (arm C's, which come through the holder,
+after the candidate's calls, marked so), and the traceback of a run that
+ended on an exception; its judgments follow, with their status and verdict
+counts. The Client's drafts, the Supervisor's reviews and the judge's
+prompt and output are kept under `evaluator_only`.
+
+**Langfuse payload files** (`langfuse_payloads.py`, `spec_eval.py export
+--out <dir> --to <new dir> [--run <id>]`) are made from that history and
+sent nowhere: one file per run and one per judgment, each holding the
+OTLP/HTTP bodies and score bodies that `evals/replay/export_langfuse.py`'s
+`send` would post, built with that exporter's own `span`, `attr`, `hid` and
+`otlp_batches`. A run's trace has a generation per candidate call, a span
+per exchange with the Client's and Supervisor's calls under it, and the
+traceback of a run that ended on an exception; a judgment's trace has the
+judge's call and names its run's trace. Text only the evaluator saw (the
+Client's drafts, the Supervisor's reviews, the policy's decision record,
+the judge's prompt and output) is replaced by its sha256 and length in
+bytes. Calls carry no start time, so the spans are laid out one after
+another from the run's start by each call's measured wall seconds, and the
+trace says so. Ids derive from the run and judgment ids: the same history
+gives the same files. The replay exporter is loaded by its path and is not
+in the protocol freeze: the export runs after the evidence is sealed and
+changes no outcome, so `exporter.json`, the sha256 of the copy used, is
+record enough. A test sends the files
+with that exporter's `send` to a loopback server on 127.0.0.1 with
+throwaway keys and finds the bodies unchanged. Sending them to a Langfuse
+is a separate step, not approved here.
+
+**The report** (`report.py`, `spec_eval.py report --out <dir> --upstream
+<checkout> [--to <new file>]`) is Markdown read from the same history, and
+from the pinned upstream only each requirement unit's
+`benchmark_visibility`, so that hidden and visible units are counted apart.
+It needs no execution freeze, but the checkout must be the pinned tree, as
+for `judge`. It holds one row per run (outcome and reason, what a violated
+run would have ended as, candidate calls, specification files, Client
+questions, decisions by source, open requests and `unresolved` items at the
+end, integrity violations), the outcomes by arm, and one row per judgment
+(status, verdicts per visibility, and its conditions: rubric version, judge
+model, protocol digest, runtime digest). Only judgments made under the
+current approved conditions (`spec_eval.conditions`: the rubric, the
+evaluator model, and the execution approval's two digests) are in the main
+table and in any tally, which states them. Any other judgment is listed
+apart under "Judgments under other conditions (exploratory, in no tally)".
+Without an approval, or with one that no longer holds for the current
+protocol revision, protocol digest or runtime configuration, every judgment
+is exploratory. The verdicts by arm and
+visibility come by judgment ordinal: one table over every run's first `valid` judgment,
+one over the second, and so on, each counting a run at most once and
+saying how many runs it covers (a run's judgments in the order they
+started, to the second, then by id); no judgment is chosen as the result,
+and no run weighs more for being judged again. Then the ledger (per pilot
+limit: used, the limit, the calls that reported no figure, enforced or
+not), every call's wall seconds, tokens and cost estimate with its
+telemetry class (a figure not observed is printed `unobserved`, never 0),
+and a fixed closing statement: a three-task development pilot, k = 1, no
+aggregate score, no claim that one arm is better than another. The
+dialogue columns describe the run and the verdicts the specification;
+nothing combines them into a score. Nothing in it comes from a clock or
+the host: the same evidence gives the same bytes.
+
+**The pilot's ledger** (`ledger.py`, `spec_eval.py ledger --out <dir>`) is
+not a file of its own: it is read, every time, from the sealed runs and
+judgments under `--out`, each verified against its seal first; a directory
+that is unsealed or changed is not skipped, and nothing further starts.
+Six aggregate limits in `limits.json`, all `null` until proposed:
+`pilot_candidate_calls`, `pilot_evaluator_calls`, `pilot_judgments` and
+`pilot_wall_seconds` are counts and time the driver measures itself, so a
+run or a judgment starts only if the most it can add still fits
+(`ledger.worst_case`, its inputs printed on a refusal): no overshoot.
+Time is the sum of the calls' `wall_seconds`, and a call that times out is
+measured through `proc.GRACE` (5 s) more, from SIGTERM to SIGKILL. So a
+judgment reserves `judgment_timeout_seconds` + 5. A run reserves
+`run_wall_seconds` + 5, its true worst case: its calls never overlap (arm
+C's evaluator calls are the holder's, between two passes), none starts
+once `run_wall_seconds` has passed since the run began, and each is given
+at most the time that is left, so only the last call can end past the
+limit, and by one grace at most, whatever `process_timeout_seconds` is
+(to within the milliseconds the SIGKILL itself takes).
+`pilot_candidate_cost_usd` and `pilot_evaluator_tokens` are usage, which no
+CLI caps in flight: they are compared after the fact, so the overshoot is
+one run, and neither is a spend guarantee. Usage that was not observed is
+never inferred: such a call adds nothing and is counted as
+`unobserved_calls`, and while a usage limit is in force and one stands,
+nothing further starts until the maintainer decides. Only a usage limit may
+be set to `not_enforced`. `generate` asks before every run and `judge`
+before every judgment; a refusal exits 1 and starts nothing. No limit is
+ever raised by the code.
+
+**Operational constraints of the budget** (accepted for a three-task pilot,
+not enforced by code). The ledger sees only the `--out` it is given, so the
+aggregate limits hold only if the operator keeps to these:
+
+- One output root per experiment. Every `generate` and `judge` of the
+  experiment names the same `--out`; a run or judgment made under another
+  root is not counted against this one's limits.
+- One `generate` or `judge` invocation at a time. Two at once each read the
+  budget before the other's spend is sealed, so both may pass a limit that
+  admits one. This is already the host's standing rule: no concurrent paid
+  runs.
+- `ledger`, `history`, `export` and `report` only read, and may run at any
+  time.
 
 ### The stop boundary (`drive_c.py`)
 
@@ -782,9 +1127,17 @@ a rerun. A violated run is not judged.
 
 `arm_c_config.json` is the Roz Gate configuration each task's repository is
 initialised with, frozen so that no run chooses it: the plugin's default
-personas, `specs_dir` `specs`, and as `test` the task's own public test
-command. `acceptance_test` is a placeholder the configuration requires; the
-pilot never reaches the stage that runs it.
+personas and `specs_dir` `specs`. Its `test` and `acceptance_test` are
+neutral placeholders (ruling of 2026-12-19): a command that writes "not
+applicable: specification-only evaluation; no implementation (acceptance)
+test is run" to stderr and exits 1. The pilot evaluates a specification,
+never an implementation, and no arm is given `/public_tests`, so the task's
+own public test command could only fail or be skipped; a command that can
+report a success (`true`) would let a pass look tested. Upstream's command
+(`python /public_tests/test_public.py`, `environment.json` `public_test` at
+the pin) is kept under `provenance`, which `drive_c.init_files` never writes
+into a repository. A test reads each placeholder back from the CLAUDE.md
+`init_files` writes, as the plugin's hooks read a config line, and runs it.
 
 ## Judgment (`judge.py`, `rubric-v0.md`)
 
@@ -863,9 +1216,10 @@ written against, the frozen files' hashes and the limits' hash.
   and their hash are in the manifest; `check` reproduces them.
 - **Limits** (`limits.json`) are proposals. `approved_by` is empty. Two have
   a ruled value (one recommendation follow-up, no infrastructure retry); the
-  resource limits are `null` until `LIVE-PREFLIGHT-PROPOSAL.md` (PR 4)
-  proposes them, `arm_c_rounds_per_run` (the passes of one arm C run) among
-  them.
+  resource limits are `null` until `live-preflight-proposal.md` (PR 4)
+  proposes them, `arm_b_turns_per_run` (the candidate calls of one arm B
+  run), `arm_c_rounds_per_run` (the passes of one arm C run) and the six
+  aggregate `pilot_*` limits (§ The pilot's ledger) among them.
 - **Containers** (`containers`): § Execution placement. All `null`.
   No CLI here exposes a reliable hard token or money cap, so every limit is
   one that can be enforced from outside the model process, and none is a
@@ -876,8 +1230,8 @@ H=evals/external/swe-clar-spec
 python3 $H/spec_eval.py check --manifest $H/manifest.json     # the protocol freeze holds; needs the git history
 python3 $H/spec_eval.py generate --manifest $H/manifest.json  # refuses
 python3 $H/spec_eval.py judge --manifest $H/manifest.json --run-dir <run>  # refuses
-for t in cli manifest client policy holder bundle arms judge; do python3 $H/tests/test_$t.py || break; done
-uv run --no-project --with pyyaml python $H/tests/test_context.py
+for t in cli manifest client policy holder bundle arms judge egress ledger history export report; do python3 $H/tests/test_$t.py || break; done
+for t in context e2e; do uv run --no-project --with pyyaml python $H/tests/test_$t.py || break; done
 uv run --no-project --with pyyaml python $H/tests/redproof.py   # several minutes
 # by hand, with the pinned checkout and a Python that has upstream's requirements:
 python $H/tests/contract_upstream.py --upstream <checkout>
@@ -893,8 +1247,11 @@ write (`--out`). The directory of every selected task must be exactly the
 pinned tree: a changed, added, untracked or ignored file there, or an index
 entry git is told not to compare (assume-unchanged, skip-worktree), refuses
 the command, by the task's name and never by a path. Neither has an option that selects a scripted CLI or a
-sandbox other than a container: the tests drive `arms.run` and `judge.judge`
-directly, on `fake_cli/` and `sandbox.Local`. Merging this directory approves
+sandbox other than a container. The tests reach `fake_cli/` and
+`sandbox.Local` only by `unittest.mock.patch` of `sandbox.Docker` and the CLI
+version check (`tests/test_e2e.py`, which also shows that no switch, manifest
+key or name in `spec_eval.py`'s code selects them), or by calling `arms.run`
+and `judge.judge` directly. Merging this directory approves
 nothing.
 
 ## Files
@@ -904,12 +1261,20 @@ nothing.
 | `manifest.json` | the pilot manifest, above: the protocol freeze, the execution manifest freeze's state, the rulings |
 | `task-selection.json` | the approved tasks, the fallback order and the judgment scope; structure only |
 | `limits.json` | the limits, **proposed**: `approved_by` is the only field that may change after the freeze |
+| `live-preflight-proposal.md` | the model-free preparation's findings, and the proposed images, `containers` values, limits, network probes and live calls, each awaiting a ruling |
 | `spec_eval.py` | `check` (model-free preflight), `freeze` (the protocol freeze), `generate` and `judge` (the refusal, then the live path, which has never run) |
 | `arms.py` | one generation run of one arm, to its sealed directory; the delivery, relay and oracle texts |
 | `drive_c.py` | arm C's driver: the plugin at the pin on #439's forge, the holder between passes, the stop boundary |
-| `arm_c_config.json` | arm C's Roz Gate configuration, per task |
+| `arm_c_config.json` | arm C's Roz Gate configuration, per task, and upstream's test command as provenance |
 | `task_context.py` | what a run may know of a task, from an allow-list of files; never an acceptance test |
+| `native.py` | the task's native repository: its commit rebuilt on the host, the container's workspace checked against it |
 | `sandbox.py` | the `docker` command lines of the candidate's and the evaluator's containers; `Local`, the tests' stand-in |
+| `egress.py` | the allow-list proxy: the one door out of a run's network |
+| `containers/` | the candidate's and the evaluator's Dockerfiles (§ The images) |
+| `ledger.py` | the pilot's ledger, read from what stands sealed, and its aggregate limits |
+| `report.py` | the pilot's report, Markdown, from the history and the units' visibility |
+| `langfuse_payloads.py` | Langfuse payload files of the history, written and sent nowhere |
+| `history.py` | the execution history of every run and judgment, read from what stands sealed |
 | `bundle.py`, `anonymize.py` | the specification as delivered, hashed and sealed; the judge's view of it |
 | `judge.py`, `rubric-v0.md` | one blind, validated judgment per call; the initial rubric |
 | `cli_claude.py` | the adapter over `claude -p` |
@@ -919,7 +1284,7 @@ nothing.
 | `holder.py` | arm C's trusted holder, on #439's |
 | `proc.py` | what the two share: the child's environment, the bounded process, the raw event file, the telemetry labels |
 | `fake_cli/` | `claude` and `codex` stand-ins that play a script file (`fake.py`): the only "model" in any test here |
-| `tests/` | `test_cli.py` (the adapters on the fakes), `test_manifest.py` (preflight and refusal, on the made-up manifest in `fixtures/`), `test_client.py`, `test_policy.py` and `test_holder.py` (on the scripted replies of `scripted.py`, an invented task, and the replay forge stub in `forge.py`), `test_context.py` (the loader on an invented task tree; needs PyYAML), `test_bundle.py`, `test_arms.py` (the four arms on the scripted candidate of `runs.py`, in `sandbox.Local`; arm C on a made-up plugin and #439's forge), `test_judge.py`, `contract_upstream.py` (by hand, against the pinned checkout), `redproof.py` (each test fails on a seeded mutant) |
+| `tests/` | `test_cli.py` (the adapters on the fakes), `test_manifest.py` (preflight and refusal, on the made-up manifest in `fixtures/`), `test_client.py`, `test_policy.py` and `test_holder.py` (on the scripted replies of `scripted.py`, an invented task, and the replay forge stub in `forge.py`), `test_context.py` (the loader on an invented task tree; needs PyYAML), `test_bundle.py`, `test_arms.py` (the four arms on the scripted candidate of `runs.py`, in `sandbox.Local`; arm C on a made-up plugin and #439's forge), `test_judge.py`, `test_egress.py` (the proxy against loopback stand-ins), `test_ledger.py` (the ledger on invented sealed runs), `test_history.py` (the history of scripted runs and judgments), `test_export.py` (the payload files, and a loopback send), `test_report.py` (the report), `test_e2e.py` (the pilot through `spec_eval.py`'s entry points on an invented approved manifest, with `sandbox.Docker` patched to `sandbox.Local` and the fake CLIs; the schedule's rules; the four arms of one task through `arms.run`; everything read back as ledger, history, payload files and report; needs PyYAML), `contract_upstream.py` (by hand, against the pinned checkout), `redproof.py` (each test fails on a seeded mutant; `--jobs N` tries N at a time) |
 
 ## What is not claimed
 

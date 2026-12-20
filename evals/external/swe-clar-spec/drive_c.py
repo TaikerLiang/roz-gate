@@ -54,6 +54,7 @@ import base64
 import hashlib
 import json
 import os
+import posixpath
 import shutil
 import socket
 import subprocess
@@ -65,11 +66,15 @@ from pathlib import Path
 
 import client_adapter
 import holder as trusted
+import native
 import proc
+import sandbox
 
 HIL = Path(__file__).resolve().parents[1] / "hil-bench"
 PLUGIN_DIRS = (".claude-plugin", "agents", "bin", "commands", "hooks", "references", "templates")
-PLUGIN_DIR = "/root/.claude/plugins/roz-gate"
+# readable by the candidate's uid 1000 (/root is not); `gh` goes into BIN, root's,
+# by `docker cp`, keeping its 0755
+PLUGIN_DIR = "/opt/spec479/roz-gate"
 BIN = "/usr/local/bin"
 ISSUE = "1"
 PASS = "/roz-gate:patrol"
@@ -85,11 +90,6 @@ SERVE = (
     "threading.Thread(target=lambda: os._exit(len(sys.stdin.read())), daemon=True).start(); "
     "http.server.ThreadingHTTPServer(('127.0.0.1', int(sys.argv[3])), f.Handler).serve_forever()"
 )
-STAMP = {
-    "GIT_AUTHOR_NAME": "spec-eval", "GIT_AUTHOR_EMAIL": "spec-eval@example.invalid",
-    "GIT_COMMITTER_NAME": "spec-eval", "GIT_COMMITTER_EMAIL": "spec-eval@example.invalid",
-    "GIT_AUTHOR_DATE": "2026-12-01T00:00:00Z", "GIT_COMMITTER_DATE": "2026-12-01T00:00:00Z",
-}  # fmt: skip
 
 
 def git(cwd, *args, env=None):
@@ -175,6 +175,7 @@ class Forge:
         if self.proc:
             self.proc.terminate()
             self.proc.wait()
+            self.proc.stdin.close()
 
     def holder_gh(self, path):
         """The holder's `gh`: a command that goes through the holder channel."""
@@ -210,16 +211,75 @@ def b64(text):
     return base64.b64encode(text.encode()).decode()
 
 
+# the sandbox's repository, as `setup` leaves it: a fresh one (the image's
+# `.git` removed, so no object or reflog of it is left), on `main`,
+# tracking origin/main at arm C's base commit
+CLONE = (
+    "rm -rf .git && git init -q -b main . && git remote add origin %s/git/origin.git && "
+    "git fetch -q origin && "
+    "git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main && "
+    "git reset -q --hard origin/main && git branch -q --set-upstream-to=origin/main main"
+)
+SEEN = (
+    "printf 'head %s\\n' \"$(git rev-parse HEAD)\"; "
+    "printf 'parent %s\\n' \"$(git rev-parse HEAD^)\"; "
+    "printf 'branch %s\\n' \"$(git symbolic-ref HEAD)\"; "
+    "printf 'upstream %s\\n' \"$(git rev-parse --abbrev-ref main@{upstream})\"; "
+    "git for-each-ref --format='ref %(refname)'; "
+    "git fsck --unreachable --no-reflogs 2>&1 | sed 's/^/unreachable /'; "
+    "git reflog show --format='reflog %gs' HEAD"
+)
+
+
+def modes_problems(box):
+    """What the candidate's user could not read or run of what `setup`
+    put outside the workspace (ruling D): the plugin, readable; `gh`, 0755."""
+    plugin, gh = box.path(PLUGIN_DIR), posixpath.join(str(box.path(BIN)), "gh")
+    found = box.sh(
+        f"find '{plugin}' -type f ! -perm -0444 -print; "
+        f"find '{plugin}' -type d ! -perm -0555 -print; "
+        f"find '{gh}' ! -perm 0755 -print; test -x '{gh}' || echo '{gh}'",
+        check=False,
+    ).stdout.split()  # fmt: skip
+    return ["mode %s" % p for p in found]
+
+
+def repository_problems(seen, base, native_commit):
+    """How the sandbox's repository (`SEEN`'s lines) differs from the one
+    `setup` asks for. Empty: none."""
+    got = {"head": None, "parent": None, "branch": None, "upstream": None,
+           "ref": [], "unreachable": [], "reflog": []}  # fmt: skip
+    for line in seen.splitlines():
+        key, _, value = line.partition(" ")
+        if isinstance(got.get(key), list):
+            got[key].append(value)
+        elif key in got:
+            got[key] = value
+    want = {"head": base, "parent": native_commit, "branch": "refs/heads/main",
+            "upstream": "origin/main"}  # fmt: skip
+    problems = ["%s %s, not %s" % (k, got[k], v) for k, v in want.items() if got[k] != v]
+    refs = ["refs/heads/main", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]
+    if sorted(got["ref"]) != refs:
+        problems.append("refs %s" % ", ".join(sorted(got["ref"])))
+    if got["unreachable"]:
+        problems.append("%d unreachable object(s)" % len(got["unreachable"]))
+    if got["reflog"] != ["reset: moving to origin/main"]:
+        problems.append("reflog %s" % " | ".join(got["reflog"]))
+    return problems
+
+
 def setup(box, forge, ctx, plugin, tmp):
-    """The forge with the task's workspace as its repository, arm C's
-    initialisation commit, the seed issue; the plugin and the forge's `gh` in
-    the sandbox, whose workspace becomes a clone at that commit. Returns it."""
+    """The forge with the task's native repository as its origin (the same
+    commit the image holds), arm C's initialisation commit on `main`, the
+    seed issue; the plugin and the forge's `gh` in the sandbox, whose
+    workspace becomes a fresh clone at that commit. Returns it."""
     app = Path(tmp) / "app"
-    shutil.copytree(ctx["workspace"], app)
-    env = {**forge.env, **STAMP}
-    git(app, "init", "-q", "-b", "main", env=env)
-    git(app, "add", "-A", "-f", env=env)
-    git(app, "commit", "-q", "--allow-empty", "-m", "the task's starter code", env=env)
+    native_commit = native.commit(ctx["workspace"], app)
+    ignored = native.git(app, "status", "--porcelain", "--ignored", "--untracked-files=all")
+    if ignored:
+        # left out of the native commit, and out of sight of every check here
+        raise RuntimeError("the starter holds ignored files: " + ignored.replace("\n", " "))
+    native.git(app, "branch", "-q", "-m", "main")
     forge.start(app)
     files = init_files(plugin["repo"], plugin["commit"], plugin["config"])
     base = forge.channel("init-commit", b64(json.dumps(files))).strip().splitlines()[-1]
@@ -230,15 +290,14 @@ def setup(box, forge, ctx, plugin, tmp):
     shutil.copy(HIL / "forge_client.py", Path(tmp) / "bin" / "gh")
     os.chmod(Path(tmp) / "bin" / "gh", 0o755)
     box.put(Path(tmp) / "bin", BIN)
-    url = "http://%s:%d" % (box.host, forge.port)
-    head = box.sh(
-        "git init -q -b main . && git remote add origin %s/git/origin.git && "
-        "git fetch -q origin && "
-        "git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main && "
-        "git reset -q --hard origin/main && git rev-parse HEAD" % url
-    ).stdout.split()[-1]
-    if head != base:
-        raise RuntimeError("the sandbox's workspace is not at arm C's base commit")
+    problems = modes_problems(box)
+    if problems:
+        raise sandbox.ContainerMismatch(sandbox.PREFIX + getattr(box, "name", "local"), problems)
+    url = "http://%s:%d" % box.forward(forge.port)
+    box.sh(CLONE % url)
+    problems = repository_problems(box.sh(SEEN, check=False).stdout, base, native_commit)
+    if problems:
+        raise sandbox.ContainerMismatch(sandbox.PREFIX + getattr(box, "name", "local"), problems)
     return base, url
 
 

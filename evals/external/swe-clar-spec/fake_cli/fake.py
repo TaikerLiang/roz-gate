@@ -14,7 +14,7 @@ the only "model" in this directory's tests. No model, no network.
     {"sh": "script"}           a shell script in its working directory; a
                                failure ends the call with exit code 1
     {"sleep": seconds}
-    {"spawn": "pidfile"}       a child that sleeps; its pid into that file
+    {"spawn": "pidfile"}       a child that sleeps, the path in its argv; its pid into that file
     {"ignore_sigterm": true}
     {"exit": code}
 
@@ -75,7 +75,9 @@ def main(name):
         elif kind == "sleep":
             time.sleep(arg)
         elif kind == "spawn":
-            child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
+            # the pidfile's path in its argv: a test tells this child from a
+            # later process that reuses its pid
+            child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)", arg])
             with open(arg, "w") as f:
                 f.write(str(child.pid))
         elif kind == "ignore_sigterm":

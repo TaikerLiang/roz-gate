@@ -21,10 +21,14 @@ unavailable, never assumed.
 
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import proc
 
+# the names a call's files have in the evaluator's working directory: the
+# same for every call, so nothing in them names a run, a role or a host path
+SCHEMA_NAME, LAST_NAME = "output.schema.json", "final-message.txt"
 AUTH = re.compile(r"(?i)not logged in|unauthorized|invalid api key|codex login")
 USAGE = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
 
@@ -67,13 +71,18 @@ def parse_events(events):
     }
 
 
-def summarize(events, malformed, done, model, stderr_text, last_text, schema, resume):
+def summarize(
+    events, malformed, done, model, stderr_text, last_text, schema, resume, unretrieved=False
+):
     """What one call's events say, and the call's error class (None when it
     ended well). The classes, first match wins: cli_missing, model_mismatch,
-    session_mismatch, timeout, auth, nonzero_exit, malformed_output,
-    error_result. `session_mismatch` is a reported session other than the one
-    resumed, or two different sessions reported in one call; an id that is not
-    reported on a resume is `unavailable` and is not a mismatch. Unlike
+    session_mismatch, timeout, auth, nonzero_exit, error_result,
+    output_unretrieved, malformed_output. `output_unretrieved` is a call
+    that ran but whose final message could not be copied out of its place
+    (`unretrieved`): an ordinary failure, recorded with what its events say.
+    `session_mismatch` is a reported session other than the one resumed, or
+    two different sessions reported in one call; an id that is not reported
+    on a resume is `unavailable` and is not a mismatch. Unlike
     `cli_claude`, a call that reports no model does not fail here: no codex
     event is known to carry one, so the model is recorded `unavailable` and
     the limit is the live preflight's to lift (README)."""
@@ -102,6 +111,8 @@ def summarize(events, malformed, done, model, stderr_text, last_text, schema, re
         error = "nonzero_exit"
     elif seen["failed"]:
         error = "error_result"
+    elif unretrieved:
+        error = "output_unretrieved"
     elif malformed or not seen["completed"] or last_text is None or not session_id:
         error = "malformed_output"
     else:
@@ -140,12 +151,22 @@ def run(
     cli=("codex",),
     env_allow=(),
     env_extra=None,
+    place=None,
 ):
     """One `codex exec` call. `resume` is the session to continue; without it
     a new one is created and its id read from the events. `schema` is a JSON
     Schema file for the final message. `env_allow` names the variables the
     child may inherit beyond `proc.BASE_ENV`. Returns the record; the raw
-    events are at `raw_path`, stderr and the final message beside it."""
+    events are at `raw_path`, stderr and the final message beside it.
+
+    `place` is where the process works (`sandbox.Docker` or `sandbox.Local`):
+    its directory is emptied and the schema copied in before the call, and
+    the final message copied out after it, so the command line names only
+    that directory. A copy in that fails raises before any process starts.
+    A copy out that fails is never taken for no message, and does not lose
+    the call: once the process has run there is always a record, here with
+    the error class `output_unretrieved`, its usage read from the events.
+    Without `place` the process works in `cwd` itself (the adapter's tests)."""
     # absolute: the child writes the `-o` file from its own working directory
     raw_path = Path(raw_path).resolve()
     stderr_path = raw_path.with_suffix(".stderr")
@@ -155,13 +176,30 @@ def run(
     if last_path.exists():
         raise FileExistsError(str(last_path))
     env = proc.child_env(env_allow, env_extra)
-    argv = command(cli, model, cwd, last_path, resume, effort, schema)
+    if place is None:
+        argv = command(cli, model, cwd, last_path, resume, effort, schema)
+    else:
+        place.clear()
+        if schema:
+            place.put_file(schema, SCHEMA_NAME)
+        inside = place.path(SCHEMA_NAME) if schema else None
+        argv = command(cli, model, place.workdir, place.path(LAST_NAME), resume, effort, inside)
+        cwd = place.cwd
     version = proc.cli_version(cli, env)
     done = proc.run(argv, env, cwd, prompt, timeout, raw_path, stderr_path)
+    unretrieved = False
+    if place is not None:
+        try:
+            place.get(LAST_NAME, last_path, "-f")  # False: the CLI wrote none
+        except (subprocess.CalledProcessError, OSError):
+            unretrieved = True
     events, malformed = proc.read_events(raw_path)
-    last_text = last_path.read_text() if last_path.exists() else None
+    # what a failed copy may have left is not the call's answer
+    last_text = last_path.read_text() if last_path.exists() and not unretrieved else None
     stderr_text = stderr_path.read_text(errors="replace")
-    record = summarize(events, malformed, done, model, stderr_text, last_text, schema, resume)
+    record = summarize(
+        events, malformed, done, model, stderr_text, last_text, schema, resume, unretrieved
+    )
     return {
         "cli": "codex",
         "cli_version": version,

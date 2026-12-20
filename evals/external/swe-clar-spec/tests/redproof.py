@@ -2,12 +2,14 @@
 """Red-proof the adapter and manifest tests (#479): each test must pass on this
 checkout and fail on a seeded mutant of the code it guards.
 
-    python3 tests/redproof.py [--json out.json]
+    python3 tests/redproof.py [--json out.json] [--jobs N]
 
 A mutant is this directory copied to a temporary one with one piece of text
 replaced; the test runs against the copy (SPEC_EVAL_DIR), beside a link to
 `hil-bench/`. A test with no
 mutant must be listed in GUARDS with the reason, or the run is BAD.
+A test runs once on the code as it is, and `--jobs` tries that many mutants
+at a time: the rows and the verdicts are the same at any number.
 No model, no network, no git history.
 """
 
@@ -19,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -733,7 +736,10 @@ MUTANTS = [
         '"frozen_files": None,',
         "test_manifest",
         [
-            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+            (
+                "TestApprovalDoesNotSurviveAChange.test_the_diges"
+                "t_moves_with_everything_the_protocol_freeze_fixes"
+            )
         ],
     ),
     (
@@ -743,7 +749,10 @@ MUTANTS = [
         '"limits": None,',
         "test_manifest",
         [
-            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+            (
+                "TestApprovalDoesNotSurviveAChange.test_the_diges"
+                "t_moves_with_everything_the_protocol_freeze_fixes"
+            )
         ],
     ),
     (
@@ -753,7 +762,10 @@ MUTANTS = [
         '"task_selection": None,',
         "test_manifest",
         [
-            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+            (
+                "TestApprovalDoesNotSurviveAChange.test_the_diges"
+                "t_moves_with_everything_the_protocol_freeze_fixes"
+            )
         ],
     ),
     (
@@ -763,7 +775,10 @@ MUTANTS = [
         '"schedule": None,',
         "test_manifest",
         [
-            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+            (
+                "TestApprovalDoesNotSurviveAChange.test_the_diges"
+                "t_moves_with_everything_the_protocol_freeze_fixes"
+            )
         ],
     ),
     (
@@ -773,7 +788,10 @@ MUTANTS = [
         'fixed = {\n        "protocol_revision": None,',
         "test_manifest",
         [
-            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+            (
+                "TestApprovalDoesNotSurviveAChange.test_the_diges"
+                "t_moves_with_everything_the_protocol_freeze_fixes"
+            )
         ],
     ),
     (
@@ -791,7 +809,10 @@ MUTANTS = [
         "if False:",
         "test_manifest",
         [
-            "TestApprovalDoesNotSurviveAChange.test_a_revision_raised_without_a_freeze_is_a_check_problem"
+            (
+                "TestApprovalDoesNotSurviveAChange.test_a_revis"
+                "ion_raised_without_a_freeze_is_a_check_problem"
+            )
         ],
     ),
     # ---- spec_eval.py: the generate refusal ----
@@ -818,7 +839,10 @@ MUTANTS = [
         "elif False:",
         "test_manifest",
         [
-            "TestGenerateRefusal.test_an_execution_freeze_for_another_protocol_revision_refuses_generate"
+            (
+                "TestGenerateRefusal.test_an_execution_freeze_"
+                "for_another_protocol_revision_refuses_generate"
+            )
         ],
     ),
     (
@@ -1139,8 +1163,8 @@ MUTANTS = [
     (
         "client_adapter.py",
         "provenance: where a question was asked is not kept",
-        '"origin": origin,',
-        '"origin": None,',
+        '"origin": origin,\n            "asked": text,\n            "client"',
+        '"origin": None,\n            "asked": text,\n            "client"',
         "test_client",
         ["TestProvenance.test_the_question_keeps_where_it_was_asked"],
     ),
@@ -1595,8 +1619,8 @@ MUTANTS = [
     (
         "client_adapter.py",
         "record: a line separator in a message splits its record",
-        'self.log.read_text().split("\\n") if line]',
-        "self.log.read_text().splitlines() if line]",
+        'log.read_text().split("\\n") if line]',
+        "log.read_text().splitlines() if line]",
         "test_client",
         ["TestRequests.test_a_line_separator_in_a_message_keeps_the_log_readable"],
     ),
@@ -1894,7 +1918,10 @@ MUTANTS = [
         "role: {}",
         "test_manifest",
         [
-            "TestApprovalIsForOneRuntimeConfiguration.test_each_part_moves_the_runtime_digest_and_not_the_protocol_digest"
+            (
+                "TestApprovalIsForOneRuntimeConfiguration.test_each_par"
+                "t_moves_the_runtime_digest_and_not_the_protocol_digest"
+            )
         ],
     ),
     (
@@ -1904,7 +1931,10 @@ MUTANTS = [
         '"cli": {},',
         "test_manifest",
         [
-            "TestApprovalIsForOneRuntimeConfiguration.test_each_part_moves_the_runtime_digest_and_not_the_protocol_digest"
+            (
+                "TestApprovalIsForOneRuntimeConfiguration.test_each_par"
+                "t_moves_the_runtime_digest_and_not_the_protocol_digest"
+            )
         ],
     ),
     (
@@ -1931,7 +1961,10 @@ MUTANTS = [
         '        "task_selection"',
         "test_manifest",
         [
-            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_everything_the_protocol_freeze_fixes"
+            (
+                "TestApprovalDoesNotSurviveAChange.test_the_diges"
+                "t_moves_with_everything_the_protocol_freeze_fixes"
+            )
         ],
     ),
     # ---- task_context.py: what is read of a task, and what never is ----
@@ -2223,14 +2256,6 @@ MUTANTS = [
     ),
     (
         "arms.py",
-        "the workspace is not put in the sandbox",
-        '            box.put(ctx["workspace"], ".")\n',
-        "",
-        "test_arms",
-        ["TestDirectArms.test_the_workspace_is_the_tasks"],
-    ),
-    (
-        "arms.py",
         "a run with no specification is completed",
         'if artifact["files"] else ("no_artifact", None)',
         'if True else ("no_artifact", None)',
@@ -2360,8 +2385,8 @@ MUTANTS = [
     (
         "arms.py",
         "a sandbox failure is not caught",
-        "FAILED = (subprocess.SubprocessError, OSError, RuntimeError)",
-        "FAILED = ()",
+        "        except Exception as error:",
+        "        except () as error:",
         "test_arms",
         [
             "TestOutcomes.test_a_sandbox_that_fails_is_infrastructure_and_nothing_is_retried",
@@ -2372,8 +2397,8 @@ MUTANTS = [
     (
         "arms.py",
         "the sandbox is left running",
-        "        finally:\n            box.stop()",
-        "        finally:\n            pass",
+        "        finally:\n            left = box.stop() or []",
+        "        finally:\n            left = []",
         "test_arms",
         [
             "TestOutcomes.test_the_sandbox_is_removed_after_a_good_run_too",
@@ -2430,6 +2455,108 @@ MUTANTS = [
     ),
     (
         "sandbox.py",
+        "a started container is not inspected",
+        "        if problems:\n            raise ContainerMismatch",
+        "        if False:\n            raise ContainerMismatch",
+        "test_arms",
+        [
+            "TestCommandLines.test_a_container_that_is_not_the_one_asked_for_is_a_mismatch",
+            (
+                "TestContainerMismatch.test_a_candidate_contain"
+                "er_that_is_not_the_one_asked_for_makes_no_call"
+            ),
+        ],
+    ),
+    (
+        "sandbox.py",
+        "a mount is not a mismatch",
+        '    if container.get("Mounts") or host.get("Binds"):',
+        "    if False:",
+        "test_arms",
+        ["TestCommandLines.test_a_container_that_is_not_the_one_asked_for_is_a_mismatch"],
+    ),
+    (
+        "sandbox.py",
+        "a privileged container is not a mismatch",
+        '    if host.get("Privileged"):',
+        "    if False:",
+        "test_arms",
+        ["TestCommandLines.test_a_container_that_is_not_the_one_asked_for_is_a_mismatch"],
+    ),
+    (
+        "sandbox.py",
+        "the user is not compared",
+        '    return {"image": image, "user": value("--user"),',
+        '    return {"image": image,',
+        "test_arms",
+        ["TestCommandLines.test_a_container_that_is_not_the_one_asked_for_is_a_mismatch"],
+    ),
+    (
+        "arms.py",
+        "a container mismatch is an ordinary infrastructure failure",
+        "        except sandbox.ContainerMismatch as error:",
+        "        except ZeroDivisionError as error:",
+        "test_arms",
+        [
+            (
+                "TestContainerMismatch.test_a_candidate_contain"
+                "er_that_is_not_the_one_asked_for_makes_no_call"
+            ),
+            (
+                "TestContainerMismatch.test_an_evaluator_contai"
+                "ner_that_is_not_the_one_asked_for_makes_no_call"
+            ),
+        ],
+    ),
+    (
+        "proc.py",
+        "a container mismatch is not an integrity class",
+        '"session_mismatch", "container_mismatch")',
+        '"session_mismatch")',
+        "test_arms",
+        [
+            (
+                "TestContainerMismatch.test_a_candidate_contain"
+                "er_that_is_not_the_one_asked_for_makes_no_call"
+            )
+        ],
+    ),
+    (
+        "sandbox.py",
+        "a candidate runs as the image's user (root)",
+        '        "--user", CANDIDATE_USER,\n',
+        "",
+        "test_arms",
+        ["TestCommandLines.test_a_candidate_container_takes_the_tasks_limits_and_one_network"],
+    ),
+    (
+        "sandbox.py",
+        "a directory outside the workspace is made as the container's user",
+        '        root = ["-u", "0"] if dest.startswith("/") else []',
+        "        root = []",
+        "test_arms",
+        ["TestCommandLines.test_the_docker_sandbox_runs_these_command_lines"],
+    ),
+    (
+        "sandbox.py",
+        "every directory is made by root, the workspace's too",
+        '        root = ["-u", "0"] if dest.startswith("/") else []',
+        '        root = ["-u", "0"]',
+        "test_arms",
+        ["TestCommandLines.test_the_docker_sandbox_runs_these_command_lines"],
+    ),
+    (
+        "drive_c.py",
+        "the plugin goes where uid 1000 cannot read it",
+        'PLUGIN_DIR = "/opt/spec479/roz-gate"',
+        'PLUGIN_DIR = "/root/.claude/plugins/roz-gate"',
+        "test_arms",
+        [
+            "TestArmC.test_the_plugin_at_the_pin_and_the_initialisation_are_in_the_sandbox",
+        ],
+    ),
+    (
+        "sandbox.py",
         "a candidate container has no memory limit",
         '"--memory", "%dm" % resources["memory_mb"],',
         "",
@@ -2446,11 +2573,122 @@ MUTANTS = [
     ),
     (
         "sandbox.py",
-        "the evaluator container mounts the host too",
-        '"-v", f"{d}:{d}", "-w", d,',
-        '"-v", f"{d}:{d}", "-v", "/:/host", "-w", d,',
+        "the evaluator container mounts a host directory",
+        '"-w", EVALUATOR_DIR, pinned(image), "sleep"',
+        '"-v", "/tmp/d:/work", "-w", EVALUATOR_DIR, pinned(image), "sleep"',
         "test_arms",
-        ["TestCommandLines.test_the_evaluator_container_mounts_its_own_directory_and_nothing_else"],
+        [
+            (
+                "TestCommandLines.test_the_evaluator_containe"
+                "r_has_no_mount_and_works_in_work_as_uid_1000"
+            )
+        ],
+    ),
+    (
+        "sandbox.py",
+        "the evaluator container runs as the image's user",
+        '"--user", EVALUATOR_USER, "-w", EVALUATOR_DIR, pinned(image), "sleep"',
+        '"-w", EVALUATOR_DIR, pinned(image), "sleep"',
+        "test_arms",
+        [
+            (
+                "TestCommandLines.test_the_evaluator_containe"
+                "r_has_no_mount_and_works_in_work_as_uid_1000"
+            )
+        ],
+    ),
+    (
+        "sandbox.py",
+        "the evaluator's directory is not emptied",
+        '"find", self.workdir, "-mindepth", "1", "-delete")',
+        '"find", self.workdir, "-mindepth", "1")',
+        "test_arms",
+        ["TestCommandLines.test_the_evaluator_files_go_in_and_out_by_copy"],
+    ),
+    (
+        "sandbox.py",
+        "a file is probed as a directory",
+        '"sh", "-c", HAS, "sh", kind,',
+        '"sh", "-c", HAS, "sh", "-d",',
+        "test_arms",
+        ["TestCommandLines.test_the_evaluator_files_go_in_and_out_by_copy"],
+    ),
+    (
+        "sandbox.py",
+        "a file is copied in under its host name",
+        'self._docker("cp", str(source), f"{PREFIX}{self.name}:{self.path(name)}")',
+        'self._docker("cp", str(source), f"{PREFIX}{self.name}:{self.workdir}")',
+        "test_arms",
+        ["TestCommandLines.test_the_evaluator_files_go_in_and_out_by_copy"],
+    ),
+    (
+        "sandbox.py",
+        "a failed copy in is let pass",
+        'self._docker("cp", str(source), f"{PREFIX}{self.name}:{self.path(name)}")',
+        'self._docker("cp", str(source), f"{PREFIX}{self.name}:{self.path(name)}", check=False)',
+        "test_arms",
+        [
+            (
+                "TestCommandLines.test_a_file_that_cannot_be_"
+                "copied_is_a_failure_and_an_absent_one_is_not"
+            )
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "the evaluator's directory keeps what the last call left",
+        "        place.clear()\n",
+        "",
+        "test_client",
+        ["TestEvaluatorPlace.test_the_working_directory_is_emptied_between_calls"],
+    ),
+    (
+        "cli_codex.py",
+        "the schema is not copied in",
+        "            place.put_file(schema, SCHEMA_NAME)",
+        "            pass",
+        "test_client",
+        [
+            "TestEvaluatorPlace.test_the_working_directory_is_emptied_between_calls",
+            "TestEvaluatorPlace.test_a_copy_in_that_fails_starts_no_process",
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "no copy in comes before the call",
+        "        if schema:\n"
+        "            place.put_file(schema, SCHEMA_NAME)\n"
+        "        inside = place.path(SCHEMA_NAME) if schema else None\n",
+        "        inside = place.path(SCHEMA_NAME) if schema else None\n",
+        "test_arms",
+        ["TestEvaluatorPlace.test_a_copy_in_that_fails_ends_the_run_before_any_evaluator_call"],
+    ),
+    (
+        "sandbox.py",
+        "a message the CLI never wrote is a failed copy",
+        "            if not self.path(path).is_file():\n                return False",
+        "            if not self.path(path).is_file():\n                raise OSError(path)",
+        "test_client",
+        ["TestEvaluatorPlace.test_a_message_the_cli_never_wrote_is_no_message"],
+    ),
+    (
+        "cli_codex.py",
+        "a failed copy out reads as no message",
+        "            unretrieved = True\n",
+        "            pass\n",
+        "test_client",
+        [
+            "TestEvaluatorPlace."
+            "test_a_copy_out_that_fails_is_not_taken_for_no_message_and_the_call_is_kept"
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "the process is pointed at the host's directory",
+        "argv = command(cli, model, place.workdir, place.path(LAST_NAME), resume, effort, inside)",
+        "argv = command(cli, model, cwd, place.path(LAST_NAME), resume, effort, inside)",
+        "test_arms",
+        ["TestEvaluatorPlace.test_nothing_a_role_sees_names_the_run_the_arm_or_the_user"],
     ),
     (
         "sandbox.py",
@@ -2463,8 +2701,8 @@ MUTANTS = [
     (
         "sandbox.py",
         "the container is stopped, not removed",
-        'self._docker("rm", "-f", PREFIX + self.name, check=False)',
-        'self._docker("stop", PREFIX + self.name, check=False)',
+        '            self._docker("rm", "-f", name, check=False)',
+        '            self._docker("stop", name, check=False)',
         "test_arms",
         ["TestCommandLines.test_the_docker_sandbox_runs_these_command_lines"],
     ),
@@ -2651,8 +2889,8 @@ MUTANTS = [
     (
         "arms.py",
         "the dialogue's summary is arm B's only",
-        '"dialogue": dialogue_summary(dialogue.records()) if dialogue else None,',
-        '"dialogue": dialogue_summary(dialogue.records()) if arm == "B" else None,',
+        "dialogue_summary(dialogue.records(), dialogue.partial()) if dialogue else None,",
+        'dialogue_summary(dialogue.records(), dialogue.partial()) if arm == "B" else None,',
         "test_arms",
         ["TestArmCOutcomes.test_an_open_request_is_recorded_in_arm_c_too"],
     ),
@@ -2698,16 +2936,48 @@ MUTANTS = [
         "    except ZeroDivisionError as e:",
         "test_arms",
         [
-            "TestArmCOutcomes.test_a_specification_the_loop_would_not_call_ready_is_a_protocol_failure"
+            (
+                "TestArmCOutcomes.test_a_specification_the_lo"
+                "op_would_not_call_ready_is_a_protocol_failure"
+            )
         ],
     ),
     (
         "arms.py",
         "arm C runs without a round limit",
-        'needed = NEEDED + (("arm_c_rounds_per_run",) if arm == "C" else ())',
-        "needed = NEEDED",
+        '"C": ("arm_c_rounds_per_run",)}',
+        "}",
         "test_arms",
         ["TestArmCOutcomes.test_arm_c_needs_its_round_limit"],
+    ),
+    (
+        "arms.py",
+        "arm B runs without a turn limit",
+        '{"B": ("arm_b_turns_per_run",), "C"',
+        '{"C"',
+        "test_arms",
+        ["TestClarify.test_arm_b_needs_its_turn_limit"],
+    ),
+    (
+        "arms.py",
+        "arm B's turn limit allows one turn more",
+        'if len(call.records) >= call.limits["arm_b_turns_per_run"]:',
+        'if len(call.records) > call.limits["arm_b_turns_per_run"]:',
+        "test_arms",
+        [
+            "TestClarify.test_arm_b_ends_before_a_turn_past_its_limit_and_keeps_what_was_written",
+        ],
+    ),
+    (
+        "arms.py",
+        "arm B's turn limit ends a run that finished on its last turn",
+        "            return failed\n        if not said.strip():",
+        (
+            '            return failed if len(call.records) < 2 else ("round_limit", "x")\n'
+            "        if not said.strip():"
+        ),
+        "test_arms",
+        ["TestClarify.test_a_run_that_finishes_on_its_last_allowed_turn_is_complete"],
     ),
     # ---- judge.py: validation, blindness, re-judgment, what is judged ----
     (
@@ -2988,24 +3258,46 @@ MUTANTS = [
         "",
         "test_manifest",
         [
-            "TestApprovalIsForOneRuntimeConfiguration.test_each_part_moves_the_runtime_digest_and_not_the_protocol_digest",
+            (
+                "TestApprovalIsForOneRuntimeConfiguration.test_each_par"
+                "t_moves_the_runtime_digest_and_not_the_protocol_digest"
+            ),
         ],
     ),
     (
         "spec_eval.py",
         "the candidate's container mounts the run directory",
-        '        "box": sandbox.Docker(run_id, create, task["workdir"], cand["cli"]),',
-        '        "box": sandbox.Docker(run_id, [*create[:2], "-v", f"{run_dir}:/run", *create[2:]], task["workdir"], cand["cli"]),',  # noqa: E501
+        (
+            '            name, create, task["workdir"], cand["cli"], '
+            'egress=doors(manifest, "candidate")'
+        ),
+        '            name, [*create[:2], "-v", f"{run_dir}:/run", *create[2:]], task["workdir"], cand["cli"], egress=doors(manifest, "candidate")',  # noqa: E501
         "test_manifest",
         ["TestEntryPoints.test_a_candidate_container_is_the_manifests_and_mounts_nothing"],
     ),
     (
         "spec_eval.py",
-        "the evaluator's container mounts the whole run",
-        'sandbox.evaluator_create(name, ev["image"], ev["network"], d), str(d), ev["cli"]',
-        'sandbox.evaluator_create(name, ev["image"], ev["network"], run_dir), str(d), ev["cli"]',
+        "the evaluator's container works in the run's directory",
+        '            sandbox.EVALUATOR_DIR, ev["cli"],',
+        '            str(d), ev["cli"],',
         "test_manifest",
         ["TestEntryPoints.test_the_evaluator_roles_get_their_own_container_and_directory"],
+    ),
+    (
+        "spec_eval.py",
+        "the evaluator roles' calls are not placed in their container",
+        '            "place": made["evaluator"],\n',
+        "",
+        "test_manifest",
+        ["TestEntryPoints.test_the_evaluator_roles_get_their_own_container_and_directory"],
+    ),
+    (
+        "spec_eval.py",
+        "the judge's call is not placed in its container",
+        '                "place": box,\n',
+        "",
+        "test_manifest",
+        ["TestEntryPoints.test_the_judges_container_has_no_mount_and_is_removed"],
     ),
     (
         "spec_eval.py",
@@ -3029,10 +3321,10 @@ MUTANTS = [
     (
         "spec_eval.py",
         "the judge's container is left running",
-        "        finally:\n            box.stop()\n",
-        "        finally:\n            pass\n",
+        "            left = box.stop()\n            if left:\n",
+        "            left = []\n            if left:\n",
         "test_manifest",
-        ["TestEntryPoints.test_the_judges_container_mounts_its_working_directory_and_is_removed"],
+        ["TestEntryPoints.test_the_judges_container_has_no_mount_and_is_removed"],
     ),
     (
         "spec_eval.py",
@@ -3069,8 +3361,8 @@ MUTANTS = [
     (
         "spec_eval.py",
         "the evaluator's container outlives a broken run",
-        '            if made["evaluator"]:\n                made["evaluator"].stop()',
-        "            pass",
+        'teardown=made["evaluator"].stop if made["evaluator"] else None,',
+        "teardown=lambda: [],",
         "test_manifest",
         [
             "TestEntryPoints.test_the_evaluators_container_is_removed_when_a_run_breaks",
@@ -3087,18 +3379,54 @@ MUTANTS = [
     ),
     (
         "arm_c_config.json",
-        "arm C's test command is another",
-        '"SWECLAR-005": {\n      "test": "python /public_tests/test_public.py"',
-        '"SWECLAR-005": {\n      "test": "pytest"',
+        "a task's test is upstream's own command again",
+        '"SWECLAR-005": {\n      "test": "sh -c',
+        '"SWECLAR-005": {\n      "test": "python /public_tests/test_public.py", "was": "sh -c',
         "test_manifest",
-        ["TestCommittedManifest.test_arm_c_is_configured_for_the_three_tasks_and_frozen"],
+        [
+            "TestCommittedManifest.test_arm_c_is_configured_for_the_three_tasks_and_frozen",
+            (
+                "TestCommittedManifest.test_arm_cs_test_comm"
+                "ands_say_they_do_not_apply_and_never_succeed"
+            ),
+        ],
+    ),
+    (
+        "arm_c_config.json",
+        "the acceptance placeholder reports a success",
+        'no acceptance test is run\\" >&2; exit 1',
+        'no acceptance test is run\\" >&2; exit 0',
+        "test_manifest",
+        [
+            "TestCommittedManifest.test_arm_c_is_configured_for_the_three_tasks_and_frozen",
+            (
+                "TestCommittedManifest.test_arm_cs_test_comm"
+                "ands_say_they_do_not_apply_and_never_succeed"
+            ),
+        ],
+    ),
+    (
+        "arm_c_config.json",
+        "upstream's command is dropped",
+        '"upstream_public_test": {',
+        '"upstream_public_test_": {',
+        "test_manifest",
+        ["TestCommittedManifest.test_upstreams_own_test_command_is_kept_as_provenance_only"],
+    ),
+    (
+        "arm_c_config.json",
+        "upstream's command joins a task's configuration",
+        '"SWECLAR-020": {\n      "test"',
+        '"SWECLAR-020": {\n      "upstream_public_test": "x",\n      "test"',
+        "test_manifest",
+        ["TestCommittedManifest.test_upstreams_own_test_command_is_kept_as_provenance_only"],
     ),
     # ---- drive_c.py: the sandbox's branch is not the host's choice ----
     (
         "drive_c.py",
         "the workspace's branch name is left to the host",
-        '"git init -q -b main . &&',
-        '"git init -q . &&',
+        "rm -rf .git && git init -q -b main . &&",
+        "rm -rf .git && git init -q . &&",
         "test_arms",
         ["TestArmC.test_the_workspaces_branch_is_main_whatever_the_host_calls_it"],
     ),
@@ -3320,38 +3648,47 @@ MUTANTS = [
     (
         "proc.py",
         "another model is an ordinary failure",
-        'INTEGRITY = ("model_mismatch", "model_unreported", "session_mismatch")',
-        'INTEGRITY = ("model_unreported", "session_mismatch")',
+        '("model_mismatch", "model_unreported", "session_mismatch", "container_mismatch")',
+        '("model_unreported", "session_mismatch", "container_mismatch")',
         "test_arms",
         [
-            "TestOutcomes.test_a_candidate_call_that_is_not_the_approved_instrument_is_an_integrity_violation",
+            (
+                "TestOutcomes.test_a_candidate_call_that_is_not_t"
+                "he_approved_instrument_is_an_integrity_violation"
+            ),
             "TestOutcomes.test_an_evaluator_call_that_is_not_the_approved_instrument_is_one_too",
-            "TestArmCOutcomes.test_an_evaluator_integrity_violation_reaches_arm_c_through_the_holder",
+            (
+                "TestArmCOutcomes.test_an_evaluator_integrit"
+                "y_violation_reaches_arm_c_through_the_holder"
+            ),
         ],
     ),
     (
         "proc.py",
         "another model is an ordinary failure of the judge",
-        'INTEGRITY = ("model_mismatch", "model_unreported", "session_mismatch")',
-        'INTEGRITY = ("model_unreported", "session_mismatch")',
+        '("model_mismatch", "model_unreported", "session_mismatch", "container_mismatch")',
+        '("model_unreported", "session_mismatch", "container_mismatch")',
         "test_judge",
         ["TestJudgment.test_a_failed_call_says_whether_it_was_an_integrity_violation"],
     ),
     (
         "proc.py",
         "an unreported model is an ordinary failure",
-        'INTEGRITY = ("model_mismatch", "model_unreported", "session_mismatch")',
-        'INTEGRITY = ("model_mismatch", "session_mismatch")',
+        '("model_mismatch", "model_unreported", "session_mismatch", "container_mismatch")',
+        '("model_mismatch", "session_mismatch", "container_mismatch")',
         "test_arms",
         [
-            "TestOutcomes.test_a_candidate_call_that_is_not_the_approved_instrument_is_an_integrity_violation"
+            (
+                "TestOutcomes.test_a_candidate_call_that_is_not_t"
+                "he_approved_instrument_is_an_integrity_violation"
+            )
         ],
     ),
     (
         "proc.py",
         "another session is an ordinary failure",
-        'INTEGRITY = ("model_mismatch", "model_unreported", "session_mismatch")',
-        'INTEGRITY = ("model_mismatch", "model_unreported")',
+        '("model_mismatch", "model_unreported", "session_mismatch", "container_mismatch")',
+        '("model_mismatch", "model_unreported", "container_mismatch")',
         "test_arms",
         ["TestOutcomes.test_every_call_of_a_run_is_read_for_integrity"],
     ),
@@ -3369,19 +3706,22 @@ MUTANTS = [
     (
         "arms.py",
         "the evaluator's calls are not read for integrity",
-        '            for role in ("client", "supervisor"):',
-        "            for role in ():",
+        '        for role in ("client", "supervisor")\n',
+        "        for role in ()\n",
         "test_arms",
         [
             "TestOutcomes.test_an_evaluator_call_that_is_not_the_approved_instrument_is_one_too",
-            "TestArmCOutcomes.test_an_evaluator_integrity_violation_reaches_arm_c_through_the_holder",
+            (
+                "TestArmCOutcomes.test_an_evaluator_integrit"
+                "y_violation_reaches_arm_c_through_the_holder"
+            ),
         ],
     ),
     (
         "arms.py",
         "the Supervisor's calls are not read for integrity",
-        '            for role in ("client", "supervisor"):',
-        '            for role in ("client",):',
+        '        for role in ("client", "supervisor")\n',
+        '        for role in ("client",)\n',
         "test_arms",
         [
             "TestOutcomes.test_an_evaluator_call_that_is_not_the_approved_instrument_is_one_too",
@@ -3395,7 +3735,10 @@ MUTANTS = [
         '"integrity_violations": [] and integrity(',
         "test_arms",
         [
-            "TestOutcomes.test_a_candidate_call_that_is_not_the_approved_instrument_is_an_integrity_violation",
+            (
+                "TestOutcomes.test_a_candidate_call_that_is_not_t"
+                "he_approved_instrument_is_an_integrity_violation"
+            ),
             "TestOutcomes.test_an_evaluator_call_that_is_not_the_approved_instrument_is_one_too",
         ],
     ),
@@ -3435,15 +3778,15 @@ MUTANTS = [
     (
         "sandbox.py",
         "a probe that failed reads as an absent directory",
-        "        if probe.returncode == 1:",
-        "        if probe.returncode:",
+        '        if probe.returncode == 0 and probe.stdout == "absent\\n":',
+        '        if probe.returncode == 0 or probe.stdout == "absent\\n":',
         "test_arms",
         ["TestCommandLines.test_a_directory_that_cannot_be_fetched_is_a_failure_not_an_absence"],
     ),
     (
         "sandbox.py",
         "an absent directory is a failure",
-        "        if probe.returncode == 1:",
+        '        if probe.returncode == 0 and probe.stdout == "absent\\n":',
         "        if False:",
         "test_arms",
         ["TestCommandLines.test_a_directory_the_container_lacks_is_not_fetched"],
@@ -3451,7 +3794,7 @@ MUTANTS = [
     (
         "sandbox.py",
         "a failed probe is followed by a copy",
-        "        if probe.returncode:\n            raise",
+        '        if probe.returncode or probe.stdout != "present\\n":\n            raise',
         "        if False:\n            raise",
         "test_arms",
         ["TestCommandLines.test_a_directory_that_cannot_be_fetched_is_a_failure_not_an_absence"],
@@ -3463,7 +3806,10 @@ MUTANTS = [
         "box.get(DELIVERY_DIR, fetched) and False:",
         "test_arms",
         [
-            "TestOutcomes.test_a_specification_that_cannot_be_fetched_is_infrastructure_with_no_artifact"
+            (
+                "TestOutcomes.test_a_specification_that_cannot"
+                "_be_fetched_is_infrastructure_with_no_artifact"
+            )
         ],
     ),
     (
@@ -3563,7 +3909,6 @@ MUTANTS = [
         "",
         "test_arms",
         [
-            "TestStopBoundary.test_a_base_file_an_ignore_rule_matches_is_a_violation_when_changed",
             "TestStopBoundary.test_an_index_flag_does_not_hide_a_changed_file",
         ],
     ),
@@ -3611,6 +3956,2170 @@ MUTANTS = [
         "test_manifest",
         ["TestEntryPoints.test_a_sealed_run_with_no_manifest_stops_the_schedule"],
     ),
+    # ---- PR 4: partial exchanges, every run sealed ----
+    (
+        "client_adapter.py",
+        "an exchange the limit stops leaves no record",
+        'f.write(json.dumps(cut, ensure_ascii=False) + "\\n")',
+        "pass",
+        "test_client",
+        ["TestRunLimit.test_an_exchange_the_limit_stops_between_two_calls_is_kept_apart"],
+    ),
+    (
+        "client_adapter.py",
+        "an exchange the limit stops is logged as an exchange",
+        'with open(self.cut, "a") as f:',
+        'with open(self.log, "a") as f:',
+        "test_client",
+        ["TestRunLimit.test_an_exchange_the_limit_stops_between_two_calls_is_kept_apart"],
+    ),
+    (
+        "client_adapter.py",
+        "an exchange the limit stops loses its attempts",
+        '"attempts": self.attempts,',
+        '"attempts": [],',
+        "test_client",
+        ["TestRunLimit.test_an_exchange_the_limit_stops_between_two_calls_is_kept_apart"],
+    ),
+    (
+        "client_adapter.py",
+        "an exchange the limit stops reads as one that ended",
+        '+ "\\n")\n                raise\n',
+        '+ "\\n")\n                return None\n',
+        "test_client",
+        ["TestRunLimit.test_an_exchange_the_limit_stops_between_two_calls_is_kept_apart"],
+    ),
+    (
+        "arms.py",
+        "a defect's traceback is not kept",
+        "f.write(traceback.format_exc())",
+        'f.write("")',
+        "test_arms",
+        ["TestOutcomes.test_a_defect_ends_the_run_sealed_with_its_traceback"],
+    ),
+    (
+        "arms.py",
+        "only a known failure of the sandbox is sealed",
+        "        except Exception as error:",
+        "        except OSError as error:",
+        "test_arms",
+        ["TestOutcomes.test_a_defect_ends_the_run_sealed_with_its_traceback"],
+    ),
+    (
+        "arms.py",
+        "a traceback is written for every run",
+        (
+            '            with open(run_dir / ERROR, "x") as f:\n'
+            "                f.write(traceback.format_exc())\n"
+            "        finally:\n            left = box.stop() or []"
+        ),
+        (
+            "        finally:\n            left = box.stop() or []\n"
+            "            (run_dir / ERROR).write_text('')"
+        ),
+        "test_arms",
+        ["TestOutcomes.test_a_run_that_ends_on_no_exception_has_no_traceback"],
+    ),
+    (
+        "arms.py",
+        "the exchanges the limit stopped are not counted",
+        '"partial_exchanges": len(partial),',
+        '"partial_exchanges": 0,',
+        "test_arms",
+        ["TestOutcomes.test_an_exchange_the_wall_limit_stops_between_two_calls_is_kept"],
+    ),
+    (
+        "arms.py",
+        "the evaluator's usage is not kept",
+        "                *evaluator_calls(made),\n",
+        "",
+        "test_arms",
+        ["TestOutcomes.test_the_usage_of_every_call_of_a_run_is_kept_with_its_role"],
+    ),
+    (
+        "arms.py",
+        "the calls of a stopped exchange are not in the usage",
+        "made = exchanges + dialogue.partial() if dialogue else []",
+        "made = exchanges",
+        "test_arms",
+        ["TestOutcomes.test_an_exchange_the_wall_limit_stops_between_two_calls_is_kept"],
+    ),
+    (
+        "arms.py",
+        "a usage line does not say whose call it was",
+        '{"role": role, "call": where, **{k: r[k] for k in kept}}',
+        "{k: r[k] for k in kept}",
+        "test_arms",
+        ["TestOutcomes.test_the_usage_of_every_call_of_a_run_is_kept_with_its_role"],
+    ),
+    (
+        "arms.py",
+        "the setup's dialogue is not the run's",
+        "                dialogue = setup()",
+        "                setup()",
+        "test_arms",
+        ["TestOutcomes.test_the_dialogue_a_setup_returns_is_the_runs"],
+    ),
+    (
+        "arms.py",
+        "the setup runs outside the run's failure handling",
+        "        try:\n            if setup:\n                dialogue = setup()",
+        "        if setup:\n            dialogue = setup()\n        try:",
+        "test_arms",
+        ["TestOutcomes.test_a_setup_that_fails_ends_the_run_sealed_before_any_call"],
+    ),
+    (
+        "spec_eval.py",
+        "an infrastructure outcome does not end the invocation",
+        'if record["outcome"] == "infrastructure":',
+        "if False:",
+        "test_manifest",
+        [
+            (
+                "TestEntryPoints.test_an_infrastructure_outcom"
+                "e_ends_the_invocation_and_a_later_one_goes_on"
+            )
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "the evaluator is started outside the run",
+        '            setup=evaluator if made["evaluator"] else None,\n',
+        "",
+        "test_manifest",
+        [
+            "TestEntryPoints.test_the_dialogue_is_made_by_the_runs_setup",
+            "TestEntryPoints.test_generate_runs_the_schedule_in_its_order",
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "the evaluator's container is not started",
+        '            made["evaluator"].start()\n            return client_adapter.Dialogue',
+        "            return client_adapter.Dialogue",
+        "test_manifest",
+        ["TestEntryPoints.test_generate_runs_the_schedule_in_its_order"],
+    ),
+    # ---- PR 4: a dialogue nothing stopped ----
+    (
+        "client_adapter.py",
+        "every dialogue has a partial log",
+        'self.cut = self.dir / "partial.jsonl"\n',
+        'self.cut = self.dir / "partial.jsonl"\n        self.cut.touch()\n',
+        "test_client",
+        ["TestRunLimit.test_a_dialogue_nothing_stopped_has_no_partial_exchange"],
+    ),
+    (
+        "client_adapter.py",
+        "the attempt the limit stopped is kept as a failed call",
+        '                    "attempts": self.attempts,',
+        (
+            '                    "attempts": [{**a, "client_call": {"error": "timeout"}}'
+            " for a in self.attempts],"
+        ),
+        "test_client",
+        ["TestRunLimit.test_a_partial_exchange_never_holds_a_call_that_failed"],
+    ),
+    (
+        "client_adapter.py",
+        "a call the limit cut short is taken as the limit stopping the exchange",
+        "        return record, {k: record[k] for k in CALL_KEYS}",
+        (
+            '        if record["error"] == "timeout" and self.deadline is not None:\n'
+            "            raise OutOfTime()\n"
+            "        return record, {k: record[k] for k in CALL_KEYS}"
+        ),
+        "test_client",
+        ["TestRunLimit.test_a_call_gets_the_time_that_is_left_when_that_is_less"],
+    ),
+    # ---- PR 4: the starting repository (initial_git_state_2026_12_19) ----
+    (
+        "native.py",
+        "the workspace's .git is compared too",
+        '        dirs[:] = [d for d in dirs if d != ".git"]\n',
+        "",
+        "test_arms",
+        [
+            (
+                "TestNativeWorkspace.test_the_images_workspace_"
+                "is_the_pinned_starter_in_its_native_repository"
+            )
+        ],
+    ),
+    (
+        "native.py",
+        "a mode is not compared",
+        "oct(stat.S_IMODE(st.st_mode))",
+        '""',
+        "test_arms",
+        ["TestNativeWorkspace.test_a_mode_that_differs_from_the_starter_is_a_mismatch"],
+    ),
+    (
+        "native.py",
+        "a content is not compared",
+        "hashlib.sha256(data).hexdigest()",
+        '""',
+        "test_arms",
+        ["TestNativeWorkspace.test_a_file_that_differs_from_the_starter_is_a_mismatch"],
+    ),
+    (
+        "native.py",
+        "an added path is not found",
+        '            found.append({"path": path, "change": "added"})\n',
+        "            pass\n",
+        "test_arms",
+        [
+            "TestNativeWorkspace.test_a_file_that_differs_from_the_starter_is_a_mismatch",
+            "TestDirectArms.test_a_file_written_outside_the_specification_is_a_boundary_violation",
+        ],
+    ),
+    (
+        "native.py",
+        "a removed path is not found",
+        '            found.append({"path": path, "change": "removed"})\n',
+        "            pass\n",
+        "test_arms",
+        ["TestDirectArms.test_a_product_file_changed_or_removed_is_a_boundary_violation_too"],
+    ),
+    (
+        "native.py",
+        "another HEAD is the native one",
+        'if seen["head"] != sha:',
+        "if False:",
+        "test_arms",
+        ["TestNativeWorkspace.test_a_repository_that_is_not_the_native_one_is_a_mismatch"],
+    ),
+    (
+        "native.py",
+        "another branch is master",
+        'if seen["branch"] != "refs/heads/" + BRANCH:',
+        "if False:",
+        "test_arms",
+        ["TestNativeWorkspace.test_a_repository_that_is_not_the_native_one_is_a_mismatch"],
+    ),
+    (
+        "native.py",
+        "another ref is allowed",
+        'if seen["ref"] != ["refs/heads/" + BRANCH]:',
+        "if False:",
+        "test_arms",
+        ["TestNativeWorkspace.test_a_repository_that_is_not_the_native_one_is_a_mismatch"],
+    ),
+    (
+        "native.py",
+        "a status that is not clean is allowed",
+        'if seen["status"]:',
+        "if False:",
+        "test_arms",
+        ["TestNativeWorkspace.test_a_workspace_that_is_not_clean_is_a_mismatch"],
+    ),
+    (
+        "native.py",
+        "the native commit is not upstream's",
+        '"GIT_AUTHOR_DATE": "2000-01-01T00:00:00Z"',
+        '"GIT_AUTHOR_DATE": "2000-01-02T00:00:00Z"',
+        "test_arms",
+        ["TestArmC.test_the_sandbox_is_a_fresh_clone_of_main_on_the_native_commit"],
+    ),
+    (
+        "arms.py",
+        "an image that differs is run in",
+        "            if problems:\n                name = sandbox.PREFIX",
+        "            if False:\n                name = sandbox.PREFIX",
+        "test_arms",
+        [
+            "TestNativeWorkspace.test_a_file_that_differs_from_the_starter_is_a_mismatch",
+            "TestNativeWorkspace.test_a_mode_that_differs_from_the_starter_is_a_mismatch",
+            "TestNativeWorkspace.test_a_repository_that_is_not_the_native_one_is_a_mismatch",
+            "TestNativeWorkspace.test_a_workspace_that_is_not_clean_is_a_mismatch",
+        ],
+    ),
+    (
+        "arms.py",
+        "the starter is copied over the image again",
+        '            try:\n                if arm == "C":',
+        (
+            '            box.put(ctx["workspace"], ".")\n           '
+            ' try:\n                if arm == "C":'
+        ),
+        "test_arms",
+        [
+            (
+                "TestNativeWorkspace.test_the_images_workspace_"
+                "is_the_pinned_starter_in_its_native_repository"
+            )
+        ],
+    ),
+    (
+        "arms.py",
+        "a workspace change in A, B or O is not looked for",
+        'moved = [] if arm == "C" else native.changed(box, ctx["workspace"], (DELIVERY_DIR,))',
+        "moved = []",
+        "test_arms",
+        [
+            "TestDirectArms.test_a_file_written_outside_the_specification_is_a_boundary_violation",
+            "TestDirectArms.test_a_product_file_changed_or_removed_is_a_boundary_violation_too",
+        ],
+    ),
+    (
+        "arms.py",
+        "the specification is a workspace change",
+        'native.changed(box, ctx["workspace"], (DELIVERY_DIR,))',
+        'native.changed(box, ctx["workspace"], ())',
+        "test_arms",
+        ["TestDirectArms.test_git_and_the_specification_are_not_a_workspace_change"],
+    ),
+    (
+        "arms.py",
+        "what the run would have ended as is lost",
+        '                    "ended_as": ended,\n',
+        "",
+        "test_arms",
+        [
+            "TestDirectArms.test_a_file_written_outside_the_specification_is_a_boundary_violation",
+            "TestDirectArms.test_a_product_file_changed_or_removed_is_a_boundary_violation_too",
+        ],
+    ),
+    (
+        "arms.py",
+        "a run with no specification ended as completed",
+        'ended = failed[0] if failed else "completed" if fetched.is_dir() else "no_artifact"',
+        'ended = failed[0] if failed else "completed"',
+        "test_arms",
+        ["TestDirectArms.test_a_file_written_outside_the_specification_is_a_boundary_violation"],
+    ),
+    (
+        "drive_c.py",
+        "the image's repository is kept (the old setup)",
+        '    "rm -rf .git && git init -q -b main . && git remote add origin',
+        '    "git init -q -b main . && git remote add origin',
+        "test_arms",
+        [
+            "TestArmC.test_the_images_own_history_branch_and_remote_are_not_kept",
+            "TestArmC.test_the_sandbox_is_a_fresh_clone_of_main_on_the_native_commit",
+        ],
+    ),
+    (
+        "drive_c.py",
+        "main tracks nothing",
+        ' && git branch -q --set-upstream-to=origin/main main"',
+        '"',
+        "test_arms",
+        ["TestArmC.test_the_sandbox_is_a_fresh_clone_of_main_on_the_native_commit"],
+    ),
+    (
+        "drive_c.py",
+        "the origin is on master",
+        '    native.git(app, "branch", "-q", "-m", "main")\n',
+        "",
+        "test_arms",
+        ["TestArmC.test_the_sandbox_is_a_fresh_clone_of_main_on_the_native_commit"],
+    ),
+    (
+        "drive_c.py",
+        "a starter with ignored files is run",
+        "    if ignored:\n",
+        "    if False:\n",
+        "test_arms",
+        [
+            (
+                "TestStopBoundary.test_a_starter_file_its_own_i"
+                "gnore_rule_matches_ends_the_run_before_any_call"
+            )
+        ],
+    ),
+    (
+        "drive_c.py",
+        "a repository left otherwise is used",
+        (
+            "    problems = repository_problems(box.sh(SEEN,"
+            " check=False).stdout, base, native_commit)\n    if problems:"
+        ),
+        (
+            "    problems = repository_problems(box.sh(SEEN,"
+            " check=False).stdout, base, native_commit)\n    if False:"
+        ),
+        "test_arms",
+        ["TestArmC.test_a_sandbox_repository_left_otherwise_ends_the_setup"],
+    ),
+    (
+        "drive_c.py",
+        "unreachable objects are not listed",
+        "    \"git fsck --unreachable --no-reflogs 2>&1 | sed 's/^/unreachable /'; \"\n",
+        "",
+        "test_arms",
+        ["TestArmC.test_a_sandbox_repository_left_otherwise_ends_the_setup"],
+    ),
+    (
+        "drive_c.py",
+        "another head is the base",
+        'want = {"head": base,',
+        'want = {"head": None,',
+        "test_arms",
+        [
+            "TestArmC.test_a_sandbox_repository_not_as_set_up_is_a_mismatch",
+            "TestArmC.test_the_run_ends_at_ready_for_dev_and_starts_no_further_pass",
+        ],
+    ),
+    (
+        "drive_c.py",
+        "another ref is allowed in the sandbox",
+        '    if sorted(got["ref"]) != refs:',
+        "    if False:",
+        "test_arms",
+        [
+            "TestArmC.test_a_sandbox_repository_not_as_set_up_is_a_mismatch",
+            "TestArmC.test_a_sandbox_repository_left_otherwise_ends_the_setup",
+        ],
+    ),
+    (
+        "drive_c.py",
+        "an unreachable object is allowed",
+        '    if got["unreachable"]:',
+        "    if False:",
+        "test_arms",
+        [
+            "TestArmC.test_a_sandbox_repository_not_as_set_up_is_a_mismatch",
+            "TestArmC.test_a_sandbox_repository_left_otherwise_ends_the_setup",
+        ],
+    ),
+    (
+        "drive_c.py",
+        "another reflog entry is allowed",
+        '    if got["reflog"] != ["reset: moving to origin/main"]:',
+        "    if False:",
+        "test_arms",
+        [
+            "TestArmC.test_a_sandbox_repository_not_as_set_up_is_a_mismatch",
+            "TestArmC.test_a_sandbox_repository_left_otherwise_ends_the_setup",
+        ],
+    ),
+    (
+        "drive_c.py",
+        "unreadable plugin files are allowed",
+        (
+            "    if problems:\n        raise sandbox.ContainerMismatch(sandbox.PREFIX"
+            ' + getattr(box, "name", "local"), problems)\n    url ='
+        ),
+        (
+            "    if False:\n        raise sandbox.ContainerMismatch(sandbox.PREFIX"
+            ' + getattr(box, "name", "local"), problems)\n    url ='
+        ),
+        "test_arms",
+        ["TestArmC.test_a_plugin_the_candidates_user_cannot_read_ends_the_setup"],
+    ),
+    (
+        "drive_c.py",
+        "an unreadable plugin file is not found",
+        "-type f ! -perm -0444 -print",
+        "-type f -name nothing -print",
+        "test_arms",
+        [
+            "TestArmC.test_what_the_candidates_user_cannot_read_or_run_is_a_mismatch",
+            "TestArmC.test_a_plugin_the_candidates_user_cannot_read_ends_the_setup",
+        ],
+    ),
+    (
+        "drive_c.py",
+        "an unreadable plugin directory is not found",
+        "-type d ! -perm -0555 -print",
+        "-type d -name nothing -print",
+        "test_arms",
+        ["TestArmC.test_what_the_candidates_user_cannot_read_or_run_is_a_mismatch"],
+    ),
+    (
+        "drive_c.py",
+        "gh's mode is not checked",
+        "find '{gh}' ! -perm 0755 -print; ",
+        "",
+        "test_arms",
+        ["TestArmC.test_what_the_candidates_user_cannot_read_or_run_is_a_mismatch"],
+    ),
+    (
+        "sandbox.py",
+        "a copy outside the workspace keeps the host's modes",
+        '            self._docker("exec", *root, PREFIX + self.name, "chmod", "-R", "a+rX,go-w",',
+        '            self._docker("exec", *root, PREFIX + self.name, "true", "-R", "a+rX,go-w",',
+        "test_arms",
+        ["TestCommandLines.test_the_docker_sandbox_runs_these_command_lines"],
+    ),
+    (
+        "sandbox.py",
+        "the tests' stand-in runs a script anywhere",
+        "        if not (root.is_relative_to(temp) and root != temp and cwd.is_relative_to(root)):",
+        "        if False:",
+        "test_arms",
+        ["TestArmC.test_the_tests_stand_in_runs_a_script_only_in_its_box_under_the_temp_dir"],
+    ),
+    (
+        "sandbox.py",
+        "the temp dir itself is a box",
+        " and root != temp and ",
+        " and ",
+        "test_arms",
+        ["TestArmC.test_the_tests_stand_in_runs_a_script_only_in_its_box_under_the_temp_dir"],
+    ),
+    (
+        "sandbox.py",
+        "a working directory may leave its box",
+        " and cwd.is_relative_to(root)):",
+        "):",
+        "test_arms",
+        ["TestArmC.test_the_tests_stand_in_runs_a_script_only_in_its_box_under_the_temp_dir"],
+    ),
+    # ---- PR 4: Langfuse payload files ----
+    (
+        "langfuse_payloads.py",
+        "a candidate call is not a generation",
+        "            spans.append(s)\n",
+        "",
+        "test_export",
+        ["TestPayloadFiles.test_a_runs_trace_holds_its_calls_and_exchanges_in_order"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the Client's and Supervisor's calls are dropped",
+        "            spans += inner\n",
+        "",
+        "test_export",
+        ["TestPayloadFiles.test_a_runs_trace_holds_its_calls_and_exchanges_in_order"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "a call under an exchange hangs from the root",
+        "g, t = generation(lf, trace_id, gid, name, t, a[role], sid, given, said)",
+        "g, t = generation(lf, trace_id, gid, name, t, a[role], root, given, said)",
+        "test_export",
+        ["TestPayloadFiles.test_a_runs_trace_holds_its_calls_and_exchanges_in_order"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "spans start at the same time",
+        "            s, t = generation(",
+        "            s, _ = generation(",
+        "test_export",
+        ["TestPayloadFiles.test_a_runs_trace_holds_its_calls_and_exchanges_in_order"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the Client's texts leave as text",
+        "                    said = json.dumps({k: sealed(v) for k, v in only.items()})",
+        "                    said = json.dumps(only)",
+        "test_export",
+        ["TestPayloadFiles.test_evaluator_only_text_leaves_as_its_hash_and_length"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the judge's prompt leaves as text",
+        'json.dumps({"prompt": sealed(only["prompt"])}),',
+        'json.dumps({"prompt": only["prompt"]}),',
+        "test_export",
+        ["TestPayloadFiles.test_evaluator_only_text_leaves_as_its_hash_and_length"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the judge's output leaves as text",
+        'json.dumps({"output": sealed(only["output"])}),',
+        'json.dumps({"output": only["output"]}),',
+        "test_export",
+        ["TestPayloadFiles.test_evaluator_only_text_leaves_as_its_hash_and_length"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the length is of characters, not bytes",
+        '    return {"sha256": hashlib.sha256(data).hexdigest(), "length": len(data)}',
+        '    return {"sha256": hashlib.sha256(data).hexdigest(), "length": len(text) + 1}',
+        "test_export",
+        ["TestPayloadFiles.test_evaluator_only_text_leaves_as_its_hash_and_length"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "a judgment is not tied to its run's trace",
+        (
+            '("langfuse.trace.metadata.run_trace_id", lf.hid(32,'
+            ' "spec479", "run", run.get("run_id"))),'
+        ),
+        '("langfuse.trace.metadata.run_trace_id", None),',
+        "test_export",
+        ["TestPayloadFiles.test_one_trace_per_run_and_per_judgment"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "judgments are not exported",
+        (
+            '    traces += [("judgment", j["judgment_id"],'
+            ' judgment_trace(lf, j)) for j in h["judgments"]]\n'
+        ),
+        "",
+        "test_export",
+        [
+            "TestPayloadFiles.test_one_trace_per_run_and_per_judgment",
+            "TestPayloadFiles.test_evaluator_only_text_leaves_as_its_hash_and_length",
+        ],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the run's scores are not given",
+        '        score(lf, trace_id, "calls", outcome.get("calls", 0), "NUMERIC"),\n',
+        "",
+        "test_export",
+        ["TestPayloadFiles.test_a_runs_trace_holds_its_calls_and_exchanges_in_order"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "an existing directory is written into",
+        "    dest.mkdir(parents=True, exist_ok=False)",
+        "    dest.mkdir(parents=True, exist_ok=True)",
+        "test_export",
+        ["TestPayloadFiles.test_a_changed_run_or_an_existing_directory_writes_nothing"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the history is read after the directory is made",
+        (
+            "    h = history.read(out, run=run)  # refuses before"
+            " anything is written\n    lf = exporter()\n"
+        ),
+        (
+            "    Path(dest).mkdir(parents=True, exist_ok=True)\n    h = history.read(out,"
+            " run=run)  # refuses before anything is written\n    lf = exporter()\n"
+        ),
+        "test_export",
+        ["TestPayloadFiles.test_a_changed_run_or_an_existing_directory_writes_nothing"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the ids are not the history's",
+        '    trace_id = lf.hid(32, "spec479", "run", run["run_id"])',
+        '    trace_id = lf.hid(32, "spec479", "run", run["run_id"], id(run))',
+        "test_export",
+        [
+            "TestPayloadFiles.test_the_same_history_gives_the_same_files",
+            "TestPayloadFiles.test_one_trace_per_run_and_per_judgment",
+        ],
+    ),
+    (
+        "langfuse_payloads.py",
+        "the exporter's copy is not recorded",
+        "    copy = hashlib.sha256(REPLAY_EXPORTER.read_bytes()).hexdigest()",
+        '    copy = ""',
+        "test_export",
+        ["TestPayloadFiles.test_one_trace_per_run_and_per_judgment"],
+    ),
+    (
+        "langfuse_payloads.py",
+        "a file is not what replay's exporter sends",
+        (
+            '        body = {"trace_id": trace_id, "payloads":'
+            ' lf.otlp_batches(spans), "scores": scores}'
+        ),
+        (
+            '        body = {"trace_id": trace_id, "payloads":'
+            ' lf.otlp_batches(spans[:1]) + lf.otlp_batches(spans[1:]), "scores": scores}'
+        ),
+        "test_export",
+        ["TestLoopback.test_the_files_are_what_the_replay_exporter_sends"],
+    ),
+    (
+        "spec_eval.py",
+        "a changed run is exported",
+        (
+            "        except (ledger.Unreadable, FileExistsError) as"
+            ' refused:\n            print(f"export refused'
+        ),
+        '        except FileExistsError as refused:\n            print(f"export refused',
+        "test_manifest",
+        ["TestEntryPoints.test_the_export_writes_files_without_a_model_and_refuses_a_changed_run"],
+    ),
+    # ---- PR 4: end to end ----
+    (
+        "history.py",
+        "a judgment is not tied to its run (end to end)",
+        '            by_id[j["run"]["run_id"]]["judgments"].append(j["judgment_id"])',
+        "            pass",
+        "test_e2e",
+        [
+            "TestArms.test_four_arms_run_judged_and_read_back_consistently",
+            "TestEntryPoints.test_the_whole_pilot_through_the_entry_points",
+        ],
+    ),
+    (
+        "langfuse_payloads.py",
+        "judgments are not exported (end to end)",
+        (
+            '    traces += [("judgment", j["judgment_id"], judgment_trace(lf, j))'
+            ' for j in h["judgments"]]\n'
+        ),
+        "",
+        "test_e2e",
+        [
+            "TestArms.test_four_arms_run_judged_and_read_back_consistently",
+            "TestEntryPoints.test_the_whole_pilot_through_the_entry_points",
+        ],
+    ),
+    (
+        "report.py",
+        "no ordinal table is written (end to end)",
+        "    for n in range(1, max(map(len, nth.values()), default=0) + 1):",
+        "    for n in range(1, 1):",
+        "test_e2e",
+        [
+            "TestArms.test_four_arms_run_judged_and_read_back_consistently",
+            "TestEntryPoints.test_the_whole_pilot_through_the_entry_points",
+        ],
+    ),
+    # ---- PR 4: end to end through the entry points ----
+    (
+        "spec_eval.py",
+        "the report entry point has no report module (end to end)",
+        "import proc\nimport report\n",
+        "import proc\n",
+        "test_e2e",
+        ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
+    ),
+    (
+        "spec_eval.py",
+        "generate runs a named run that is not the next (end to end)",
+        '        if args.run not in (None, entry["run_id"]):',
+        "        if False:",
+        "test_e2e",
+        ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
+    ),
+    (
+        "spec_eval.py",
+        "a sealed run is generated again (end to end)",
+        (
+            "        if problem:\n                print(problem, file=sys.stderr)\n"
+            "                return 1\n            continue\n"
+        ),
+        (
+            "        if problem:\n                print(problem, file=sys.stderr)\n"
+            "                return 1\n"
+        ),
+        "test_e2e",
+        ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
+    ),
+    (
+        "spec_eval.py",
+        "an integrity violation does not stop the invocation (end to end)",
+        '        if record["integrity_violations"]:',
+        "        if False:",
+        "test_e2e",
+        ["TestEntryPoints.test_an_integrity_violation_stops_the_schedule_now_and_later"],
+    ),
+    (
+        "spec_eval.py",
+        "a sealed integrity violation is passed over (end to end)",
+        '    if outcome["integrity_violations"]:\n        return stopped(',
+        "    if False:\n        return stopped(",
+        "test_e2e",
+        ["TestEntryPoints.test_an_integrity_violation_stops_the_schedule_now_and_later"],
+    ),
+    (
+        "spec_eval.py",
+        "the pilot's limits are not asked before a run (end to end)",
+        '        problem = budget(args.out, entry["arm"], limits)',
+        "        problem = None",
+        "test_e2e",
+        ["TestEntryPoints.test_a_pilot_limit_reached_refuses_the_next_run_and_starts_nothing"],
+    ),
+    (
+        "spec_eval.py",
+        "a switch selects a scripted CLI",
+        '            s.add_argument("--codex", default="codex", help="the codex executable")\n',
+        '            s.add_argument("--codex", default="codex", help="the codex executable")\n'
+        '            s.add_argument("--fake-cli", help="a scripted CLI")\n',
+        "test_e2e",
+        [
+            "TestEntryPoints.test_no_switch_and_no_manifest_field_selects_a_scripted_cli_or_a_local_box"
+        ],
+    ),
+    (
+        "manifest.json",
+        "a manifest field selects a local box",
+        '  "containers": {\n',
+        '  "containers": {\n    "local_box": null,\n',
+        "test_e2e",
+        [
+            "TestEntryPoints.test_no_switch_and_no_manifest_field_selects_a_scripted_cli_or_a_local_box"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "the entry points' code names sandbox.Local",
+        "import sandbox\n",
+        "import sandbox\nfrom sandbox import Local  # noqa: F401\n",
+        "test_e2e",
+        [
+            "TestEntryPoints.test_no_switch_and_no_manifest_field_selects_a_scripted_cli_or_a_local_box"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "the entry points' code names the fake CLIs",
+        'STUB = "evals/replay/forge-stub/gh"\n',
+        'STUB = "evals/replay/forge-stub/gh"\nFAKES = "fake_cli/claude"\n',
+        "test_e2e",
+        [
+            "TestEntryPoints.test_no_switch_and_no_manifest_field_selects_a_scripted_cli_or_a_local_box"
+        ],
+    ),
+    (
+        "drive_c.py",
+        "the forge's input pipe is left open (end to end)",
+        "            self.proc.stdin.close()\n",
+        "",
+        "test_e2e",
+        ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
+    ),
+    # ---- PR 4: judgments tallied only under the current conditions (Paul's review) ----
+    (
+        "report.py",
+        "a judgment with no recorded condition matches no approval",
+        "now.get(k) is not None and ",
+        "",
+        "test_report",
+        ["TestReport.test_a_judgment_under_other_conditions_is_exploratory_and_in_no_tally"],
+    ),
+    (
+        "report.py",
+        "a judgment under other conditions is tallied",
+        '    held = [j for j in h["judgments"] if current(j, now)]\n',
+        '    held = list(h["judgments"])\n',
+        "test_report",
+        ["TestReport.test_a_judgment_under_other_conditions_is_exploratory_and_in_no_tally"],
+    ),
+    (
+        "report.py",
+        "a judgment row does not state its conditions",
+        ', *(j["conditions"][k] for k in CONDITIONS)',
+        "",
+        "test_report",
+        ["TestReport.test_each_judgment_states_its_conditions"],
+    ),
+    (
+        "report.py",
+        "a tally does not state its conditions",
+        '            "",\n            stated,\n',
+        "",
+        "test_report",
+        ["TestReport.test_each_judgment_states_its_conditions"],
+    ),
+    (
+        "history.py",
+        "a judgment's protocol digest is not read",
+        '            "protocol_digest": record.get("protocol_digest"),\n',
+        '            "protocol_digest": None,\n',
+        "test_report",
+        ["TestReport.test_each_judgment_states_its_conditions"],
+    ),
+    (
+        "spec_eval.py",
+        "a withdrawn approval's digests are current",
+        '        approved["state"] != "established"\n        or not approved["approved_by"]\n',
+        "        False\n        or False\n",
+        "test_manifest",
+        ["TestEntryPoints.test_the_reports_current_conditions_are_the_approved_ones"],
+    ),
+    (
+        "spec_eval.py",
+        "an approval for another runtime configuration is current",
+        '        or approved["runtime_digest"] != runtime_digest(manifest)\n',
+        "        or False\n",
+        "test_manifest",
+        ["TestEntryPoints.test_the_reports_current_conditions_are_the_approved_ones"],
+    ),
+    (
+        "spec_eval.py",
+        "an approval for another protocol digest is current",
+        '        or approved["protocol_digest"] != digest\n',
+        "        or False\n",
+        "test_manifest",
+        ["TestEntryPoints.test_the_reports_current_conditions_are_the_approved_ones"],
+    ),
+    (
+        "spec_eval.py",
+        "an approval for another protocol revision is current",
+        '        or approved["protocol_revision"] != manifest["protocol_freeze"]'
+        '["protocol_revision"]\n',
+        "        or False\n",
+        "test_manifest",
+        ["TestEntryPoints.test_the_reports_current_conditions_are_the_approved_ones"],
+    ),
+    # ---- PR 4: container lifecycle (Paul's review) ----
+    (
+        "sandbox.py",
+        "a container or network that is still there is not reported",
+        "            if seen.returncode == 0:\n                left.append",
+        "            if False:\n                left.append",
+        "test_arms",
+        ["TestCommandLines.test_what_a_stop_leaves_is_reported"],
+    ),
+    (
+        "sandbox.py",
+        "a check that could not be made reads as gone",
+        '            elif "no such" not in said.lower() and "not found" not in said.lower():\n',
+        "            elif False:\n",
+        "test_arms",
+        ["TestCommandLines.test_what_a_stop_leaves_is_reported"],
+    ),
+    (
+        "sandbox.py",
+        "a network that is gone reads as could not be checked",
+        ' and "not found" not in said.lower():\n',
+        ":\n",
+        "test_arms",
+        ["TestCommandLines.test_a_startup_that_fails_at_any_step_is_removed_whole"],
+    ),
+    (
+        "sandbox.py",
+        "a stop removes no door",
+        "        containers = [PREFIX + name for name in [self.name, *self.doors]]\n",
+        "        containers = [PREFIX + self.name]\n",
+        "test_arms",
+        ["TestCommandLines.test_a_startup_that_fails_at_any_step_is_removed_whole"],
+    ),
+    (
+        "spec_eval.py",
+        "the judge's container is started outside the try that stops it",
+        "        try:\n            box.start()\n            yield {",
+        "        box.start()\n        try:\n            yield {",
+        "test_manifest",
+        [
+            "TestEntryPoints.test_a_judge_container_whose_start_fails_is_removed_and_what_is_left_recorded"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "what the judge's container left is not recorded",
+        "            left = box.stop()\n            if left:\n",
+        "            left = box.stop()\n            if False:\n",
+        "test_manifest",
+        [
+            "TestEntryPoints.test_a_judge_container_whose_start_fails_is_removed_and_what_is_left_recorded"
+        ],
+    ),
+    (
+        "arms.py",
+        "the evaluator is not torn down by the run",
+        "            if teardown:\n                left += teardown() or []\n",
+        "",
+        "test_arms",
+        [
+            "TestDirectArms.test_an_evaluator_whose_start_fails_is_torn_down_too",
+            "TestDirectArms.test_what_a_cleanup_left_is_sealed_with_the_run",
+        ],
+    ),
+    (
+        "arms.py",
+        "what a cleanup left is not sealed with the run",
+        '        files[CLEANUP] = {"left": left}\n',
+        "        pass\n",
+        "test_arms",
+        ["TestDirectArms.test_what_a_cleanup_left_is_sealed_with_the_run"],
+    ),
+    (
+        "spec_eval.py",
+        "generate gives the run no teardown",
+        'teardown=made["evaluator"].stop if made["evaluator"] else None,',
+        "teardown=None,",
+        "test_manifest",
+        [
+            "TestEntryPoints.test_generate_runs_the_schedule_in_its_order",
+            "TestEntryPoints.test_the_evaluators_container_is_removed_when_a_run_breaks",
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "a failed cleanup does not refuse the next run",
+        "    failed = uncleaned(out)\n    if failed:\n        return failed\n",
+        "",
+        "test_manifest",
+        ["TestEntryPoints.test_a_cleanup_that_failed_refuses_generate_and_judge_until_resolved"],
+    ),
+    (
+        "spec_eval.py",
+        "a resolved cleanup still refuses",
+        "        if rel not in done:\n",
+        "        if True:\n",
+        "test_manifest",
+        ["TestEntryPoints.test_a_cleanup_that_failed_refuses_generate_and_judge_until_resolved"],
+    ),
+    (
+        "spec_eval.py",
+        "a judgment's failed cleanup is not seen",
+        'out.glob("judgments/*/record/" + arms.CLEANUP)',
+        'out.glob("judgments/*/none/" + arms.CLEANUP)',
+        "test_manifest",
+        ["TestEntryPoints.test_a_cleanup_that_failed_refuses_generate_and_judge_until_resolved"],
+    ),
+    # ---- PR 4: a reservation holds the grace of a call cut at its limit (Codex P2) ----
+    (
+        "ledger.py",
+        "a judgment reserves its timeout without the grace",
+        '        wall = limits["judgment_timeout_seconds"] + grace\n',
+        '        wall = limits["judgment_timeout_seconds"]\n',
+        "test_ledger",
+        [
+            "TestRefusal.test_wall_time_is_reserved_with_the_grace_of_a_call_cut_at_its_limit",
+            "TestWorstCase.test_a_judgment_is_one_call_within_its_timeout",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a run reserves its wall limit without the grace",
+        '        wall = limits["run_wall_seconds"] + grace\n',
+        '        wall = limits["run_wall_seconds"]\n',
+        "test_ledger",
+        [
+            "TestRefusal.test_wall_time_is_reserved_with_the_grace_of_a_call_cut_at_its_limit",
+            "TestWorstCase.test_a_direct_run_is_one_candidate_call_within_the_runs_wall_limit",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a refusal does not show the grace it reserved",
+        '{**{k: limits[k] for k in names}, "grace_seconds": grace}',
+        "{k: limits[k] for k in names}",
+        "test_ledger",
+        [
+            "TestWorstCase.test_arm_c_makes_one_candidate_call_a_round",
+            "TestRefusal.test_a_count_is_reserved_before_the_run",
+        ],
+    ),
+    # ---- PR 4: a FIFO is never opened, a check never hangs (Codex P2) ----
+    (
+        "native.py",
+        "the walk opens every file but a directory or a link",
+        "        elif stat.S_ISREG(st.st_mode):\n",
+        "        elif True:\n",
+        "test_arms",
+        ["TestDirectArms.test_a_fifo_in_the_workspace_is_a_change_and_never_opened"],
+    ),
+    (
+        "native.py",
+        "a special file reads as an empty regular file",
+        '            kind, data = stat.filemode(st.st_mode)[0], b""\n',
+        '            kind, data = "f", b""\n',
+        "test_arms",
+        ["TestNativeWorkspace.test_a_special_file_is_its_kind_and_mode_never_an_empty_file"],
+    ),
+    (
+        "sandbox.py",
+        "a check in a container is not bounded",
+        "check=check,\n            timeout=SH_TIMEOUT,\n        )  # fmt: skip\n\n    def put(",
+        "check=check,\n        )  # fmt: skip\n\n    def put(",
+        "test_arms",
+        ["TestCommandLines.test_a_check_in_a_container_is_bounded"],
+    ),
+    (
+        "sandbox.py",
+        "a check in the tests' stand-in is not bounded",
+        "capture_output=True, text=True,\n            timeout=SH_TIMEOUT,\n",
+        "capture_output=True, text=True,\n",
+        "test_arms",
+        ["TestDirectArms.test_a_check_that_hangs_ends_the_run_sealed"],
+    ),
+    (
+        "sandbox.py",
+        "a FIFO in a fetched directory is left out",
+        "        os.mkfifo(dest)\n",
+        "        pass\n",
+        "test_arms",
+        ["TestDirectArms.test_a_fifo_in_the_specification_is_fetched_unopened_and_not_kept"],
+    ),
+    # ---- PR 4: every call that ran is accounted for (Codex P2) ----
+    (
+        "cli_codex.py",
+        "a failed copy out raises and loses the call",
+        "        except (subprocess.CalledProcessError, OSError):\n",
+        "        except ():\n",
+        "test_cli",
+        [
+            "TestCodexCopyOut.test_a_call_whose_message_cannot_be_copied_out_is_recorded_with_its_usage"
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "a failed copy out raises and loses the dialogue's call",
+        "        except (subprocess.CalledProcessError, OSError):\n",
+        "        except ():\n",
+        "test_client",
+        [
+            "TestEvaluatorPlace."
+            "test_a_copy_out_that_fails_is_not_taken_for_no_message_and_the_call_is_kept"
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "a failed copy out raises and leaves the judgment unsealed",
+        "        except (subprocess.CalledProcessError, OSError):\n",
+        "        except ():\n",
+        "test_judge",
+        ["TestJudgment.test_a_call_whose_output_cannot_be_copied_out_is_failed_sealed_and_counted"],
+    ),
+    (
+        "cli_codex.py",
+        "a failed copy out raises and the run's call is not in usage.json",
+        "        except (subprocess.CalledProcessError, OSError):\n",
+        "        except ():\n",
+        "test_arms",
+        ["TestClarify.test_an_evaluator_call_whose_output_is_lost_ends_arm_b_and_is_counted"],
+    ),
+    (
+        "cli_codex.py",
+        "an unretrieved message is classed malformed_output",
+        '    elif unretrieved:\n        error = "output_unretrieved"\n',
+        "",
+        "test_cli",
+        [
+            "TestCodexCopyOut.test_a_call_whose_message_cannot_be_copied_out_is_recorded_with_its_usage"
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "an unretrieved message comes before an integrity violation",
+        '    if done["missing"]:\n        error = "cli_missing"\n',
+        '    if unretrieved:\n        error = "output_unretrieved"\n'
+        '    elif done["missing"]:\n        error = "cli_missing"\n',
+        "test_cli",
+        ["TestCodexCopyOut.test_an_integrity_violation_still_comes_first"],
+    ),
+    (
+        "cli_codex.py",
+        "what a failed copy left is read as the answer",
+        " if last_path.exists() and not unretrieved else None",
+        " if last_path.exists() else None",
+        "test_cli",
+        [
+            "TestCodexCopyOut.test_a_call_whose_message_cannot_be_copied_out_is_recorded_with_its_usage"
+        ],
+    ),
+    (
+        "client_adapter.py",
+        "an exchange stopped by an error other than the limit leaves no partial record",
+        "            except Exception as error:\n",
+        "            except OutOfTime as error:\n",
+        "test_client",
+        [
+            "TestEvaluatorPlace.test_a_call_made_before_a_copy_in_that_fails_is_kept",
+            "TestEvaluatorPlace.test_a_copy_in_that_fails_starts_no_process",
+        ],
+    ),
+    (
+        "client_adapter.py",
+        "an exchange stopped by an error other than the limit drops its calls from usage.json",
+        "            except Exception as error:\n",
+        "            except OutOfTime as error:\n",
+        "test_arms",
+        ["TestClarify.test_an_evaluator_call_before_a_failed_copy_in_is_counted"],
+    ),
+    (
+        "client_adapter.py",
+        "a partial exchange says the limit stopped it whatever did",
+        "                    else type(error).__name__,\n",
+        '                    else "run_wall_seconds",\n',
+        "test_client",
+        [
+            "TestEvaluatorPlace.test_a_call_made_before_a_copy_in_that_fails_is_kept",
+            "TestEvaluatorPlace.test_a_copy_in_that_fails_starts_no_process",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a run with unaccounted calls is read",
+        "                if missing:\n",
+        "                if False:\n",
+        "test_ledger",
+        ["TestCalls.test_a_run_whose_raw_calls_outnumber_its_usage_is_refused"],
+    ),
+    (
+        "ledger.py",
+        "one unaccounted call is let through",
+        "if raw > listed]",
+        "if raw > listed + 1]",
+        "test_ledger",
+        ["TestCalls.test_a_run_whose_raw_calls_outnumber_its_usage_is_refused"],
+    ),
+    (
+        "ledger.py",
+        "a run whose calls are all accounted for is refused",
+        "if raw > listed]",
+        "if raw >= listed]",
+        "test_ledger",
+        ["TestCalls.test_a_run_whose_raw_calls_are_all_in_its_usage_is_read"],
+    ),
+    (
+        "ledger.py",
+        "a candidate's stderr is counted as a call",
+        '(run_dir / "raw" / "claude").glob("*.jsonl")',
+        '(run_dir / "raw" / "claude").glob("*")',
+        "test_ledger",
+        ["TestCalls.test_a_run_whose_raw_calls_are_all_in_its_usage_is_read"],
+    ),
+    (
+        "ledger.py",
+        "an evaluator's final message is counted as a call",
+        '(run_dir / "dialogue" / "raw").glob("*.jsonl")',
+        '(run_dir / "dialogue" / "raw").glob("*")',
+        "test_ledger",
+        ["TestCalls.test_a_run_whose_raw_calls_are_all_in_its_usage_is_read"],
+    ),
+    (
+        "ledger.py",
+        "a Supervisor call is not counted as listed",
+        'roles.count("client") + roles.count("supervisor")',
+        'roles.count("client")',
+        "test_ledger",
+        ["TestCalls.test_a_run_whose_raw_calls_are_all_in_its_usage_is_read"],
+    ),
+    # ---- PR 4: the doors (4c) ----
+    (
+        "sandbox.py",
+        "a container that is gone reads as an absent path",
+        '        if probe.returncode == 0 and probe.stdout == "absent\\n":',
+        '        if probe.returncode == 1 or probe.stdout == "absent\\n":',
+        "test_arms",
+        ["TestCommandLines.test_a_directory_that_cannot_be_fetched_is_a_failure_not_an_absence"],
+    ),
+    (
+        "sandbox.py",
+        "a file put in the working directory keeps the host's mode",
+        (
+            '        self._docker("exec", "-u", "0", PREFIX + self.name, "chmod", "a+r,go-w", '
+            "self.path(name))\n"
+        ),
+        "",
+        "test_arms",
+        ["TestCommandLines.test_the_evaluator_files_go_in_and_out_by_copy"],
+    ),
+    (
+        "sandbox.py",
+        "no internal network is made",
+        '            self._docker("network", "create", "--internal", internal(self.name))\n',
+        "",
+        "test_arms",
+        ["TestCommandLines.test_a_container_with_doors_runs_these_command_lines"],
+    ),
+    (
+        "sandbox.py",
+        "a door is not put on the internal network",
+        "        if door:\n            self._docker(",
+        "        if False:\n            self._docker(",
+        "test_arms",
+        [
+            "TestCommandLines.test_a_container_with_doors_runs_these_command_lines",
+            (
+                "TestCommandLines.test_a_door_or_a_container_on_other_networks_is_a_mismatch_and_all_is_removed"
+            ),
+        ],
+    ),
+    (
+        "sandbox.py",
+        "a container on other networks passes",
+        "    if set(found) != set(want):",
+        "    if False:",
+        "test_arms",
+        [
+            "TestCommandLines.test_a_door_or_a_container_on_other_networks_is_a_mismatch_and_all_is_removed"
+        ],
+    ),
+    (
+        "sandbox.py",
+        "a door without its name passes",
+        '            if a and a not in ((found[n] or {}).get("Aliases") or [])]',
+        "            if False]",
+        "test_arms",
+        [
+            "TestCommandLines.test_a_door_or_a_container_on_other_networks_is_a_mismatch_and_all_is_removed"
+        ],
+    ),
+    (
+        "sandbox.py",
+        "the CLI is not given the proxy",
+        "        if self.egress:\n            given =",
+        "        if False:\n            given =",
+        "test_arms",
+        ["TestCommandLines.test_a_container_with_doors_runs_these_command_lines"],
+    ),
+    (
+        "sandbox.py",
+        "a container's doors are left behind",
+        "        for name in containers:\n",
+        "        for name in containers[:1]:\n",
+        "test_arms",
+        [
+            "TestCommandLines.test_a_container_with_doors_runs_these_command_lines",
+            (
+                "TestCommandLines.test_a_door_or_a_container_on_other_networks_is_a_mismatch_and_all_is_removed"
+            ),
+        ],
+    ),
+    (
+        "sandbox.py",
+        "a container's network is left behind",
+        '            self._docker("network", "rm", name, check=False)\n',
+        "            pass\n",
+        "test_arms",
+        [
+            "TestCommandLines.test_a_container_with_doors_runs_these_command_lines",
+            (
+                "TestCommandLines.test_a_door_or_a_container_on_other_networks_is_a_mismatch_and_all_is_removed"
+            ),
+        ],
+    ),
+    (
+        "sandbox.py",
+        "a door is used before it listens",
+        '        self._docker("exec", PREFIX + name, "python3", "-I", "-c", READY % port)\n',
+        "",
+        "test_arms",
+        ["TestCommandLines.test_a_container_with_doors_runs_these_command_lines"],
+    ),
+    (
+        "sandbox.py",
+        "a door's relay listens on its own loopback",
+        '    argv += ["--listen", "0.0.0.0:%d" % PROXY_PORT]',
+        '    argv += ["--listen", "127.0.0.1:%d" % PROXY_PORT]',
+        "test_arms",
+        [
+            "TestCommandLines.test_a_door_is_egress_py_on_the_outside_network_with_no_mount_and_no_variable"
+        ],
+    ),
+    (
+        "sandbox.py",
+        "the forge door gets an allow-list",
+        '    return argv + ["--forward", "%d=%s:%d" % (FORGE_PORT, HOST, forward)]',
+        (
+            '    return argv + ["--allow", "%s:%d" % (HOST, forward), "--forward", "%d=%s:%d" % '
+            "(FORGE_PORT, HOST, forward)]"
+        ),
+        "test_arms",
+        [
+            (
+                "TestCommandLines.test_a_door_is_egress_py_on_the_outside_network_with_no_mount_and_no_variable"
+            ),
+        ],
+    ),
+    (
+        "drive_c.py",
+        "arm C reaches the forge past the sandbox",
+        '    url = "http://%s:%d" % box.forward(forge.port)',
+        '    url = "http://127.0.0.1:%d" % forge.port',
+        "test_arms",
+        ["TestArmC.test_the_forge_is_reached_where_the_sandbox_says"],
+    ),
+    (
+        "spec_eval.py",
+        "a run's candidate container is named for the run",
+        "    name = sandbox.opaque()\n    create = sandbox.candidate_create(",
+        "    name = run_id\n    create = sandbox.candidate_create(",
+        "test_manifest",
+        ["TestEntryPoints.test_a_candidate_container_is_the_manifests_and_mounts_nothing"],
+    ),
+    (
+        "spec_eval.py",
+        "a run's evaluator container is named for the run",
+        '        name = sandbox.opaque()\n        made["evaluator"]',
+        '        name = "eval-" + run_id\n        made["evaluator"]',
+        "test_manifest",
+        ["TestEntryPoints.test_the_evaluator_roles_get_their_own_container_and_directory"],
+    ),
+    (
+        "spec_eval.py",
+        "the candidate's container is on the outside network",
+        '        sandbox.internal(name), task["workdir"],',
+        '        cand["network"], task["workdir"],',
+        "test_manifest",
+        ["TestEntryPoints.test_a_candidate_container_is_the_manifests_and_mounts_nothing"],
+    ),
+    (
+        "spec_eval.py",
+        "the candidate's container has no doors",
+        (
+            '            name, create, task["workdir"], cand["cli"], egress=doors(manifest, '
+            '"candidate")'
+        ),
+        '            name, create, task["workdir"], cand["cli"]',
+        "test_manifest",
+        ["TestEntryPoints.test_a_candidate_container_is_the_manifests_and_mounts_nothing"],
+    ),
+    (
+        "spec_eval.py",
+        "the judge's container has no doors",
+        (
+            '            egress=doors(manifest, "evaluator"),\n'
+            "        )  # fmt: skip\n        try:\n            box.start()"
+        ),
+        "        )  # fmt: skip\n        try:\n            box.start()",
+        "test_manifest",
+        ["TestEntryPoints.test_the_judges_container_has_no_mount_and_is_removed"],
+    ),
+    (
+        "spec_eval.py",
+        "a role's doors allow nothing",
+        '            "allow": c[role]["allow"]}',
+        '            "allow": []}',
+        "test_manifest",
+        [
+            "TestEntryPoints.test_a_candidate_container_is_the_manifests_and_mounts_nothing",
+            "TestEntryPoints.test_the_evaluator_roles_get_their_own_container_and_directory",
+            "TestEntryPoints.test_the_judges_container_has_no_mount_and_is_removed",
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "the doors' settings are not required",
+        '    "candidate": ("images", "cli", "extra_args", "network", "allow", "credential_env"),',
+        '    "candidate": ("images", "cli", "extra_args", "network", "credential_env"),',
+        "test_manifest",
+        ["TestCommittedManifest.test_no_container_setting_is_established"],
+    ),
+    (
+        "spec_eval.py",
+        "the entry points build a container with no doors (end to end)",
+        (
+            '            name, create, task["workdir"], cand["cli"], egress=doors(manifest, '
+            '"candidate")'
+        ),
+        '            name, create, task["workdir"], cand["cli"]',
+        "test_e2e",
+        ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
+    ),
+    # ---- PR 4: the report ----
+    (
+        "bundle.py",
+        "a changed run is read into the report",
+        '            problems.append(f"{rel}: changed after the seal")',
+        "            pass",
+        "test_report",
+        ["TestReport.test_a_run_that_is_not_as_it_was_sealed_is_refused"],
+    ),
+    (
+        "report.py",
+        "the judgments are taken last first",
+        ('    for j in sorted(held, key=lambda j: (j["started"] or "", j["judgment_id"])):'),
+        (
+            "    for j in reversed(sorted(held, key=lambda j:"
+            ' (j["started"] or "", j["judgment_id"]))):'
+        ),
+        "test_report",
+        ["TestReport.test_a_run_judged_twice_counts_once_in_each_ordinals_table"],
+    ),
+    (
+        "report.py",
+        "an invalid judgment takes an ordinal",
+        '        if j["status"] == "valid":\n            nth',
+        "        if True:\n            nth",
+        "test_report",
+        ["TestReport.test_an_invalid_judgment_is_listed_and_not_counted"],
+    ),
+    (
+        "report.py",
+        "every table counts the first judgment",
+        "js[n - 1] for _, js in sorted(nth.items())",
+        "js[0] for _, js in sorted(nth.items())",
+        "test_report",
+        ["TestReport.test_a_run_judged_twice_counts_once_in_each_ordinals_table"],
+    ),
+    (
+        "report.py",
+        "the runs a table covers are miscounted",
+        '" (to the second, then by judgment id)." % len(runs),',
+        '" (to the second, then by judgment id)." % len(nth),',
+        "test_report",
+        ["TestReport.test_a_run_judged_twice_counts_once_in_each_ordinals_table"],
+    ),
+    (
+        "report.py",
+        "an unset limit prints as None",
+        '"unset" if r["limit"] is None else r["limit"]',
+        'r["limit"]',
+        "test_report",
+        [
+            (
+                "TestReport.test_the_ledger_and_each_calls_us"
+                "age_are_shown_and_nothing_unobserved_is_zero"
+            )
+        ],
+    ),
+    (
+        "report.py",
+        "the ledger is left out",
+        '    lines += ["", "## Ledger", ""]\n',
+        "",
+        "test_report",
+        [
+            (
+                "TestReport.test_the_ledger_and_each_calls_us"
+                "age_are_shown_and_nothing_unobserved_is_zero"
+            )
+        ],
+    ),
+    (
+        "report.py",
+        "an unobserved figure prints as a value",
+        '    if field["class"] in ledger.OBSERVED:',
+        "    if True:",
+        "test_report",
+        [
+            (
+                "TestReport.test_the_ledger_and_each_calls_us"
+                "age_are_shown_and_nothing_unobserved_is_zero"
+            )
+        ],
+    ),
+    (
+        "report.py",
+        "a partial figure's lower bound is dropped",
+        '    if field["class"] == "partial" and field["value"] is not None:',
+        "    if False:",
+        "test_report",
+        ["TestReport.test_a_partial_figure_is_unobserved_with_its_lower_bound"],
+    ),
+    (
+        "report.py",
+        "a figure not reported breaks the report",
+        '    if not field:\n        return "unobserved (not reported)"\n',
+        "",
+        "test_report",
+        ["TestReport.test_a_partial_figure_is_unobserved_with_its_lower_bound"],
+    ),
+    (
+        "report.py",
+        "the closing statement is left out",
+        '    lines += ["", "## What this is", "", CLOSING]\n',
+        "",
+        "test_report",
+        ["TestReport.test_the_report_ends_with_what_it_is_and_is_not"],
+    ),
+    (
+        "report.py",
+        "the report carries the time it was made",
+        '    lines = ["# SWE-Clar specification pilot: report", ""]',
+        (
+            '    lines = ["# SWE-Clar specification pilot: report %d"'
+            ' % __import__("time").time_ns(), ""]'
+        ),
+        "test_report",
+        ["TestReport.test_the_same_evidence_gives_the_same_bytes_and_nothing_is_written"],
+    ),
+    (
+        "report.py",
+        "what a violated run would have ended as is not said",
+        '        reason = "%s; ended as %s" % (reason, o.get("ended_as"))\n',
+        "        pass\n",
+        "test_report",
+        ["TestReport.test_a_violation_says_what_the_run_would_have_ended_as"],
+    ),
+    (
+        "report.py",
+        "a run with no dialogue shows zeros",
+        '        len(d.get("open_requests") or []) if d else "-",',
+        '        len(d.get("open_requests") or []),',
+        "test_report",
+        ["TestReport.test_a_violation_says_what_the_run_would_have_ended_as"],
+    ),
+    (
+        "report.py",
+        "the decisions are not counted",
+        '        counts(Counter(d.get("decisions_by_source") or {})) if d else "-",',
+        '        "-",',
+        "test_report",
+        ["TestReport.test_a_run_its_dialogue_and_its_judgment_are_reported"],
+    ),
+    (
+        "report.py",
+        "hidden and visible units are counted together",
+        '        out.setdefault(seen.get(ru_id) or "unspecified", Counter())[verdict] += 1',
+        '        out.setdefault("all", Counter())[verdict] += 1',
+        "test_report",
+        ["TestReport.test_a_run_its_dialogue_and_its_judgment_are_reported"],
+    ),
+    (
+        "report.py",
+        "a judgment's status is not shown",
+        'rows.append([j["judgment_id"], j["run"]["run_id"], j["run"]["arm"], j["status"],',
+        'rows.append([j["judgment_id"], j["run"]["run_id"], j["run"]["arm"], "valid",',
+        "test_report",
+        ["TestReport.test_an_invalid_judgment_is_listed_and_not_counted"],
+    ),
+    (
+        "report.py",
+        "the totals are not summed",
+        '                totals.setdefault((j["run"]["arm"], v), Counter()).update(c)\n',
+        "                pass\n",
+        "test_report",
+        ["TestReport.test_a_run_its_dialogue_and_its_judgment_are_reported"],
+    ),
+    (
+        "report.py",
+        "the outcomes are not counted by arm",
+        '        by_arm.setdefault(r["arm"], Counter())[r["outcome"]["outcome"]] += 1\n',
+        "        pass\n",
+        "test_report",
+        ["TestReport.test_a_run_its_dialogue_and_its_judgment_are_reported"],
+    ),
+    (
+        "report.py",
+        "a pipe breaks the table",
+        '    return text.replace("|", "\\\\|").replace("\\n", " ")',
+        '    return text.replace("\\n", " ")',
+        "test_report",
+        ["TestReport.test_a_cell_cannot_break_the_table"],
+    ),
+    (
+        "report.py",
+        "a newline breaks the table",
+        '    return text.replace("|", "\\\\|").replace("\\n", " ")',
+        '    return text.replace("|", "\\\\|")',
+        "test_report",
+        ["TestReport.test_a_cell_cannot_break_the_table"],
+    ),
+    (
+        "report.py",
+        "the report is read from what is not sealed",
+        "    h = history.read(out)\n    lines",
+        "    h = {'runs': [], 'judgments': []}\n    lines",
+        "test_report",
+        [
+            "TestReport.test_a_run_its_dialogue_and_its_judgment_are_reported",
+        ],
+    ),
+    (
+        "history.py",
+        "a unit's verdict is not kept",
+        '        "unit_verdicts": {u["ru_id"]: u["verdict"] for u in units},',
+        '        "unit_verdicts": {},',
+        "test_report",
+        ["TestReport.test_a_run_its_dialogue_and_its_judgment_are_reported"],
+    ),
+    (
+        "spec_eval.py",
+        "the report takes any upstream",
+        (
+            '        late = upstream(args, manifest, [t["id"] for t in selection["tasks"]])\n'
+            '        if late:\n            print(f"report refused'
+        ),
+        (
+            '        late = upstream(args, manifest, [t["id"] for t in selection["tasks"]])\n'
+            '        if False:\n            print(f"report refused'
+        ),
+        "test_manifest",
+        ["TestGenerateRefusal.test_approved_and_confirmed_still_needs_the_pinned_checkout"],
+    ),
+    # ---- PR 4: the execution history ----
+    (
+        "history.py",
+        "an exchange is not placed after its turn",
+        '        ordered += [e for e in turned if e["origin"]["turn"] == event["n"]]\n',
+        "",
+        "test_history",
+        ["TestRunHistory.test_a_runs_calls_and_exchanges_are_in_the_order_they_happened"],
+    ),
+    (
+        "history.py",
+        "the prompt is not read",
+        '"n": n,\n                "prompt": prompt.read_text() if prompt.exists() else None,',
+        '"n": n,\n                "prompt": None,',
+        "test_history",
+        ["TestRunHistory.test_a_runs_calls_and_exchanges_are_in_the_order_they_happened"],
+    ),
+    (
+        "arms.py",
+        "the candidate's prompt is not kept",
+        '        raw.with_suffix(".prompt.txt").write_text(text)\n',
+        "",
+        "test_history",
+        ["TestRunHistory.test_a_runs_calls_and_exchanges_are_in_the_order_they_happened"],
+    ),
+    (
+        "history.py",
+        "the evaluator's own texts are dropped",
+        'if k not in ("attempt", "client_call", "supervisor_call")',
+        "if False",
+        "test_history",
+        ["TestRunHistory.test_a_runs_calls_and_exchanges_are_in_the_order_they_happened"],
+    ),
+    (
+        "history.py",
+        "a changed run is read",
+        "    changed = bundle.verify(directory)\n    if changed:",
+        "    changed = bundle.verify(directory)\n    if False:",
+        "test_history",
+        ["TestRunHistory.test_a_run_that_is_not_as_it_was_sealed_is_refused"],
+    ),
+    (
+        "history.py",
+        "a judgment is not tied to its run",
+        '            by_id[j["run"]["run_id"]]["judgments"].append(j["judgment_id"])',
+        "            pass",
+        "test_history",
+        ["TestRunHistory.test_a_judgment_belongs_to_its_run"],
+    ),
+    (
+        "history.py",
+        "one run keeps every judgment",
+        '        judgments = [j for j in judgments if j["run"]["run_id"] == run]',
+        "        pass",
+        "test_history",
+        ["TestRunHistory.test_a_judgment_belongs_to_its_run"],
+    ),
+    (
+        "history.py",
+        "the verdicts are not counted",
+        '"verdicts": dict(sorted(Counter(u["verdict"] for u in units).items())),',
+        '"verdicts": {},',
+        "test_history",
+        ["TestRunHistory.test_a_judgment_belongs_to_its_run"],
+    ),
+    (
+        "history.py",
+        "reading leaves a file behind",
+        "    root = Path(out)\n",
+        '    root = Path(out)\n    (root / "history.json").write_text("{}")\n',
+        "test_history",
+        ["TestRunHistory.test_nothing_is_written_by_reading"],
+    ),
+    (
+        "spec_eval.py",
+        "a changed run is printed as history",
+        '        except ledger.Unreadable as unreadable:\n            print(f"history refused',
+        '        except ZeroDivisionError as unreadable:\n            print(f"history refused',
+        "test_manifest",
+        [
+            (
+                "TestEntryPoints.test_the_history_is_printed_"
+                "without_a_model_and_refused_on_a_changed_run"
+            )
+        ],
+    ),
+    # ---- PR 4: the allow-list proxy ----
+    (
+        "egress.py",
+        "the allow-list is not consulted",
+        "if target(asked) not in self.server.allow:",
+        "if False:",
+        "test_egress",
+        [
+            "TestAllowList.test_a_host_that_is_not_listed_is_refused",
+            "TestAllowList.test_another_port_of_a_listed_host_is_refused",
+            "TestAllowList.test_an_ip_literal_is_refused_unless_it_is_listed",
+            "TestForward.test_a_forward_is_no_way_round_the_allow_list",
+        ],
+    ),
+    (
+        "egress.py",
+        "a listed name allows every name that ends in it",
+        "if target(asked) not in self.server.allow:",
+        "if not any(target(asked)[0].endswith(h) and target(asked)[1] == p for h, p in self.server.allow):",  # noqa: E501
+        "test_egress",
+        ["TestAllowList.test_the_match_is_exact"],
+    ),
+    (
+        "egress.py",
+        "a listed name allows every name that starts with it",
+        "if target(asked) not in self.server.allow:",
+        "if not any(asked.lower().startswith(h) and target(asked)[1] == p for h, p in self.server.allow):",  # noqa: E501
+        "test_egress",
+        ["TestAllowList.test_the_match_is_exact"],
+    ),
+    (
+        "egress.py",
+        "the port is not part of the match",
+        "if target(asked) not in self.server.allow:",
+        "if target(asked)[0] not in {h for h, _ in self.server.allow}:",
+        "test_egress",
+        ["TestAllowList.test_another_port_of_a_listed_host_is_refused"],
+    ),
+    (
+        "egress.py",
+        "a host name is matched by its case",
+        "    return host.lower(), int(port)",
+        "    return host, int(port)",
+        "test_egress",
+        ["TestAllowList.test_a_host_name_matches_in_any_case"],
+    ),
+    (
+        "egress.py",
+        "nothing is allowed",
+        "self.allow, self.log = frozenset(allow), log",
+        "self.allow, self.log = frozenset(), log",
+        "test_egress",
+        ["TestAllowList.test_a_listed_host_and_port_gets_a_tunnel"],
+    ),
+    (
+        "egress.py",
+        "another method is passed on as a tunnel",
+        'if words[0] != "CONNECT" or not asked:',
+        "if not asked:",
+        "test_egress",
+        ["TestAllowList.test_any_other_method_is_refused"],
+    ),
+    (
+        "egress.py",
+        "an unreachable target reads as a refusal",
+        'return self.reply("502 Bad Gateway")',
+        'return self.reply("403 Forbidden")',
+        "test_egress",
+        ["TestAllowList.test_a_listed_target_that_cannot_be_reached_is_said_so"],
+    ),
+    (
+        "egress.py",
+        "the log keeps the request's head",
+        '            say(self.server.log, target=asked, verdict="refused")',
+        '            say(self.server.log, target=asked, verdict="refused", head=head.decode("latin-1"))',  # noqa: E501
+        "test_egress",
+        ["TestLog.test_the_log_holds_the_target_and_the_verdict_and_nothing_else"],
+    ),
+    (
+        "egress.py",
+        "what is not a target is logged as it came",
+        'say(self.server.log, target="invalid", verdict="refused")',
+        'say(self.server.log, target=" ".join(words), verdict="refused")',
+        "test_egress",
+        ["TestLog.test_what_is_not_a_target_is_not_logged_as_one"],
+    ),
+    (
+        "egress.py",
+        "a forward goes nowhere",
+        "upstream = socket.create_connection(self.server.to, timeout=TIMEOUT)",
+        "raise OSError()",
+        "test_egress",
+        ["TestForward.test_a_forward_reaches_its_one_target"],
+    ),
+    (
+        "egress.py",
+        "a forward is always there",
+        "servers += [Forward((host, int(p)), target(to), log) for p, to in forwards]",
+        "servers += [Forward((host, int(p)), target(to), log) for p, to in [*forwards, ('0', 'localhost:1')]]",  # noqa: E501
+        "test_egress",
+        ["TestForward.test_without_a_forward_nothing_listens_but_the_proxy"],
+    ),
+    (
+        "egress.py",
+        "it answers on UDP too",
+        "import threading\n",
+        "import threading\n\nUDP = socket.SOCK_DGRAM\n",
+        "test_egress",
+        ["TestSource.test_it_imports_the_standard_library_only_and_answers_no_dns"],
+    ),
+    # ---- PR 4: the ledger and the aggregate limits ----
+    (
+        "ledger.py",
+        "a directory is counted without its seal",
+        "            if changed:\n                raise Unreadable(",
+        "            if False:\n                raise Unreadable(",
+        "test_ledger",
+        [
+            "TestCalls.test_a_directory_that_is_not_sealed_is_not_skipped",
+            "TestCalls.test_a_run_changed_after_its_seal_is_not_counted_as_recorded",
+            "TestCalls.test_a_judgment_that_is_not_sealed_is_not_skipped",
+        ],
+    ),
+    (
+        "ledger.py",
+        "the judgments are not in the ledger",
+        'for kind in ("runs", "judgments"):',
+        'for kind in ("runs",):',
+        "test_ledger",
+        [
+            "TestCalls.test_every_call_on_record_is_read_with_where_it_was_made",
+            "TestTally.test_calls_are_counted_by_role_and_judgments_apart",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a call does not say where it was made",
+        'rows += [{"where": directory.name, **u} for u in usage]',
+        "rows += usage",
+        "test_ledger",
+        ["TestCalls.test_every_call_on_record_is_read_with_where_it_was_made"],
+    ),
+    (
+        "ledger.py",
+        "an empty output directory cannot be read",
+        "for directory in sorted(root.iterdir()) if root.is_dir() else []:",
+        "for directory in sorted(root.iterdir()):",
+        "test_ledger",
+        ["TestCalls.test_nothing_on_record_is_an_empty_ledger"],
+    ),
+    (
+        "ledger.py",
+        "a lower bound is taken for the whole",
+        'OBSERVED = ("measured", "derived")',
+        'OBSERVED = ("measured", "derived", "partial")',
+        "test_ledger",
+        [
+            "TestTally.test_a_cost_that_was_not_observed_is_not_inferred",
+            "TestTally.test_tokens_reported_in_part_are_not_observed",
+        ],
+    ),
+    (
+        "ledger.py",
+        "usage that was not reported counts as none used",
+        'return field["value"] if field["class"] in OBSERVED else None',
+        'return field["value"] or 0',
+        "test_ledger",
+        [
+            "TestTally.test_a_cost_that_was_not_observed_is_not_inferred",
+            "TestRefusal.test_usage_that_was_not_observed_refuses_the_next_run",
+        ],
+    ),
+    (
+        "ledger.py",
+        "the CLI's own estimate is not taken as observed",
+        'OBSERVED = ("measured", "derived")',
+        'OBSERVED = ("measured",)',
+        "test_ledger",
+        ["TestTally.test_the_candidates_cost_is_summed_where_it_was_reported"],
+    ),
+    (
+        "ledger.py",
+        "the output tokens are not counted",
+        'for k in ("input_tokens", "output_tokens")]',
+        'for k in ("input_tokens",)]',
+        "test_ledger",
+        [
+            "TestTally.test_the_evaluators_tokens_are_its_calls_and_the_judges",
+            "TestTally.test_tokens_reported_in_part_are_not_observed",
+        ],
+    ),
+    (
+        "ledger.py",
+        "the judge's tokens are not counted",
+        'total(by["evaluator"] + by["judge"], tokens)',
+        'total(by["evaluator"], tokens)',
+        "test_ledger",
+        ["TestTally.test_the_evaluators_tokens_are_its_calls_and_the_judges"],
+    ),
+    (
+        "ledger.py",
+        "the Supervisor's calls are not counted",
+        '("evaluator", ("client", "supervisor")),',
+        '("evaluator", ("client",)),',
+        "test_ledger",
+        ["TestTally.test_calls_are_counted_by_role_and_judgments_apart"],
+    ),
+    (
+        "ledger.py",
+        "wall time is the candidate's only",
+        'total(rows, lambda r: observed(r["timing"]["wall_seconds"]))',
+        'total(by["candidate"], lambda r: observed(r["timing"]["wall_seconds"]))',
+        "test_ledger",
+        ["TestTally.test_wall_time_is_every_calls"],
+    ),
+    (
+        "ledger.py",
+        "a limit declared unenforced is enforced",
+        '"enforced": limits.get(k) not in (None, NOT_ENFORCED),',
+        '"enforced": limits.get(k) is not None,',
+        "test_ledger",
+        [
+            "TestTally.test_each_limit_says_whether_it_is_enforced",
+            "TestRefusal.test_a_limit_that_is_not_enforced_is_not_compared",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a limit with no value is enforced",
+        '"enforced": limits.get(k) not in (None, NOT_ENFORCED),',
+        '"enforced": limits.get(k) != NOT_ENFORCED,',
+        "test_ledger",
+        [
+            "TestTally.test_each_limit_says_whether_it_is_enforced",
+            "TestRefusal.test_a_limit_that_is_not_enforced_is_not_compared",
+        ],
+    ),
+    (
+        "ledger.py",
+        "nothing is reserved for the next run",
+        "elif used + add > limit:",
+        "elif used > limit:",
+        "test_ledger",
+        [
+            "TestRefusal.test_a_count_is_reserved_before_the_run",
+            "TestRefusal.test_the_evaluators_calls_are_reserved_for_the_arms_that_have_a_client",
+            "TestRefusal.test_wall_time_is_reserved_with_the_grace_of_a_call_cut_at_its_limit",
+            "TestRefusal.test_a_judgment_is_reserved",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a run that would exactly reach a limit is refused",
+        "elif used + add > limit:",
+        "elif used + add >= limit:",
+        "test_ledger",
+        [
+            "TestRefusal.test_a_count_is_reserved_before_the_run",
+            "TestRefusal.test_wall_time_is_reserved_with_the_grace_of_a_call_cut_at_its_limit",
+        ],
+    ),
+    (
+        "ledger.py",
+        "every next run is refused",
+        "        add = most.get(key)",
+        "        add = limit + 1",
+        "test_ledger",
+        ["TestRefusal.test_within_every_limit_the_next_one_may_start"],
+    ),
+    (
+        "ledger.py",
+        "unobserved usage does not stop anything",
+        '        if row["unobserved_calls"]:',
+        "        if False:",
+        "test_ledger",
+        ["TestRefusal.test_usage_that_was_not_observed_refuses_the_next_run"],
+    ),
+    (
+        "ledger.py",
+        "a usage limit may be passed before it stops anything",
+        "            if used >= limit:",
+        "            if used > limit:",
+        "test_ledger",
+        ["TestRefusal.test_a_usage_limit_that_is_reached_refuses_the_next_run"],
+    ),
+    (
+        "ledger.py",
+        "an exchange's first attempt is not counted",
+        'attempts = limits["supervisor_revisions_per_reply"] + 1',
+        'attempts = limits["supervisor_revisions_per_reply"]',
+        "test_ledger",
+        ["TestWorstCase.test_an_exchange_is_two_calls_an_attempt_and_a_run_has_its_question_limit"],
+    ),
+    (
+        "ledger.py",
+        "an attempt is taken for one call",
+        'limits["client_questions_per_run"] * 2 * attempts',
+        'limits["client_questions_per_run"] * attempts',
+        "test_ledger",
+        ["TestWorstCase.test_an_exchange_is_two_calls_an_attempt_and_a_run_has_its_question_limit"],
+    ),
+    (
+        "ledger.py",
+        "arm B is taken to make one candidate call",
+        '            turns = limits["arm_b_turns_per_run"]',
+        "            turns = 1",
+        "test_ledger",
+        [
+            "TestWorstCase.test_arm_b_makes_at_most_its_turns",
+            "TestRefusal.test_arm_bs_candidate_calls_are_reserved_too",
+        ],
+    ),
+    (
+        "ledger.py",
+        "arm C is taken to make one candidate call",
+        '            turns = limits["arm_c_rounds_per_run"]',
+        "            turns = 1",
+        "test_ledger",
+        [
+            "TestWorstCase.test_arm_c_makes_one_candidate_call_a_round",
+            "TestRefusal.test_a_count_is_reserved_before_the_run",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a judgment reserves no time",
+        "(0, 0, 1, wall)",
+        "(0, 0, 1, 0)",
+        "test_ledger",
+        [
+            "TestWorstCase.test_a_judgment_is_one_call_within_its_timeout",
+            "TestRefusal.test_wall_time_is_reserved_with_the_grace_of_a_call_cut_at_its_limit",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a judgment is not reserved",
+        "(0, 0, 1, wall)",
+        "(0, 0, 0, wall)",
+        "test_ledger",
+        ["TestRefusal.test_a_judgment_is_reserved"],
+    ),
+    (
+        "ledger.py",
+        "a run reserves no time",
+        "(turns, evaluator, 0, wall)",
+        "(turns, evaluator, 0, 0)",
+        "test_ledger",
+        [
+            "TestWorstCase.test_a_direct_run_is_one_candidate_call_within_the_runs_wall_limit",
+            "TestRefusal.test_wall_time_is_reserved_with_the_grace_of_a_call_cut_at_its_limit",
+        ],
+    ),
+    (
+        "ledger.py",
+        "a refusal does not say what its worst case follows from",
+        " (from {json.dumps(inputs, sort_keys=True)})",
+        "",
+        "test_ledger",
+        ["TestRefusal.test_a_count_is_reserved_before_the_run"],
+    ),
+    (
+        "spec_eval.py",
+        "generate does not ask the pilot's budget",
+        'problem = budget(args.out, entry["arm"], limits)',
+        "problem = None",
+        "test_manifest",
+        ["TestEntryPoints.test_the_pilots_budget_is_asked_before_every_run_and_stops_the_schedule"],
+    ),
+    (
+        "spec_eval.py",
+        "the budget is asked for another arm's worst case",
+        'problem = budget(args.out, entry["arm"], limits)',
+        'problem = budget(args.out, "A", limits)',
+        "test_manifest",
+        ["TestEntryPoints.test_the_pilots_budget_is_asked_before_every_run_and_stops_the_schedule"],
+    ),
+    (
+        "spec_eval.py",
+        "a sealed run is refused by the budget it used",
+        (
+            "                print(problem, file=sys.stderr)\n"
+            "                return 1\n"
+            "            continue\n"
+        ),
+        (
+            "                print(problem, file=sys.stderr)\n"
+            "                return 1\n"
+            '            budget(args.out, entry["arm"], limits)\n'
+            "            continue\n"
+        ),
+        "test_manifest",
+        ["TestEntryPoints.test_a_sealed_run_is_passed_over_without_asking_the_budget"],
+    ),
+    (
+        "spec_eval.py",
+        "a ledger that cannot be read stops nothing",
+        '        return f"the ledger cannot be read: {unreadable}"',
+        "        return None",
+        "test_manifest",
+        ["TestEntryPoints.test_the_budget_is_read_from_what_stands_sealed"],
+    ),
+    (
+        "spec_eval.py",
+        "judge does not ask the pilot's budget",
+        'problem = budget(args.out, "judgment", limits)',
+        "problem = None",
+        "test_manifest",
+        ["TestEntryPoints.test_judge_asks_the_budget_before_it_starts_anything"],
+    ),
+    (
+        "spec_eval.py",
+        "the ledger command hides a directory it cannot read",
+        '            print(f"ledger refused: {unreadable}", file=sys.stderr)\n            return 1',
+        "            return 0",
+        "test_manifest",
+        ["TestEntryPoints.test_the_ledger_is_printed_without_a_model_or_an_approval"],
+    ),
+    (
+        "spec_eval.py",
+        "a count may be left unenforced",
+        "if v == ledger.NOT_ENFORCED and k not in ledger.USAGE:",
+        "if False:",
+        "test_manifest",
+        ["TestEntryPoints.test_only_a_usage_limit_may_be_left_unenforced"],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break
@@ -3641,6 +6150,12 @@ def all_tests():
         "test_bundle",
         "test_arms",
         "test_judge",
+        "test_egress",
+        "test_ledger",
+        "test_history",
+        "test_export",
+        "test_report",
+        "test_e2e",
     ]
     return sorted(walk(unittest.defaultTestLoader.loadTestsFromNames(names)))
 
@@ -3665,12 +6180,27 @@ def run(module, test, code_dir):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", type=Path)
+    parser.add_argument(
+        "--jobs", type=int, default=1, help="mutants tried at once; each has its own copy"
+    )
     args = parser.parse_args()
     results, bad, proved = [], 0, set(GUARDS)
-    with tempfile.TemporaryDirectory(prefix="spec-eval-redproof-") as tmp:
+    with (
+        tempfile.TemporaryDirectory(prefix="spec-eval-redproof-") as tmp,
+        ThreadPoolExecutor(args.jobs) as pool,
+    ):
         # the manifest freezes the replay forge stub by its path from here
         (Path(tmp) / "replay").symlink_to(CODE.parents[1] / "replay")
-        for n, (target, what, original, mutant, module, tests) in enumerate(MUTANTS):
+        # a test is run on the code as it is once, whatever the number of its mutants
+        wanted = sorted({(m[4], test) for m in MUTANTS for test in m[5]})
+        current = dict(zip(wanted, pool.map(lambda w: run(*w, CODE), wanted)))
+        # one that failed beside the others is run again alone: under load a
+        # timing test can fail for the load's sake, and a row is BAD only
+        # when its test fails on this code by itself
+        current.update({w: run(*w, CODE) for w, (ok, _why) in current.items() if not ok})
+
+        def tried(numbered):
+            n, (target, what, original, mutant, module, tests) = numbered
             code = Path(tmp) / ("mutant-%d" % n) / CODE.name
             shutil.copytree(CODE, code, ignore=shutil.ignore_patterns("tests", "__pycache__"))
             # holder.py imports #439's from beside this directory
@@ -3678,17 +6208,24 @@ def main():
             src = (code / target).read_text()
             assert src.count(original) == 1, original
             (code / target).write_text(src.replace(original, mutant))
+            rows = []
             for test in tests:
-                now_ok, now_why = run(module, test, CODE)
+                now_ok, now_why = current[module, test]
                 mut_ok, mut_why = run(module, test, code)
-                row = {
-                    "test": f"{module}.{test}",
-                    "current": "pass" if now_ok else "FAIL",
-                    "mutant": what,
-                    "on_mutant": "pass" if mut_ok else "fail",
-                    "reason": mut_why if now_ok else now_why,
-                    "ok": now_ok and not mut_ok,
-                }
+                rows.append(
+                    {
+                        "test": f"{module}.{test}",
+                        "current": "pass" if now_ok else "FAIL",
+                        "mutant": what,
+                        "on_mutant": "pass" if mut_ok else "fail",
+                        "reason": mut_why if now_ok else now_why,
+                        "ok": now_ok and not mut_ok,
+                    }
+                )
+            return rows
+
+        for rows in pool.map(tried, enumerate(MUTANTS)):
+            for row in rows:
                 proved.add(row["test"])
                 bad += not row["ok"]
                 results.append(row)
