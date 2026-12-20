@@ -432,6 +432,28 @@ class TestErrors(Case):
         r = self.codex([*start, {"emit": other}, *end])
         self.assertEqual(r["error"], "nonzero_exit")
 
+    def test_codex_credit_failure_is_quota_not_a_failure_of_the_call(self):
+        # attempt 1 of the pilot (2026-12-20): the account ran dry. One call
+        # retried inside codex and still completed its turn (exit 0, was
+        # error_result); another failed and exited 1 (was nonzero_exit)
+        said = ("stream disconnected before completion: You have no credits remaining. Add "
+                "credits to continue using the API at https://platform.openai.com/settings/"
+                "organization/billing/.")  # fmt: skip
+        error = {"type": "error", "message": said}
+        failed = {"type": "turn.failed", "error": {"message": said}}
+        start = [{"emit": THREAD}, {"emit": {"type": "turn.started"}}]
+        done = [{"emit": {"type": "item.completed"}}, {"emit": TURN}, {"last_message": "x"}]
+        for steps in (
+            [*start, {"emit": error}, *done],
+            [*start, {"emit": error}, {"emit": failed}, {"exit": 1}],
+            [*start, {"emit": failed}, {"exit": 1}],
+            [{"stderr": "Error: insufficient_quota\n"}, {"exit": 1}],
+            [{"stderr": "You exceeded your current quota, please check your plan\n"}, {"exit": 1}],
+        ):
+            r = self.codex(steps)
+            self.assertEqual(r["error"], "quota")
+            self.assertNotIn(r["error"], proc.INTEGRITY)
+
     def test_error_result(self):
         failed = {**RESULT, "is_error": True, "subtype": "error_during_execution"}
         r = self.claude([{"emit": INIT}, {"emit": failed}])

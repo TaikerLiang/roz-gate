@@ -113,6 +113,13 @@ class QuestionChanged(Exception):
     """A question id already on record was asked again with another text or thread."""
 
 
+class QuotaExhausted(Exception):
+    """A Client or Supervisor call failed on the evaluator account's credit or
+    quota (`cli_codex` class `quota`). Not the candidate's doing: no terminal
+    error is logged, the exchange goes to `partial.jsonl`, the run ends
+    `infrastructure`."""
+
+
 def upstream_texts(checkout, pins):
     """The prompt texts in effect upstream for `CONTEXT_PROTOCOL`, read from the
     checkout: the two role prompts and the scope rule (constants of
@@ -326,6 +333,8 @@ class Dialogue:
             draft = call["output"]["structured"]
             if call["error"] not in (None, "malformed_output"):
                 a["decision"] = "client_unavailable"
+                if call["error"] == "quota":
+                    raise QuotaExhausted("client")
                 return end("terminal", error="client.supervision_failed")
             problem = draft_problem(draft, [u["name"] for u in units])
             if call["error"] or problem:
@@ -356,6 +365,8 @@ class Dialogue:
             review = call["output"]["structured"]
             if call["error"] not in (None, "malformed_output"):
                 a["decision"] = "supervisor_unavailable"
+                if call["error"] == "quota":
+                    raise QuotaExhausted("supervisor")
                 return end("terminal", error="client.supervision_failed")
             if isinstance(review, dict) and isinstance(review.get("violations"), list):
                 # upstream's transport: a code followed by its explanation is the code
@@ -433,7 +444,8 @@ class Dialogue:
                 client = self._respond(len(past) + 1, text, history)
             except Exception as error:
                 # the run's limit, or whatever else stops the exchange between
-                # two calls (a copy into the evaluator's place that fails): the
+                # two calls (a copy into the evaluator's place that fails, a
+                # call that failed on the account's credit or quota): the
                 # calls already made are kept, so their spend is accounted for
                 cut = {
                     "question_id": question_id,

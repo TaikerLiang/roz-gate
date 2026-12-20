@@ -321,6 +321,25 @@ class TestClarify(RunCase):
         self.assertEqual([u["role"] for u in usage], ["candidate", "client"])
         self.assertIsNone(ledger.unaccounted(run_dir, usage))
 
+    def test_an_evaluator_out_of_credit_ends_arm_b_as_infrastructure(self):
+        # attempt 1 of the pilot: such a run ended dialogue_ended, as if the
+        # candidate had caused it
+        dry = [
+            {"emit": {"type": "thread.started", "thread_id": "s"}},
+            {"emit": {"type": "turn.failed", "error": {"message": "no credits remaining"}}},
+            {"exit": 1},
+        ]
+        calls = [self.turn("Which colour?", wrote())]
+        out, run_dir, _ = self.generate("B", calls, [dry])
+        self.assertEqual((out["outcome"], out["reason"]), ("infrastructure", "QuotaExhausted"))
+        self.assertEqual((out["integrity_violations"], out["dialogue"]["partial_exchanges"]),
+                         ([], 1))  # fmt: skip
+        usage = json.loads((run_dir / "usage.json").read_text())
+        self.assertEqual([(u["role"], u["error"]) for u in usage],
+                         [("candidate", None), ("client", "quota")])  # fmt: skip
+        self.assertIsNone(ledger.unaccounted(run_dir, usage))
+        self.assertIn("QuotaExhausted", (run_dir / "error.txt").read_text())
+
     def test_arm_b_ends_before_a_turn_past_its_limit_and_keeps_what_was_written(self):
         # recommendation lines naming no open request: the policy rejects
         # each one and asks the Client nothing, so only the turn limit ends it
@@ -1272,6 +1291,24 @@ class TestArmCOutcomes(ArmCCase):
         out, _, _ = self.run_c([{"sh": QUESTION % ""}], [], [], replies=not_defined())
         self.assertEqual(out["dialogue"]["open_requests"], ["R001"])
         self.assertEqual(out["outcome"], "stalled")
+
+    def test_an_evaluator_out_of_credit_ends_arm_c_as_infrastructure(self):
+        # attempt 1 of the pilot: such a run ended blocked, as if the
+        # candidate had caused it
+        dry = [
+            {"emit": {"type": "thread.started", "thread_id": "s"}},
+            {"emit": {"type": "error", "message": "You have no credits remaining."}},
+            {"emit": TURN},
+            {"last_message": ""},
+        ]
+        out, run_dir, _ = self.run_c(
+            [{"sh": QUESTION % " ← ✅ recommended"}], [{"sh": SUMMARY}], replies=[dry]
+        )
+        self.assertEqual((out["outcome"], out["reason"]), ("infrastructure", "QuotaExhausted"))
+        self.assertEqual(out["dialogue"]["partial_exchanges"], 1)
+        usage = json.loads((run_dir / "usage.json").read_text())
+        self.assertEqual([(u["role"], u["error"]) for u in usage],
+                         [("candidate", None), ("client", "quota")])  # fmt: skip
 
     def test_two_rounds_that_change_nothing_stall_the_run(self):
         out, _, _ = self.run_c([], [], [])
