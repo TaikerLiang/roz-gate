@@ -1572,5 +1572,127 @@ class TestCommittedManifest(unittest.TestCase):
         self.assertEqual(len(self.manifest["design"]["schedule"]), 12)
 
 
+# a stand-in for `docker` on PATH: its argv, one JSON line each, into STUB_LOG
+# when set; it prints "other" for an image of zeros, else its CLI's name
+STUB = """#!/bin/sh
+if [ -n "${STUB_LOG:-}" ]; then
+    python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "$@" >> "$STUB_LOG"
+fi
+for a in "$@"; do last2=$prev; prev=$a; done
+case "$*" in *sha256:0000*) echo other;; *) echo "stub 1.0 ($last2)";; esac
+"""
+
+
+class TestVersionWrappers(unittest.TestCase):
+    """containers/claude-version.sh and codex-version.sh: `generate --claude`
+    and `--codex` point at them, so the version check reads the pinned
+    images' CLIs. No docker here: a stub stands in for it."""
+
+    IMAGES = {"T-2": "sha256:" + "b" * 64, "T-1": "sha256:" + "a" * 64}
+    EVALUATOR = "sha256:" + "c" * 64
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="spec-eval-wrap-"))
+        (self.tmp / "containers").mkdir()
+        for name in ("claude-version.sh", "codex-version.sh"):
+            shutil.copy2(CODE / "containers" / name, self.tmp / "containers" / name)
+        self.write(self.IMAGES, self.EVALUATOR)
+        stub = self.tmp / "bin" / "docker"
+        stub.parent.mkdir()
+        stub.write_text(STUB)
+        stub.chmod(0o755)
+        self.log = self.tmp / "docker.log"
+        self.env = {**os.environ, "PATH": f"{stub.parent}:{os.environ['PATH']}",
+                    "STUB_LOG": str(self.log)}  # fmt: skip
+
+    def write(self, images, evaluator, cli=("claude",)):
+        containers = {
+            "candidate": {"images": images, "cli": list(cli)},
+            "evaluator": {"image": evaluator, "cli": ["codex"]},
+        }
+        (self.tmp / "manifest.json").write_text(json.dumps({"containers": containers}))
+
+    def run_wrapper(self, name, *args):
+        done = subprocess.run([str(self.tmp / "containers" / name), *args], env=self.env,
+                              capture_output=True, text=True)  # fmt: skip
+        calls = (
+            [json.loads(x) for x in self.log.read_text().splitlines()] if self.log.exists() else []
+        )
+        return done, calls
+
+    def test_any_argument_but_version_is_refused_and_runs_nothing(self):
+        for name in ("claude-version.sh", "codex-version.sh"):
+            for args in ((), ("-p", "hi"), ("--version", "x"), ("--help",), ("--version=1",)):
+                with self.subTest(name=name, args=args):
+                    done, calls = self.run_wrapper(name, *args)
+                    self.assertEqual(done.returncode, 2)
+                    self.assertIn("only --version is accepted", done.stderr)
+                    self.assertEqual((done.stdout, calls), ("", []))
+
+    def test_claude_runs_each_pinned_candidate_image_by_the_manifest_s_ids(self):
+        done, calls = self.run_wrapper("claude-version.sh", "--version")
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual(done.stdout, "stub 1.0 (claude)\n")
+        self.assertEqual([c[-3] for c in calls], [self.IMAGES["T-1"], self.IMAGES["T-2"]])
+        for c in calls:
+            name = c[c.index("--name") + 1]
+            self.assertRegex(name, r"^spec479-version-[0-9a-f]{12}$")
+            self.assertEqual(
+                c[:9] + c[10:],
+                ["run", "--rm", "--network", "none", "--user", "1000:1000",
+                 "--platform", "linux/amd64", "--name", c[-3], "claude", "--version"],
+            )  # fmt: skip
+        self.assertNotEqual(calls[0][9], calls[1][9])
+        # a re-pin is read, never a stale id: the ids and the CLI are the manifest's
+        self.log.unlink()
+        self.write({"T-9": "sha256:" + "d" * 64}, self.EVALUATOR, cli=("cl", "-x"))
+        done, calls = self.run_wrapper("claude-version.sh", "--version")
+        self.assertEqual(done.returncode, 0)
+        self.assertEqual([c[-4:] for c in calls], [["sha256:" + "d" * 64, "cl", "-x", "--version"]])
+
+    def test_codex_runs_the_pinned_evaluator_image_by_the_manifest_s_id(self):
+        done, calls = self.run_wrapper("codex-version.sh", "--version")
+        self.assertEqual((done.returncode, done.stdout), (0, "stub 1.0 (codex)\n"))
+        (c,) = calls
+        self.assertRegex(c[7], r"^spec479-version-[0-9a-f]{12}$")
+        self.assertEqual(
+            c[:7] + c[8:],
+            ["run", "--rm", "--network", "none", "--user", "1000:1000", "--name",
+             self.EVALUATOR, "codex", "--version"],
+        )  # fmt: skip
+        self.log.unlink()
+        self.write(self.IMAGES, "sha256:" + "e" * 64)
+        self.assertEqual(
+            self.run_wrapper("codex-version.sh", "--version")[1][0][8], "sha256:" + "e" * 64
+        )
+
+    def test_a_tag_or_no_image_is_refused(self):
+        self.write({"T-1": "spec479-candidate:latest"}, "spec479-evaluator:latest")
+        for name in ("claude-version.sh", "codex-version.sh"):
+            done, calls = self.run_wrapper(name, "--version")
+            self.assertEqual((done.returncode, done.stdout, calls), (1, "", []))
+            self.assertIn("is not an image id", done.stderr)
+        self.write({}, None)
+        for name in ("claude-version.sh", "codex-version.sh"):
+            done, calls = self.run_wrapper(name, "--version")
+            self.assertEqual((done.returncode, done.stdout, calls), (1, "", []))
+
+    def test_candidate_images_that_disagree_are_refused(self):
+        self.write({"T-1": "sha256:" + "a" * 64, "T-2": "sha256:" + "0" * 64}, self.EVALUATOR)
+        done, _ = self.run_wrapper("claude-version.sh", "--version")
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertIn("different versions", done.stderr)
+
+    def test_the_version_check_reads_them(self):
+        # what `check` and `generate --claude … --codex …` run, in the
+        # child environment spec_eval gives a CLI (PATH, HOME, LANG, TMPDIR)
+        wrappers = {
+            n: [str(self.tmp / "containers" / f"{n}-version.sh")] for n in ("claude", "codex")
+        }
+        with mock.patch.dict(os.environ, {"PATH": self.env["PATH"]}):
+            versions = spec_eval.cli_versions(wrappers)
+        self.assertEqual(versions, {"claude": "stub 1.0 (claude)", "codex": "stub 1.0 (codex)"})
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

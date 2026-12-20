@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "bae5e3500a7b47359591be379cce10bbddfa6b589c4b8ab278031f75f2db4edf",
+    "protocol_digest": "c1bf7bb89a35eeca8b1ace22f4c290710babc9a36908f1c69bd0095337b2830e",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -19,14 +19,14 @@
       "1": "PR #480 (merged 2026-12-16): the protocol and the CLI adapters. 2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid. 2026-12-16, again, after the maintainer's review of the PR (P2-1 to P2-3: the protocol digest and the freeze refusal; no reported model identity; a conflicting session id): spec_eval.py, cli_claude.py, cli_codex.py and README.md changed, the revision stays 1 for the same reason, and protocol_digest is new.",
       "2": "2026-12-16, PR 2 of #479: the shared Client/Supervisor adapter, the decision policy and arm C's holder join the frozen files; the pins join the protocol digest; spec_eval.py binds an execution approval to the runtime configuration as well. No execution manifest freeze existed and nothing had run. Frozen again on 2026-12-16 after the maintainer's four rulings on PR #481 (rulings, *_2026_12_16: client_answer, message_after_a_request, invalid_envelope, evaluator_isolation); the revision stays 2, as the PR was not merged. Hashes from earlier commits of the PR are not valid. Frozen again on 2026-12-17 after the maintainer's review of the PR at 49bfe1e (the identity of a recommendation request, and rulings.title_markers_2026_12_17); the revision stays 2 for the same reason. Frozen again on 2026-12-18 after the ruling on explicit request ids (rulings.recommendation_request_id_2026_12_18); the revision stays 2 for the same reason.",
       "3": "2026-12-18, PR 3 of #479: the four arms, arm C's driver and its configuration, the task-context loader, the sandbox command lines, the bundle, the judge and rubric v0 join the frozen files, with #439's forge server and client, the two modules those and its holder import (submit.py, askhuman.py) and the replay forge stub, which arm C runs unchanged; limits.json gains arm_c_rounds_per_run (null); spec_eval.py gains generate and judge, and the containers (all null) join the runtime digest; the run outcomes are renamed (README, Artifact and outcome contracts). No execution manifest freeze existed, no container was started and nothing had run.",
-      "4": "2026-12-19, PR 4 of #479, frozen again with each of its commits: an exchange the run's limit stops is kept in dialogue/partial.jsonl, usage.json holds every call of a run with its role, and every run that starts is sealed, an exception ending it as infrastructure with its traceback (the setup of the evaluator's container included); an infrastructure outcome ends the invocation. egress.py, the allow-list proxy a run's network is to leave through, joins the frozen files. ledger.py joins them too: limits.json gains six aggregate limits (pilot_*, all null), read against the sealed runs and judgments before every run and every judgment, and arm_b_turns_per_run (null), which ends an arm B run as round_limit before a turn past it (ruling of 2026-12-19: a reply the policy rejects costs no Client question, so the turns were bounded by the wall limit only). arm_c_config.json: test and acceptance_test are neutral placeholders that say specification-only evaluation does not apply to implementation testing and exit 1; upstream's public_test is kept as provenance only (ruling of 2026-12-19). No execution manifest freeze existed and no model had been called. Frozen again, at the same revision, by PR 5 of #479 (merged 2026-12-20: the evaluator's model read from its session's rollout file; a 401 in codex's events classified auth) and by PR 6 (2026-12-20: the accepted container values, models and limits, which change limits.json; an established, unapproved execution freeze refused as such), each with each of its commits: no execution manifest freeze existed before PR 6's last commit, and no pilot run had started."
+      "4": "2026-12-19, PR 4 of #479, frozen again with each of its commits: an exchange the run's limit stops is kept in dialogue/partial.jsonl, usage.json holds every call of a run with its role, and every run that starts is sealed, an exception ending it as infrastructure with its traceback (the setup of the evaluator's container included); an infrastructure outcome ends the invocation. egress.py, the allow-list proxy a run's network is to leave through, joins the frozen files. ledger.py joins them too: limits.json gains six aggregate limits (pilot_*, all null), read against the sealed runs and judgments before every run and every judgment, and arm_b_turns_per_run (null), which ends an arm B run as round_limit before a turn past it (ruling of 2026-12-19: a reply the policy rejects costs no Client question, so the turns were bounded by the wall limit only). arm_c_config.json: test and acceptance_test are neutral placeholders that say specification-only evaluation does not apply to implementation testing and exit 1; upstream's public_test is kept as provenance only (ruling of 2026-12-19). No execution manifest freeze existed and no model had been called. Frozen again, at the same revision, by PR 5 of #479 (merged 2026-12-20: the evaluator's model read from its session's rollout file; a 401 in codex's events classified auth) and by PR 6 (2026-12-20: the accepted container values, models and limits, which change limits.json; an established, unapproved execution freeze refused as such; containers/claude-version.sh and codex-version.sh, the version check's CLIs, join the frozen files), each with each of its commits: no execution manifest freeze existed before PR 6's last commit, and no pilot run had started."
     }
   },
   "execution_freeze": {
     "state": "established",
     "approved_by": "",
     "protocol_revision": 4,
-    "protocol_digest": "bae5e3500a7b47359591be379cce10bbddfa6b589c4b8ab278031f75f2db4edf",
+    "protocol_digest": "c1bf7bb89a35eeca8b1ace22f4c290710babc9a36908f1c69bd0095337b2830e",
     "runtime_digest": "d3ab52f449d1ba01df092b08b515f67182c68269032b396a810ca4d4db945d33",
     "requires": [
       "model-free preparation complete (all four PRs of #479 merged)",
@@ -173,7 +173,7 @@
     "sha256_without_approved_by": "1e3b597e4be68d6ac729641ffdf13728cbc6135328dc38beee498804966032be"
   },
   "frozen_files": {
-    "README.md": "79c49a290660ef5963efbf296986c553e35f321f1acd867f2e828ce0484bdcc7",
+    "README.md": "0ec9677ac2a557c41077ab0c2852248bf3eccdda70d9a77d0f0788c41e1b14d7",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "4ce8fcec9a37ddfe66e8b69216b7b2217b267b838faaec2a05a20ec9195a9b85",
@@ -201,7 +201,9 @@
     "history.py": "55a12dcbae035bd8ab12fdd77c9358cc347b07089ab2d5ef149af19c60f47f93",
     "native.py": "1ff8f6e0621ad69f69ad2234d11725f2734d249a126ea338d18cbcc05c1360eb",
     "langfuse_payloads.py": "08ee28b4cb0bcc48097530631044db9329d3d7c0c0db605f6b3ad92df03d5211",
-    "report.py": "271a7a1ab6e387e48b81aff858faf8c224f57a9cd3afca8db222db4fc753b1d3"
+    "report.py": "271a7a1ab6e387e48b81aff858faf8c224f57a9cd3afca8db222db4fc753b1d3",
+    "containers/claude-version.sh": "c49dbc4d5d5533cbead7f4885e37c2b76b295902721d6aa0e388d5249af1044e",
+    "containers/codex-version.sh": "74040fb9033b251affc2856bcf23045dc893368afac852b2ab991a79a3133c65"
   },
   "rulings": {
     "by": "the maintainer, 2026-12-15 and 2026-12-16 (#479)",

@@ -1299,6 +1299,32 @@ key or name in `spec_eval.py`'s code selects them), or by calling `arms.run`
 and `judge.judge` directly. Merging this directory approves
 nothing.
 
+### Operator
+
+The version check runs the `--claude` and `--codex` it is given with
+`--version`, and the host's own CLIs are not the runs' (the host's claude
+updates itself). So the operator points them at `containers/claude-version.sh`
+and `containers/codex-version.sh`. Each accepts `--version` and nothing else
+(exit 2), reads the pinned image ids and the CLI from `manifest.json` (a
+re-pin cannot leave one stale), and runs `docker run --rm --network none
+--user 1000:1000 [--platform linux/amd64] --name spec479-version-<random>
+<id> <cli> --version`, every candidate image of the three, which must agree.
+
+```sh
+H=evals/external/swe-clar-spec
+docker network create spec479-outside   # once, before the first run: the doors' way out
+# ANTHROPIC_API_KEY and CODEX_API_KEY are set in the driver's environment, never on a command line
+python3 $H/spec_eval.py generate --manifest $H/manifest.json \
+  --claude $H/containers/claude-version.sh --codex $H/containers/codex-version.sh \
+  --upstream <pinned checkout> --out <out>
+python3 $H/spec_eval.py judge --manifest $H/manifest.json \
+  --claude $H/containers/claude-version.sh --codex $H/containers/codex-version.sh \
+  --upstream <pinned checkout> --out <out> --run-dir <out>/runs/<run id>
+```
+
+The maintainer's rule: one operator, one process at a time, one `--out`
+for the whole pilot (the operational constraints of the budget, § Artifact and outcome contracts).
+
 ## Files
 
 | file | what it is |
@@ -1315,7 +1341,7 @@ nothing.
 | `native.py` | the task's native repository: its commit rebuilt on the host, the container's workspace checked against it |
 | `sandbox.py` | the `docker` command lines of the candidate's and the evaluator's containers; `Local`, the tests' stand-in |
 | `egress.py` | the allow-list proxy: the one door out of a run's network |
-| `containers/` | the candidate's and the evaluator's Dockerfiles (§ The images) |
+| `containers/` | the candidate's and the evaluator's Dockerfiles (§ The images), and `claude-version.sh` / `codex-version.sh`, the version check's CLIs (§ Operator) |
 | `ledger.py` | the pilot's ledger, read from what stands sealed, and its aggregate limits |
 | `report.py` | the pilot's report, Markdown, from the history and the units' visibility |
 | `langfuse_payloads.py` | Langfuse payload files of the history, written and sent nowhere |
