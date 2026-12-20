@@ -25,6 +25,7 @@ import cli_claude  # noqa: E402
 import cli_codex  # noqa: E402
 import proc  # noqa: E402
 import sandbox  # noqa: E402
+from scripted import rollout  # noqa: E402
 
 MODEL = "model-requested"
 INIT = {"type": "system", "subtype": "init", "model": MODEL}
@@ -589,6 +590,61 @@ class TestCodexCopyOut(Case):
         steps = [{"emit": other}, {"emit": TURN}, {"last_message": "the answer"}]
         error = subprocess.CalledProcessError(1, ["docker", "cp"])
         self.assertEqual(self.codex(steps, place=self.place(error))["error"], "model_mismatch")
+
+
+class TestCodexRollout(Case):
+    """No codex event carries a model: the model is read from the session's
+    rollout file, copied out of the evaluator's place after each call."""
+
+    def run_in_place(self, steps, **kw):
+        place = sandbox.Local(self.tmp / f"place-{self.n + 1}", [], "work")
+        place.start()
+        return self.codex(steps, place=place, **kw), place
+
+    def test_a_model_that_matches_is_measured_and_the_file_kept_beside_the_raw_events(self):
+        r, _ = self.run_in_place([rollout("thread-1", MODEL), *CODEX_OK])
+        self.assertIsNone(r["error"])
+        self.assertEqual(r["reported_model"], {"value": MODEL, "class": "measured"})
+        kept = Path(r["raw_events"]).with_suffix(".rollout")
+        self.assertEqual(r["rollout"], str(kept))
+        self.assertIn('"turn_context"', kept.read_text())
+
+    def test_a_model_that_differs_is_a_model_mismatch(self):
+        r, _ = self.run_in_place([rollout("thread-1", MODEL, "model-other"), *CODEX_OK])
+        self.assertEqual(r["error"], "model_mismatch")
+        self.assertIn(r["error"], proc.INTEGRITY)
+        self.assertEqual(r["models_seen"], [MODEL, "model-other"])
+
+    def test_no_model_in_the_file_is_unavailable_not_an_error(self):
+        r, _ = self.run_in_place([rollout("thread-1", None), *CODEX_OK])
+        self.assertIsNone(r["error"])
+        self.assertEqual(r["reported_model"], {"value": None, "class": "unavailable"})
+        self.assertIsNotNone(r["rollout"])
+
+    def test_no_file_is_unavailable_not_an_error(self):
+        r, _ = self.run_in_place(CODEX_OK)
+        self.assertIsNone(r["error"])
+        self.assertEqual(r["reported_model"], {"value": None, "class": "unavailable"})
+        self.assertIsNone(r["rollout"])
+        self.assertFalse(Path(r["raw_events"]).with_suffix(".rollout").exists())
+
+    def test_only_this_session_s_file_is_read(self):
+        steps = [rollout("thread-0", "model-other"), rollout("thread-1", MODEL), *CODEX_OK]
+        r, _ = self.run_in_place(steps)
+        self.assertIsNone(r["error"])
+        self.assertNotIn("thread-0", Path(r["rollout"]).read_text())
+
+    def test_two_files_for_one_session_are_neither_read(self):
+        second = rollout("thread-1", "model-other")
+        second["write"]["path"] = second["write"]["path"].replace("T03-33-14", "T04-00-00")
+        r, _ = self.run_in_place([rollout("thread-1", MODEL), second, *CODEX_OK])
+        self.assertIsNone(r["error"])
+        self.assertEqual((r["rollout"], r["models_seen"]), (None, []))
+
+    def test_a_resumed_call_reads_the_resumed_session_s_file(self):
+        r, _ = self.run_in_place([rollout("thread-1", "model-other"), *CODEX_OK[1:]],
+                                 resume="thread-1")  # fmt: skip
+        self.assertEqual(r["error"], "model_mismatch")
 
 
 if __name__ == "__main__":

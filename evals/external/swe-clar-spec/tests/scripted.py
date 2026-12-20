@@ -16,11 +16,29 @@ from pathlib import Path
 
 CODE = Path(os.environ.get("SPEC_EVAL_DIR") or Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(CODE))
+import cli_codex  # noqa: E402
 import client_adapter  # noqa: E402
 import sandbox  # noqa: E402
 
 MODEL = "model-requested"
 TURN = {"type": "turn.completed", "usage": {"input_tokens": 11, "output_tokens": 22}}
+
+
+def rollout(thread, *models):
+    """A fake codex step: the session's rollout file where codex 0.46.0
+    keeps it in the evaluator's home, one `turn_context` line a model (None:
+    a payload without one). The shape is the one `cli_codex.rollout_models`
+    relies on, read from the binary's strings, not from a live file."""
+    lines = [{"timestamp": "t", "type": "session_meta", "payload": {"id": thread}}]
+    for m in models:
+        context = {"cwd": "/work", "approval_policy": "never", "summary": "auto"}
+        lines.append({"timestamp": "t", "type": "turn_context",
+                      "payload": {**context, **({"model": m} if m else {})}})  # fmt: skip
+    name = f"2026/12/20/rollout-2026-12-20T03-33-14-{thread}.jsonl"
+    path = "../" + cli_codex.SESSIONS.lstrip("/") + "/" + name  # from the place's working dir
+    return {"write": {"path": path, "text": "".join(json.dumps(x) + "\n" for x in lines)}}
+
+
 LIMITS = {
     "process_timeout_seconds": 30,
     "client_questions_per_run": 9,

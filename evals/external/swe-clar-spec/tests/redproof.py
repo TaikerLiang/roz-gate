@@ -6120,6 +6120,120 @@ MUTANTS = [
         "test_manifest",
         ["TestEntryPoints.test_only_a_usage_limit_may_be_left_unenforced"],
     ),
+    (
+        "cli_codex.py",
+        "the model is read from another rollout line than turn_context",
+        'item.get("type") != "turn_context"',
+        'item.get("type") != "event_msg"',
+        "test_cli",
+        [
+            "TestCodexRollout.test_a_model_that_matches_is_measured_and_the_file_kept_beside_the_raw_events",
+            "TestCodexRollout.test_a_model_that_differs_is_a_model_mismatch",
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "a turn_context line's model is never kept",
+        '            found.append(payload["model"])',
+        "            pass",
+        "test_cli",
+        [
+            "TestCodexRollout.test_a_model_that_matches_is_measured_and_the_file_kept_beside_the_raw_events",
+            "TestCodexRollout.test_a_model_that_differs_is_a_model_mismatch",
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "the rollout file's models are not compared with the requested one",
+        'seen["models"] = list(dict.fromkeys([*seen["models"], *rollout]))',
+        'seen["models"] = list(seen["models"])',
+        "test_cli",
+        [
+            "TestCodexRollout.test_a_model_that_differs_is_a_model_mismatch",
+            "TestCodexRollout.test_a_resumed_call_reads_the_resumed_session_s_file",
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "another session's rollout file is read",
+        'shlex.quote(f"rollout-*-{session_id}.jsonl")',
+        'shlex.quote("rollout-*.jsonl")',
+        "test_cli",
+        ["TestCodexRollout.test_only_this_session_s_file_is_read"],
+    ),
+    (
+        "cli_codex.py",
+        "one of two rollout files for a session is read as the session's",
+        "if len(found) != 1:",
+        "if not found:",
+        "test_cli",
+        ["TestCodexRollout.test_two_files_for_one_session_are_neither_read"],
+    ),
+    (
+        "cli_codex.py",
+        "the rollout file is fetched as a directory",
+        'place.get(posixpath.join(SESSIONS, found[0]), dest, "-f")',
+        'place.get(posixpath.join(SESSIONS, found[0]), dest, "-d")',
+        "test_cli",
+        [
+            "TestCodexRollout.test_a_model_that_matches_is_measured_and_the_file_kept_beside_the_raw_events"
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "a new session's rollout file is never looked for",
+        "session = ids[0] if ids and isinstance(ids[0], str) else resume",
+        "session = resume",
+        "test_cli",
+        [
+            "TestCodexRollout.test_a_model_that_matches_is_measured_and_the_file_kept_beside_the_raw_events"
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "a resumed session's rollout file is never looked for",
+        "session = ids[0] if ids and isinstance(ids[0], str) else resume",
+        "session = ids[0] if ids and isinstance(ids[0], str) else None",
+        "test_cli",
+        ["TestCodexRollout.test_a_resumed_call_reads_the_resumed_session_s_file"],
+    ),
+    (
+        "cli_codex.py",
+        "the rollout file is not kept beside the call's raw events",
+        'raw_path.with_suffix(".rollout")',
+        'raw_path.with_name("rollout.out")',
+        "test_cli",
+        [
+            "TestCodexRollout.test_a_model_that_matches_is_measured_and_the_file_kept_beside_the_raw_events"
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "the record does not say where the rollout file is kept",
+        '"rollout": str(rollout) if rollout else None,',
+        '"rollout": None,',
+        "test_cli",
+        [
+            "TestCodexRollout.test_a_model_that_matches_is_measured_and_the_file_kept_beside_the_raw_events",
+            "TestCodexRollout.test_no_model_in_the_file_is_unavailable_not_an_error",
+        ],
+    ),
+    (
+        "cli_codex.py",
+        "the judge's model is not read from its rollout file",
+        "rollout_models(rollout) if rollout else (),",
+        "(),",
+        "test_judge",
+        ["TestJudgment.test_the_judge_s_model_is_read_from_its_session_s_rollout_file"],
+    ),
+    (
+        "cli_codex.py",
+        "a call with no rollout file is failed on its model",
+        "rollout_models(rollout) if rollout else (),",
+        'rollout_models(rollout) if rollout else ("",),',
+        "test_cli",
+        ["TestCodexRollout.test_no_file_is_unavailable_not_an_error"],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break

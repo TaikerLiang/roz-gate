@@ -15,12 +15,15 @@ has been made. Everything this adapter believes about those events is in
 `parse_events`, an assumption to verify at live preflight (README), as are the
 `model_reasoning_effort` config key, the options' effect on `resume`, and the
 wording `AUTH` matches. A model the CLI reports that is not the requested one,
-in any event, is the error `model_mismatch`; when it reports none, the model is recorded as
+in any event or in the session's rollout file (`rollout_models`), is the error
+`model_mismatch`; when it reports none, the model is recorded as
 unavailable, never assumed.
 """
 
 import json
+import posixpath
 import re
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -29,6 +32,10 @@ import proc
 # the names a call's files have in the evaluator's working directory: the
 # same for every call, so nothing in them names a run, a role or a host path
 SCHEMA_NAME, LAST_NAME = "output.schema.json", "final-message.txt"
+# where codex 0.46.0 keeps a session's rollout file in the evaluator's
+# container (its HOME): SESSIONS/YYYY/MM/DD/rollout-<time>-<thread id>.jsonl,
+# shown live 2026-12-20. Only that one file is ever copied out
+SESSIONS = "/home/evaluator/.codex/sessions"
 AUTH = re.compile(r"(?i)not logged in|unauthorized|invalid api key|codex login")
 USAGE = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
 
@@ -71,9 +78,52 @@ def parse_events(events):
     }
 
 
+def rollout_models(path):
+    """UNVERIFIED until the next approved live call. The models a session's
+    rollout file names: each line is `{"timestamp", "type", "payload"}`, and
+    a `turn_context` line's payload carries the turn's `model`. Relied on:
+    codex 0.46.0's binary holds the item tags `session_meta`, `response_item`,
+    `compacted`, `turn_context`, `event_msg` with `timestamp`, and a
+    `TurnContextItem` of 6 fields (upstream: cwd, approval_policy,
+    sandbox_policy, model, effort, summary); the field names themselves are
+    not separable in its strings. Anything else is skipped, never guessed."""
+    found = []
+    for line in Path(path).read_bytes().splitlines():
+        try:
+            item = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(item, dict) or item.get("type") != "turn_context":
+            continue
+        payload = item.get("payload")
+        if isinstance(payload, dict) and isinstance(payload.get("model"), str):
+            found.append(payload["model"])
+    return list(dict.fromkeys(found))
+
+
+def fetch_rollout(place, session_id, dest):
+    """The session's rollout file, copied out of `place` to `dest`, or None
+    when there is none, more than one, or the search or the copy failed: the
+    model is then unavailable, as it is without the file."""
+    if not session_id:
+        return None
+    script = "cd %s && find . -type f -name %s" % (
+        shlex.quote(str(place.path(SESSIONS))),
+        shlex.quote(f"rollout-*-{session_id}.jsonl"),
+    )
+    try:
+        found = place.sh(script, check=False).stdout.splitlines()
+        if len(found) != 1:
+            return None
+        return dest if place.get(posixpath.join(SESSIONS, found[0]), dest, "-f") else None
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
+        return None
+
+
 def summarize(
-    events, malformed, done, model, stderr_text, last_text, schema, resume, unretrieved=False
-):
+    events, malformed, done, model, stderr_text, last_text, schema, resume, unretrieved=False,
+    rollout=(),
+):  # fmt: skip
     """What one call's events say, and the call's error class (None when it
     ended well). The classes, first match wins: cli_missing, model_mismatch,
     session_mismatch, timeout, auth, nonzero_exit, error_result,
@@ -82,11 +132,13 @@ def summarize(
     (`unretrieved`): an ordinary failure, recorded with what its events say.
     `session_mismatch` is a reported session other than the one resumed, or
     two different sessions reported in one call; an id that is not reported
-    on a resume is `unavailable` and is not a mismatch. Unlike
-    `cli_claude`, a call that reports no model does not fail here: no codex
-    event is known to carry one, so the model is recorded `unavailable` and
-    the limit is the live preflight's to lift (README)."""
+    on a resume is `unavailable` and is not a mismatch. No codex event
+    carries a model (shown live 2026-12-20): the models are the events' and
+    the session's rollout file's (`rollout`), and one that is not the
+    requested model is a `model_mismatch`. Unlike `cli_claude`, a call that
+    reports no model does not fail here: it is recorded `unavailable`."""
     seen = parse_events(events)
+    seen["models"] = list(dict.fromkeys([*seen["models"], *rollout]))
     sessions = list(dict.fromkeys(s for s in seen["sessions"] if isinstance(s, str) and s))
     # the session this call is in: the one asked for, else the first one reported
     session_id = resume or (sessions[0] if sessions else None)
@@ -194,12 +246,19 @@ def run(
         except (subprocess.CalledProcessError, OSError):
             unretrieved = True
     events, malformed = proc.read_events(raw_path)
+    rollout = None
+    if place is not None:
+        ids = parse_events(events)["sessions"]
+        session = ids[0] if ids and isinstance(ids[0], str) else resume
+        # not `.jsonl`: one raw event file a call (the ledger counts them)
+        rollout = fetch_rollout(place, session, raw_path.with_suffix(".rollout"))
     # what a failed copy may have left is not the call's answer
     last_text = last_path.read_text() if last_path.exists() and not unretrieved else None
     stderr_text = stderr_path.read_text(errors="replace")
     record = summarize(
-        events, malformed, done, model, stderr_text, last_text, schema, resume, unretrieved
-    )
+        events, malformed, done, model, stderr_text, last_text, schema, resume, unretrieved,
+        rollout_models(rollout) if rollout else (),
+    )  # fmt: skip
     return {
         "cli": "codex",
         "cli_version": version,
@@ -210,6 +269,7 @@ def run(
         "raw_events": str(raw_path),
         "stderr": str(stderr_path),
         "last_message": str(last_path),
+        "rollout": str(rollout) if rollout else None,
         "malformed_lines": malformed,
         **record,
     }

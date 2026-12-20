@@ -22,7 +22,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from runs import CODE, RUN_LIMITS, RunCase, bundle, judge, ledger, sandbox, wrote  # noqa: E402
-from scripted import MODEL, TURN, answered  # noqa: E402
+from scripted import MODEL, TURN, answered, rollout  # noqa: E402
 
 LIMITS = {**RUN_LIMITS, "judgment_timeout_seconds": 30}
 SPEC = "# Specification\n\nBoxes are stacked by colour.\nLids stay off.\n"
@@ -252,6 +252,21 @@ class TestJudgment(JudgeCase):
         m = self.manifest(self.judge(run_dir, [{"exit": 3}]))
         self.assertEqual((m["error"], m["integrity_violation"]), ("nonzero_exit", False))
         self.assertFalse(self.manifest(self.judge(run_dir))["integrity_violation"])
+
+    def test_the_judge_s_model_is_read_from_its_session_s_rollout_file(self):
+        run_dir = self.a_run()
+        started = {"type": "thread.started", "thread_id": "s"}
+        reply = [{"emit": started}, {"emit": TURN}, {"last_message": json.dumps(GOOD)}]
+        directory = self.judge(run_dir, [rollout("s", MODEL), *reply])
+        m = self.manifest(directory)
+        self.assertEqual((m["status"], m["error"]), ("valid", None))
+        self.assertTrue((directory / "work" / "judge.rollout").is_file())
+        directory = self.judge(run_dir, [rollout("s", "another-model"), *reply])
+        m = self.manifest(directory)
+        self.assertEqual(
+            (m["status"], m["error"], m["integrity_violation"]),
+            ("failed", "model_mismatch", True),
+        )
 
     def test_a_call_whose_output_cannot_be_copied_out_is_failed_sealed_and_counted(self):
         # the judge ran: its judgment is sealed as failed, with the call's usage,

@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 4,
-    "protocol_digest": "463bb40b7ae8b985838506c9c8bd2730471bd86e68081922e7fdee2497148d42",
+    "protocol_digest": "47b5fcfde17a29e8d1234e9b2ae5098188795e71b4ccd2468c7b5b55639c740b",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -156,10 +156,10 @@
     "sha256_without_approved_by": "414010e5a0f068fd5f1b2232e4e074d9e8c49ac1ca98bdfd6b358aacc3992fa8"
   },
   "frozen_files": {
-    "README.md": "c74136761fbaaa0e30c0a92fbe6cc8cb30c6c955b1ba7a2aaa221fc6529129d0",
+    "README.md": "b3e816c3f10db99979e516f89eb1eb32df6864c13a6a3fa27f61ad6f962c9ba5",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
-    "cli_codex.py": "f344ad2316d5f38db122ff6a894738e078135b60a385af0eb4678342d320cc60",
+    "cli_codex.py": "47455ae06c435a56f07a37a9fe2f7087ba24f3f9326a39fe0963ec5f06d01770",
     "spec_eval.py": "2fe4f2063307119f708bd51d085a643aac185945eb333b32f70b98b9624f2610",
     "client_adapter.py": "41e7d940b1d6896e2e02464868dc65ab1e00e44dbcf972846b5d5bb70163b390",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
