@@ -819,24 +819,27 @@ MUTANTS = [
     (
         "spec_eval.py",
         "generate: starts with no execution manifest freeze",
-        'if execution["state"] != "established" or not execution["approved_by"]:',
-        "if False:",
+        '    if execution["state"] != "established":\n        reasons.append(',
+        "    if False:\n        reasons.append(",
         "test_manifest",
         ["TestGenerateRefusal.test_no_execution_freeze_refuses_generate"],
     ),
     (
         "spec_eval.py",
         "generate: an execution freeze nobody approved counts",
-        'if execution["state"] != "established" or not execution["approved_by"]:',
-        'if execution["state"] != "established":',
+        '        if not execution["approved_by"]:',
+        "        if False:",
         "test_manifest",
         ["TestGenerateRefusal.test_no_execution_freeze_refuses_generate"],
     ),
     (
         "spec_eval.py",
         "generate: an execution freeze for an older protocol revision counts",
-        'elif execution["protocol_revision"] != manifest["protocol_freeze"]["protocol_revision"]:',
-        "elif False:",
+        (
+            '        if execution["protocol_revision"] != '
+            'manifest["protocol_freeze"]["protocol_revision"]:'
+        ),
+        "        if False:",
         "test_manifest",
         [
             (
@@ -844,6 +847,15 @@ MUTANTS = [
                 "for_another_protocol_revision_refuses_generate"
             )
         ],
+    ),
+    (
+        "spec_eval.py",
+        "generate: the digests of a freeze nobody approved are not checked",
+        '"execution manifest freeze is for another protocol revision")\n        elif',
+        '"execution manifest freeze is for another protocol revision")\n'
+        '        elif not execution["approved_by"]:\n            pass\n        elif',
+        "test_manifest",
+        ["TestGenerateRefusal.test_no_execution_freeze_refuses_generate"],
     ),
     (
         "spec_eval.py",

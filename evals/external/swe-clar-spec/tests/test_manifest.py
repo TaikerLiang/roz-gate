@@ -485,7 +485,25 @@ class TestGenerateRefusal(Case):
     def test_no_execution_freeze_refuses_generate(self):
         reason = ["execution manifest freeze is not established"]
         self.edit("manifest.json", lambda m: m["execution_freeze"].update(approved_by=""))
-        self.assertEqual(self.refused(), reason)
+        self.assertEqual(
+            self.refused(), ["execution manifest freeze is not approved: approved_by is empty"]
+        )
+        # the digests an unapproved freeze names are still checked
+        (self.dir / "frozen.txt").write_text("edited after the freeze\n")
+        self.withdraw()
+        spec_eval.freeze(self.path)
+        self.edit("manifest.json", lambda m: m["execution_freeze"].update(state="established"))
+        self.edit("limits.json", lambda d: d.update(approved_by="fixture"))
+        self.assertEqual(
+            self.refused(),
+            [
+                "execution manifest freeze is not approved: approved_by is empty",
+                "execution manifest freeze is for another protocol digest",
+            ],
+        )
+        code, _, err = self.main("generate")
+        self.assertEqual(code, 1)
+        self.assertIn("generate refused: execution manifest freeze is not approved", err)
         self.edit(
             "manifest.json",
             lambda m: m["execution_freeze"].update(state="not_established", approved_by="x"),
