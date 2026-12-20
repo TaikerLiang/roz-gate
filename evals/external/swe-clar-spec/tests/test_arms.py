@@ -854,6 +854,27 @@ class TestArmC(ArmCCase):
                          "Benchmark 2000-01-01T00:00:00Z Independent starter")  # fmt: skip
         self.assertEqual(git("rev-parse", "--abbrev-ref", "HEAD@{upstream}"), "origin/main")
 
+    def test_a_commit_in_a_worktree_needs_no_identity_from_the_host(self):
+        # attempt 1, run 03: the image has no git identity and the plugin's
+        # spec commit failed; the repository now carries one of its own
+        none = {
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_SYSTEM": os.devnull,
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "user.useConfigOnly",
+            "GIT_CONFIG_VALUE_0": "true",
+        }
+        tree = ".git/roz-gate/wt/spec-1"
+        with mock.patch.dict(os.environ, none):
+            box, base = self.set_up(self.image())
+            box.sh(f"git worktree add -q {tree} -b spec/1 main")
+            box.sh(f"cd {tree} && mkdir -p specs/1 && echo spec > specs/1/spec.md && "
+                   "git add specs && git commit -q -m spec")  # fmt: skip
+            author = box.sh("git log -1 --format='%an <%ae>' spec/1").stdout.strip()
+            found = drive_c.trees_changed(box, base, "specs")
+        self.assertEqual(author, "roz-gate candidate <candidate@spec479.invalid>")
+        self.assertEqual(found, [])  # the identity is no product file
+
     def test_the_images_own_history_branch_and_remote_are_not_kept(self):
         # item 5: a workspace that already is a repository, with history of
         # its own, a branch that is not main and a remote; none of it is left

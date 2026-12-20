@@ -3459,6 +3459,16 @@ MUTANTS = [
         "test_arms",
         ["TestArmC.test_the_workspaces_branch_is_main_whatever_the_host_calls_it"],
     ),
+    # ---- drive_c.py: arm C's repository has a git identity of its own (revision 5) ----
+    (
+        "drive_c.py",
+        "arm C's repository has no git identity: a commit fails with no host config",
+        "\"git config user.name 'roz-gate candidate' && git config user.email "
+        'candidate@spec479.invalid"',
+        '"true"',
+        "test_arms",
+        ["TestArmC.test_a_commit_in_a_worktree_needs_no_identity_from_the_host"],
+    ),
     # ---- the run's wall limit bounds the evaluator's calls ----
     (
         "client_adapter.py",
