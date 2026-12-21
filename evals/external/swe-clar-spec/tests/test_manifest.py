@@ -1427,7 +1427,7 @@ class TestCommittedManifest(unittest.TestCase):
 
     def test_the_limits_are_approved(self):
         limits = json.loads((CODE / self.manifest["limits"]["file"]).read_text())
-        self.assertTrue(limits["approved_by"].startswith("Paul Liang, 2026-12-20"))
+        self.assertTrue(limits["approved_by"].startswith("Paul Liang, 2026-12-21"))
         digest = spec_eval.protocol_digest(self.manifest, CODE)
         self.assertEqual(digest, self.manifest["protocol_freeze"]["protocol_digest"])
         # every value is set and both approvals stand
@@ -1470,7 +1470,7 @@ class TestCommittedManifest(unittest.TestCase):
             self.assertIsNone(m["reasoning"])
         self.assertEqual(
             [self.manifest["models"][r]["model_id"] for r in ("candidate", "evaluator")],
-            ["claude-opus-5-5", "gpt-5.6-luna"],
+            ["claude-opus-5-5", "gpt-6-sol"],
         )
 
     def test_arm_c_is_configured_for_the_three_tasks_and_frozen(self):
@@ -1536,7 +1536,7 @@ class TestCommittedManifest(unittest.TestCase):
         self.assertEqual(
             (
                 execution["state"],
-                execution["approved_by"].startswith("Paul Liang, 2026-12-20"),
+                execution["approved_by"].startswith("Paul Liang, 2026-12-21"),
                 execution["protocol_revision"],
                 execution["protocol_digest"],
                 execution["runtime_digest"],

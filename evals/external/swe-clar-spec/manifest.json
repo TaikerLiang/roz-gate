@@ -25,10 +25,10 @@
   },
   "execution_freeze": {
     "state": "established",
-    "approved_by": "Paul Liang, 2026-12-20 (#479): the rerun under protocol revision 5 (evaluator gpt-5.6-luna), the SWECLAR-020 block (runs 01-04) only; entered by Claude on the maintainer's instruction",
+    "approved_by": "Paul Liang, 2026-12-21 (#479): attempt 3, the rerun of the SWECLAR-020 block (runs 01-04) only, under protocol revision 5 with the evaluator returned to gpt-6-sol; entered by Claude on the maintainer's instruction",
     "protocol_revision": 5,
     "protocol_digest": "987160e0c0c3cb9dc8f55b8309bc5d73b2701eea5445f52b3d0dceca0303b533",
-    "runtime_digest": "b75b103a5f8aad7c76cb5b948ea29981197985274777c65ac42c4072f4470396",
+    "runtime_digest": "d3ab52f449d1ba01df092b08b515f67182c68269032b396a810ca4d4db945d33",
     "requires": [
       "model-free preparation complete (all four PRs of #479 merged)",
       "a live preflight, separately approved, that verified the model identifiers, the effective models where observable, the reasoning settings, both CLIs' event schemas and authentication",
@@ -128,13 +128,13 @@
         "Judge"
       ],
       "cli": "codex exec",
-      "name": "OpenAI GPT-5.6 Luna",
-      "model_id": "gpt-5.6-luna",
-      "model_id_note": "the identifier codex 0.46.0 accepted for GPT-5.6 Luna on 2026-12-20 (T3); it replaces gpt-6-sol (S2b, T1) from revision 5",
+      "name": "OpenAI GPT-6 Sol",
+      "model_id": "gpt-6-sol",
+      "model_id_note": "the identifier codex 0.46.0 accepted for GPT-6 Sol on 2026-12-20 (S2b, T1). Revision 5 ran on gpt-5.6-luna (T3) for attempt 2; the maintainer returned the evaluator to gpt-6-sol for attempt 3 on 2026-12-21 (rulings.evaluator_model_attempt_3_2026_12_21)",
       "reasoning": null,
       "reasoning_note": "the CLI's default: no reasoning setting is passed (ruling, 2026-12-15)",
       "confirmed": true,
-      "confirmed_by": "2026-12-20, T3: `codex exec --json -m gpt-5.6-luna` in the pinned evaluator image (sha256:f9f60e2d...), codex-cli 0.46.0: the session's rollout file's turn_context payload gave model gpt-5.6-luna (reported_model measured gpt-5.6-luna). Usage 6213 in / 15 out measured; no leftovers, no credential in the output. Evidence ~/.cache/roz-gate-research/479/preflight/t3/"
+      "confirmed_by": "2026-12-20, S2b and T1: `codex exec --json -m gpt-6-sol` as uid 1000 in the evaluator's image, credential as CODEX_API_KEY, through its door: the call succeeded with structured output; --json events report no model, and the session's rollout file's turn_context payload (keys approval_policy, cwd, model, sandbox_policy, summary) gave model gpt-6-sol (reported_model measured). Usage 5461 in / 15 out measured; no reasoning-token or cost figure is reported"
     }
   },
   "containers": {
@@ -230,6 +230,7 @@
     "initial_git_state_2026_12_19": "option (a), native base everywhere, C on main. A/B/O use the image's native repository as it is, nothing copied over it; before the first model call /workspace (.git excluded) is compared with the pinned starter (file set, sha256, modes) and the repository with the native commit rebuilt on the host with upstream prepare_task.py's recipe (HEAD = that commit, branch master, only ref, clean status); any difference is container_mismatch (integrity, infrastructure, zero model calls); the workspace-change baseline is that workspace, .git excluded. C: the forge origin is the bit-identical native commit with the init commit on top, default branch main; in the container the image's .git is removed and a fresh repository fetches origin and resets to origin/main, main tracking origin/main; checked: HEAD = init commit, parent = native commit, refs main/origin/main/origin/HEAD only, no unreachable object, reflog only this setup's. Remote, init commit, branch main, issue and fixed repo name are declared differences",
     "evaluator_model_2026_12_20": "from revision 5 the Client, the Supervisor and the Judge run on gpt-5.6-luna (GPT-5.6 Luna, confirmed by T3, models.evaluator.confirmed_by), in place of gpt-6-sol; the candidate stays claude-opus-5-5; containers and images unchanged",
     "rerun_revision_5_2026_12_20": "attempt 1 (7 runs on revision 4, ~/.cache/roz-gate-research/479/pilot) is aborted and kept: an implementer dispatch the plugin's stage (2) makes was counted as a boundary violation, arm C's repository had no git identity, and the evaluator account's credit exhaustion was recorded as the candidate's outcome. The pilot is rerun on revision 5, the SWECLAR-020 block only: runs 01 to 04 of the frozen schedule, by generate --run, one at a time; the task selection, the design (3 tasks x 4 arms) and the schedule are not changed. Success: each of the four arms a completed run with one valid judgment. Every attempt is archived and disclosed",
-    "limits_revision_5_2026_12_20": "limits.json: process_timeout_seconds 900 -> 1800, run_wall_seconds 3600 -> 7200, arm_c_rounds_per_run 10 -> 14; nothing else changes and approved_by stays empty. In attempt 1 arm C's spec-refinement pass took 798 s of the 900 s call limit, and six passes took 23 min of the 60 min run limit before the remaining spec-review and gate passes. The pilot_* aggregates are kept: they cover the SWECLAR-020 block (26 candidate calls, 96 evaluator calls, 35,155 s with three judgments of headroom), no longer the 12-run worst case (live-preflight-proposal.md \u00a7 6)"
+    "limits_revision_5_2026_12_20": "limits.json: process_timeout_seconds 900 -> 1800, run_wall_seconds 3600 -> 7200, arm_c_rounds_per_run 10 -> 14; nothing else changes and approved_by stays empty. In attempt 1 arm C's spec-refinement pass took 798 s of the 900 s call limit, and six passes took 23 min of the 60 min run limit before the remaining spec-review and gate passes. The pilot_* aggregates are kept: they cover the SWECLAR-020 block (26 candidate calls, 96 evaluator calls, 35,155 s with three judgments of headroom), no longer the 12-run worst case (live-preflight-proposal.md \u00a7 6)",
+    "evaluator_model_attempt_3_2026_12_21": "Attempt 2 (revision 5, evaluator gpt-5.6-luna, --out ~/.cache/roz-gate-research/479/pilot-attempt2, kept): runs 01 O, 02 B and 04 A completed; 03 C ended blocked on its spec CR's first question, where the Supervisor reversed its own authoritative-code finding between two reviews of the same draft and then reported contract_conflict, a terminal error the candidate did not cause. The maintainer ruled (2026-12-21): the Client, the Supervisor and the Judge return to gpt-6-sol (confirmed by S2b and T1), and the whole SWECLAR-020 block (runs 01-04) is run again as attempt 3 under a new --out, so that all four arms share one evaluator. Nothing else changes; attempts 1 and 2 are kept and disclosed."
   }
 }
