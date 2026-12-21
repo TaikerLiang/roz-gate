@@ -92,44 +92,8 @@ half-done:
    answer text — for an amendment request, the role from the document (step
    3) and the human's comment as the ruling; there is no question to answer,
    only a gap to cover.
-2. **Re-spawn that role agent** (`product` / `em` / `implementer`), giving it:
-   the issue body, the current `<specs_dir>/<n>/spec.md` (and
-   `technical-spec.md` if relevant), the original question, and the user's
-   answer. Instruct it to **fold the decision into the document the raising
-   seat owns** — `spec.md`; **`technical-spec.md` for `[implementer]`
-   questions** (the contract QA tests against must learn the answer — a fold
-   that lands as prose near the question while the contract text stays
-   unchanged ships the defect with a resolved thread pointing at it). A
-   `[qa]`-tagged thread folds by document owner too (qa never writes spec
-   text); qa gets the thread reply. Then mark the item resolved in
-   `spec.md`'s `## Open Questions`, and adjust any affected section. NO
-   implementation code. Two rules ride every fold:
-   - **The holder is not an oracle about reality.** Empirical content inside
-     an answer ("MariaDB defaults to case-insensitive, so pick (b)") folds
-     with **both tags, separately**: the ruling carries its authority tag
-     `(from Q<j>)` as usual, and the empirical premise carries `(unverified)`
-     as its evidence tag — never merged into one parenthesis (the two axes
-     never share a tag, per A3's placement rule; `unverified` is a
-     reserved word, so the Path B and promote checks match the whole word
-     anywhere — a merged parenthesis, a wrapped tag and the word in prose
-     all stop; convention first line of defense, grep the second; the
-     registry is `${CLAUDE_PLUGIN_ROOT}/references/reserved-words.json`). The
-     ruling part is the
-     holder's; the claim about the world still needs measuring or a legal
-     demotion, which folds the premise as `(assumed-empirical: <named risk>)`
-     in place of `(unverified)` (A3), the ruling keeping `(from Q<j>)`; the
-     next rule says when a demotion is illegal.
-   - **A demotion a guarantee needs is not folded**: an answer that
-     demotes, or accepts the risk of, a premise a guarantee, scenario or
-     acceptance criterion depends on leaves the premise `(unverified)` and
-     that clause byte-identical; the fold asks once — keep `<id>` and
-     measure, or correct `<id>` — as a new `Q<k>` *raised by the fold
-     of Q<j>* (depth rule below; depth 0: its own thread), never as a
-     reply in Q<j>'s thread.
-   - **A fold touching an evidence-tagged sentence re-derives the tag**: the
-     measurement still covers the edited claim, or the tag downgrades to
-     `(unverified)`. A stale `(measured, <date>, <scope>)` certifying a claim
-     nobody measured is worse than no tag.
+2. **Re-spawn that role agent** per
+   `${CLAUDE_PLUGIN_ROOT}/references/spec-brief.md` § Folding an answer.
    **On a post-integration re-entry the fold raises no new thread** (the
    issue's `<feat-branch>` / `<qa-branch>` CRs are merged — step 7): a
    question the fold surfaces is posted as one top-level
@@ -143,15 +107,6 @@ half-done:
    into <IDs>") — so the collection point stays complete and a rule born
    from an amendment carries `(from A<k>)` as its provenance, never
    `(assumed)`.
-   **Resolved-entry shape** (spec.md stays current truth; the argument lives
-   in the ledger and the thread): a resolved `## Open Questions` item keeps
-   exactly its title line, the question sentence, and a `**Resolved:**` block
-   of — the ruling, holder attribution + date, **one sentence of the
-   holder's rationale**, and "folded into <IDs>" pointers. It drops the
-   option bullets and any back-and-forth, and it **never restates
-   rule/scenario/contract text — it points at IDs** (a second prose copy is
-   a copy that can drift). The verbatim answer and the interpretation gap
-   already live in the gate kit's decision ledger.
    **A fold may ask once** (#206) — on the first pass and on a mid-flight
    re-entry; **a post-integration re-entry keeps the rule above**: whatever
    the depth, a question its fold surfaces is the one top-level

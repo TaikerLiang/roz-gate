@@ -107,7 +107,7 @@
           "quote": "Never offer merging, rebasing onto or cherry-picking from another branch as an option"
         },
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "It never proposes a merge, a rebase or a cherry-pick"
         }
       ]
@@ -377,7 +377,7 @@
           "quote": "patrol never re-invokes anything on `blocked`"
         },
         {
-          "file": "commands/spec-answers.md",
+          "file": "references/spec-brief.md",
           "quote": "qa never writes spec text"
         },
         {
@@ -1322,7 +1322,7 @@
           "quote": "the item itself never changes"
         },
         {
-          "file": "commands/spec-answers.md",
+          "file": "references/spec-brief.md",
           "quote": "the two axes never share a tag"
         },
         {
@@ -1418,23 +1418,23 @@
           "quote": "cannot block it"
         },
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "cannot be cited, audited, or kept current"
         },
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "must not share its authority"
         },
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "they never compete for the same clause"
         },
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "a checker cannot fully parse"
         },
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "a reader who does not never scrolls past it"
         },
         {
@@ -1929,7 +1929,7 @@
       ],
       "sources": [
         {
-          "file": "commands/spec-answers.md",
+          "file": "references/spec-brief.md",
           "quote": "never merged into one parenthesis"
         }
       ]
@@ -1943,7 +1943,7 @@
       "reason": "unguarded — a replay case in which a depth-0 fold raises a question: a new thread exists and the folded thread gains no question reply (E11 covers depth 1)",
       "sources": [
         {
-          "file": "commands/spec-answers.md",
+          "file": "references/spec-brief.md",
           "quote": "never as a reply in Q<j>'s thread"
         }
       ]
@@ -2004,7 +2004,7 @@
       "reason": "semantic — whether an entry restates a rule or points at it is a reading of the entry",
       "sources": [
         {
-          "file": "commands/spec-answers.md",
+          "file": "references/spec-brief.md",
           "quote": "never restates rule/scenario/contract text"
         }
       ]
@@ -2023,7 +2023,7 @@
           "quote": "never writes `## Open Questions` itself"
         },
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "Seats never write the section directly"
         }
       ]
@@ -2797,7 +2797,7 @@
           "quote": "never written back (#122)"
         },
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "is a *present* tag, never read as absent"
         },
         {
@@ -3305,11 +3305,11 @@
           "quote": "never copied"
         },
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "it never carries the question body"
         },
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "the owning document never carries the question body"
         }
       ]
@@ -3490,7 +3490,7 @@
           "quote": "never this STOP"
         },
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "is an Open Question, never this STOP"
         }
       ]
@@ -3721,7 +3721,7 @@
           "quote": "One bullet per option, never prose"
         },
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "One bullet per option, never prose"
         }
       ]
@@ -3948,7 +3948,7 @@
           "quote": "the implementer never grants its own"
         },
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "the implementer never grants its own"
         }
       ]
@@ -4222,7 +4222,7 @@
       "reason": "semantic — whether a passage restates the numbered rules is a reading of the document",
       "sources": [
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "never a second prose copy that can drift from it"
         }
       ]
@@ -4238,7 +4238,7 @@
       ],
       "sources": [
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "never to wave it through as a false positive"
         },
         {
@@ -4256,7 +4256,7 @@
       "reason": "semantic — whether a tag claims evidence the spec does not have is a reading of the premise and its tag",
       "sources": [
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "accepting a risk is never evidence"
         }
       ]
@@ -4270,7 +4270,7 @@
       "reason": "unguarded — a replay spec refinement whose documents are parsed afterwards: every heading, id, tag and the §5 table are in their exact shapes",
       "sources": [
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "never the things the hooks and checkers parse"
         }
       ]
@@ -4279,14 +4279,14 @@
       "id": "P213",
       "rule": "A Glossary definition a seat finds insufficient or contradicted goes through that seat's channel, never settled locally",
       "class": "guarded-by-case",
-      "owner": "references/next-stage-path-a.md",
+      "owner": "references/spec-brief.md",
       "evidence": [
         "D24"
       ],
       "note": "D24's replay half asserts it for QA; for the implementer only the lint anchor holds the sentence",
       "sources": [
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "never settled locally"
         }
       ]
@@ -4300,7 +4300,7 @@
       "reason": "semantic — whether a scenario is falsifiable behaviour or guidance is a reading of it",
       "sources": [
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "never a scenario"
         }
       ]
@@ -4314,7 +4314,7 @@
       "reason": "example text — a sample rule, comment or sentence shown to illustrate a shape; forbids no act",
       "sources": [
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "Expired offers don't count"
         }
       ]
@@ -4328,7 +4328,7 @@
       "reason": "unguarded — a replay assertion over posted comments: the first occurrence of each `R<k>` / `S<k>` / `C<k>` carries its title and a link",
       "sources": [
         {
-          "file": "references/next-stage-path-a.md",
+          "file": "references/spec-brief.md",
           "quote": "never the bare code"
         }
       ]

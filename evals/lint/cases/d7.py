@@ -22,9 +22,9 @@ META = {
 }
 
 _PRINTF7 = "printf 'issue=<n>\\nfeat=<feat-branch>\\nread=<path>\\nseat=<seat>\\n'"
-src("D7: A3 states the test-port line", "references/next-stage-path-a.md",
+src("D7: A3 states the test-port line", "references/spec-brief.md",
     "**The test-port line** (#125):")
-src("D7: A3 names the API-contract form", "references/next-stage-path-a.md",
+src("D7: A3 names the API-contract form", "references/spec-brief.md",
     "`**Test port** — none` when the contract")
 src("D7: Path B checks the line before anything else", "references/next-stage-path-b.md",
     "grep -nE '^\\*\\*Test port\\*\\* — ' <specs_dir>/<n>/technical-spec.md")

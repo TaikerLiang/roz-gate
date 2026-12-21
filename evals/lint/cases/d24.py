@@ -14,12 +14,12 @@ META = {
     "id": "D24",
 }
 
-src("D24: A3 carries the Glossary rule", "references/next-stage-path-a.md",
+src("D24: A3 carries the Glossary rule", "references/spec-brief.md",
     "**Glossary** (#197): `spec.md` may carry a must-read `## Glossary`")
-src("D24: A3 — one line per term, in its shape", "references/next-stage-path-a.md",
+src("D24: A3 — one line per term, in its shape", "references/spec-brief.md",
     "`- <term> — <definition>`")
 src("D24: A3 — a definition found wanting goes through the seat's own channel",
-    "references/next-stage-path-a.md",
+    "references/spec-brief.md",
     "(the implementer's\n  question, QA's step-zero finding), never settled locally")
 src("D24: the QA brief's step zero carries the term-conflict kind", "references/qa-brief.md",
     "a **term conflict**: a clause, a deviation or a scenario that uses a term\n"
@@ -30,7 +30,7 @@ src("D24: the implementer template builds to the Glossary", "templates/implement
 # the supplement list — "Everything else — … — is the **supplement**" — no
 # longer names the glossary: a must-read section folded away is unread
 _m = re.search(r"Everything\s+else — (.*?) — is the \*\*supplement\*\*",
-               read("references/next-stage-path-a.md"), re.S)
+               read("references/spec-brief.md"), re.S)
 c.expect("pattern", "D24: A3's supplement list exists", _m is not None)
 c.expect("pattern", "D24: A3's supplement list does not fold the glossary away",
          _m is not None and not re.search(r"(?i)glossar", _m.group(1)))
