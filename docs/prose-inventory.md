@@ -241,6 +241,8 @@ the reason.
 | E3, E4 | references/spec-brief.md | Dispatch `implementer` | Should the implementer / reviewer stop and ask the holder? | SEMANTIC JUDGMENT | when a question is worth the holder's time is judgment; how it reaches them is hook F |
 | C32 | references/next-stage-path-b.md | `accept a bounded risk` | What does each reserved-word hit do to the contract, and which of the four actions does it get? | SEMANTIC JUDGMENT | whether a guarantee, scenario or acceptance criterion depends on a claim is a reading of the spec; the gate itself is the grep (B6, B9) |
 | E15 | references/spec-brief.md | **A demotion a guarantee needs is not folded** | Does a demotion answer leave a guarantee resting on an unmeasured premise? | SEMANTIC JUDGMENT | which clauses depend on a premise is a reading of the spec; the promote grep keeps blocking either way |
+| E16, E17 | commands/intake.md | relay it to the counterpart verbatim | What does the request leave open, and who decided each answer? | SEMANTIC JUDGMENT | clarifying a request and recording who decided is the product agent's reading of the conversation |
+| E18 | commands/spec.md | tagged `(from Q<k>)`, and the item is marked resolved | Which rule or clause does the counterpart's answer settle? | SEMANTIC JUDGMENT | folding an answer into the clause it settles is writing |
 | E5, E6, E8 | commands/spec-answers.md | folded into <document> | Which document owns this answer or amendment, and how does it read once folded? | SEMANTIC JUDGMENT | folding prose into the document that owns it is writing |
 | F2 | commands/review-answers.md | **[review] · answer** | What does the human's review comment ask, and what answers it? | SEMANTIC JUDGMENT | answering a human is the model's job |
 | — | references/workflow.md | **The gate label is the confirmation** | Ship it, change it, or send it back? | AUTHORITY | the gate holder's call; the loop's part is to never apply a gate label (hook B) |
@@ -288,6 +290,7 @@ a single rule and has its own row above.
 | L24 | rules about the documentation itself — bot mode documents only `bin/roz-forge`, never a credential-in-text form (#413); the credential handling is `test_roz_forge.py`'s |
 | L25 | usage telemetry's own lint — no hook and no agent-loaded prose names `bin/roz-usage`, so the workflow is the same with it or without it (#428); the accounting is `test_roz_usage.py`'s |
 | D27 | rule E's own wiring lint — the dispatch's `Implementation:` line is rendered by the reader the hook enforces from (`hooks/implementation_dirs.py`, #281); the behaviour is the hook tests' |
+| C33 | the forge-free commands' own lint — `commands/intake.md` and `commands/spec.md` name no forge op, label or adapter and cite their briefs without copying them (#488); the behaviour is E16–E18's |
 | D21 | the dispatch steps' own lint — a step that enumerates a dispatch's contents names the seat's R&R row (#294) |
 | J2 | Judgment V1's own lint — the corpus is leak-free, an approval is whole and still matches the record and snapshot it was given for (#296), and the scorer reproduces hand-computed numbers (#258) |
 | J3 | the Workflow Value pilot's own lint — the baseline is told nothing of the loop, the gold is the retrospective record, an invalid or unreviewed pair is never compared (#259) |
@@ -395,7 +398,7 @@ at all are listed under *Unguarded executable prose*, by section — a
 different unit, kept apart.
 
 <!-- prohibitions -->
-Scope: `agents/`, `commands/`, `references/`, `templates/` — 37 files, 524 prohibition words, each inside one quote. A quote belongs to one row, or — one word, two rules — to several, each naming its clause.
+Scope: `agents/`, `commands/`, `references/`, `templates/` — 39 files, 524 prohibition words, each inside one quote. A quote belongs to one row, or — one word, two rules — to several, each naming its clause.
 
 | class | rules | sources |
 |---|---|---|

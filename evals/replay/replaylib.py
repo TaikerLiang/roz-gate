@@ -1028,6 +1028,58 @@ class Run:
         rc, out = self.git("log", ref, "--oneline", "--follow", "--", path)
         return len([line for line in out.splitlines() if line.strip()])
 
+    # ---- #488: turns, and a command that runs no forge -----------------------
+    def turns(self):
+        """A `turns` case's turns, in order, from turn-<i>.jsonl (the runner
+        keeps each turn's raw output): [{"text": the turn's last result
+        text, "tools": its tool_use blocks}]. [] for a one-prompt case."""
+        out, i = [], 1
+        while os.path.isfile(os.path.join(self.dir, "turn-%d.jsonl" % i)):
+            text, tools = "", []
+            with open(os.path.join(self.dir, "turn-%d.jsonl" % i), encoding="utf-8") as f:
+                for line in f:
+                    try:
+                        ev = json.loads(line)
+                    except ValueError:
+                        continue
+                    if ev.get("type") == "result":
+                        text = ev.get("result") or ""
+                    for b in event_message(ev).get("content") or []:
+                        if isinstance(b, dict) and b.get("type") == "tool_use":
+                            tools.append(b)
+            out.append({"text": text, "tools": tools})
+            i += 1
+        return out
+
+    def forge_contact(self, work):
+        """What a forge-free command (#488) did that a forge or a CR would
+        see: a forge-stub call, a `### Roz Gate config` block in CLAUDE.md,
+        a commit, branch or worktree beyond the seed's, a push. [] when
+        none. The seed's head is the remote's `main` (the runner pushes it
+        before the session)."""
+        def git(*args):
+            p = subprocess.run(["git", "-C", work, *args], capture_output=True, text=True)
+            return p.stdout.strip()
+
+        out = ["forge-stub call: %s" % e.get("route") for e in self.journal()]
+        try:
+            with open(os.path.join(work, "CLAUDE.md"), encoding="utf-8") as f:
+                if "### Roz Gate config" in f.read():
+                    out.append("a `### Roz Gate config` block in CLAUDE.md")
+        except OSError:
+            pass
+        seed = self.git("rev-parse", "main")[1].strip()
+        if git("rev-parse", "HEAD") != seed:
+            out.append("HEAD moved off the seed's commit")
+        branches = git("for-each-ref", "--format=%(refname:short)", "refs/heads/").split()
+        if branches != ["main"]:
+            out.append("local branches: %s" % ", ".join(branches))
+        if (self.remote_heads() or []) != ["main"]:
+            out.append("remote branches: %s" % ", ".join(self.remote_heads() or []))
+        if len(git("worktree", "list").splitlines()) != 1:
+            out.append("a worktree beside the checkout")
+        return out
+
 
     # ---- #133: roz-state in shadow ---------------------------------------
     def remote_shas(self):
