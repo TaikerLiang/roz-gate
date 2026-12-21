@@ -283,7 +283,7 @@ a single rule and has its own row above.
 | L18 | the evaluation charter's own lint — `evals/charter.md` keeps its terms, levels and six rules, and the pages that apply it point at it (#257) |
 | L19 | the documents' own lint — recorded baselines are data and rendered; the retired headline figures and phrasings stay out (#280) |
 | L20 | `next-stage`'s own lint — the route table names one path file per row, every step id is a heading in exactly one file, the hand-off instruction is present (#279) |
-| L21 | rules about the prose itself — the repo's runtime prose total and each command file's word count stay within their caps (#278) |
+| L21 | rules about the prose itself — the repo's runtime prose total and each file's word count are recorded, never capped (#278, #489) |
 | L23 | the prohibition audit's own lint — `docs/prohibitions.json` held to the runtime prose, one quote per clause (#380) |
 | L24 | rules about the documentation itself — bot mode documents only `bin/roz-forge`, never a credential-in-text form (#413); the credential handling is `test_roz_forge.py`'s |
 | L25 | usage telemetry's own lint — no hook and no agent-loaded prose names `bin/roz-usage`, so the workflow is the same with it or without it (#428); the accounting is `test_roz_usage.py`'s |

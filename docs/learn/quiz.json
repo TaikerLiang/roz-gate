@@ -344,7 +344,7 @@
     "`references/`——protocol docs、seat briefs、forge adapters，agent 每輪都載入。"
    ],
    "a": 3,
-   "why": "references/ 每次 invocation 都會載入 agent 的 context（lint L21 為 runtime prose 的總字數與每個 command 檔各設上限）。docs/ 是給人看的，agent 永遠不載入——所以「不要把給人讀的材料放進 references/」。",
+   "why": "references/ 每次 invocation 都會載入 agent 的 context（lint L21 記錄 runtime prose 每個檔與總字數，每次 release 的 Checks 行帶上總數）。docs/ 是給人看的，agent 永遠不載入——所以「不要把給人讀的材料放進 references/」。",
    "src": "README.md § Repository layout",
    "bg": "README 的 Repository layout 把每個目錄按「誰讀」和「何時生效」分類。有一個目錄是 agent 每次 invocation 都會載入的 protocol docs 與 seat briefs——roadmap 說「任一次 invocation 的 context 裡同時有 46–72 條規則在生效」，算的就是它。"
   },

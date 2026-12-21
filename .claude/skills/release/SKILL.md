@@ -81,9 +81,11 @@ CI re-runs the same suites; a red there is a stop, never a merge.
      python3 evals/lint/run_lint.py 2>&1 | tail -1
      python3 tools/ledger.py --check
      python3 evals/replay/run_redproofs.py 2>&1 | tail -1
+     python3 evals/lint/run_lint.py 2>&1 | grep '^L21 prose total'
      ```
      written as `Hook tests N/N · lint N/N · red-proofs N/N · ruff ·
-     judgment `--check` · ledger `--check` current`. A red here stops the
+     judgment `--check` · ledger `--check` current · prose N words`, N
+     the `L21 prose total` figure. A red here stops the
      release: report it, open no PR.
    A PR that changed a behaviour path and has no `## Release note` section
    is a defect: stop and report it, do not invent the note.
