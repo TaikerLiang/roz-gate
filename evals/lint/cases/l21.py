@@ -1,19 +1,18 @@
-"""L21 · runtime prose stays within its caps                           (#278)
+"""L21 · runtime prose size is recorded                          (#278, #489)
 The agent-loaded prose grew from about 12,000 words at 1.16.3 to 49,772 at
-2.16.0, and nothing pushed back: deleting a sentence means moving its
-anchors, so the cheapest legal edit was to add one. Two caps, frozen at the
-measured value with no headroom:
-- the repo's runtime prose total — every `*.md` under `commands/`,
-  `references/` and `agents/`, plus `templates/implementer.md` (a rule, not
-  a list: a new reference file is counted without anyone registering it);
-- each `commands/` file's word count — a slash command injects its file
-  whole. Every command file has a cap and every cap names a command file.
-A word is a whitespace-separated token (`len(text.split())`, what `wc -w`
-prints). A cap is a ceiling: when it was set, one more word turned it red;
-after a cut the room stays, and lowering a cap is the maintainer's, at
-release. Raising one happens in the PR that needs it, with a release-note
-line (`evals/CONTRIBUTING.md` § Prose caps). These constants are the one
-source; `tools/ledger.py` renders them into `evals/README.md`.
+2.16.0. #278 capped it; the maintainer ruled on 2026-12-22 (#489) that the
+cap goes and the size is recorded instead: prose grows as the product
+grows, and whether it grows for good reasons is a product-planning
+question, not a lint gate.
+The counted set is a rule, not a list — every `*.md` under `commands/`,
+`references/` and `agents/`, plus `templates/implementer.md` — so a new
+reference file is counted without anyone registering it. A word is a
+whitespace-separated token (`len(text.split())`, what `wc -w` prints).
+The case prints each file's count and the total and never fails on a
+size; the release note's Checks line carries the total
+(`docs/releasing.md`). Its one check is that every part of the counting
+rule still names a file — a renamed directory would otherwise drop out of
+the recorded figure silently.
 """
 
 import os
@@ -22,32 +21,14 @@ from lib.lintkit import R, c
 
 META = {
     "id": "L21",
-    "title": "runtime prose stays within its caps",
-    "tier": "lint (#278)",
-    "ledger": "the repo's runtime prose total — every `*.md` under `commands/`, `references/`, "
-              "`agents/`, plus `templates/implementer.md` — is at most `TOTAL_CAP` words, and "
-              "each `commands/` file at most its own cap; every command file has a cap and "
-              "every cap names a command file (#278: about 12,000 words at 1.16.3, 49,772 at "
-              "2.16.0 — the cheapest legal edit was to add a sentence).",
+    "title": "runtime prose size is recorded",
+    "tier": "lint (#278, #489)",
+    "ledger": "prints the word count of every `*.md` under `commands/`, `references/`, "
+              "`agents/`, plus `templates/implementer.md`, and their total — the figure the "
+              "release note's Checks line carries; never red on a size, only when a part of "
+              "the counted set names no file (#489: the #278 cap removed, ruled 2026-12-22).",
 }
 
-SET_AT = "2ee634c"  # the main commit the caps were measured on (#279 merged)
-TOTAL_CAP = 52952  # 52652 + 17: #384's `· answer` first, decision ask apart (rule 1); + 24: #383
-#                    + 31: #411's pre-QA re-entry in spec-answers §7 (ruled 2026-11-20)
-#                    + 106: #413's bin/roz-forge (both Identity sections, identity setup, init)
-#                    + 122: #469's stamped fidelity record, a halted audit posts none (ruled)
-COMMAND_CAPS = {
-    "commands/config.md": 540,
-    "commands/init.md": 1363,
-    "commands/integrate.md": 2518,
-    "commands/next-stage.md": 1087,
-    "commands/patrol.md": 3921,
-    "commands/review-answers.md": 1839,
-    "commands/spec-answers.md": 3485,
-    "commands/tip.md": 2586,
-    "commands/to-issues.md": 504,
-    "commands/uninit.md": 444,
-}
 DIRS = ("commands", "references", "agents")
 EXTRA = ("templates/implementer.md",)
 
@@ -69,19 +50,11 @@ def words(relpath):
 _files = counted()
 _words = {p: words(p) for p in _files}
 _total = sum(_words.values())
-_largest = ", ".join("%s %d" % (p, n) for p, n in
-                     sorted(_words.items(), key=lambda kv: -kv[1])[:5])
-c.expect("pattern", "L21: repo runtime prose total %d words <= cap %d (%d files; largest: %s)"
-         % (_total, TOTAL_CAP, len(_files), _largest), _total <= TOTAL_CAP)
+for _p in _files:
+    print("L21 prose %s %d words" % (_p, _words[_p]))
+print("L21 prose total %d words (%d files)" % (_total, len(_files)))
 
-_commands = sorted(p for p in _files if p.startswith("commands/"))
-c.expect("pattern", "L21: every command file has a cap (uncapped: %s)"
-         % (", ".join(sorted(set(_commands) - set(COMMAND_CAPS))) or "none"),
-         set(_commands) <= set(COMMAND_CAPS))
-c.expect("pattern", "L21: every cap names a command file (unknown: %s)"
-         % (", ".join(sorted(set(COMMAND_CAPS) - set(_commands))) or "none"),
-         set(COMMAND_CAPS) <= set(_commands))
-for _p in _commands:
-    if _p in COMMAND_CAPS:
-        c.expect("pattern", "L21: command file %s %d words <= cap %d"
-                 % (_p, _words[_p], COMMAND_CAPS[_p]), _words[_p] <= COMMAND_CAPS[_p])
+_empty = [p for p in DIRS + EXTRA
+          if not any(f == p or f.startswith(p + "/") for f in _files)]
+c.expect("pattern", "L21: every part of the counted prose set names a file (empty: %s)"
+         % (", ".join(_empty) or "none"), not _empty)

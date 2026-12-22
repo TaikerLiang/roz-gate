@@ -114,36 +114,17 @@ promoted in 1.16.0 (guard-blind rule E) at 4/5 — one QA child read
 invisible at the gate: the class that gets teeth regardless of rate. Lint
 D2 holds the hook's three regexes byte-identical to the replay checker's.
 
-## Prose caps
+## Prose size
 
-Lint `L21` caps the agent-loaded prose at two levels: **the repo's runtime
-prose total** (every `*.md` under `commands/`, `references/`, `agents/`,
-plus `templates/implementer.md`) and **each command file's word count** (a
-slash command injects its file whole). A word is a whitespace-separated
-token, what `wc -w` prints. The caps were frozen at the measured value with
-no headroom, so when they were set one more word turned the lint red; after
-a cut the room stays — a cap is a ceiling, and lowering it is a release-time
-step. Raising a cap: [`CONTRIBUTING.md`](CONTRIBUTING.md) § Prose caps. The
-table is rendered from the case's constants (`lint/cases/l21.py`) by
-`tools/ledger.py`; the lint's PASS line prints the measured value.
-
-<!-- prose-caps -->
-Set on `main` at `2ee634c`.
-
-| prose | cap (words) |
-|---|---|
-| **the repo's runtime prose total** | 52,952 |
-| `commands/config.md` | 540 |
-| `commands/init.md` | 1,363 |
-| `commands/integrate.md` | 2,518 |
-| `commands/next-stage.md` | 1,087 |
-| `commands/patrol.md` | 3,921 |
-| `commands/review-answers.md` | 1,839 |
-| `commands/spec-answers.md` | 3,485 |
-| `commands/tip.md` | 2,586 |
-| `commands/to-issues.md` | 504 |
-| `commands/uninit.md` | 444 |
-<!-- /prose-caps -->
+Lint `L21` records the agent-loaded prose: it prints the word count of
+every `*.md` under `commands/`, `references/`, `agents/`, plus
+`templates/implementer.md`, and their total. A word is a
+whitespace-separated token, what `wc -w` prints. It never goes red on a
+size: #278's caps were removed in #489 — prose grows as the product grows,
+and whether it grows for good reasons is a product-planning question, not
+a lint gate. Each release's note carries the total on its Checks line
+(`prose N words`, `docs/releasing.md`), so `CHANGELOG.md` holds one figure
+per release.
 
 ## Recorded baselines
 

@@ -228,7 +228,7 @@ text follows the experiment; the driver's citation was updated to match.
 | L18 | the evaluation charter keeps its shape and its pointers | lint (#257) |
 | L19 | the documents say what the instrument measured, and no more | lint (#280) |
 | L20 | next-stage loads one path | lint (#279) |
-| L21 | runtime prose stays within its caps | lint (#278) |
+| L21 | runtime prose size is recorded | lint (#278, #489) |
 | L22 | seats resolve through one reader | lint (#198) |
 | L23 | every runtime prohibition is classified | lint (#380) |
 | L24 | bot mode documents only the non-printing credential path | lint (#413) |

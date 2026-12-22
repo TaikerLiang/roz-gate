@@ -571,8 +571,8 @@ hygiene, deliberately not a case in the eval ledger).
 
 And the line between `references/` and `docs/`: everything in
 `references/` is agent input, so every line there is a token cost on every
-run that loads it (lint `L21` caps the total and each command
-file: `evals/README.md` § Prose caps); `docs/` is for humans and is never
+run that loads it (lint `L21` records the total and each file's count:
+`evals/README.md` § Prose size); `docs/` is for humans and is never
 loaded. Do not put human reading material in `references/`.
 
 ## How we know it works
