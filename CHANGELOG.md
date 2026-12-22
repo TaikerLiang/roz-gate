@@ -2,6 +2,37 @@
 
 Generated from the GitHub releases (`gh release list`, `gh release view <tag>`), newest first, one entry per tag with its title and body verbatim. **The release note is canonical**; this file is a convenience copy — regenerate it, never edit it by hand. It exists because "why does this rule exist" is answered by the release that introduced it better than by any other document here.
 
+## v2.27.0 — forge-free intake and spec commands — 2026-12-22
+
+<https://github.com/TaikerLiang/roz-gate/releases/tag/v2.27.0>
+
+**Behavior:** two forge-free commands, `/roz-gate:intake` and `/roz-gate:spec`, run stage (1) clarification and stage (2) spec writing in the conversation and write local files; the forge loop is unchanged.
+
+### Behavior
+- **`/roz-gate:intake <request> <record>`** — live intake (one question per turn, `references/intake-brief.md`), confirmation, then an intake record with provenance per `Q<j>` (#488, PR #491).
+- **`/roz-gate:spec <request> <record> <dir> [story]`** — drafts `spec.md` / `technical-spec.md`, asks the open questions in the conversation, folds each answer by the owning seat, writes `spec-status.md`; no branch, CR or label (#488, PR #491).
+
+### Evals
+- **C33, E16–E18** and the replay runner's `turns` key (#488, PR #491).
+- **Lint `L21` records the runtime prose size instead of capping it** (#489, PR #490, ruled 2026-12-22): it prints each counted file's word count and the total and never goes red on a size. `TOTAL_CAP` and `COMMAND_CAPS` from #278 are removed. The only check left fails when a part of the counted set names no file.
+- **SWE-Clar specification evaluation pipeline** (#479), `evals/external/swe-clar-spec/` only; no paid call in any of these PRs.
+  - **Model-free part 1 of 4** (PR #480): the protocol (`README.md`), the approved task selection with its judgment scope (`task-selection.json`), the pilot manifest at protocol revision 1 and its proposed limits (`manifest.json`, `limits.json`), the preflight (`spec_eval.py check`), thin adapters over `claude -p` and `codex exec` (`cli_claude.py`, `cli_codex.py`, `proc.py`), scripted fake CLIs and their tests with red-proofs.
+  - **Model-free part 2 of 4** (PR #481): the shared Client/Supervisor adapter (`client_adapter.py`), the recommended-option decision policy (`decision_policy.py`) and arm C's trusted holder (`holder.py`), with their tests and red-proofs. An execution approval is now bound to the runtime configuration as well as to the protocol digest. Protocol revision 2.
+  - **Model-free part 3 of 4** (PR #482): the four arms (`arms.py`, `drive_c.py`), the task-context loader that never opens an acceptance test (`task_context.py`), the container command lines (`sandbox.py`), the sealed specification bundle (`bundle.py`, `anonymize.py`) and the blind per-requirement-unit judgment with rubric v0 (`judge.py`). Protocol revision 3.
+  - **Model-free part 4 of 4** (PR #483): the execution history (`history.py`), offline Langfuse payloads (`langfuse_payloads.py`), the report (`report.py`), the pilot's ledger and aggregate limits (`ledger.py`), the per-container egress allow-list (`egress.py`) and container images (`containers/`), the native-repository check (`native.py`), an end-to-end test through the entry points, and `live-preflight-proposal.md`. Protocol revision 4.
+  - **Live-preflight integration fixes** (PR #484): the evaluator's effective model is read from codex's session rollout file, since `codex exec --json` reports none; a `401` in codex's events is classified as an authentication failure.
+  - **Runtime configuration and execution freeze** (PR #485): pinned candidate and evaluator images, the models confirmed live (`claude-opus-5-5`, `gpt-6-sol`), the pilot's limits, version wrappers that read the pinned images, and an execution freeze awaiting the maintainer's approval.
+
+### Tooling
+- **`references/spec-brief.md`** — Path A § A3 (with A6's sweep) and the channel-neutral fold rules of `spec-answers` § 5, moved verbatim; Path A and `spec-answers` cite it (#488, PR #491).
+- **The release note's Checks line carries the prose total** (`prose N words`; #489, PR #490): `docs/releasing.md` and the `/release` skill read it from `L21`'s `L21 prose total` line. `tools/ledger.py` no longer renders the prose-caps table.
+
+### Docs
+- **`L21` is described as a record, not a cap** (#489, PR #490) in `evals/README.md` (§ Prose caps becomes § Prose size), `evals/CONTRIBUTING.md` § 9, `README.md`, `docs/prose-inventory.md` and the quiz.
+
+### Checks
+Hook tests 1973/1973 · lint 2215/2215 · red-proofs 63/63 · ruff · judgment `--check` · ledger `--check` current · prose 54545 words
+
 ## v2.26.0 — passive token usage telemetry — 2026-12-12
 
 <https://github.com/TaikerLiang/roz-gate/releases/tag/v2.26.0>
