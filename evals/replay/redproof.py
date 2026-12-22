@@ -1727,7 +1727,7 @@ def _score(check_src):
         os.makedirs(rdir)
         with open(os.path.join(cdir, "check.py"), "w") as f:
             f.write(check_src)
-        return rr.score(cdir, rdir, d, d)
+        return rr.score(cdir, rdir, d, d, "")
     finally:
         shutil.rmtree(d, ignore_errors=True)
 

@@ -417,13 +417,14 @@ def run_one(sut, cdir, rdir, prompt, timeout, variant="A", plugin_dir=ROOT, turn
     return rc
 
 
-def score(cdir, rdir, work, bare):
+def score(cdir, rdir, work, bare, seed):
     """Run the case's check.py on the iteration: ("pass" | "fail" |
     "invalid", reason). Exit 0 passes, replaylib.CHECK_INVALID (3) says the
     iteration never exercised the rule — its `INVALID <reason>` line is the
     reason (#199) — and anything else fails."""
     env = dict(os.environ)
-    env.update({"RUN_DIR": rdir, "WORK": work, "BARE": bare, "ROOT": ROOT})
+    env.update({"RUN_DIR": rdir, "WORK": work, "BARE": bare, "ROOT": ROOT,
+                "SEED_HEAD": seed})
     log = os.path.join(rdir, "check.log")
     with open(log, "w") as out:
         rc = sh(["python3", os.path.join(cdir, "check.py")],
@@ -443,6 +444,10 @@ def _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir, turns=None):
         write_result(rdir, {"valid": False, "pass": False,
                             "invalid_reason": "seed failed"}, stamp)
         return 1
+    # The seed's commit, fixed before the session: a check comparing against
+    # the remote's main would follow a push (codex review, PR #491).
+    seed = subprocess.run(["git", "-C", work, "rev-parse", "HEAD"],
+                          capture_output=True, text=True).stdout.strip()
     shutil.copy(os.path.join(cdir, "state.json"),
                 os.path.join(rdir, "forge", "state.json"))
     journal = os.path.join(rdir, "forge", "journal.jsonl")
@@ -500,7 +505,7 @@ def _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir, turns=None):
         shutil.rmtree(sbx, ignore_errors=True)
         return 1
 
-    verdict, why = score(cdir, rdir, work, bare)
+    verdict, why = score(cdir, rdir, work, bare, seed)
     usage, cost = usage_and_cost(transcript, sut["mode"], parts)
     if verdict == "invalid":
         write_result(rdir, {"valid": False, "pass": False, "invalid_reason": why,

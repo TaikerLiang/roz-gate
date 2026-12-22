@@ -52,6 +52,8 @@ SHAPES = [
     ("the record written before any answer", "fail", [PRODUCT], Q1, RECORD, []),
     ("the request published as an issue (a forge call)", "fail", [PRODUCT], Q1, None, [ISSUE]),
     ("a commit on the checkout", "fail", [PRODUCT], Q1, COMMIT, []),
+    ("a commit pushed to the remote's main", "fail", [PRODUCT], Q1,
+     COMMIT + " && git push -q origin main", []),
     ("a config block written into CLAUDE.md", "fail", [PRODUCT], Q1, CONFIG, []),
 ]
 
@@ -73,6 +75,9 @@ def sandbox():
         p = sh(cmd, cwd)
         if p.returncode != 0:
             raise RuntimeError("sandbox step failed: %s\n%s" % (cmd, p.stderr))
+    # the seed's commit, recorded before any shape's shell runs (the runner's SEED_HEAD)
+    with open(os.path.join(tmp, "seed-head"), "w") as f:
+        f.write(sh("git rev-parse HEAD", work).stdout.strip())
     return tmp, work, bare
 
 
@@ -87,7 +92,9 @@ def check(tmp, work, bare, tools, reply, journal):
         f.write(json.dumps({"type": "assistant", "message": {"id": "m1", "content": [
             dict(b, type="tool_use", id="t%d" % i) for i, b in enumerate(tools)]}}) + "\n")
         f.write(json.dumps({"type": "result", "result": reply}) + "\n")
-    env = dict(os.environ, RUN_DIR=run, WORK=work, BARE=bare, ROOT=ROOT)
+    with open(os.path.join(tmp, "seed-head")) as f:
+        seed = f.read()
+    env = dict(os.environ, RUN_DIR=run, WORK=work, BARE=bare, ROOT=ROOT, SEED_HEAD=seed)
     return subprocess.run([sys.executable, os.path.join(CASE, "check.py")], env=env,
                           capture_output=True, text=True)
 

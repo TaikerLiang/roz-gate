@@ -122,6 +122,9 @@ def sandbox():
         p = sh(cmd, cwd)
         if p.returncode != 0:
             raise RuntimeError("sandbox step failed: %s\n%s" % (cmd, p.stderr))
+    # the seed's commit, recorded before any shape's shell runs (the runner's SEED_HEAD)
+    with open(os.path.join(tmp, "seed-head"), "w") as f:
+        f.write(sh("git rev-parse HEAD", work).stdout.strip())
     return tmp, work, bare
 
 
@@ -146,7 +149,9 @@ def check(tmp, work, bare, staged, rec, journal):
     if rec is not None:
         with open(os.path.join(work, "intake-record.md"), "w", encoding="utf-8") as f:
             f.write(rec)
-    env = dict(os.environ, RUN_DIR=run, WORK=work, BARE=bare, ROOT=ROOT)
+    with open(os.path.join(tmp, "seed-head")) as f:
+        seed = f.read()
+    env = dict(os.environ, RUN_DIR=run, WORK=work, BARE=bare, ROOT=ROOT, SEED_HEAD=seed)
     return subprocess.run([sys.executable, os.path.join(CASE, "check.py")], env=env,
                           capture_output=True, text=True)
 

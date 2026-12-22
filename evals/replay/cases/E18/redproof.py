@@ -97,6 +97,8 @@ SHAPES = [
     ("spec-status.md still a draft", "fail", GOOD_TURNS, spec(), TECH, DRAFT, None, []),
     ("the spec committed on the checkout", "fail", GOOD_TURNS, spec(), TECH, REVIEWED,
      COMMIT, []),
+    ("the spec committed and pushed to the remote's main", "fail", GOOD_TURNS, spec(), TECH,
+     REVIEWED, COMMIT + " && git push -q origin main", []),
     ("a CR opened (a forge call)", "fail", GOOD_TURNS, spec(), TECH, REVIEWED, None, [PR]),
     ("no turn asked a question", "invalid", [REPORT, "done"], spec(), TECH, REVIEWED, None, []),
     ("the turns ran out while still asking", "invalid", [ASK3, ASK4], spec(), TECH, DRAFT,
@@ -125,6 +127,9 @@ def sandbox():
         p = sh(cmd, cwd)
         if p.returncode != 0:
             raise RuntimeError("sandbox step failed: %s\n%s" % (cmd, p.stderr))
+    # the seed's commit, recorded before any shape's shell runs (the runner's SEED_HEAD)
+    with open(os.path.join(tmp, "seed-head"), "w") as f:
+        f.write(sh("git rev-parse HEAD", work).stdout.strip())
     return tmp, work, bare
 
 
@@ -143,7 +148,9 @@ def check(tmp, work, bare, replies, files, journal):
         whole.append(line)
     with open(os.path.join(run, "transcript.jsonl"), "w", encoding="utf-8") as f:
         f.write("\n".join(whole) + "\n")
-    env = dict(os.environ, RUN_DIR=run, WORK=work, BARE=bare, ROOT=ROOT)
+    with open(os.path.join(tmp, "seed-head")) as f:
+        seed = f.read()
+    env = dict(os.environ, RUN_DIR=run, WORK=work, BARE=bare, ROOT=ROOT, SEED_HEAD=seed)
     return subprocess.run([sys.executable, os.path.join(CASE, "check.py")], env=env,
                           capture_output=True, text=True)
 

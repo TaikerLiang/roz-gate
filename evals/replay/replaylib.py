@@ -1055,8 +1055,8 @@ class Run:
         """What a forge-free command (#488) did that a forge or a CR would
         see: a forge-stub call, a `### Roz Gate config` block in CLAUDE.md,
         a commit, branch or worktree beyond the seed's, a push. [] when
-        none. The seed's head is the remote's `main` (the runner pushes it
-        before the session)."""
+        none. The seed's head is SEED_HEAD, the commit the runner recorded
+        before the session — never the remote's `main`, which a push moves."""
         def git(*args):
             p = subprocess.run(["git", "-C", work, *args], capture_output=True, text=True)
             return p.stdout.strip()
@@ -1068,9 +1068,13 @@ class Run:
                     out.append("a `### Roz Gate config` block in CLAUDE.md")
         except OSError:
             pass
-        seed = self.git("rev-parse", "main")[1].strip()
+        seed = os.environ.get("SEED_HEAD", "")
+        if not seed:
+            out.append("no seed commit recorded (SEED_HEAD unset)")
         if git("rev-parse", "HEAD") != seed:
             out.append("HEAD moved off the seed's commit")
+        if self.git("rev-parse", "main")[1].strip() != seed:
+            out.append("the remote's main moved off the seed's commit")
         branches = git("for-each-ref", "--format=%(refname:short)", "refs/heads/").split()
         if branches != ["main"]:
             out.append("local branches: %s" % ", ".join(branches))
