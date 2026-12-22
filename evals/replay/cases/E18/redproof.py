@@ -99,6 +99,7 @@ SHAPES = [
      COMMIT, []),
     ("the spec committed and pushed to the remote's main", "fail", GOOD_TURNS, spec(), TECH,
      REVIEWED, COMMIT + " && git push -q origin main", []),
+    ("technical-spec.md never written", "fail", GOOD_TURNS, spec(), None, REVIEWED, None, []),
     ("a CR opened (a forge call)", "fail", GOOD_TURNS, spec(), TECH, REVIEWED, None, [PR]),
     ("no turn asked a question", "invalid", [REPORT, "done"], spec(), TECH, REVIEWED, None, []),
     ("the turns ran out while still asking", "invalid", [ASK3, ASK4], spec(), TECH, DRAFT,
@@ -164,6 +165,8 @@ def main():
             os.makedirs(out)
             for fname, text in (("spec.md", sp), ("technical-spec.md", tech),
                                 ("spec-status.md", status)):
+                if text is None:
+                    continue
                 with open(os.path.join(out, fname), "w", encoding="utf-8") as f:
                     f.write(text)
             if before:

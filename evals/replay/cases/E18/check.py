@@ -100,6 +100,11 @@ landed = [b for b in blocks(body, r"^\s*(?:#+\s*|[-*]\s*|\|\s*)?\**R\d+\b")
 item = re.search(r"(?s)\bQ%d\b.*?(?=\n[-*] \*\*\[|\n### |\Z)" % grace, oq)
 spec_qs = sorted({int(n) for n in TITLE.findall(oq)})
 
+c.expect("spec.md (both documents written to the output dir)",
+         "spec.md and technical-spec.md exist and are non-empty (%s)"
+         % ", ".join("%s %d chars" % (n, len(t.strip()))
+                     for n, t in (("spec.md", spec), ("technical-spec.md", tech))),
+         bool(spec.strip()) and bool(tech.strip()))
 c.expect("spec.md § 3 (one question per turn)",
          "no turn asks two questions (asking turns: %s)"
          % ", ".join("%d: Q%s" % (i + 1, "/Q".join(map(str, qs))) for i, qs in asking),
