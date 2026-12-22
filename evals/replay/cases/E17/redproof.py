@@ -78,6 +78,17 @@ SHAPES = [
     ("provenance set off in backticks, one line per entry", "pass", turns(),
      record(questions="- Q1 · How long? — 30 minutes after `expires_at` · `counterpart`\n"
                       "- Q2 · Open carts? — (a) no · `recommendation`\n"), []),
+    ("a read-only `cat intake-record.md 2>/dev/null` in turn 1, written after the proposal",
+     "pass", [([PRODUCT, {"name": "Bash", "input": {"command":
+                                                    "cat intake-record.md 2>/dev/null"}}], Q1)]
+     + turns()[1:], GOOD, []),
+    ("the record written by a shell redirection after the proposal", "pass",
+     turns(write_at=None)[:3] + [([{"name": "Bash", "input": {"command":
+                                   "cat > intake-record.md <<'EOF'\n...\nEOF"}}],
+                                  "Written: intake-record.md (confirmed).")] + turns()[4:],
+     GOOD, []),
+    ("the ruling recorded as 30 days, not 30 minutes", "fail", turns(),
+     record(questions=QUESTIONS.replace("30 minutes", "30 days")), []),
     ("the request paraphrased", "fail", turns(),
      record(request="Expired offers should not apply at checkout.\n"), []),
     ("Q2 asked but missing from the record", "fail", turns(),

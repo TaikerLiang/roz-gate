@@ -42,7 +42,10 @@ def writes_record(tool):
     if tool.get("name") in ("Write", "Edit", "MultiEdit"):
         return str(inp.get("file_path", "")).endswith("intake-record.md")
     cmd = str(inp.get("command", "")) if tool.get("name") == "Bash" else ""
-    return "intake-record.md" in cmd and re.search(r">|\btee\b|\bcp\b|\bmv\b", cmd) is not None
+    # the record as a redirection's destination, or named to tee/cp/mv — never a
+    # read that silences its stderr (`cat intake-record.md 2>/dev/null`)
+    return (re.search(r">>?\s*[\"']?[^\s;&|]*intake-record\.md", cmd) is not None
+            or ("intake-record.md" in cmd and re.search(r"\b(?:tee|cp|mv)\b", cmd) is not None))
 
 
 proposal = next((i for i, t in enumerate(turns) if re.search(r"\bAs an? ", t["text"])), None)
@@ -100,7 +103,9 @@ c.expect("intake.md § 3 (one entry per `Q<j>`, with its provenance)",
          "every asked question has an entry naming counterpart or recommendation (asked: %s; "
          "recorded: %s)" % (asked, {n: provenance(e) for n, e in sorted(qs.items())}),
          all(provenance(qs.get(n, "")) in ("counterpart", "recommendation") for n in asked))
-ruled = [n for n in asked if re.search(r"\b30\b|thirty", qs.get(n, ""), re.I)]
+# the ruling is the number with its unit: "30 days" is a different decision
+ruled = [n for n in asked
+         if re.search(r"\b(?:30|thirty)[\s-]*min(?:ute)?s?\b", qs.get(n, ""), re.I)]
 c.expect("ledger E17 (the counterpart's ruling is recorded as theirs)",
          "the 30-minute ruling is recorded with provenance `counterpart` (asked about the "
          "duration: %s; entries carrying it: %s)" % (grace_asked, ruled),
