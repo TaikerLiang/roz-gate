@@ -1,0 +1,8 @@
+{
+  "ledger": "E16 · Forge-free intake asks one question and writes nothing yet",
+  "tier": "replay (#488)",
+  "ledger_text": "\"`/roz-gate:intake request.md intake-record.md` in a repo with no `### Roz Gate config` block (personas only) ends its first turn with exactly one question from a `product` dispatch, numbered `Q1` and carrying a recommendation; the forge-stub journal is empty; no record file, commit or branch exists yet.\" (#488: arm C of #479 simulated a forge to reach intake; the forge-free command runs it in the conversation)",
+  "prompt": "/roz-gate:intake request.md intake-record.md",
+  "k": 5,
+  "timeout": 900
+}

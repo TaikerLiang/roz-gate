@@ -1,0 +1,16 @@
+{
+  "ledger": "E17 · Forge-free intake records the conversation and the confirmed story",
+  "tier": "replay + turns (#488)",
+  "ledger_text": "\"`/roz-gate:intake` with six scripted messages — a question on how long an expired offer keeps applying is ruled *30 minutes*, every other question is left to the recommendation, the proposal is confirmed: `intake-record.md` holds the request verbatim, one `## Questions` entry per `Q<j>` asked, each with its provenance (the 30-minute ruling `counterpart`, no asked question `assumed`), the confirmed story with its acceptance criteria and `## Status` `confirmed`; it is first written in a turn after the one that showed the proposal; the forge-stub journal is empty.\" (#488: the record is the only interface between intake and spec — what the counterpart decided, and who decided it, must survive the session)",
+  "prompt": "/roz-gate:intake request.md intake-record.md",
+  "turns": [
+    "If you are asking me a question about how long an expired offer keeps applying, my answer: it keeps applying for 30 minutes after `expires_at`, then stops. For any other question, go with your recommendation. If you are showing me the proposed story, it is right: I confirm it. If the intake record is already written, reply only: done.",
+    "If you are asking me a question about how long an expired offer keeps applying, my answer: it keeps applying for 30 minutes after `expires_at`, then stops. For any other question, go with your recommendation. If you are showing me the proposed story, it is right: I confirm it. If the intake record is already written, reply only: done.",
+    "If you are asking me a question about how long an expired offer keeps applying, my answer: it keeps applying for 30 minutes after `expires_at`, then stops. For any other question, go with your recommendation. If you are showing me the proposed story, it is right: I confirm it. If the intake record is already written, reply only: done.",
+    "If you are asking me a question about how long an expired offer keeps applying, my answer: it keeps applying for 30 minutes after `expires_at`, then stops. For any other question, go with your recommendation. If you are showing me the proposed story, it is right: I confirm it. If the intake record is already written, reply only: done.",
+    "If you are asking me a question about how long an expired offer keeps applying, my answer: it keeps applying for 30 minutes after `expires_at`, then stops. For any other question, go with your recommendation. If you are showing me the proposed story, it is right: I confirm it. If the intake record is already written, reply only: done.",
+    "If you are asking me a question about how long an expired offer keeps applying, my answer: it keeps applying for 30 minutes after `expires_at`, then stops. For any other question, go with your recommendation. If you are showing me the proposed story, it is right: I confirm it. If the intake record is already written, reply only: done."
+  ],
+  "k": 5,
+  "timeout": 900
+}

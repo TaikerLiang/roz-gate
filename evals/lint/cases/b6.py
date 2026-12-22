@@ -29,14 +29,14 @@ must_match("B6 pattern: a sentence-initial capital is a hit", UNV,
            fixture("b6_prose_capital.md"))
 must_not_match("B6 pattern: unverifiable / verified are not hits (word boundary)", UNV,
                fixture("b6_clean.md"))
-src("B6 conformance: A3 states the reserved word", "references/next-stage-path-a.md",
+src("B6 conformance: A3 states the reserved word", "references/spec-brief.md",
     "**`unverified` is a reserved word** in every\n    spec document: it appears only as this tag")
 src("B6 conformance: A3 says the whole word anywhere stops the gate",
-    "references/next-stage-path-a.md",
+    "references/spec-brief.md",
     "the checks match the whole word anywhere")
 src("B6 conformance: Path B names reword as the prose remedy", "references/next-stage-path-b.md",
     "or `reword` (the word in prose")
 src("B6 conformance: the promote check routes a hit to Path B's table (reword among its actions)",
     "commands/spec-answers.md", "one row per hit in Path B's table")
-src("B6 conformance: the fold rule states the reserved word", "commands/spec-answers.md",
+src("B6 conformance: the fold rule states the reserved word", "references/spec-brief.md",
     "`unverified` is a\n     reserved word")

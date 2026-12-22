@@ -41,7 +41,7 @@ META = {
 
 PATH_B = "references/next-stage-path-b.md"
 SPEC_ANSWERS = "commands/spec-answers.md"
-A3 = "references/next-stage-path-a.md"
+A3 = "references/spec-brief.md"
 
 
 def flat(text):
@@ -78,23 +78,24 @@ c.expect("pattern", "B10: the promote check points at Path B's table by path",
          "Reserved-word check" in _s)
 c.expect("pattern", "B10: the promote check's old remedy parenthesis is gone",
          "(measure, demote to" not in _s)
+_fb = flat(read(A3))     # the fold rules moved with A3 (#488)
 c.expect("pattern", "B10: the fold rules carry the not-folded rule",
-         "**A demotion a guarantee needs is not folded**" in _s)
+         "**A demotion a guarantee needs is not folded**" in _fb)
 c.expect("pattern", "B10: the refused demotion keeps the tag and the clause byte-identical",
-         "leaves the premise `(unverified)` and that clause byte-identical" in _s)
+         "leaves the premise `(unverified)` and that clause byte-identical" in _fb)
 c.expect("pattern", "B10: the refused demotion asks once — measure or correct",
-         "keep `<id>` and measure, or correct `<id>`" in _s)
+         "keep `<id>` and measure, or correct `<id>`" in _fb)
 c.expect("pattern", "B10: the refused demotion's question is a new item raised by the fold (#364)",
          "the fold asks once — keep `<id>` and measure, or correct `<id>` — as a new `Q<k>` "
-         "*raised by the fold of Q<j>* (depth rule below; depth 0: its own thread)" in _s)
+         "*raised by the fold of Q<j>* (depth rule below; depth 0: its own thread)" in _fb)
 c.expect("pattern", "B10: the refused demotion's question is never a reply in Q<j>'s thread (#364)",
-         "never as a reply in Q<j>'s thread" in _s)
+         "never as a reply in Q<j>'s thread" in _fb)
 c.expect("pattern", "B10: a legal demotion folds the premise as `(assumed-empirical:` in place "
          "of `(unverified)`, the ruling keeping `(from Q<j>)` (#383)",
          "a legal demotion, which folds the premise as `(assumed-empirical: <named risk>)` in "
-         "place of `(unverified)` (A3), the ruling keeping `(from Q<j>)`" in _s)
+         "place of `(unverified)` (A3), the ruling keeping `(from Q<j>)`" in _fb)
 c.expect("pattern", "B10: the bare pointer to the next rule as the legal demotion is gone (#383)",
-         "a legal demotion (the next rule)" not in _s)
+         "a legal demotion (the next rule)" not in _fb)
 
 c.expect("pattern", "B10: A3 makes the demotion legal only when nothing depends on the claim",
          "Legal only when nothing in a guarantee, scenario or acceptance criterion depends on "

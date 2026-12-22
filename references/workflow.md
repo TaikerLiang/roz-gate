@@ -50,6 +50,16 @@ and boundary, no implementation terms — and (2) signs the **contract**
 (`technical-spec.md`), whose enforcement is blind QA (4) — run against the
 contract as built — plus the integration verdict (6). `track: fast` deals close on the MOU alone.
 
+**Forge-free entry points** (#488). `/roz-gate:intake <request> <record>`
+runs stage (1) in the conversation — the same live intake, one question per
+turn — and writes a local intake record; `/roz-gate:spec <request> <record>
+<dir> [story]` runs stage (2) from that record — the same seats under
+`references/spec-brief.md`, each open question asked in the conversation and
+folded by the seat that raised it — and writes `spec.md`, `technical-spec.md`
+and `spec-status.md` to `<dir>`. Neither touches a forge, a branch or a
+label, and neither approves a gate: `reviewed` says the local round
+completed, nothing more.
+
 **(1) Intake** — `/roz-gate:to-issues` (or the inbox, (1b)). The `product`
 agent, dispatched under the **intake brief** (one self-contained question at a
 time, each with a recommendation), clarifies a use case into **one issue = one

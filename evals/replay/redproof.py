@@ -120,6 +120,17 @@ throwaway state, the resume rule against staged result.json files.
   launched and no report written; the dry run reads the smoke gate as
   fresh (3), partly passed (2) or passed (0) and counts done/pending; a
   valid run still launches the model.
+- TURNS (#488) — under a fake `claude` that keeps its sessions under the
+  session's HOME: a case's `turns` are sent in order, each after the first
+  with `--resume` and the id the previous turn reported, in one session
+  (one HOME, one plugin copy, gone after the run); each turn keeps its own
+  `turn-<i>.jsonl` / `turn-<i>.stderr.log`, `transcript.jsonl` is their
+  concatenation, the tokens are summed over the turns; a turn with no
+  result event, a lost session (the resume fails), no session id or a
+  quota banner ends the iteration INVALID (quota: the stop signal) naming
+  the turn, and no later turn is sent; a case without `turns` launches once
+  with no `--resume` and writes no turn file; a malformed `turns` is
+  refused before any session.
 
 Run by evals/replay/run_redproofs.py (pre-push and CI). Stdlib only,
 Python 3.9-compatible, like the hook suite.
@@ -1716,7 +1727,7 @@ def _score(check_src):
         os.makedirs(rdir)
         with open(os.path.join(cdir, "check.py"), "w") as f:
             f.write(check_src)
-        return rr.score(cdir, rdir, d, d)
+        return rr.score(cdir, rdir, d, d, "")
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -2800,6 +2811,155 @@ def isolation_checks():
     ]
 
 
+# ---- #488: a scripted multi-turn case ---------------------------------------
+FAKE_TURNS = r"""#!/usr/bin/env python3
+import json, os, sys
+argv = sys.argv[1:]
+prompt = argv[argv.index("-p") + 1]
+resume = argv[argv.index("--resume") + 1] if "--resume" in argv else None
+plugin = argv[argv.index("--plugin-dir") + 1]
+store = os.path.join(os.environ["HOME"], ".fake-sessions")
+with open(os.environ["FAKE_ARGV"] + ".log", "a") as f:
+    f.write(json.dumps({"prompt": prompt, "resume": resume, "plugin": plugin,
+                        "home": os.environ["HOME"]}) + "\n")
+n = sum(1 for _ in open(os.environ["FAKE_ARGV"] + ".log"))
+if resume and not os.path.isfile(os.path.join(store, resume)):
+    sys.stderr.write("No conversation found with session ID: %s\n" % resume)
+    sys.exit(1)
+sid = resume or "sid-fake-1"
+os.makedirs(store, exist_ok=True)
+open(os.path.join(store, sid), "a").write(prompt + "\n")
+mode = os.environ.get("FAKE_TURN_%d" % n, "")
+if mode == "lose":
+    os.remove(os.path.join(store, sid))
+if mode == "silent":
+    sys.exit(1)
+ev = {"type": "system", "subtype": "init", "plugins": [
+    {"name": "roz-gate", "path": plugin, "source": "roz-gate@inline"}]}
+if mode != "nosid":
+    ev["session_id"] = sid
+print(json.dumps(ev))
+print(json.dumps({"type": "assistant", "message": {"id": "m%d" % n, "content": [
+    {"type": "text", "text": "turn %d XENOLITH" % n}],
+    "usage": {"input_tokens": 10, "output_tokens": 1}}}))
+text = "You've hit your session limit" if mode == "quota" else "turn %d XENOLITH" % n
+print(json.dumps({"type": "result", "subtype": "success", "is_error": mode == "quota",
+                  "result": text, "total_cost_usd": 0.25,
+                  "usage": {"input_tokens": 10, "output_tokens": 1}}))
+"""
+
+
+def _turns_run(turns, modes=None):
+    """run_one on S1 under FAKE_TURNS: (rc, result, launches, run dir files,
+    transcript.jsonl == the turns concatenated, every session dir gone)."""
+    d = tempfile.mkdtemp()
+    bindir = os.path.join(d, "bin")
+    os.makedirs(bindir)
+    with open(os.path.join(bindir, "claude"), "w") as f:
+        f.write(FAKE_TURNS)
+    os.chmod(os.path.join(bindir, "claude"), 0o755)
+    saved = dict(os.environ)
+    os.environ["PATH"] = bindir + os.pathsep + os.environ.get("PATH", "")
+    os.environ["FAKE_ARGV"] = os.path.join(d, "argv")
+    for i, mode in (modes or {}).items():
+        os.environ["FAKE_TURN_%d" % i] = mode
+    for k in [k for k in os.environ if k.startswith("LANGFUSE_")]:
+        del os.environ[k]
+    sut = {"name": "redproof", "mode": "api", "model": "m", "base_url": "", "key_env": "X"}
+    try:
+        rdir = os.path.join(d, "run-1")
+        rc = rr.run_one(sut, os.path.join(HERE, "smoke", "S1"), rdir, "read NOTES.md", 60,
+                        turns=turns)
+        log = os.environ["FAKE_ARGV"] + ".log"
+        launches = [json.loads(x) for x in open(log)] if os.path.exists(log) else []
+        files = sorted(os.listdir(rdir))
+        parts = sorted(f for f in files if re.fullmatch(r"turn-\d+\.jsonl", f))
+        joined = "".join(open(os.path.join(rdir, f)).read() for f in parts)
+        concat = joined == open(os.path.join(rdir, "transcript.jsonl")).read()
+        gone = all(not os.path.exists(x["home"]) and not os.path.exists(x["plugin"])
+                   for x in launches)
+        return rc, rr.load_json(os.path.join(rdir, "result.json"), {}), launches, files, \
+            concat, gone
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def _turns_refused(turns):
+    """selected() on a staged case whose case.json carries `turns`: refused
+    (SystemExit) before anything starts?"""
+    d = tempfile.mkdtemp()
+    saved = rr.S
+    try:
+        cdir = os.path.join(d, "cases", "T1")
+        os.makedirs(cdir)
+        with open(os.path.join(cdir, "case.json"), "w") as f:
+            json.dump({"prompt": "p", "turns": turns}, f)
+        with open(os.path.join(cdir, "check.py"), "w") as f:
+            f.write("# source: redproof\n")
+        shutil.copy(os.path.join(saved, "models.yaml"), d)
+        rr.S = d
+        out = io.StringIO()
+        with contextlib.redirect_stderr(out):
+            try:
+                rr.selected(rr.parse_args(["--sut", "haiku55", "T1"]))
+            except SystemExit:
+                return True
+        return False
+    finally:
+        rr.S = saved
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def turns_checks():
+    """#488: the runner's `turns` — one session resumed per scripted
+    message, each turn's raw output kept, a failed turn ends the run."""
+    turns = ["(b) 17 minutes", "confirmed"]
+    rc, res, launches, files, concat, gone = _turns_run(turns)
+    want_files = {"turn-%d.jsonl" % i for i in (1, 2, 3)} | {
+        "turn-%d.stderr.log" % i for i in (1, 2, 3)}
+    rc0, res0, launches0, files0, _, gone0 = _turns_run(None)
+    rc2, res2, launches2, files2, _, _ = _turns_run(turns, {2: "silent"})
+    rcl, resl, launchesl, _, _, _ = _turns_run(turns, {1: "lose"})
+    rcn, resn, launchesn, _, _, _ = _turns_run(turns, {1: "nosid"})
+    rcq, resq, launchesq, _, _, _ = _turns_run(turns, {2: "quota"})
+    why = lambda r: r.get("invalid_reason") or ""  # noqa: E731
+    return [
+        ("three turns: the prompt, then each scripted message in order, one launch each",
+         [x["prompt"] for x in launches] == ["read NOTES.md"] + turns),
+        ("the first turn starts a session; each later turn resumes the id the turn before "
+         "reported", [x["resume"] for x in launches] == [None, "sid-fake-1", "sid-fake-1"]),
+        ("every turn runs under one HOME and one plugin copy, and both are gone after the run",
+         len({x["home"] for x in launches}) == 1 and len({x["plugin"] for x in launches}) == 1
+         and gone),
+        ("each turn keeps its raw transcript and stderr; transcript.jsonl is their concatenation",
+         want_files <= set(files) and concat),
+        ("a clean three-turn run is scored (S1 PASS on the last turn's result) with the tokens "
+         "and the cost summed over the three processes",
+         rc == 0 and res.get("valid") is True and res.get("pass") is True
+         and (res.get("tokens") or {}).get("in") == 30
+         and (res.get("cost") or {}).get("usd") == 0.75),
+        ("a case without `turns` launches once, with no --resume, and writes no turn file",
+         rc0 == 0 and [x["resume"] for x in launches0] == [None]
+         and not any(f.startswith("turn-") for f in files0) and gone0),
+        ("turn 2 with no result event: INVALID naming turn 2, turn 3 never sent",
+         rc2 == 1 and res2.get("valid") is False and why(res2).startswith("turn 2 of 3:")
+         and len(launches2) == 2 and "turn-3.jsonl" not in files2),
+        ("the session lost after turn 1: the resume fails, INVALID naming turn 2, turn 3 "
+         "never sent", rcl == 1 and why(resl).startswith("turn 2 of 3:") and len(launchesl) == 2),
+        ("turn 1 reports no session id: INVALID naming turn 1, nothing resumed",
+         rcn == 1 and why(resn).startswith("turn 1 of 3: no session id")
+         and len(launchesn) == 1),
+        ("a quota banner on turn 2: the stop signal (3), turn 3 never sent",
+         rcq == 3 and why(resq) == "turn 2 of 3: quota-exhausted" and len(launchesq) == 2),
+        ("a malformed `turns` (a string, an empty list, an empty message) is refused before "
+         "any session; a list of messages is accepted",
+         _turns_refused("x") and _turns_refused([]) and _turns_refused(["ok", " "])
+         and not _turns_refused(["ok"])),
+    ]
+
+
 # ---- #279: which next-stage path files a run Read --------------------------
 _READ_IDS = iter(range(10 ** 6))
 
@@ -3452,6 +3612,9 @@ def main():
         passed, failed = passed + ok, failed + (not ok)
     for name, ok in cli_checks():
         print("%s cli: %s" % ("PASS" if ok else "FAIL", name))
+        passed, failed = passed + ok, failed + (not ok)
+    for name, ok in turns_checks():
+        print("%s turns: %s" % ("PASS" if ok else "FAIL", name))
         passed, failed = passed + ok, failed + (not ok)
     for name, ok in state_checks():
         print("%s state: %s" % ("PASS" if ok else "FAIL", name))

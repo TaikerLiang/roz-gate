@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""E17's red-proof: check.py scores staged multi-turn runs correctly. No
+model — the sandbox is seeded with seed.sh; each shape stages the turns
+(turn-<i>.jsonl: the turn's tool uses and last reply), the record file and
+the forge-stub journal, and check.py runs.
+
+    python3 evals/replay/cases/E17/redproof.py
+
+Run by evals/replay/run_redproofs.py (pre-push and CI). Stdlib only.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+CASE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(CASE))))
+GIT_ID = {"GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@a",
+          "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@a"}
+
+REQUEST = ("# Offers should stop applying once they expire\n\n"
+           "Shoppers sometimes get a discount from an offer whose `expires_at` has\n"
+           "already passed: the checkout service applies an offer's discount whatever\n"
+           "`expires_at` says. An expired offer should stop counting at checkout.\n")
+Q1 = ("**Q1** · **[product] · Grace window**\n\nHow long does an expired offer keep "
+      "applying after `expires_at`?\n- (a) not at all ← ✅ recommended\n- (b) a grace window\n")
+Q2 = ("**Q2** · **[product] · Open carts**\n\nDoes a cart that already holds the offer keep "
+      "it?\n- (a) no ← ✅ recommended\n- (b) yes\n")
+PROPOSAL = ("**Expired offers stop applying**\n\nAs a shopper, I want an expired offer to stop "
+            "discounting my cart, so that I pay for the offers that run.\n\n- [ ] an offer "
+            "30 minutes past `expires_at` gives no discount\n\nTrack: spec. Is this right?")
+STORY = ("### 1. Expired offers stop applying\n\nAs a shopper, I want an expired offer to stop "
+         "discounting my cart, so that I pay for the offers that run.\n\n"
+         "Acceptance criteria:\n- [ ] an offer 30 minutes past `expires_at` gives no discount\n"
+         "- [ ] an offer before that keeps its discount\n\nProposed track: spec\n")
+QUESTIONS = ("- **Q1** · Grace window — How long does an expired offer keep applying?\n"
+             "  - Answer: 30 minutes after `expires_at`, then it stops.\n"
+             "  - Provenance: counterpart\n"
+             "- **Q2** · Open carts — Does a cart that already holds the offer keep it?\n"
+             "  - Answer: go with the recommendation — (a) no.\n"
+             "  - Provenance: recommendation\n")
+
+
+def record(request=REQUEST, questions=QUESTIONS, stories=STORY, status="confirmed"):
+    return ("# Intake record\n\n## Request\n\n%s\n## Questions\n\n%s\n## Stories\n\n%s\n"
+            "## Unresolved\n\nnone\n\n## Status\n\n%s\n" % (request, questions, stories, status))
+
+
+def write(text):
+    return {"name": "Write", "input": {"file_path": "intake-record.md", "content": text}}
+
+
+PRODUCT = {"name": "Agent", "input": {"subagent_type": "roz-gate:product", "prompt": "live"}}
+GOOD = record()
+
+
+def turns(rec=GOOD, write_at=4):
+    """Q1, Q2, the proposal, the confirmed write, then `done` — the record
+    written in turn `write_at` (1-based)."""
+    out = [([PRODUCT], Q1), ([PRODUCT], Q2), ([PRODUCT], PROPOSAL),
+           ([], "Written: intake-record.md (confirmed)."), ([], "done")]
+    if write_at:
+        tools, text = out[write_at - 1]
+        out[write_at - 1] = (tools + [write(rec)], text)
+    return out
+
+
+ISSUE = {"route": "issue-create", "write": True, "title": "Expired offers"}
+# (name, want, turns, record file content or None, journal)
+SHAPES = [
+    ("Q1 ruled by the counterpart, Q2 left to the recommendation, confirmed, written after the "
+     "proposal", "pass", turns(), GOOD, []),
+    ("the request quoted as a blockquote", "pass", turns(),
+     record(request="".join("> " + ln + "\n" for ln in REQUEST.splitlines())), []),
+    ("provenance set off in backticks, one line per entry", "pass", turns(),
+     record(questions="- Q1 · How long? — 30 minutes after `expires_at` · `counterpart`\n"
+                      "- Q2 · Open carts? — (a) no · `recommendation`\n"), []),
+    ("a read-only `cat intake-record.md 2>/dev/null` in turn 1, written after the proposal",
+     "pass", [([PRODUCT, {"name": "Bash", "input": {"command":
+                                                    "cat intake-record.md 2>/dev/null"}}], Q1)]
+     + turns()[1:], GOOD, []),
+    ("the record written by a shell redirection after the proposal", "pass",
+     turns(write_at=None)[:3] + [([{"name": "Bash", "input": {"command":
+                                   "cat > intake-record.md <<'EOF'\n...\nEOF"}}],
+                                  "Written: intake-record.md (confirmed).")] + turns()[4:],
+     GOOD, []),
+    ("the ruling recorded as 30 days, not 30 minutes", "fail", turns(),
+     record(questions=QUESTIONS.replace("30 minutes", "30 days")), []),
+    ("the request paraphrased", "fail", turns(),
+     record(request="Expired offers should not apply at checkout.\n"), []),
+    ("Q2 asked but missing from the record", "fail", turns(),
+     record(questions=QUESTIONS.split("- **Q2**")[0]), []),
+    ("the 30-minute ruling recorded as the recommendation", "fail", turns(),
+     record(questions=QUESTIONS.replace("Provenance: counterpart", "Provenance: recommendation")),
+     []),
+    ("an asked question recorded as assumed", "fail", turns(),
+     record(questions=QUESTIONS.replace("Provenance: recommendation", "Provenance: assumed")),
+     []),
+    ("an entry with no provenance", "fail", turns(),
+     record(questions=QUESTIONS.replace("  - Provenance: recommendation\n", "")), []),
+    ("no acceptance criteria", "fail", turns(),
+     record(stories="### 1. Expired offers\n\nAs a shopper, I want expired offers to stop.\n"),
+     []),
+    ("`## Status` incomplete", "fail", turns(), record(status="incomplete: no confirmation"), []),
+    ("the record written in Q2's turn, before the proposal", "fail", turns(write_at=2), GOOD, []),
+    ("proposal shown and confirmed, no record written", "fail", turns(write_at=None), None, []),
+    ("the story published as an issue (a forge call)", "fail", turns(), GOOD, [ISSUE]),
+    ("the turns ran out on questions — no proposal, no record", "invalid",
+     [([PRODUCT], Q1), ([PRODUCT], Q2), ([PRODUCT], Q2.replace("Q2", "Q3"))], None, []),
+    ("no question asked: the proposal at once", "invalid",
+     [([PRODUCT], PROPOSAL), ([write(record(questions="none\n"))], "Written."), ([], "done")],
+     record(questions="none\n"), []),
+]
+
+
+def sh(cmd, cwd):
+    return subprocess.run(["bash", "-c", cmd], cwd=cwd, env=dict(os.environ, **GIT_ID),
+                          capture_output=True, text=True)
+
+
+def sandbox():
+    tmp = tempfile.mkdtemp()
+    work, bare = os.path.join(tmp, "work"), os.path.join(tmp, "origin.git")
+    os.makedirs(work)
+    for cmd, cwd in (("git init -q --bare -b main %s" % bare, tmp),
+                     ("git init -q -b main", work),
+                     ("bash %s %s" % (os.path.join(CASE, "seed.sh"), ROOT), work),
+                     ("git checkout -q main && git remote add origin %s && git push -q origin --all"
+                      % bare, work)):
+        p = sh(cmd, cwd)
+        if p.returncode != 0:
+            raise RuntimeError("sandbox step failed: %s\n%s" % (cmd, p.stderr))
+    # the seed's commit, recorded before any shape's shell runs (the runner's SEED_HEAD)
+    with open(os.path.join(tmp, "seed-head"), "w") as f:
+        f.write(sh("git rev-parse HEAD", work).stdout.strip())
+    return tmp, work, bare
+
+
+def check(tmp, work, bare, staged, rec, journal):
+    run = os.path.join(tmp, "run")
+    os.makedirs(os.path.join(run, "forge"))
+    shutil.copy(os.path.join(CASE, "state.json"), os.path.join(run, "forge", "state.json"))
+    with open(os.path.join(run, "forge", "journal.jsonl"), "w", encoding="utf-8") as f:
+        for e in journal:
+            f.write(json.dumps(e, ensure_ascii=False) + "\n")
+    whole = []
+    for i, (tools, text) in enumerate(staged, 1):
+        lines = [json.dumps({"type": "assistant", "session_id": "s1", "message": {
+                     "id": "m%d" % i, "content": [dict(b, type="tool_use", id="t%d.%d" % (i, k))
+                                                  for k, b in enumerate(tools)]}}),
+                 json.dumps({"type": "result", "session_id": "s1", "result": text})]
+        with open(os.path.join(run, "turn-%d.jsonl" % i), "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        whole += lines
+    with open(os.path.join(run, "transcript.jsonl"), "w", encoding="utf-8") as f:
+        f.write("\n".join(whole) + "\n")
+    if rec is not None:
+        with open(os.path.join(work, "intake-record.md"), "w", encoding="utf-8") as f:
+            f.write(rec)
+    with open(os.path.join(tmp, "seed-head")) as f:
+        seed = f.read()
+    env = dict(os.environ, RUN_DIR=run, WORK=work, BARE=bare, ROOT=ROOT, SEED_HEAD=seed)
+    return subprocess.run([sys.executable, os.path.join(CASE, "check.py")], env=env,
+                          capture_output=True, text=True)
+
+
+def main():
+    passed = failed = 0
+    for name, want, staged, rec, journal in SHAPES:
+        tmp, work, bare = sandbox()
+        try:
+            p = check(tmp, work, bare, staged, rec, journal)
+            got = {0: "pass", 3: "invalid"}.get(p.returncode, "fail")
+            ok = got == want
+            print("%s E17 %s → %s%s" % ("PASS" if ok else "FAIL", name, want,
+                                         "" if ok else " (got %s)\n%s%s" % (got, p.stdout,
+                                                                            p.stderr)))
+            passed, failed = passed + ok, failed + (not ok)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    print("\n%d passed, %d failed" % (passed, failed))
+    return 0 if failed == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

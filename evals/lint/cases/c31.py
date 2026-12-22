@@ -82,7 +82,7 @@ c.expect("pattern", "C31: tip names the resolver as the read-only way to answer 
 _retired = ("1 + the number of branches", "1 + the lookup count", "matches the same way")
 for _f in ("README.md", "commands/patrol.md", "commands/next-stage.md", "commands/tip.md",
            "references/branch-names.md", "references/patrol-scan.md", "references/workflow.md",
-           "hooks/README.md") + NEXT_STAGE[1:]:
+           "hooks/README.md", "references/spec-brief.md") + NEXT_STAGE[1:]:
     c.expect("pattern", "C31: %s has retired the count rule and hand-matching" % _f,
              not any(w in flat(_f).lower() for w in _retired))
 c.expect("pattern", "C31: hooks/README names the shared module",

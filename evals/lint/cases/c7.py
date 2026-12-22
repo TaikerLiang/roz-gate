@@ -31,7 +31,7 @@ src("C7: C6 diffs against `origin/<default_branch>`", "references/next-stage-pat
     "git diff origin/<default_branch>...<fast-branch>")
 src("C7: integrate merges `origin/<default_branch>` in", "commands/integrate.md",
     "git merge --no-edit origin/<default_branch>")
-for _f in NEXT_STAGE + ("commands/integrate.md",):
+for _f in NEXT_STAGE + ("commands/integrate.md", "references/spec-brief.md"):
     c.expect("pattern", "C7: %s names no literal trunk as a base" % _f,
              re.search(r"from `(main|master)`|--base (main|master)\b|targeting `(main|master)`",
                        read(_f)) is None)

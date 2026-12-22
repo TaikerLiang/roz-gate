@@ -64,7 +64,8 @@ c.expect("pattern", "C9: patrol runs no git that touches the checkout (its scan 
          re.search(r"`git (checkout|switch|reset|stash|merge|fetch) ",
                    read("commands/patrol.md")) is None)
 for _f in NEXT_STAGE + ("commands/integrate.md", "commands/spec-answers.md",
-                       "commands/review-answers.md", "commands/patrol.md"):
+                       "commands/review-answers.md", "commands/patrol.md",
+                       "references/spec-brief.md"):
     c.expect("pattern", "C9: %s never instructs a checkout/switch/reset/stash in the user's tree"
              % _f,
              re.search(r"git (checkout|switch|reset|stash|merge --abort)\b|^- Checkout `",

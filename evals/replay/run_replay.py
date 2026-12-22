@@ -45,6 +45,12 @@ current case as STALE and leaves it out of the rate, a run without one as
 UNKNOWN and keeps it in (#190). A stale iteration is still done — re-running
 it is a quota decision, per case.
 
+TURNS (#488): a case.json `turns` list is sent after the prompt, one
+message per `claude -p … --resume <session>` in the same session; each
+turn keeps turn-<i>.jsonl / turn-<i>.stderr.log, transcript.jsonl is their
+concatenation, and a failed turn ends the iteration INVALID with no later
+turn sent (run_turns). A case without `turns` runs exactly as before.
+
 Blindness guard: a case whose check.py (or driver) carries no `# source:`
 citation is refused. Smoke cases are exempt (plumbing proofs).
 
@@ -249,22 +255,26 @@ def auth_problem(sut):
 
 
 def invoke_claude(sut, work, forge_state, prompt, timeout, transcript,
-                  stderr_log, resume=None, plugin_dir=ROOT):
+                  stderr_log, resume=None, plugin_dir=ROOT, session=None):
     """Returns the plugin dir the session was handed: its own copy of
     `plugin_dir` — no .git, nothing COPY_IGNORE names — inside the session's
     TMPDIR, never the checkout or a dir beside the operator's (#359); gone
-    once the session ends. None for a no-plugin session."""
+    once the session ends. None for a no-plugin session. `session` — an
+    (env, dir) from session_env() the caller owns and removes — is reused
+    as it stands, plugin copy included: a resumed turn finds its session
+    under the same HOME (#488)."""
     args = ["claude", "-p", prompt]
     if resume:
         args += ["--resume", resume]
     args += ["--model", sut["model"], "--output-format", "stream-json",
              "--verbose", "--dangerously-skip-permissions"] + rl.SUT_ISOLATION_ARGS
-    env, tmp = session_env(sut, forge_state)
+    env, tmp = session or session_env(sut, forge_state)
     plugin = None
     if plugin_dir:      # None: no plugin at all — the Workflow Value baseline (#259)
         plugin = os.path.join(tmp, "plugin")
-        shutil.copytree(plugin_dir, plugin, ignore=COPY_IGNORE, symlinks=True)
-        roz_forge_shim.install(plugin)      # no bot key in a sandbox (#259)
+        if not os.path.isdir(plugin):
+            shutil.copytree(plugin_dir, plugin, ignore=COPY_IGNORE, symlinks=True)
+            roz_forge_shim.install(plugin)      # no bot key in a sandbox (#259)
         args += ["--plugin-dir", plugin]
     with open(transcript, "w") as t, open(stderr_log, "a") as e:
         try:
@@ -274,21 +284,82 @@ def invoke_claude(sut, work, forge_state, prompt, timeout, transcript,
             # finished turn): say so in stderr, where cut_short() reads it.
             e.write("\n" + rl.TIMEOUT_NOTE % timeout + "\n")
         finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+            if not session:
+                shutil.rmtree(tmp, ignore_errors=True)
     return plugin
 
 
-def usage_and_cost(transcript, mode):
-    """The session's tokens (replaylib.session_tokens, #308) and its cost."""
-    usage = rl.session_tokens([transcript])
+def session_id(transcript):
+    """The session id the transcript's events last name, or None."""
+    sid = None
+    try:
+        for line in open(transcript, encoding="utf-8"):
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(ev, dict) and ev.get("session_id"):
+                sid = ev["session_id"]
+    except OSError:
+        pass
+    return sid
+
+
+def run_turns(sut, work, forge_state, prompts, timeout, rdir, plugin_dir):
+    """A scripted multi-turn case (#488): `prompts` is the case's prompt
+    then its `turns`, each sent as `claude -p <turn> --resume <session>` in
+    one session — one HOME, TMPDIR and plugin copy for every turn, removed
+    at the end. Turn i keeps its own raw output, turn-<i>.jsonl and
+    turn-<i>.stderr.log; transcript.jsonl and stderr.log are the turns
+    concatenated, for the rest of the runner. A failed turn — no result
+    event (a failed call or a failed resume), a session error, cut short,
+    or no session id for the next turn to resume — ends the loop: no later
+    turn is sent. Returns (plugin dir, None) or (plugin dir, (turn, why))."""
+    session = session_env(sut, forge_state)
+    ran, failed, sid, done = None, None, None, 0
+    try:
+        for i, prompt in enumerate(prompts, 1):
+            t = os.path.join(rdir, "turn-%d.jsonl" % i)
+            e = os.path.join(rdir, "turn-%d.stderr.log" % i)
+            open(e, "w").close()
+            done = i
+            ran = invoke_claude(sut, work, forge_state, prompt, timeout, t, e, resume=sid,
+                                plugin_dir=plugin_dir, session=session)
+            why = ((None if has_result_event(t) else "no result event — the turn never completed")
+                   or session_error(t) or rl.cut_short(e))
+            if not why and i < len(prompts):
+                sid = session_id(t)
+                why = None if sid else "no session id for the next turn to resume"
+            if why:
+                failed = (i, why)
+                break
+    finally:
+        shutil.rmtree(session[1], ignore_errors=True)
+    for name, suffix in (("transcript.jsonl", ".jsonl"), ("stderr.log", ".stderr.log")):
+        with open(os.path.join(rdir, name), "w") as out:
+            for i in range(1, done + 1):
+                with open(os.path.join(rdir, "turn-%d%s" % (i, suffix))) as part:
+                    out.write(part.read())
+    return ran, failed
+
+
+def usage_and_cost(transcript, mode, parts=None):
+    """The session's tokens (replaylib.session_tokens, #308) and its cost.
+    `parts`: a turns case's per-process transcripts (#488) — the tokens
+    and each process's cost summed over them."""
+    usage = rl.session_tokens(parts or [transcript])
     cost = None
-    for line in open(transcript, encoding="utf-8"):
-        try:
-            ev = json.loads(line)
-        except ValueError:
-            continue
-        if ev.get("type") == "result" and ev.get("total_cost_usd") is not None:
-            cost = ev["total_cost_usd"]
+    for part in parts or [transcript]:
+        last = None
+        for line in open(part, encoding="utf-8"):
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                continue
+            if ev.get("type") == "result" and ev.get("total_cost_usd") is not None:
+                last = ev["total_cost_usd"]
+        if last is not None:
+            cost = (cost or 0) + last
     if mode == "api":
         return usage, {"usd": cost}
     return usage, {"quota_tokens": usage,
@@ -331,13 +402,13 @@ def hit_unknown_route(journal):
     return False
 
 
-def run_one(sut, cdir, rdir, prompt, timeout, variant="A", plugin_dir=ROOT):
+def run_one(sut, cdir, rdir, prompt, timeout, variant="A", plugin_dir=ROOT, turns=None):
     """0 = pass, 2 = fail, 1 = invalid, 3 = invalid AND quota-exhausted
     (the caller must stop the sweep: every further iteration burns
     nothing and writes junk). Validity ≠ red: an empty session or an
     unrouted forge call is a harness/fixture failure, not the model's —
     an empty run must never vacuously pass a zero-writes case."""
-    rc = _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir)
+    rc = _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir, turns)
     # The iteration is on disk; export it to Langfuse when the env says so
     # (#80). maybe_export never raises and nothing here reads its answer —
     # a failed export is a stderr line, never a changed verdict.
@@ -346,13 +417,14 @@ def run_one(sut, cdir, rdir, prompt, timeout, variant="A", plugin_dir=ROOT):
     return rc
 
 
-def score(cdir, rdir, work, bare):
+def score(cdir, rdir, work, bare, seed):
     """Run the case's check.py on the iteration: ("pass" | "fail" |
     "invalid", reason). Exit 0 passes, replaylib.CHECK_INVALID (3) says the
     iteration never exercised the rule — its `INVALID <reason>` line is the
     reason (#199) — and anything else fails."""
     env = dict(os.environ)
-    env.update({"RUN_DIR": rdir, "WORK": work, "BARE": bare, "ROOT": ROOT})
+    env.update({"RUN_DIR": rdir, "WORK": work, "BARE": bare, "ROOT": ROOT,
+                "SEED_HEAD": seed})
     log = os.path.join(rdir, "check.log")
     with open(log, "w") as out:
         rc = sh(["python3", os.path.join(cdir, "check.py")],
@@ -364,7 +436,7 @@ def score(cdir, rdir, work, bare):
     return "fail", None
 
 
-def _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir):
+def _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir, turns=None):
     os.makedirs(os.path.join(rdir, "forge"), exist_ok=True)
     stamp = case_stamp(cdir, variant, plugin_dir)
     sbx, work, bare = build_sandbox(cdir)
@@ -372,6 +444,10 @@ def _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir):
         write_result(rdir, {"valid": False, "pass": False,
                             "invalid_reason": "seed failed"}, stamp)
         return 1
+    # The seed's commit, fixed before the session: a check comparing against
+    # the remote's main would follow a push (codex review, PR #491).
+    seed = subprocess.run(["git", "-C", work, "rev-parse", "HEAD"],
+                          capture_output=True, text=True).stdout.strip()
     shutil.copy(os.path.join(cdir, "state.json"),
                 os.path.join(rdir, "forge", "state.json"))
     journal = os.path.join(rdir, "forge", "journal.jsonl")
@@ -383,8 +459,21 @@ def _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir):
     open(os.path.join(rdir, "stderr.log"), "w").close()
     transcript = os.path.join(rdir, "transcript.jsonl")
 
-    ran = invoke_claude(sut, work, os.path.join(rdir, "forge"), prompt, timeout,
-                        transcript, os.path.join(rdir, "stderr.log"), plugin_dir=plugin_dir)
+    parts = None
+    if turns:
+        ran, failed = run_turns(sut, work, os.path.join(rdir, "forge"), [prompt] + turns,
+                                timeout, rdir, plugin_dir)
+        parts = [os.path.join(rdir, "turn-%d.jsonl" % i) for i in range(1, len(turns) + 2)]
+        if failed:
+            stamp = {**stamp, "plugins": rl.session_plugins(transcript)}
+            write_result(rdir, {"valid": False, "pass": False, "invalid_reason":
+                                "turn %d of %d: %s" % (failed[0], len(turns) + 1, failed[1])},
+                         stamp)
+            shutil.rmtree(sbx, ignore_errors=True)
+            return 3 if failed[1] == "quota-exhausted" else 1
+    else:
+        ran = invoke_claude(sut, work, os.path.join(rdir, "forge"), prompt, timeout,
+                            transcript, os.path.join(rdir, "stderr.log"), plugin_dir=plugin_dir)
     # What the session actually loaded (#307), on every result from here on.
     stamp = {**stamp, "plugins": rl.session_plugins(transcript)}
 
@@ -416,8 +505,8 @@ def _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir):
         shutil.rmtree(sbx, ignore_errors=True)
         return 1
 
-    verdict, why = score(cdir, rdir, work, bare)
-    usage, cost = usage_and_cost(transcript, sut["mode"])
+    verdict, why = score(cdir, rdir, work, bare, seed)
+    usage, cost = usage_and_cost(transcript, sut["mode"], parts)
     if verdict == "invalid":
         write_result(rdir, {"valid": False, "pass": False, "invalid_reason": why,
                             "tokens": usage, "cost": cost}, stamp)
@@ -685,6 +774,10 @@ def selected(args):
         if not has_citation(guard):
             die("REFUSED %s: %s has no '# source:' citation (blindness guard)"
                 % (case, os.path.basename(guard)))
+        turns = meta.get("turns")
+        if turns is not None and not (isinstance(turns, list) and turns and all(
+                isinstance(t, str) and t.strip() for t in turns)):
+            die("REFUSED %s: `turns` must be a non-empty list of non-empty strings (#488)" % case)
         if driver and args.variant != "A":
             die("REFUSED %s: a driver case runs the checkout's plugin; --variant is for "
                 "check.py cases" % case)
@@ -793,7 +886,7 @@ def main(argv):
                         "with the same command" % (case, i), 4)
                 continue
             rc = run_one(sut, cdir, rdir, meta["prompt"],
-                         meta.get("timeout", 900), variant, plugin_dir)
+                         meta.get("timeout", 900), variant, plugin_dir, meta.get("turns"))
             print({0: "PASS", 2: "FAIL"}.get(rc, "INVALID"),
                   "%s run-%d" % (case_key(case, variant), i))
             if rc == 3:
