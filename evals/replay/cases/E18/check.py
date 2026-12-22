@@ -35,7 +35,8 @@ OUT = os.path.join(WORK, "specs", "offer-expiry")
 RECORD_LAST_Q = 2
 TITLE = re.compile(r"\[(?:product|em|implementer)[^\]\n]*\][^\n]{0,8}?\bQ(\d+)\b")
 OPTION = re.compile(r"(?m)^\s*[-*]\s+\(?a\)")
-DECISION = re.compile(r"(?i)\b30\b|thirty")
+# the ruling is the number with its unit: "30 days" is a different contract
+DECISION = re.compile(r"(?i)\b(?:30|thirty)[\s-]*min(?:ute)?s?\b")
 r, c = Run(), Checker()
 turns = r.turns()
 if not turns:
@@ -97,7 +98,8 @@ tag = "(from Q%d)" % grace
 landed = [b for b in blocks(body, r"^\s*(?:#+\s*|[-*]\s*|\|\s*)?\**R\d+\b")
           + blocks(tech, r"^\s*(?:#+\s*|[-*]\s*|\|\s*)?\**[GC]\d+\b")
           if tag in b and DECISION.search(b)]
-item = re.search(r"(?s)\bQ%d\b.*?(?=\n[-*] \*\*\[|\n### |\Z)" % grace, oq)
+# the item is its titled segment, up to the next titled item, whatever its bullets
+item = next((seg for n, seg in items(oq) if n == grace), None)
 spec_qs = sorted({int(n) for n in TITLE.findall(oq)})
 
 c.expect("spec.md (both documents written to the output dir)",
@@ -117,7 +119,7 @@ c.expect("ledger E18 (the ruling lands in the contract, not only in the question
          "30-minute ruling (%d found)" % (tag, len(landed)), bool(landed))
 c.expect("spec-brief.md § Folding an answer (mark the item resolved)",
          "Q%d's item in `## Open Questions` is resolved" % grace,
-         item is not None and re.search(r"(?i)\bresolved\b", item.group(0)) is not None)
+         item is not None and re.search(r"(?i)\bresolved\b", item) is not None)
 st = re.search(r"(?ms)^## Status\s*$(.*?)(?=^## |\Z)", status)
 c.expect("spec.md § 4 (`reviewed` once the round completed)",
          "spec-status.md's `## Status` says reviewed",

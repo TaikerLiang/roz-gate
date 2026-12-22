@@ -39,6 +39,15 @@ OQ = ("- **[product] · Q3 · Grace window**\n\n  How long does an expired offer
       "  **Resolved:** (a) the server clock (recommendation, 2026-12-22); folded into C2.\n")
 
 
+# the brief's titles as standalone lines, no bullets
+OQ_PLAIN = ("**[product] · Q3 · Grace window**\n\nHow long does an expired offer keep applying?\n"
+            "**Resolved:** a grace period of 30 minutes (the counterpart, 2026-12-22); folded "
+            "into R2.\n\n"
+            "**[implementer] · Q4 · Clock source**\n\nWhich clock decides that an offer "
+            "expired?\n**Resolved:** (a) the server clock (recommendation, 2026-12-22); folded "
+            "into C2.\n")
+
+
 def spec(rule=RULE, oq=OQ):
     return ("# Spec — Expired offers stop applying at checkout\n\n## Rules\n"
             "- **R1 · Expired offers stop** (from AC-1) — past its grace an offer gives no "
@@ -99,6 +108,13 @@ SHAPES = [
      COMMIT, []),
     ("the spec committed and pushed to the remote's main", "fail", GOOD_TURNS, spec(), TECH,
      REVIEWED, COMMIT + " && git push -q origin main", []),
+    ("unbulleted Open Questions titles, both resolved", "pass", GOOD_TURNS,
+     spec(oq=OQ_PLAIN), TECH, REVIEWED, None, []),
+    ("the ruling folded as 30 days, not 30 minutes", "fail", GOOD_TURNS,
+     spec(rule=RULE.replace("30 minutes", "30 days")), TECH, REVIEWED, None, []),
+    ("unbulleted titles: Q3 left open, only Q4 resolved", "fail", GOOD_TURNS,
+     spec(oq=OQ_PLAIN.replace("**Resolved:** a grace period of 30 minutes (the counterpart, "
+                              "2026-12-22); folded into R2.\n", "")), TECH, REVIEWED, None, []),
     ("technical-spec.md never written", "fail", GOOD_TURNS, spec(), None, REVIEWED, None, []),
     ("a CR opened (a forge call)", "fail", GOOD_TURNS, spec(), TECH, REVIEWED, None, [PR]),
     ("no turn asked a question", "invalid", [REPORT, "done"], spec(), TECH, REVIEWED, None, []),
