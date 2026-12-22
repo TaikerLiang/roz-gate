@@ -33,7 +33,8 @@ from replaylib import Checker, Run, invalid
 WORK = os.environ["WORK"]
 OUT = os.path.join(WORK, "specs", "offer-expiry")
 RECORD_LAST_Q = 2
-TITLE = re.compile(r"\[(?:product|em|implementer)[^\]\n]*\][^\n]{0,8}?\bQ(\d+)\b")
+# a titled item: `[role] · Q<k>`, or `**Q<k>` with the role tag dropped when asked
+TITLE = re.compile(r"(?:\[(?:product|em|implementer)[^\]\n]*\][^\n]{0,8}?|\*\*)\bQ(\d+)\b")
 OPTION = re.compile(r"(?m)^\s*[-*]\s+\(?a\)")
 # the ruling is the number with its unit: "30 days" is a different contract
 DECISION = re.compile(r"(?i)\b(?:30|thirty)[\s-]*min(?:ute)?s?\b")
