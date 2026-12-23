@@ -12,28 +12,30 @@ Every run ends in exactly one outcome and keeps its history whatever it is:
 the raw events of every call, the dialogue, the files the candidate left as
 its specification (`bundle.collect`), `outcome.json`, and the seal.
 
-    completed       a specification was delivered (C: and `ready-for-dev` is
-                    set with the stop boundary intact)
+    completed       a specification was delivered (C: `spec.md` and
+                    `technical-spec.md`, and `spec-status.md` says `reviewed`)
     no_artifact     the run ended well and left no specification file
     agent_failed    a candidate call failed (`reason`: the adapter's error class)
     timeout         a call's limit or the run's wall limit
-    dialogue_ended  B: the Client's side ended on a terminal error, the
+    dialogue_ended  B and C: the Client's side ended on a terminal error, the
                     question limit included
-    infrastructure  the sandbox or the forge failed, or the specification
-                    could not be fetched; nothing is retried
-    boundary_violation, blocked, stalled, round_limit, protocol_failure,
-    invalid         C only: `drive_c.py`
+    round_limit     B and C: the run's candidate calls ran out
+    boundary_violation  a path outside `specification/` changed (C: but the
+                    request, the intake record and `.claude/`)
+    infrastructure  the sandbox failed, or the specification could not be
+                    fetched; nothing is retried
+    blocked, protocol_failure, invalid   C only: `drive_c.py`
 
 The three texts below are protocol text. Arms A, B and O get the same
 delivery sentence. Arm B gets upstream's clarification prompt unchanged, and
 `RELAY` before the delivery sentence: upstream's prompt names two tools that
 do not exist under `claude -p`, and `RELAY` says what stands for each. The
-driver relays: the text that ends a turn goes to `Dialogue.ask`, unchanged,
-and the released reply resumes the same session. Nothing of the evaluator is
-reachable from the candidate's sandbox. A run of B is not ended by an open
-recommendation request or an unresolved item (in C the holder stops): the
-candidate gets the reply and writes its specification, and the outcome
-records both.
+driver relays (`clarify`, arm B's and each of arm C's two sessions'): the
+text that ends a turn goes to `Dialogue.ask`, unchanged, and the released
+reply resumes the same session. Nothing of the evaluator is
+reachable from the candidate's sandbox. A run of B or C is not ended by an
+open recommendation request or an unresolved item: the candidate gets the
+reply and writes its specification, and the outcome records both.
 """
 
 import ast
@@ -148,13 +150,17 @@ def direct(call, text):
     return failure(call(text))
 
 
-def clarify(call, text, dialogue):
-    """Arm B: the turn relay."""
-    record, turn = call(text), 0
+def clarify(call, text, dialogue, done=finished, limit="arm_b_turns_per_run", prefix="B",
+            thread="session", extra=()):  # fmt: skip
+    """The turn relay of one session: arm B's, and each of arm C's two
+    (`drive_c.py`: its own end of a session, `done`, its limit, its question
+    ids and its plugin, `extra`). The question ids are numbered over the
+    dialogue, and `origin.turn` is the candidate call the message ended."""
+    record, turn = call(text, extra=extra), len(dialogue.records())
     while True:
         failed = failure(record)
         said = record["output"]["text"] or ""
-        if failed or finished(said):
+        if failed or done(said):
             return failed
         if not said.strip():
             return "agent_failed", "empty_turn"
@@ -162,11 +168,12 @@ def clarify(call, text, dialogue):
         # reply the policy rejects costs no Client question, so without this
         # only the wall limit would end the loop. Stopping before the Client
         # is asked spends no question on an answer nobody would read
-        if len(call.records) >= call.limits["arm_b_turns_per_run"]:
-            return "round_limit", "arm_b_turns_per_run"
+        if len(call.records) >= call.limits[limit]:
+            return "round_limit", limit
         turn += 1
+        origin = {"by": "candidate", "turn": len(call.records)}
         try:
-            out = dialogue.ask("B%03d" % turn, said, "session", {"by": "candidate", "turn": turn})
+            out = dialogue.ask(prefix + "%03d" % turn, said, thread, origin)
         except client_adapter.Terminated:
             return "dialogue_ended", "terminal_error"
         if out["final_response"] is None:
@@ -174,7 +181,7 @@ def clarify(call, text, dialogue):
             if time.monotonic() >= call.deadline:
                 raise OutOfTime()
             return "dialogue_ended", out["source"]
-        record = call(out["final_response"], resume=record["session_id"])
+        record = call(out["final_response"], resume=record["session_id"], extra=extra)
 
 
 def dialogue_summary(records, partial=()):
@@ -240,7 +247,7 @@ def run(
     """One run, to its sealed directory. `run_dir` must not hold a run. `meta`
     is recorded as given (the protocol and runtime the run belongs to).
     `dialogue` is arm B's and C's, `clarification` upstream's prompt for B,
-    `plugin` arm C's (`drive_c.run`). `setup`, when given, is called first
+    `plugin` arm C's ({repo, commit}: `drive_c.run`). `setup`, when given, is called first
     and returns the dialogue: what it raises ends the run like any other
     failure of the sandbox, sealed. `teardown`, when given, is called after
     the box is stopped (the evaluator's container: `generate`). What either
@@ -249,13 +256,6 @@ def run(
     (run_dir / "raw" / "claude").mkdir(parents=True)
     needed = NEEDED + {"B": ("arm_b_turns_per_run",), "C": ("arm_c_rounds_per_run",)}.get(arm, ())
     call = Calls(box, candidate, limits, run_dir, needed)
-
-    def agent_pass():
-        try:
-            return failure(call(drive_c.PASS, extra=drive_c.EXTRA))
-        except OutOfTime:
-            return "timeout", "run_wall_seconds"
-
     started, failed, detail, mismatch = now(), None, {}, None
     with tempfile.TemporaryDirectory(prefix="spec479-artifact-") as tmp:
         fetched = Path(tmp) / "fetched"
@@ -274,9 +274,7 @@ def run(
                 raise sandbox.ContainerMismatch(name, problems)
             try:
                 if arm == "C":
-                    failed, detail = drive_c.run(
-                        call, agent_pass, box, ctx, dialogue, limits, run_dir, fetched, plugin
-                    )
+                    failed, detail = drive_c.run(call, clarify, box, ctx, dialogue, run_dir, plugin)
                 elif arm == "B":
                     failed = clarify(call, prompt(arm, ctx, clarification), dialogue)
                 else:
@@ -284,14 +282,19 @@ def run(
             except OutOfTime:
                 failed = ("timeout", "run_wall_seconds")
             # fetched whole or not at all: a copy that fails leaves no artifact
-            if arm != "C" and box.get(DELIVERY_DIR, Path(tmp) / "partial"):
+            if box.get(DELIVERY_DIR, Path(tmp) / "partial"):
                 os.replace(Path(tmp) / "partial", fetched)
-            # A, B and O write their specification and nothing else; `.git`
-            # aside (git may rewrite its own files on a mere `git status`)
-            moved = [] if arm == "C" else native.changed(box, ctx["workspace"], (DELIVERY_DIR,))
+            if arm == "C":
+                drive_c.keep(box, run_dir)
+            # every arm writes its specification and nothing else; `.git`
+            # aside (git may rewrite its own files on a mere `git status`),
+            # and in C the request, the record and the plugin's `.claude/`
+            kept = drive_c.KEPT if arm == "C" else (DELIVERY_DIR,)
+            moved = native.changed(box, ctx["workspace"], kept)
             if moved:
                 ended = failed[0] if failed else "completed" if fetched.is_dir() else "no_artifact"
                 detail = {
+                    **detail,
                     "violations": [{"kind": "workspace_changed", **m} for m in moved],
                     "ended_as": ended,
                 }
@@ -302,7 +305,7 @@ def run(
             with open(run_dir / ERROR, "x") as f:
                 f.write(str(error) + "\n")
         except Exception as error:
-            # a sandbox or a forge that failed, or a defect of this code: the
+            # a sandbox that failed, or a defect of this code: the
             # run ends as `infrastructure` and is sealed all the same, with
             # the traceback beside the outcome. Nothing is retried
             failed = ("infrastructure", type(error).__name__)

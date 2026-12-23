@@ -138,7 +138,8 @@ def worst_case(what, limits):
     where no limit bounds it.
 
     A and O make one candidate call. B makes at most `arm_b_turns_per_run`
-    (its candidate calls, the first one included), C one per round.
+    (its candidate calls, the first one included), C `arm_c_rounds_per_run`
+    (the candidate calls of its two sessions, revision 6).
     An exchange with the Client is at most `supervisor_revisions_per_reply`
     + 1 attempts of two calls, and a run has at most
     `client_questions_per_run` of them.
@@ -146,8 +147,8 @@ def worst_case(what, limits):
     Time is what the calls' `wall_seconds` add up to, and a call that times
     out is measured through `proc.GRACE` more, SIGTERM to SIGKILL. A
     judgment is one call: `judgment_timeout_seconds` + the grace. A run's
-    calls never overlap (arm C's evaluator calls are the holder's, between
-    two passes), none starts once `run_wall_seconds` has passed since the
+    calls never overlap (B's and C's evaluator calls are made between two
+    candidate calls), none starts once `run_wall_seconds` has passed since the
     run began, and each is given at most the time that is left: so every
     call but the last ends within the run's wall limit, the last at most one
     grace past it, and the sum is at most `run_wall_seconds` + one grace,

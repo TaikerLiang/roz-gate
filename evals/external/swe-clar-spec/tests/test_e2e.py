@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """End to end on scripted CLIs (#479 PR 4). No model, no container, no
-network but the forge on 127.0.0.1.
+network.
 
 - `TestEntryPoints`: `spec_eval.main()` with real argv over an invented,
   approved manifest (three invented tasks, an invented upstream checkout at
@@ -24,7 +24,6 @@ import io
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -36,9 +35,9 @@ from unittest import mock
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from runs import CODE, GH, result, wrote  # noqa: E402
+from runs import CODE, result, wrote  # noqa: E402
 from scripted import LIMITS, PROMPTS, ROLES, TURN, answered  # noqa: E402
-from test_arms import DONE, SUMMARY, spec  # noqa: E402
+from test_arms import DONE, RECORD_MARK, documents, record, status  # noqa: E402
 from test_history import HistoryCase  # noqa: E402
 from test_judge import NOW, output, unit  # noqa: E402
 from test_manifest import Case, git  # noqa: E402
@@ -60,6 +59,11 @@ REPLY = output(
     unit("RU-001", doc="doc-01.md", excerpt="Boxes are stacked by colour."),
     unit("RU-002", "missing"),
 )
+# arm C's documents: spec-status.md, spec.md, technical-spec.md
+REPLY_C = output(
+    unit("RU-001", doc="doc-02.md", excerpt="Boxes are stacked by colour."),
+    unit("RU-002", "missing"),
+)
 
 
 class TestArms(HistoryCase):
@@ -68,13 +72,21 @@ class TestArms(HistoryCase):
         for arm, calls, replies in (
             ("A", [self.turn("Done.", wrote())], ()),
             ("B", [self.turn("Which colour?"), self.turn(DONE, wrote())], answered("Blue.")),
-            ("C", [self.turn("Pass done.", {"sh": SUMMARY}), self.turn("Pass done.", spec())], ()),
+            (
+                "C",
+                [
+                    self.turn("Record written.", record()),
+                    self.turn("Reviewed.", *documents(), status("reviewed")),
+                ],
+                (),
+            ),
             ("O", [self.turn("Done.", wrote())], ()),
         ):
             out, run_dir, _ = self.generate(arm, calls, replies, name=IDS[arm], run_id=IDS[arm])
             self.assertEqual(out["outcome"], "completed", (arm, out))
             made[arm] = run_dir
-        judged = {arm: self.judge(run_dir, reply=REPLY) for arm, run_dir in made.items()}
+        judged = {arm: self.judge(run_dir, reply=REPLY_C if arm == "C" else REPLY)
+                  for arm, run_dir in made.items()}  # fmt: skip
         return made, judged
 
     def test_four_arms_run_judged_and_read_back_consistently(self):
@@ -87,6 +99,10 @@ class TestArms(HistoryCase):
         self.assertEqual([r["judgments"] for r in h["runs"]],
                          [[judged[a].name] for a in "ABCO"])  # fmt: skip
         self.assertEqual({j["status"] for j in h["judgments"]}, {"valid"})
+        # the intake record is the run's history, never the judge's input
+        self.assertIn(RECORD_MARK, (made["C"] / "intake" / "intake-record.md").read_text())
+        for directory in judged.values():
+            self.assertNotIn(RECORD_MARK, (directory / "record" / "prompt.txt").read_text())
         calls = {r["arm"]: [e for e in r["events"] if e["kind"] == "candidate_call"]
                  for r in h["runs"]}  # fmt: skip
         self.assertEqual({a: len(c) for a, c in calls.items()}, {"A": 1, "B": 2, "C": 2, "O": 1})
@@ -195,9 +211,6 @@ class TestEntryPoints(Case):
         self.boxes.mkdir()
         self.upstream = self.make_upstream()
         self.make_plugin()
-        config = json.loads((CODE / "arm_c_config.json").read_text())
-        config["tasks"] = {t: config["tasks"]["SWECLAR-013"] for t in TASKS}
-        (self.dir / "arm_c_config.json").write_text(json.dumps(config))
         self.edit("limits.json", lambda d: d.update(FULL_LIMITS))
         self.freeze()
         self.manifest = json.loads(self.path.read_text())
@@ -245,13 +258,7 @@ class TestEntryPoints(Case):
             (repo / name).mkdir(parents=True)
             (repo / name / "README.md").write_text(f"the plugin's {name}\n")
         (repo / ".claude-plugin" / "plugin.json").write_text('{"version": "9.9.9"}')
-        (repo / "templates" / "claude-workflow.md").write_text(
-            "## Development Workflow\n<!-- roz-gate workflow-template v9 -->\n"
-        )
         (repo / "templates" / "implementer.md").write_text("An invented implementer persona.\n")
-        stub = repo / spec_eval.STUB
-        stub.parent.mkdir(parents=True)
-        shutil.copy(GH, stub)
         git(repo, "init", "-q")
         git(repo, "add", "-A")
         git(repo, "commit", "-q", "-m", "an invented plugin")
@@ -290,9 +297,7 @@ class TestEntryPoints(Case):
         image = self.tmp / "images" / task
         if not image.exists():
             native.commit(self.upstream / "SWE-Clar" / "tasks" / task / "workspace", image)
-        # arm C's passes call `gh`, which the driver puts in the box
-        path = f"PATH={root}{drive_c.BIN}:{os.environ['PATH']}"
-        argv = ["/usr/bin/env", f"FAKE_CLI_SCRIPT={script}", path, FAKE["claude"]]
+        argv = ["/usr/bin/env", f"FAKE_CLI_SCRIPT={script}", FAKE["claude"]]
         return sandbox.Local(root, argv, "workspace", image=image)
 
     def script(self, name):
@@ -303,7 +308,10 @@ class TestEntryPoints(Case):
             return path
         arm = name.split("-")[-2] if not name.startswith("judge-") else None
         if name.startswith("judge-"):
-            calls = [evaluator_call(n, REPLY) for n in range(1, 41)]
+            # in the order the tests judge: every run of the schedule, then the first again
+            judged = [*self.schedule, self.schedule[0]]
+            calls = [evaluator_call(n, REPLY_C if run[-4] == "C" else REPLY)
+                     for n, run in enumerate(judged, 1)]  # fmt: skip
         elif name.startswith("eval-"):
             calls = [evaluator_call(n, r) for n, r in enumerate(answered("Blue."), 1)]
         elif name in self.override:
@@ -313,7 +321,8 @@ class TestEntryPoints(Case):
         elif arm == "B":
             calls = [call("Which colour?"), call(DONE, wrote())]
         else:
-            calls = [call("Pass done.", {"sh": SUMMARY}), call("Pass done.", spec())]
+            calls = [call("Record written.", record()),
+                     call("Reviewed.", *documents(), status("reviewed"))]  # fmt: skip
         path.write_text(json.dumps({"calls": calls}))
         return path
 

@@ -21,19 +21,6 @@ import native  # noqa: E402
 import sandbox  # noqa: E402
 from scripted import KNOWLEDGE, LIMITS, MODEL, Case  # noqa: E402
 
-# not from CODE: a mutant copy has no repository around it
-GH = Path(__file__).resolve().parents[3] / "replay" / "forge-stub" / "gh"
-CONFIG = {
-    "forge": "github",
-    "test": "run the checks",
-    "acceptance_dir": "tests/acceptance",
-    "acceptance_test": "run the acceptance checks",
-    "env_sync": "none",
-    "lockfile": "none",
-    "lockfile_regen": "none",
-    "specs_dir": "specs",
-    "personas": {"product": "roz-gate:product", "implementer": "implementer"},
-}
 CANDIDATE = "candidate-model"
 KEY = {"CANDIDATE_KEY": "sk-fake-0123456789"}
 INIT = {"type": "system", "subtype": "init", "model": CANDIDATE}
@@ -73,15 +60,13 @@ class RunCase(Case):
 
     def plugin(self):
         """Arm C's plugin argument: a throwaway repository with the plugin's
-        directories and the two templates the initialisation reads, the replay
-        forge stub, and an invented configuration."""
+        directories and the implementer template the setup reads."""
         repo = self.tmp / "plugin-repo"
+        if repo.exists():  # a second run of the same test
+            return {"repo": str(repo), "commit": "HEAD"}
         for name in drive_c.PLUGIN_DIRS:
             (repo / name).mkdir(parents=True)
             (repo / name / "README.md").write_text(f"the plugin's {name}\n")
-        (repo / "templates" / "claude-workflow.md").write_text(
-            "## Development Workflow\n<!-- roz-gate workflow-template v9 -->\n"
-        )
         (repo / "templates" / "implementer.md").write_text("An invented implementer persona.\n")
         (repo / "not-the-plugin.md").write_text("outside the plugin's directories\n")
         for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "plugin"]):
@@ -90,7 +75,7 @@ class RunCase(Case):
                 check=True,
                 capture_output=True,
             )
-        return {"repo": str(repo), "commit": "HEAD", "config": CONFIG, "stub": str(GH)}
+        return {"repo": str(repo), "commit": "HEAD"}
 
     def turn(self, text, *steps):
         """One scripted candidate call: its argv and stdin kept, then `steps`,
@@ -139,8 +124,6 @@ class RunCase(Case):
         box = box or sandbox.Local(
             self.tmp / f"{name}.box", [str(CODE / "fake_cli" / "claude")], image=self.image()
         )
-        # arm C's scripted passes call `gh`, which the driver installs in the box
-        path = {"PATH": f"{box.root}{drive_c.BIN}:{os.environ['PATH']}"} if arm == "C" else {}
         if arm == "C":
             kw["plugin"] = self.plugin()
         dialogue = None
@@ -152,7 +135,7 @@ class RunCase(Case):
             self.spec(arm, kw.pop("run_id", None)),
             self.ctx,
             box,
-            {"model": CANDIDATE, "env": {**KEY, "FAKE_CLI_SCRIPT": str(script), **path}},
+            {"model": CANDIDATE, "env": {**KEY, "FAKE_CLI_SCRIPT": str(script)}},
             limits,
             run_dir,
             dialogue=dialogue,
