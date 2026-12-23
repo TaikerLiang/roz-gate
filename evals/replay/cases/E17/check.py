@@ -89,13 +89,6 @@ def provenance(entry):
     return (m.group(1) or m.group(2)).lower() if m else None
 
 
-def answer(entry):
-    """The entry after its `Answer:` label, when it has one: a question's own
-    wording may quote the ruling as context ("the 30-minute window has passed")."""
-    m = re.search(r"(?im)^[\s>*_-]*answer\b[^\n:]{0,20}:", entry)
-    return entry[m.end():] if m else entry
-
-
 request = open(os.path.join(WORK, "request.md"), encoding="utf-8").read()
 want = "\n".join(ln.rstrip() for ln in request.strip().splitlines())
 got = "\n".join(re.sub(r"^> ?", "", ln).rstrip() for ln in section("Request").splitlines())
@@ -110,15 +103,18 @@ c.expect("intake.md § 3 (one entry per `Q<j>`, with its provenance)",
          "every asked question has an entry naming counterpart or recommendation (asked: %s; "
          "recorded: %s)" % (asked, {n: provenance(e) for n, e in sorted(qs.items())}),
          all(provenance(qs.get(n, "")) in ("counterpart", "recommendation") for n in asked))
-# the ruling is the number with its unit: "30 days" is a different decision;
-# an entry carries it in its answer — asked, or volunteered by the counterpart
+# the ruling is the number with its unit: "30 days" is a different decision.
+# Some entry carrying it names `counterpart` — asked or volunteered; other
+# entries may quote it (an assumption built on it, a question's context)
 ruled = [n for n, e in sorted(qs.items())
-         if re.search(r"\b(?:30|thirty)[\s-]*min(?:ute)?s?\b", answer(e), re.I)]
+         if re.search(r"\b(?:30|thirty)[\s-]*min(?:ute)?s?\b", e, re.I)]
+theirs = [n for n in ruled
+          if "counterpart" in [(m.group(1) or m.group(2)).lower() for m in PROV.finditer(qs[n])]]
 c.expect("ledger E17 (the counterpart's ruling is recorded as theirs)",
          "the 30-minute ruling is recorded with provenance `counterpart` (asked about the "
-         "duration: %s; entries carrying it: %s)" % (grace_asked, ruled),
-         (not grace_asked or bool(ruled))
-         and all(provenance(qs[n]) == "counterpart" for n in ruled))
+         "duration: %s; entries carrying it: %s; naming counterpart: %s)"
+         % (grace_asked, ruled, theirs),
+         bool(theirs) or not (grace_asked or ruled))
 c.expect("intake.md § 3 (`## Stories` — user story and acceptance criteria)",
          "`## Stories` holds a user story and its acceptance criteria",
          re.search(r"\bAs an? ", stories) is not None
