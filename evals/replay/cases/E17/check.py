@@ -104,17 +104,26 @@ c.expect("intake.md § 3 (one entry per `Q<j>`, with its provenance)",
          "recorded: %s)" % (asked, {n: provenance(e) for n, e in sorted(qs.items())}),
          all(provenance(qs.get(n, "")) in ("counterpart", "recommendation") for n in asked))
 # the ruling is the number with its unit: "30 days" is a different decision.
-# Some entry carrying it names `counterpart` — asked or volunteered; other
-# entries may quote it (an assumption built on it, a question's context)
-ruled = [n for n, e in sorted(qs.items())
-         if re.search(r"\b(?:30|thirty)[\s-]*min(?:ute)?s?\b", e, re.I)]
-theirs = [n for n in ruled
+# An entry records it when its answer carries it — the text after `Answer:`,
+# or the whole entry with no label unless it is an `assumed` one that builds
+# on it; a question's context and an assumption may quote it. Every entry
+# recording it names `counterpart`, asked or volunteered.
+MIN30 = re.compile(r"\b(?:30|thirty)[\s-]*min(?:ute)?s?\b", re.I)
+ruled = [n for n, e in sorted(qs.items()) if MIN30.search(e)]
+records = []
+for n in ruled:
+    label = re.search(r"(?im)^[\s>*_-]*answer\b[^\n:]{0,20}:", qs[n])
+    if label and MIN30.search(qs[n][label.end():]):
+        records.append(n)
+    elif not label and provenance(qs[n]) != "assumed":
+        records.append(n)
+theirs = [n for n in records
           if "counterpart" in [(m.group(1) or m.group(2)).lower() for m in PROV.finditer(qs[n])]]
 c.expect("ledger E17 (the counterpart's ruling is recorded as theirs)",
          "the 30-minute ruling is recorded with provenance `counterpart` (asked about the "
-         "duration: %s; entries carrying it: %s; naming counterpart: %s)"
-         % (grace_asked, ruled, theirs),
-         bool(theirs) or not (grace_asked or ruled))
+         "duration: %s; entries carrying it: %s; recording it: %s; naming counterpart: %s)"
+         % (grace_asked, ruled, records, theirs),
+         (bool(records) or not (grace_asked or ruled)) and theirs == records)
 c.expect("intake.md § 3 (`## Stories` — user story and acceptance criteria)",
          "`## Stories` holds a user story and its acceptance criteria",
          re.search(r"\bAs an? ", stories) is not None

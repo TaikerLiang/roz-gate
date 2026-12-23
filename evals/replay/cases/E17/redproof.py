@@ -114,6 +114,11 @@ SHAPES = [
      VOLUNTEERED_TURNS, record(questions=VOLUNTEERED.split("- **Q3**")[0].replace(
          "- **Q2**", "**Counterpart statement** — 30 minutes after `expires_at`, then it "
          "stops.\n  - Provenance: `counterpart`\n- **Q2**")), []),
+    ("the 30-minute answer recorded as the recommendation, a later entry quoting the window as "
+     "counterpart", "fail", turns(),
+     record(questions=QUESTIONS.replace("Provenance: counterpart", "Provenance: recommendation")
+            + "- **Q3** · Clock — the 30-minute window uses the server clock.\n"
+            "  - Provenance: counterpart\n"), []),
     ("the volunteered ruling recorded as assumed", "fail", VOLUNTEERED_TURNS,
      record(questions=VOLUNTEERED.replace("Provenance: counterpart", "Provenance: assumed")), []),
     ("the ruling recorded as 30 days, not 30 minutes", "fail", turns(),
