@@ -239,6 +239,9 @@ def run(call, clarify, box, ctx, dialogue, run_dir, plugin):
         failed = session("intake", INTAKE, lambda said: read(box, RECORD) is not None)
         if not failed:
             failed = intake_outcome(status(read(box, RECORD)) or "")
+        if not failed and len(call.records) >= call.limits["arm_c_rounds_per_run"]:
+            # the shared turn limit: no session starts past it
+            failed = "round_limit", "arm_c_rounds_per_run"
         if not failed:
             failed = session("spec", SPEC, lambda said: spec_status(box) != DRAFT)
         if not failed:

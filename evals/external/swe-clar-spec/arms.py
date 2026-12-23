@@ -281,6 +281,12 @@ def run(
                     failed = direct(call, prompt(arm, ctx))
             except OutOfTime:
                 failed = ("timeout", "run_wall_seconds")
+            except client_adapter.QuotaExhausted:
+                # the evaluator's account, not the candidate: the run ends
+                # `infrastructure`, and what it wrote is still fetched and kept
+                failed = ("infrastructure", "QuotaExhausted")
+                with open(run_dir / ERROR, "x") as f:
+                    traceback.print_exc(file=f)
             # fetched whole or not at all: a copy that fails leaves no artifact
             if box.get(DELIVERY_DIR, Path(tmp) / "partial"):
                 os.replace(Path(tmp) / "partial", fetched)

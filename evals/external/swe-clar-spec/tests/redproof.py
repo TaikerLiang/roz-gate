@@ -5832,6 +5832,24 @@ MUTANTS = [
         ],
     ),
     (
+        "arms.py",
+        "quota: the run's specification and arm C's record are lost with the container",
+        "            except client_adapter.QuotaExhausted:\n",
+        "            except ZeroDivisionError:\n",
+        "test_arms",
+        [
+            "TestArmCOutcomes.test_an_evaluator_out_of_credit_in_the_review_keeps_the_draft_and_the_record"
+        ],
+    ),
+    (
+        "drive_c.py",
+        "turn limit: the spec session starts past the limit the intake spent",
+        '        if not failed and len(call.records) >= call.limits["arm_c_rounds_per_run"]:\n',
+        "        if False:\n",
+        "test_arms",
+        ["TestArmCOutcomes.test_a_turn_limit_the_intake_spends_starts_no_spec_session"],
+    ),
+    (
         "containers/claude-version.sh",
         "the claude wrapper takes any argument",
         'if [ "$#" -ne 1 ] || [ "$1" != "--version" ]; then',

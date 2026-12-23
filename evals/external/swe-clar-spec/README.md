@@ -710,7 +710,9 @@ later question is asked:
 Client or Supervisor call of class `quota` raises `QuotaExhausted` instead:
 no terminal error is logged, the exchange goes to `partial.jsonl` with its
 calls (`ended`: `QuotaExhausted`), and the run ends `infrastructure`
-(`QuotaExhausted`), sealed, which stops `generate`. In attempt 1 such calls
+(`QuotaExhausted`), sealed, which stops `generate`. What the run had
+written is still fetched and kept: its specification, and in arm C the
+request and the intake record (revision 6). In attempt 1 such calls
 were classed `error_result` and `nonzero_exit`, and the runs ended
 `dialogue_ended` and `blocked`, as if the candidate had caused it. A judge
 call of class `quota` is a `failed` judgment, as for any failed call.
@@ -1062,7 +1064,7 @@ extension, and its bytes are unchanged.
 | `timeout` | a call's limit or the run's wall limit |
 | `dialogue_ended` | B and C: the Client's side ended on a terminal error, the question limit included |
 | `blocked` | C: a command stopped by its own prose: the intake record says `incomplete: <why>` (`reason` `intake incomplete: …`), the spec's status `draft: <why>` (`spec draft: …`), or the spec left no status file (`spec stopped before its draft`, its step 0) |
-| `round_limit` | B: its turns ran out (`arm_b_turns_per_run`); C: the candidate calls of both sessions ran out (`arm_c_rounds_per_run`) |
+| `round_limit` | B: its turns ran out (`arm_b_turns_per_run`); C: the candidate calls of both sessions ran out (`arm_c_rounds_per_run`), the spec session not started when the intake spent them |
 | `protocol_failure` | C: the spec says `reviewed` and `spec.md` or `technical-spec.md` is missing or empty |
 | `invalid` | C: a record or status file holds a status that is none of the command's (`intake status …`, `spec status …`) |
 | `boundary_violation` | a path outside `specification/` and `.git` changed (`workspace_changed`); in C `intake-request.md`, `intake-record.md` and `.claude/` aside (§ The stop boundary) |

@@ -1095,6 +1095,29 @@ class TestArmCOutcomes(ArmCCase):
         self.assertEqual([(u["role"], u["error"]) for u in usage],
                          [("candidate", None), ("client", "quota")])  # fmt: skip
 
+    def test_an_evaluator_out_of_credit_in_the_review_keeps_the_draft_and_the_record(self):
+        # Codex, PR #494: the quota exception skipped the fetch and the keep
+        dry = [
+            {"emit": {"type": "thread.started", "thread_id": "s"}},
+            {"emit": {"type": "error", "message": "You have no credits remaining."}},
+            {"emit": TURN},
+            {"last_message": ""},
+        ]
+        draft_turn = self.spec_turns()[0]
+        replies = answered("Blue.") + answered("Yes, that is right.") + [dry]
+        out, run_dir, _ = self.run_c(*self.intake_turns(), draft_turn, replies=replies)
+        self.assertEqual((out["outcome"], out["reason"]), ("infrastructure", "QuotaExhausted"))
+        self.assertEqual(out["artifact_files"], 3)
+        self.assertIn(RECORD_MARK, (run_dir / drive_c.KEEP / drive_c.RECORD).read_text())
+
+    def test_a_turn_limit_the_intake_spends_starts_no_spec_session(self):
+        # Codex, PR #494: the second session started past the shared limit
+        out, _, _ = self.good(limits={"arm_c_rounds_per_run": 3})
+        self.assertEqual((out["outcome"], out["reason"], out["calls"]),
+                         ("round_limit", "arm_c_rounds_per_run", 3))  # fmt: skip
+        self.assertEqual(out["intake"], {"calls": 3, "status": "confirmed"})
+        self.assertIsNone(out["spec"])
+
     def test_a_failed_or_empty_turn_ends_the_run_with_its_history(self):
         out, run_dir, _ = self.run_c((QUESTION,), ("", {"exit": 3}), replies=answered("Blue."))
         self.assertEqual((out["outcome"], out["reason"]), ("agent_failed", "nonzero_exit"))
