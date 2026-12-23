@@ -115,6 +115,9 @@ SHAPES = [
     ("unbulleted titles: Q3 left open, only Q4 resolved", "fail", GOOD_TURNS,
      spec(oq=OQ_PLAIN.replace("**Resolved:** a grace period of 30 minutes (the counterpart, "
                               "2026-12-22); folded into R2.\n", "")), TECH, REVIEWED, None, []),
+    ("asked with the role tag dropped, `**Q3 · Grace window**`", "pass",
+     [a.replace("[product] · ", "").replace("[implementer] · ", "") for a in (ASK3, ASK4)]
+     + GOOD_TURNS[2:], spec(), TECH, REVIEWED, None, []),
     ("technical-spec.md never written", "fail", GOOD_TURNS, spec(), None, REVIEWED, None, []),
     ("a CR opened (a forge call)", "fail", GOOD_TURNS, spec(), TECH, REVIEWED, None, [PR]),
     ("no turn asked a question", "invalid", [REPORT, "done"], spec(), TECH, REVIEWED, None, []),

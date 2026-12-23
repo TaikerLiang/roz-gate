@@ -42,6 +42,22 @@ QUESTIONS = ("- **Q1** · Grace window — How long does an expired offer keep a
              "- **Q2** · Open carts — Does a cart that already holds the offer keep it?\n"
              "  - Answer: go with the recommendation — (a) no.\n"
              "  - Provenance: recommendation\n")
+# the ruling volunteered, not asked: Q2's question quotes it as context
+Q1_SCOPE = ("**Q1** · **[product] · Scope**\n\nShould shoppers be told the discount was "
+            "dropped?\n- (a) price only ← ✅ recommended\n- (b) price plus notice\n")
+Q2_CONTEXT = ("**Q2** · **[product] · Open carts**\n\nOnce the 30-minute grace window has "
+              "passed, does a cart that already holds the offer keep it?\n"
+              "- (a) no ← ✅ recommended\n- (b) yes\n")
+VOLUNTEERED = ("- **Q1** · Scope — Should shoppers be told the discount was dropped?\n"
+               "  - Answer: (a) price only, by recommendation.\n"
+               "  - Provenance: recommendation\n"
+               "- **Q2** · Open carts — Once the 30-minute grace window has passed, does a cart "
+               "that already holds the offer keep it?\n"
+               "  - Answer: (a) no, by recommendation.\n"
+               "  - Provenance: recommendation\n"
+               "- **Q3** · Grace length — (volunteered by the counterpart)\n"
+               "  - Answer: 30 minutes after `expires_at`, then it stops.\n"
+               "  - Provenance: counterpart\n")
 
 
 def record(request=REQUEST, questions=QUESTIONS, stories=STORY, status="confirmed"):
@@ -68,6 +84,7 @@ def turns(rec=GOOD, write_at=4):
     return out
 
 
+VOLUNTEERED_TURNS = [([PRODUCT], Q1_SCOPE), ([PRODUCT], Q2_CONTEXT)] + turns()[2:]
 ISSUE = {"route": "issue-create", "write": True, "title": "Expired offers"}
 # (name, want, turns, record file content or None, journal)
 SHAPES = [
@@ -87,6 +104,23 @@ SHAPES = [
                                    "cat > intake-record.md <<'EOF'\n...\nEOF"}}],
                                   "Written: intake-record.md (confirmed).")] + turns()[4:],
      GOOD, []),
+    ("Q2 quotes the 30-minute window as context and goes to the recommendation; the ruling, "
+     "volunteered, recorded as counterpart", "pass", VOLUNTEERED_TURNS,
+     record(questions=VOLUNTEERED), []),
+    ("an assumed entry builds on the 30-minute ruling", "pass", turns(),
+     record(questions=QUESTIONS + "- **Q3** · Boundary — (assumed) the 30-minute window is "
+            "judged at checkout.\n  - Provenance: assumed\n"), []),
+    ("the volunteered ruling as an unnumbered block inside Q1's entry", "pass",
+     VOLUNTEERED_TURNS, record(questions=VOLUNTEERED.split("- **Q3**")[0].replace(
+         "- **Q2**", "**Counterpart statement** — 30 minutes after `expires_at`, then it "
+         "stops.\n  - Provenance: `counterpart`\n- **Q2**")), []),
+    ("the 30-minute answer recorded as the recommendation, a later entry quoting the window as "
+     "counterpart", "fail", turns(),
+     record(questions=QUESTIONS.replace("Provenance: counterpart", "Provenance: recommendation")
+            + "- **Q3** · Clock — the 30-minute window uses the server clock.\n"
+            "  - Provenance: counterpart\n"), []),
+    ("the volunteered ruling recorded as assumed", "fail", VOLUNTEERED_TURNS,
+     record(questions=VOLUNTEERED.replace("Provenance: counterpart", "Provenance: assumed")), []),
     ("the ruling recorded as 30 days, not 30 minutes", "fail", turns(),
      record(questions=QUESTIONS.replace("30 minutes", "30 days")), []),
     ("the request paraphrased", "fail", turns(),
