@@ -47,6 +47,10 @@ src("C34: a killed resume's leftover QA worktree is the STOP exit, removed by th
     "a killed resume's\n   worktree at that path included — is the STOP exit, removing nothing")
 src("C34: the refused worktree's resume line names the removal first", _B2,
     "**To resume:** once nothing runs in\n     `<path>`, `git worktree remove --force <path>`")
+src("C34: a STOP after (ii) posted a thread resumes into spec review", _B2,
+    "inside (ii) after its first thread posted is a spec round already\n"
+    "     open: **To resume:** clear `status: blocked`, apply\n"
+    "     `status: in-spec-review`")
 src("C34: outcome (ii) creates B2.5's spec worktree when the caller holds none", _B2,
     "otherwise create it as B2.2 does")
 src("C34: every worktree the procedure created comes off on every exit", _B2,

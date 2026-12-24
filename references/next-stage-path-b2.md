@@ -273,8 +273,11 @@ a state that looks clean.
      `resume-qa` finishes the QA resume. A refused `worktree add` (step 3,
      or (ii)'s) puts the path first: **To resume:** once nothing runs in
      `<path>`, `git worktree remove --force <path>`, then clear
-     `status: blocked`; patrol's `resume-qa` finishes the QA resume. The
-     marker stays.
+     `status: blocked`; patrol's `resume-qa` finishes the QA resume. A STOP
+     inside (ii) after its first thread posted is a spec round already
+     open: **To resume:** clear `status: blocked`, apply
+     `status: in-spec-review` — your answers fold through
+     `/roz-gate:spec-answers`. The marker stays.
    Each outcome is durable on the forge — the ready flag, the label and its
    threads, the `blocked` label and its comment.
    Then, on every exit, `git worktree remove --force` each worktree this
