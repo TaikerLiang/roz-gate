@@ -6,11 +6,12 @@ against the task's reference requirements. Nothing is implemented and no
 acceptance test is run.
 
 **No result exists and none is claimed. The pilot is not approved.** The
-protocol is frozen at revision 6; the execution manifest freeze is
+protocol is frozen at revision 7; the execution manifest freeze is
 established and not approved (§ Two freezes). Attempt 1, on revision 4, was
 aborted (§ Attempt 1); attempts 2 and 3, on revision 5, did not complete
 (§ Attempt 2, § Attempt 3). Revision 6 runs arm C on the plugin's
-forge-free commands (§ Rulings, 2026-12-23/24). This page is the protocol;
+forge-free commands (§ Rulings, 2026-12-23/24); revision 7 runs the
+candidate on Claude Sonnet 5.5 (§ Rulings, 2026-12-24). This page is the protocol;
 the files beside it are its model-free parts, built in four PRs. Three are
 here: the protocol, the manifest and the two CLI adapters; the shared
 Client/Supervisor adapter, the decision policy and arm C's trusted holder
@@ -48,8 +49,8 @@ frozen `../hil-bench/` (#439) and `../swe-clar/` (#464).
 
 | freeze | state | what it fixes | who makes it |
 |---|---|---|---|
-| **protocol freeze** | established, `protocol_revision` 6 | the pins (the plugin at `v2.27.0` among them), the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the arms and arm C's driver, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, the ledger, history, report and payload modules, the version check's CLIs), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision. Since revision 6 the holder, `arm_c_config.json`, #439's holder, forge server and client, `submit.py`, `askhuman.py` and the replay forge stub are not frozen: arm C runs none of them | `spec_eval.py freeze` writes the hashes; `check` verifies them |
-| **execution manifest freeze** | **established, not approved**: it names revision 6's protocol digest and the runtime digest of 2026-12-21; its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
+| **protocol freeze** | established, `protocol_revision` 7 | the pins (the plugin at `v2.27.0` among them), the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the arms and arm C's driver, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, the ledger, history, report and payload modules, the version check's CLIs), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision. Since revision 6 the holder, `arm_c_config.json`, #439's holder, forge server and client, `submit.py`, `askhuman.py` and the replay forge stub are not frozen: arm C runs none of them | `spec_eval.py freeze` writes the hashes; `check` verifies them |
+| **execution manifest freeze** | **established, not approved**: it names revision 7's protocol digest and runtime digest (the candidate `claude-sonnet-5-5`); its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
 
 The protocol freeze says what would be run. It authorizes nothing. A later PR
 that changes a frozen file, the selection or the limits raises
@@ -81,10 +82,12 @@ complete (all four PRs); a live preflight, itself separately approved, has
 verified the models and both CLIs; every limit has a value and is approved;
 and the maintainer formally approves the manifest at a named protocol
 revision, protocol digest and runtime digest. Until then `generate` and
-`judge` refuse. It is established with revision 6's digests and an
+`judge` refuse. It is established with revision 7's digests and an
 empty `approved_by`, as are the limits': `generate` refuses on those two
-alone (`execution manifest freeze is not approved`, `limits are proposed`),
-while the digests it names are still checked.
+(`execution manifest freeze is not approved`, `limits are proposed`) and,
+until a live call confirms it, on the candidate model (`candidate model is
+not confirmed by a live preflight`), while the digests it names are still
+checked.
 
 ## Rulings (the maintainer, 2026-12-15 to 2026-12-24)
 
@@ -169,6 +172,26 @@ while the digests it names are still checked.
     both stay outside `specification/` and are kept in the run's directory.
   - Personas: the minimum `bin/roz-persona --json` needs, the implementer
     persona from the plugin's template; no config block.
+- **The candidate on Claude Sonnet 5.5** (2026-12-24,
+  `candidate_sonnet_2026_12_24`, revision 7): the candidate of all four arms
+  is `claude-sonnet-5-5` in place of `claude-opus-5-5`, to lower the cost.
+  The question is whether Roz Gate improves the specification, not what the
+  most capable model can do. The Client, the Supervisor and the Judge stay
+  `gpt-6-sol`. Nothing else changes: the tasks, the schedule, the arms and
+  their texts, the plugin pin, the containers, the limits and the rubric are
+  revision 6's. There is no fallback model. The candidate is not confirmed
+  (`confirmed: false`) until a live call shows `claude -p` reporting exactly
+  `claude-sonnet-5-5` (P0, P1); `generate` refuses until then.
+  - **Comparability.** Attempts 1 to 3 ran the candidate on Claude Opus 5.5.
+    Their runs are not compared with, pooled with, or substituted for the
+    runs of revision 7, on any arm. The candidate model is a factor of every
+    arm's artifact, so an Opus run and a Sonnet run differ by more than the
+    workflow. No earlier attempt completed a judged four-arm block anyway:
+    no judgment was made on any of them, and they stay as kept engineering
+    history (§ Attempt 1 to § Attempt 3). The comparison the pilot makes is
+    within one attempt, the four arms of one task on one candidate and one
+    evaluator, and that holds for attempt 4 as it did before. What a Sonnet
+    result says about Opus, or the reverse, is outside this pilot.
 
 ## Attempt 1 (2026-12-20, aborted)
 
@@ -540,15 +563,18 @@ Upper case in a `CONNECT` target is the same host (`API.ANTHROPIC.COM:443`:
 
 ## Models and CLIs
 
-Both were confirmed by the live smoke calls of 2026-12-20 (§ Live smoke
-results). `manifest.json` records them with `confirmed: true` and what
-confirmed each (`confirmed_by`). Attempt 2 ran the evaluator on GPT-5.6
+The evaluator was confirmed by the live smoke calls of 2026-12-20 (§ Live
+smoke results). `manifest.json` records each model with `confirmed` and
+what confirmed it (`confirmed_by`). Attempt 2 ran the evaluator on GPT-5.6
 Luna (T3); from attempt 3 it is GPT-6 Sol (S2b, T1) again, by the
-maintainer's ruling of 2026-12-21 (§ Rulings).
+maintainer's ruling of 2026-12-21 (§ Rulings). Attempts 1 to 3 ran the
+candidate on Claude Opus 5.5 (`claude-opus-5-5`, confirmed by S1 and T2);
+from revision 7 it is Claude Sonnet 5.5 (`candidate_sonnet_2026_12_24`),
+not confirmed until P0 and P1.
 
 | role | model | through | identifier |
 |---|---|---|---|
-| candidate | Claude Opus 5.5 | `claude -p` | `claude-opus-5-5` (confirmed: S1, T2) |
+| candidate | Claude Sonnet 5.5 | `claude -p` | `claude-sonnet-5-5` (not confirmed: P0, P1) |
 | Client, Supervisor, Judge | OpenAI GPT-6 Sol | `codex exec` | `gpt-6-sol` (confirmed: S2b, T1) |
 
 There is no fallback anywhere. `--fallback-model` is never passed. A model a
@@ -924,7 +950,11 @@ Luna's, the evaluator's in attempt 2, is `gpt-5.6-luna` (T3).
 
 ### Also to verify at live preflight
 
-- That `claude-opus-5-5` selects Claude Opus 5.5.
+- That `claude-sonnet-5-5` selects Claude Sonnet 5.5 (revision 7; S1 and T2
+  showed it for `claude-opus-5-5`), and that every report of a call names it
+  alone: `system/init`, each message and the result's `modelUsage`, the
+  sub-agents' included (the plugin's agents name no model and take the
+  session's).
 - **Effective model**: that `claude`'s `system/init` event reports the model
   under exactly the requested identifier (the adapter compares the two
   strings; an alias resolved to another spelling would read as
@@ -1021,7 +1051,9 @@ and `stop`.
   `draft: …`, `reviewed`). `/roz-gate:spec` is given no story argument, so
   an intake record with several stories stops it at its step 0: `blocked`,
   "spec stopped before its draft". The live preflight is therefore also to
-  show whether the intake confirms a single story on these tasks.
+  show whether the intake confirms a single story on these tasks. From
+  revision 7 the preflight runs on the candidate the pilot uses,
+  `claude-sonnet-5-5`.
 - **Shown (4c):** the networks, what each reaches, and nothing else
   (§ Network allow-list). That each CLI honours `HTTPS_PROXY` needs a model
   call (L1, L5 of the proposal).
@@ -1461,14 +1493,16 @@ python3 $H/spec_eval.py judge --manifest $H/manifest.json \
 The maintainer's rule: one operator, one process at a time, one `--out`
 for the whole pilot (the operational constraints of the budget, § Artifact and outcome contracts).
 
-**Attempt 4, on revision 6** (`attempt_4_2026_12_24`), is set up as
+**Attempt 4, on revision 7** (`attempt_4_2026_12_24`, the candidate on
+`claude-sonnet-5-5`: `candidate_sonnet_2026_12_24`), is set up as
 attempts 2 and 3 were: the SWECLAR-020 block alone, runs 01 to 04 of the
 frozen schedule, one invocation each, in that order, under one new `--out`,
 `~/.cache/roz-gate-research/479/pilot-attempt4` (attempts 1 to 3 are kept
 as they are). Each starts only after the one before it is sealed; a refusal
 or a non-zero exit stops the sequence for the maintainer. No `generate`
 without `--run` is made, so runs 05 to 12 are not started. It needs the
-maintainer's approval of revision 6 first (`approved_by`, both), and arm
+maintainer's approval of revision 7 first (`approved_by`, both), the
+candidate confirmed by P0 and P1 (`confirmed`), and arm
 C's live preflight (§ Verifiable only with a real container):
 
 ```sh

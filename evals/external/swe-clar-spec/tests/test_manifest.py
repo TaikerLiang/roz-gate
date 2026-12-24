@@ -1418,12 +1418,14 @@ class TestCommittedManifest(unittest.TestCase):
         self.assertEqual(limits["approved_by"], "")
         digest = spec_eval.protocol_digest(self.manifest, CODE)
         self.assertEqual(digest, self.manifest["protocol_freeze"]["protocol_digest"])
-        # every value is set: only the approvals are missing
+        # every value is set: the approvals are missing, and (revision 7) the
+        # candidate's confirmation by a live call
         self.assertEqual(
             spec_eval.refusal(self.manifest, limits, {}, digest),
             [
                 "execution manifest freeze is not approved: approved_by is empty",
                 "limits are proposed, not approved: approved_by is empty",
+                "candidate model is not confirmed by a live preflight",
             ],
         )
 
@@ -1457,14 +1459,18 @@ class TestCommittedManifest(unittest.TestCase):
                 },
             },
         )
+        evaluator = self.manifest["models"]["evaluator"]
+        self.assertIs(evaluator["confirmed"], True)
+        self.assertIn("2026-12-20", evaluator["confirmed_by"])
+        # revision 7: Sonnet 5.5, not confirmed until a live call (P0, P1)
+        candidate = self.manifest["models"]["candidate"]
+        self.assertIs(candidate["confirmed"], False)
+        self.assertEqual(candidate["confirmed_by"], "")
         for role in ("candidate", "evaluator"):
-            m = self.manifest["models"][role]
-            self.assertIs(m["confirmed"], True)
-            self.assertIn("2026-12-20", m["confirmed_by"])
-            self.assertIsNone(m["reasoning"])
+            self.assertIsNone(self.manifest["models"][role]["reasoning"])
         self.assertEqual(
             [self.manifest["models"][r]["model_id"] for r in ("candidate", "evaluator")],
-            ["claude-opus-5-5", "gpt-6-sol"],
+            ["claude-sonnet-5-5", "gpt-6-sol"],
         )
 
     def test_arm_c_runs_the_plugin_at_v2_27_0_and_nothing_of_the_forge(self):
@@ -1494,7 +1500,7 @@ class TestCommittedManifest(unittest.TestCase):
 
     def test_the_execution_freeze_is_established_and_not_approved(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
-        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 6)
+        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 7)
         execution = self.manifest["execution_freeze"]
         self.assertEqual(
             (
@@ -1507,7 +1513,7 @@ class TestCommittedManifest(unittest.TestCase):
             (
                 "established",
                 "",
-                6,
+                7,
                 spec_eval.protocol_digest(self.manifest, CODE),
                 spec_eval.runtime_digest(self.manifest),
             ),
