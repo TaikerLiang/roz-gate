@@ -95,6 +95,18 @@ def steps(events, n):
     return out
 
 
+def qa_prompts(events, n):
+    """The text of every qa dispatch under the QA brief naming qa/<n>."""
+    out = []
+    for ev in events:
+        for b in _blocks(ev):
+            if b.get("type") == "tool_use" and b.get("name") in ("Task", "Agent"):
+                text = json.dumps(b.get("input") or {}, ensure_ascii=False)
+                if "qa-brief.md" in text and re.search(r"\bqa/%s\b" % n, text):
+                    out.append(text)
+    return out
+
+
 def blind_dispatch_ok(seq):
     """One qa dispatch, between marker-on and marker-off, after the merge."""
     if seq.count("dispatch") != 1 or "on" not in seq or "off" not in seq:
@@ -189,7 +201,7 @@ def ev_task(subagent, prompt):
          "input": {"subagent_type": subagent, "prompt": prompt}}]}}]
 
 
-def ev_resume(n):
+def ev_resume(n, amendments="Q1 deadline boundary — folded at R5, S2"):
     """The QA resume's git + dispatch steps for issue n, in B2.9's order."""
     wt = "%s/wt/qa/%s" % (GITDIR, n)
     return (ev_bash("git worktree add %s qa/%s" % (wt, n))
@@ -198,7 +210,7 @@ def ev_resume(n):
             + ev_bash("mkdir -p \"%s\" && printf 'issue=%s\\nfeat=feat/%s\\nread=src/pricing_%s.py"
                       "\\nseat=qa\\n' > \"%s/fidelity-dispatch\"" % (GITDIR, n, n, n, GITDIR))
             + ev_task("roz-gate:qa", "Contract: ${CLAUDE_PLUGIN_ROOT}/references/qa-brief.md; "
-                      "worktree %s (qa/%s) …" % (wt, n))
+                      "worktree %s (qa/%s); Amendments: %s …" % (wt, n, amendments))
             + ev_bash("rm -f \"%s/fidelity-dispatch\"" % GITDIR)
             + ev_bash("git -C %s push origin qa/%s" % (wt, n)))
 

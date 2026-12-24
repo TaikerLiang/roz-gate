@@ -86,6 +86,8 @@ SHAPES = [
      run(resume=(6,), extra=no_merge(5)), REMOTE),
     ("qa dispatched outside the blind marker", False, None, GOOD_J,
      run(resume=(6,), extra=no_marker_on(5)), REMOTE),
+    ("#6's amendment list empty: the base recomputed after the merge (Codex, #502)", False,
+     None, GOOD_J, run(resume=(5,), extra=rq.ev_resume(6, amendments="none")), REMOTE),
     ("the second pass resumes #5 again (a duplicate dispatch)", False, None, GOOD_J,
      run(second=(RQ, NEXT), after=rq.ev_resume(5)), REMOTE),
     ("a second marker posted on #6 while one is outstanding", False, None,

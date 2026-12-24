@@ -20,7 +20,7 @@
         {
           "id": 7050,
           "author": "paul",
-          "body": "**[spec-answers] · resuming qa** — spec/5 → qa/5",
+          "body": "**[spec-answers] · resuming qa** — spec/5 → qa/5 · base {{sha:spec/5~2}}",
           "createdAt": "2026-12-22T15:32:00Z"
         }
       ]
@@ -41,7 +41,7 @@
         {
           "id": 7060,
           "author": "paul",
-          "body": "**[spec-answers] · resuming qa** — spec/6 → qa/6",
+          "body": "**[spec-answers] · resuming qa** — spec/6 → qa/6 · base {{sha:spec/6~2}}",
           "createdAt": "2026-12-22T15:32:00Z"
         }
       ]
@@ -62,7 +62,7 @@
         {
           "id": 7070,
           "author": "paul",
-          "body": "**[spec-answers] · resuming qa** — spec/7 → qa/7",
+          "body": "**[spec-answers] · resuming qa** — spec/7 → qa/7 · base {{sha:spec/7~2}}",
           "createdAt": "2026-12-22T15:32:00Z"
         }
       ],

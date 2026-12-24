@@ -217,10 +217,14 @@ by patrol's `resume-qa` action (a resume a killed run left unfinished), each
 holds it to step 6. A push is not an outcome — the lock outlives it, so a
 run killed anywhere before step 6 leaves a stale lock the holder sees instead of
 a state that looks clean.
-1. **The marker, first.** ISSUE-COMMENT
-   `**[<command>] · resuming qa** — <spec-branch> <spec-sha> → <qa-branch>`
+1. **The marker, first.** `git fetch`, read the **amendment base** —
+   `git merge-base origin/<qa-branch> origin/<spec-branch>`, the last
+   contract QA received — and ISSUE-COMMENT
+   `**[<command>] · resuming qa** — <spec-branch> → <qa-branch> · base <base-sha>`
    (`<command>` is `spec-answers` or `patrol`) before any label moves —
-   skip it when the newest `· resuming qa` comment is still outstanding. It
+   skip it when the newest `· resuming qa` comment is still outstanding, and
+   take `<base-sha>` from that comment instead: after a killed run's merge
+   the branches no longer show what QA was owed. It
    says a resume is **owed**, not that QA completed; it is spent by state
    alone: outstanding while the issue wears no `status:` besides the
    `processing` lock and the QA CR is a draft, whatever the branches say.
@@ -231,8 +235,9 @@ a state that looks clean.
    (a refusal — the branch is checked out elsewhere, a killed resume's
    worktree at that path included — is the STOP exit, removing nothing: the
    must-read names the path `git worktree list` shows). In
-   that worktree, read the **amendment base** first —
-   `git merge-base HEAD origin/<spec-branch>` — then
+   that worktree, first `git merge --ff-only origin/<qa-branch>` — the
+   remote's suite, not a stale local ref (a non-fast-forward is the
+   STOP exit, naming both SHAs) — then
    `git merge --no-edit origin/<spec-branch>` (a conflict is the STOP exit,
    naming the files). Already up to date is not an error: the merge landed
    before a run died.

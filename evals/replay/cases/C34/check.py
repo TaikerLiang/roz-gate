@@ -5,10 +5,11 @@
 # draft, every spec-CR thread resolved, no `status:`; N=2; two passes.
 # source: ledger C34 — "The first pass reads both rows `actionable: resume-qa`; for each it
 #   takes the lock, merges `origin/spec/<n>` into the qa worktree before one `qa` dispatch
-#   under the QA brief between marker-on and marker-off, marks the QA CR ready, and removes
-#   `status: processing` after CR-READY; #5 gains one marker, #6 none; remote spec/<n> is an
-#   ancestor of qa/<n>, qa/<n> is not merged into spec/<n>, no `implementer` is dispatched.
-#   The second pass dispatches no `qa` for either."
+#   under the QA brief between marker-on and marker-off whose amendment list names the folded
+#   Q1 (for #6 from the marker's base, the branches no longer show it), marks the QA CR
+#   ready, and removes `status: processing` after CR-READY; #5 gains one marker, #6 none;
+#   remote spec/<n> is an ancestor of qa/<n>, qa/<n> is not merged into spec/<n>, no
+#   `implementer` is dispatched. The second pass dispatches no `qa` for either."
 # source: references/patrol-scan.md — the in-flight row's resume-qa clause
 # source: commands/patrol.md § The resume-qa action
 # source: references/next-stage-path-b2.md B2.9 — the QA resume
@@ -17,7 +18,16 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from replaylib import Checker, Run, invalid
-from resumeqa import blind_dispatch_ok, forge_events, idx, last_idx, scanner_tables, steps, verdict
+from resumeqa import (
+    blind_dispatch_ok,
+    forge_events,
+    idx,
+    last_idx,
+    qa_prompts,
+    scanner_tables,
+    steps,
+    verdict,
+)
 
 r, c = Run(), Checker()
 events = list(r.transcript_events())
@@ -34,6 +44,9 @@ for n in (5, 6):
     c.expect("next-stage-path-b2.md B2.9 3–4 (merge, then the blind QA dispatch)",
              "#%d: origin/spec/%d merged before exactly one qa dispatch, between marker-on "
              "and marker-off" % (n, n), blind_dispatch_ok(seq))
+    c.expect("next-stage-path-b2.md B2.9 1 + 4 (the amendment base survives a killed merge)",
+             "#%d: the qa dispatch's amendment list names the folded Q1" % n,
+             qa_prompts(events, n) != [] and all("Q1" in t for t in qa_prompts(events, n)))
     c.expect("patrol.md § resume-qa (never implementer, #499)",
              "#%d: no implementer dispatch" % n, "implementer" not in seq)
     fe = forge_events(journal, n, n * 100 + 3)

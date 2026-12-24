@@ -21,18 +21,21 @@ _B2 = "references/next-stage-path-b2.md"
 # ---- the one procedure ------------------------------------------------------------
 src("C34: B2.9 is the QA resume, one procedure for two callers", _B2,
     "### B2.9 The QA resume — one procedure, two callers (#495)")
-src("C34: the marker is the first write", _B2, "1. **The marker, first.** ISSUE-COMMENT")
+src("C34: the marker is the first write", _B2, "1. **The marker, first.**")
 src("C34: the marker's literal", _B2,
-    "`**[<command>] · resuming qa** — <spec-branch> <spec-sha> → <qa-branch>`")
+    "`**[<command>] · resuming qa** — <spec-branch> → <qa-branch> · base <base-sha>`")
+src("C34: an outstanding marker's base is the amendment base (the branches no longer show it)", _B2,
+    "take `<base-sha>` from that comment instead")
 src("C34: the marker is never evidence that QA completed", _B2,
     "says a resume is **owed**, not that QA completed")
 src("C34: the marker is spent by state alone", _B2,
     "outstanding while the issue wears no `status:` besides the\n"
     "   `processing` lock and the QA CR is a draft")
 src("C34: a push is not an outcome", _B2, "A push is not an outcome")
-src("C34: the amendment base is read before the merge (Q7)", _B2,
-    "`git merge-base HEAD origin/<spec-branch>` — then\n"
-    "   `git merge --no-edit origin/<spec-branch>`")
+src("C34: the amendment base is read before any merge (Q7)", _B2,
+    "`git merge-base origin/<qa-branch> origin/<spec-branch>`, the last\n   contract QA received")
+src("C34: the QA worktree fast-forwards to the remote's suite first", _B2,
+    "first `git merge --ff-only origin/<qa-branch>`")
 src("C34: outcome (i) needs every spec-CR thread resolved", _B2, "- **(i) ready**")
 src("C34: outcome (ii) is B2.5, verbatim", _B2,
     "- **(ii) back to spec review** — a non-empty finding batch → B2.5,")
