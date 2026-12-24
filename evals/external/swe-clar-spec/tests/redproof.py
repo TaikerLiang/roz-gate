@@ -1089,18 +1089,18 @@ MUTANTS = [
     (
         "client_adapter.py",
         "a review from a failed call (another session) is used",
-        'a["decision"] = "supervisor_unavailable"\n                return end('
+        'raise QuotaExhausted("supervisor")\n                return end('
         '"terminal", error="client.supervision_failed")',
-        'a["decision"] = "supervisor_unavailable"\n                call["error"] = None',
+        'raise QuotaExhausted("supervisor")\n                call["error"] = None',
         "test_client",
         ["TestTerminalErrors.test_a_review_from_another_session_is_not_used"],
     ),
     (
         "client_adapter.py",
         "a draft from a failed call (another model) is used",
-        'a["decision"] = "client_unavailable"\n                return end('
+        'raise QuotaExhausted("client")\n                return end('
         '"terminal", error="client.supervision_failed")',
-        'a["decision"] = "client_unavailable"\n                call["error"] = None',
+        'raise QuotaExhausted("client")\n                call["error"] = None',
         "test_client",
         ["TestTerminalErrors.test_a_draft_from_another_model_is_not_used"],
     ),
@@ -2285,18 +2285,24 @@ MUTANTS = [
     (
         "arms.py",
         "a turn is reflowed before the Client sees it",
-        'dialogue.ask("B%03d" % turn, said, "session",',
-        'dialogue.ask("B%03d" % turn, said.replace("\\n", " "), "session",',
+        'dialogue.ask(prefix + "%03d" % turn, said, thread, origin)',
+        'dialogue.ask(prefix + "%03d" % turn, said.replace("\\n", " "), thread, origin)',
         "test_arms",
-        ["TestClarify.test_a_turn_goes_to_the_client_unchanged_and_the_reply_resumes_the_session"],
+        [
+            "TestClarify.test_a_turn_goes_to_the_client_unchanged_and_the_reply_resumes_the_session",
+            "TestArmC.test_intake_then_spec_completes_and_every_turn_but_the_last_reaches_the_client",
+        ],
     ),
     (
         "arms.py",
         "the reply starts a new session",
-        'record = call(out["final_response"], resume=record["session_id"])',
-        'record = call(out["final_response"])',
+        'record = call(out["final_response"], resume=record["session_id"], extra=extra)',
+        'record = call(out["final_response"], extra=extra)',
         "test_arms",
-        ["TestClarify.test_a_turn_goes_to_the_client_unchanged_and_the_reply_resumes_the_session"],
+        [
+            "TestClarify.test_a_turn_goes_to_the_client_unchanged_and_the_reply_resumes_the_session",
+            "TestArmC.test_each_command_is_a_new_session_with_the_plugin_and_its_turns_resume_it",
+        ],
     ),
     (
         "arms.py",
@@ -2402,8 +2408,7 @@ MUTANTS = [
         "test_arms",
         [
             "TestOutcomes.test_a_sandbox_that_fails_is_infrastructure_and_nothing_is_retried",
-            "TestArmCOutcomes.test_a_plugin_that_cannot_be_installed_is_infrastructure",
-            "TestStopBoundary.test_a_tree_that_cannot_be_read_is_not_a_clean_run",
+            "TestArmC.test_a_plugin_that_cannot_be_installed_is_infrastructure",
         ],
     ),
     (
@@ -2563,9 +2568,7 @@ MUTANTS = [
         'PLUGIN_DIR = "/opt/spec479/roz-gate"',
         'PLUGIN_DIR = "/root/.claude/plugins/roz-gate"',
         "test_arms",
-        [
-            "TestArmC.test_the_plugin_at_the_pin_and_the_initialisation_are_in_the_sandbox",
-        ],
+        ["TestArmC.test_the_plugin_and_the_implementer_persona_and_no_config_are_in_the_sandbox"],
     ),
     (
         "sandbox.py",
@@ -2729,91 +2732,19 @@ MUTANTS = [
     # ---- drive_c.py: arm C, the stop boundary and its outcomes ----
     (
         "drive_c.py",
-        "a pass is started after ready-for-dev",
-        "            if ready(holder):",
-        "            if False:",
-        "test_arms",
-        ["TestArmC.test_the_run_ends_at_ready_for_dev_and_starts_no_further_pass"],
-    ),
-    (
-        "drive_c.py",
-        "the holder's record alone ends the run",
-        "                if trusted.hil.STATUS + READY in labels:",
-        "                if True:",
-        "test_arms",
-        ["TestArmCOutcomes.test_a_gate_the_forge_does_not_show_is_no_end"],
-    ),
-    (
-        "drive_c.py",
-        "the whole tree is taken for the specification",
-        'git(origin, "archive", "-o", str(tar), detail["spec_head"], specs_dir)',
-        'git(origin, "archive", "-o", str(tar), detail["spec_head"])',
-        "test_arms",
-        ["TestArmC.test_the_specification_is_the_spec_branchs_files"],
-    ),
-    (
-        "drive_c.py",
-        "a pass is another command",
-        'PASS = "/roz-gate:patrol"',
-        'PASS = "/roz-gate:next-stage"',
-        "test_arms",
-        ["TestArmC.test_each_pass_is_a_new_patrol_session_with_the_plugin"],
-    ),
-    (
-        "drive_c.py",
-        "a pass runs without the plugin",
+        "a turn runs without the plugin",
         'EXTRA = ("--plugin-dir", PLUGIN_DIR)',
         "EXTRA = ()",
         "test_arms",
-        ["TestArmC.test_each_pass_is_a_new_patrol_session_with_the_plugin"],
+        ["TestArmC.test_each_command_is_a_new_session_with_the_plugin_and_its_turns_resume_it"],
     ),
     (
         "drive_c.py",
         "the whole repository is installed as the plugin",
-        'git(repo, "archive", "-o", str(tar), commit, *PLUGIN_DIRS)',
-        'git(repo, "archive", "-o", str(tar), commit)',
+        'native.git(repo, "archive", "-o", str(tar), commit, *PLUGIN_DIRS)',
+        'native.git(repo, "archive", "-o", str(tar), commit)',
         "test_arms",
-        ["TestArmC.test_the_plugin_at_the_pin_and_the_initialisation_are_in_the_sandbox"],
-    ),
-    (
-        "drive_c.py",
-        "the initialisation has no configuration",
-        '"\\n".join("- %s: %s" % (k, config[k]) for k in KEYS),',
-        '"",',
-        "test_arms",
-        ["TestArmC.test_the_plugin_at_the_pin_and_the_initialisation_are_in_the_sandbox"],
-    ),
-    (
-        "drive_c.py",
-        "the issue is not the task's request",
-        'forge.channel("seed", b64(ctx["public_task"]), ISSUE)',
-        'forge.channel("seed", b64("a task"), ISSUE)',
-        "test_arms",
-        ["TestArmC.test_the_issue_is_the_task_request_and_the_workspace_the_starter_code"],
-    ),
-    (
-        "drive_c.py",
-        "the holder never moves",
-        "                holder.step()\n",
-        "                pass\n",
-        "test_arms",
-        ["TestArmC.test_a_question_reaches_the_client_through_the_holder"],
-    ),
-    (
-        "drive_c.py",
-        "the forge is left running",
-        "    finally:\n        forge.stop()",
-        "    finally:\n        pass",
-        "test_arms",
-        ["TestArmC.test_the_forge_reaches_a_pass_by_name_and_is_stopped_at_the_end"],
-    ),
-    (
-        "drive_c.py",
-        "a pass is not told where the forge is",
-        '        call.env["FORGE_URL"] = url\n',
-        "",
-        "test_arms",
-        ["TestArmC.test_the_forge_reaches_a_pass_by_name_and_is_stopped_at_the_end"],
+        ["TestArmC.test_the_plugin_and_the_implementer_persona_and_no_config_are_in_the_sandbox"],
     ),
     (
         "drive_c.py",
@@ -2821,7 +2752,10 @@ MUTANTS = [
         'if block.get("type") == "tool_use" and kind in (persona, "roz-gate:" + persona):',
         "if False:",
         "test_arms",
-        ["TestStopBoundary.test_a_dispatched_implementer_is_a_violation_kept_with_its_history"],
+        [
+            "TestStopBoundary.test_a_dispatched_implementer_is_recorded_and_is_no_violation",
+            "TestStopBoundary.test_a_product_file_changed_is_a_violation_whatever_the_run_ended_as",
+        ],
     ),
     (
         "drive_c.py",
@@ -2832,126 +2766,14 @@ MUTANTS = [
         ["TestStopBoundary.test_another_seat_is_not_the_implementer"],
     ),
     (
-        "drive_c.py",
-        "the remote's refs are not checked",
-        "        violations += refs_changed(origin, base, specs_dir)\n",
-        "",
-        "test_arms",
-        ["TestStopBoundary.test_a_product_file_in_a_pushed_branch_is_a_violation"],
-    ),
-    (
-        "drive_c.py",
-        "the working trees are not checked",
-        "        violations += trees_changed(box, base, specs_dir)\n",
-        "",
-        "test_arms",
-        [
-            "TestStopBoundary.test_a_product_file_edited_in_the_working_tree_is_a_violation",
-            "TestStopBoundary.test_a_product_file_edited_in_another_worktree_is_a_violation",
-        ],
-    ),
-    (
-        "drive_c.py",
-        "the plugin's working files count as product files",
-        'if not p.startswith((specs_dir + "/", ".claude/"))]',
-        'if not p.startswith(specs_dir + "/")]',
-        "test_arms",
-        ["TestStopBoundary.test_a_product_file_edited_in_the_working_tree_is_a_violation"],
-    ),
-    (
-        "drive_c.py",
-        "a specification file counts as a product file",
-        'product = [p for p in paths if not p.startswith(specs_dir + "/")]',
-        "product = list(paths)",
-        "test_arms",
-        ["TestArmC.test_the_run_ends_at_ready_for_dev_and_starts_no_further_pass"],
-    ),
-    (
-        "drive_c.py",
-        "only the main working tree is checked",
-        "git worktree list --porcelain | sed -n 's/^worktree //p'",
-        "pwd",
-        "test_arms",
-        ["TestStopBoundary.test_a_product_file_edited_in_another_worktree_is_a_violation"],
-    ),
-    (
-        "drive_c.py",
-        "a violation is dropped when the run did not complete",
-        "        if violations:\n",
-        '        if violations and not result["outcome"]:\n',
-        "test_arms",
-        ["TestStopBoundary.test_a_violation_is_found_whatever_the_run_ended_as"],
-    ),
-    (
-        "drive_c.py",
-        "an unreadable tree is a clean one",
-        "    if not lists:\n",
-        "    if False:\n",
-        "test_arms",
-        ["TestStopBoundary.test_a_tree_that_cannot_be_read_is_not_a_clean_run"],
-    ),
-    (
-        "drive_c.py",
-        "a blocked holder does not end the run",
-        '"outcome": "blocked", "reason": str(blocked)',
-        '"outcome": None, "reason": str(blocked)',
-        "test_arms",
-        ["TestArmCOutcomes.test_an_unresolved_decision_blocks_the_run_and_is_recorded"],
-    ),
-    (
         "arms.py",
         "the dialogue's summary is arm B's only",
         "dialogue_summary(dialogue.records(), dialogue.partial()) if dialogue else None,",
         'dialogue_summary(dialogue.records(), dialogue.partial()) if arm == "B" else None,',
         "test_arms",
-        ["TestArmCOutcomes.test_an_open_request_is_recorded_in_arm_c_too"],
-    ),
-    (
-        "drive_c.py",
-        "idle rounds never stall the run",
-        "            if idle == 2:",
-        "            if idle == 99:",
-        "test_arms",
-        ["TestArmCOutcomes.test_two_rounds_that_change_nothing_stall_the_run"],
-    ),
-    (
-        "drive_c.py",
-        "the round limit is not kept",
-        "        for rnd in range(1, rounds + 1):",
-        "        for rnd in range(1, 99):",
-        "test_arms",
-        ["TestArmCOutcomes.test_the_round_limit_ends_the_run"],
-    ),
-    (
-        "drive_c.py",
-        "a failed pass does not end the run",
-        "            if failed:\n",
-        "            if False:\n",
-        "test_arms",
         [
-            "TestArmCOutcomes.test_a_failed_pass_ends_the_run_with_its_history",
-            "TestArmCOutcomes.test_a_timed_out_pass_ends_the_run",
-        ],
-    ),
-    (
-        "arms.py",
-        "the wall limit in arm C is the agent's failure",
-        '            return "timeout", "run_wall_seconds"',
-        '            return "agent_failed", "late"',
-        "test_arms",
-        ["TestArmCOutcomes.test_the_wall_limit_ends_arm_c"],
-    ),
-    (
-        "drive_c.py",
-        "the loop's readiness check is not an outcome",
-        "    except trusted.hil.ProtocolFailure as e:",
-        "    except ZeroDivisionError as e:",
-        "test_arms",
-        [
-            (
-                "TestArmCOutcomes.test_a_specification_the_lo"
-                "op_would_not_call_ready_is_a_protocol_failure"
-            )
+            "TestArmCOutcomes.test_a_spec_that_stops_before_its_draft_blocks_the_run",
+            "TestArmC.test_intake_then_spec_completes_and_every_turn_but_the_last_reaches_the_client",
         ],
     ),
     (
@@ -2960,7 +2782,7 @@ MUTANTS = [
         '"C": ("arm_c_rounds_per_run",)}',
         "}",
         "test_arms",
-        ["TestArmCOutcomes.test_arm_c_needs_its_round_limit"],
+        ["TestArmCOutcomes.test_arm_c_needs_its_turn_limit"],
     ),
     (
         "arms.py",
@@ -2973,11 +2795,12 @@ MUTANTS = [
     (
         "arms.py",
         "arm B's turn limit allows one turn more",
-        'if len(call.records) >= call.limits["arm_b_turns_per_run"]:',
-        'if len(call.records) > call.limits["arm_b_turns_per_run"]:',
+        "if len(call.records) >= call.limits[limit]:",
+        "if len(call.records) > call.limits[limit]:",
         "test_arms",
         [
             "TestClarify.test_arm_b_ends_before_a_turn_past_its_limit_and_keeps_what_was_written",
+            "TestArmCOutcomes.test_one_turn_limit_spans_both_sessions",
         ],
     ),
     (
@@ -3322,10 +3145,10 @@ MUTANTS = [
     (
         "spec_eval.py",
         "arm C runs the working tree's plugin",
-        '            "commit": manifest["pins"]["plugin"]["commit"],',
-        '            "commit": "HEAD",',
+        '"commit": manifest["pins"]["plugin"]["commit"]}',
+        '"commit": "HEAD"}',
         "test_manifest",
-        ["TestEntryPoints.test_arm_c_runs_the_pinned_plugin_with_the_frozen_configuration"],
+        ["TestEntryPoints.test_arm_c_runs_the_pinned_plugin"],
     ),
     (
         "spec_eval.py",
@@ -3386,59 +3209,6 @@ MUTANTS = [
         "test_manifest",
         ["TestEntryPoints.test_the_entry_points_have_no_switch_for_a_scripted_cli"],
     ),
-    (
-        "arm_c_config.json",
-        "a task's test is upstream's own command again",
-        '"SWECLAR-005": {\n      "test": "sh -c',
-        '"SWECLAR-005": {\n      "test": "python /public_tests/test_public.py", "was": "sh -c',
-        "test_manifest",
-        [
-            "TestCommittedManifest.test_arm_c_is_configured_for_the_three_tasks_and_frozen",
-            (
-                "TestCommittedManifest.test_arm_cs_test_comm"
-                "ands_say_they_do_not_apply_and_never_succeed"
-            ),
-        ],
-    ),
-    (
-        "arm_c_config.json",
-        "the acceptance placeholder reports a success",
-        'no acceptance test is run\\" >&2; exit 1',
-        'no acceptance test is run\\" >&2; exit 0',
-        "test_manifest",
-        [
-            "TestCommittedManifest.test_arm_c_is_configured_for_the_three_tasks_and_frozen",
-            (
-                "TestCommittedManifest.test_arm_cs_test_comm"
-                "ands_say_they_do_not_apply_and_never_succeed"
-            ),
-        ],
-    ),
-    (
-        "arm_c_config.json",
-        "upstream's command is dropped",
-        '"upstream_public_test": {',
-        '"upstream_public_test_": {',
-        "test_manifest",
-        ["TestCommittedManifest.test_upstreams_own_test_command_is_kept_as_provenance_only"],
-    ),
-    (
-        "arm_c_config.json",
-        "upstream's command joins a task's configuration",
-        '"SWECLAR-020": {\n      "test"',
-        '"SWECLAR-020": {\n      "upstream_public_test": "x",\n      "test"',
-        "test_manifest",
-        ["TestCommittedManifest.test_upstreams_own_test_command_is_kept_as_provenance_only"],
-    ),
-    # ---- drive_c.py: the sandbox's branch is not the host's choice ----
-    (
-        "drive_c.py",
-        "the workspace's branch name is left to the host",
-        "rm -rf .git && git init -q -b main . &&",
-        "rm -rf .git && git init -q . &&",
-        "test_arms",
-        ["TestArmC.test_the_workspaces_branch_is_main_whatever_the_host_calls_it"],
-    ),
     # ---- the run's wall limit bounds the evaluator's calls ----
     (
         "client_adapter.py",
@@ -3491,74 +3261,14 @@ MUTANTS = [
         "test_arms",
         ["TestOutcomes.test_the_wall_limit_bounds_the_clients_call_in_arm_b"],
     ),
-    (
-        "drive_c.py",
-        "the dialogue running out of time crashes arm C",
-        "    except (trusted.hil.DeadlineExceeded, client_adapter.OutOfTime):",
-        "    except trusted.hil.DeadlineExceeded:",
-        "test_arms",
-        ["TestArmCOutcomes.test_an_exchange_the_wall_limit_stops_ends_arm_c_as_a_timeout"],
-    ),
-    (
-        "drive_c.py",
-        "a cut evaluator call blocks arm C",
-        "                if cut(holder, deadline):",
-        "                if False:",
-        "test_arms",
-        ["TestArmCOutcomes.test_a_client_call_the_wall_limit_cuts_ends_arm_c_as_a_timeout"],
-    ),
-    # ---- manifest.json: the frozen set is closed over what arm C imports ----
+    # ---- manifest.json: the frozen set is closed over what its modules import ----
     (
         "manifest.json",
-        "a module the forge imports is not frozen",
-        '    "../hil-bench/submit.py": "',
-        '    "../hil-bench/pins.json": "',
+        "a module a frozen file imports is not frozen",
+        '    "native.py": "',
+        '    "native.txt": "',
         "test_manifest",
         ["TestCommittedManifest.test_every_module_a_frozen_file_imports_from_beside_it_is_frozen"],
-    ),
-    # ---- drive_c.py: no ignore rule, index flag or rename hides a product file ----
-    (
-        "drive_c.py",
-        "a file git ignores is not listed",
-        "ls-files --others | sed",
-        "ls-files --others --exclude-standard | sed",
-        "test_arms",
-        [
-            "TestStopBoundary.test_a_file_git_ignores_is_a_violation",
-            "TestStopBoundary.test_a_cache_file_a_pass_leaves_is_a_violation",
-        ],
-    ),
-    (
-        "drive_c.py",
-        "the working tree's own index is trusted",
-        '\'GIT_INDEX_FILE="$index" git -C "$tree" -c core.quotepath=false diff --cached --no-renames \'',  # noqa: E501
-        "'git -C \"$tree\" -c core.quotepath=false diff --no-renames '",
-        "test_arms",
-        ["TestStopBoundary.test_an_index_flag_does_not_hide_a_changed_file"],
-    ),
-    (
-        "drive_c.py",
-        "a rename in a working tree hides the old path",
-        "diff --cached --no-renames '",
-        "diff --cached '",
-        "test_arms",
-        ["TestStopBoundary.test_a_product_file_moved_under_the_specs_is_a_violation"],
-    ),
-    (
-        "drive_c.py",
-        "a rename in a ref hides the old path",
-        '"diff", "--no-renames", "--name-only", base, line',
-        '"diff", "--name-only", base, line',
-        "test_arms",
-        ["TestStopBoundary.test_a_product_file_moved_under_the_specs_is_a_violation"],
-    ),
-    (
-        "drive_c.py",
-        "another worktree's directory is a product file",
-        'untracked = [p.rstrip("/") for p in untracked]',
-        "untracked = list(untracked)",
-        "test_arms",
-        ["TestStopBoundary.test_a_product_file_edited_in_another_worktree_is_a_violation"],
     ),
     # ---- spec_eval.py: the selected tasks' directories are the pinned tree ----
     (
@@ -3661,15 +3371,9 @@ MUTANTS = [
         '("model_unreported", "session_mismatch", "container_mismatch")',
         "test_arms",
         [
-            (
-                "TestOutcomes.test_a_candidate_call_that_is_not_t"
-                "he_approved_instrument_is_an_integrity_violation"
-            ),
+            "TestOutcomes.test_a_candidate_call_that_is_not_the_approved_instrument_is_an_integrity_violation",
             "TestOutcomes.test_an_evaluator_call_that_is_not_the_approved_instrument_is_one_too",
-            (
-                "TestArmCOutcomes.test_an_evaluator_integrit"
-                "y_violation_reaches_arm_c_through_the_holder"
-            ),
+            "TestArmCOutcomes.test_an_evaluator_integrity_violation_reaches_arm_c_through_the_relay",
         ],
     ),
     (
@@ -3720,10 +3424,7 @@ MUTANTS = [
         "test_arms",
         [
             "TestOutcomes.test_an_evaluator_call_that_is_not_the_approved_instrument_is_one_too",
-            (
-                "TestArmCOutcomes.test_an_evaluator_integrit"
-                "y_violation_reaches_arm_c_through_the_holder"
-            ),
+            "TestArmCOutcomes.test_an_evaluator_integrity_violation_reaches_arm_c_through_the_relay",
         ],
     ),
     (
@@ -3824,42 +3525,13 @@ MUTANTS = [
     (
         "arms.py",
         "a run that did not complete loses its specification",
-        'if arm != "C" and box.get(',
-        'if arm != "C" and not failed and box.get(',
+        "            if box.get(DELIVERY_DIR,",
+        "            if not failed and box.get(DELIVERY_DIR,",
         "test_arms",
-        ["TestOutcomes.test_a_run_that_did_not_complete_keeps_the_specification_it_left"],
-    ),
-    (
-        "drive_c.py",
-        "a head with no specs directory is archived",
-        "                if listed.strip():",
-        "                if True:",
-        "test_arms",
-        ["TestArmC.test_a_spec_head_with_no_specs_directory_has_no_specification"],
-    ),
-    (
-        "drive_c.py",
-        "an extraction failure is a note beside the outcome",
-        '            failed = ("infrastructure", "artifact_extraction")',
-        "            pass",
-        "test_arms",
-        ["TestArmC.test_a_specification_that_cannot_be_unpacked_is_infrastructure"],
-    ),
-    (
-        "drive_c.py",
-        "a half-unpacked specification is the artifact",
-        'archive.extractall(part, filter="data")\n                    os.replace(part, fetched)',
-        'archive.extractall(fetched, filter="data")',
-        "test_arms",
-        ["TestArmC.test_a_specification_half_unpacked_is_not_the_artifact"],
-    ),
-    (
-        "drive_c.py",
-        "a failed unpacking escapes the driver",
-        "except (subprocess.CalledProcessError, tarfile.TarError, OSError) as error:",
-        "except (subprocess.CalledProcessError, tarfile.TarError) as error:",
-        "test_arms",
-        ["TestArmC.test_a_specification_half_unpacked_is_not_the_artifact"],
+        [
+            "TestOutcomes.test_a_run_that_did_not_complete_keeps_the_specification_it_left",
+            "TestArmCOutcomes.test_a_draft_spec_blocks_the_run_and_keeps_what_it_wrote",
+        ],
     ),
     # ---- spec_eval.py: the frozen execution order ----
     (
@@ -3901,25 +3573,6 @@ MUTANTS = [
         "    if False:",
         "test_manifest",
         ["TestEntryPoints.test_a_directory_that_holds_another_run_stops_the_schedule"],
-    ),
-    # ---- drive_c.py: the scan's index starts as the base's tree ----
-    (
-        "drive_c.py",
-        "the scan's index starts empty",
-        '    \'GIT_INDEX_FILE="$index" git -C "$tree" read-tree %s; \'\n',
-        "    ': %s; '\n",
-        "test_arms",
-        ["TestStopBoundary.test_a_base_file_an_ignore_rule_matches_is_no_violation_when_untouched"],
-    ),
-    (
-        "drive_c.py",
-        "the scan's index is the base and the tree is not read",
-        '    \'GIT_INDEX_FILE="$index" git -C "$tree" add -A . 2>/dev/null; \'\n',
-        "",
-        "test_arms",
-        [
-            "TestStopBoundary.test_an_index_flag_does_not_hide_a_changed_file",
-        ],
     ),
     # ---- spec_eval.py: a sealed run belongs to the configuration in force ----
     (
@@ -4228,7 +3881,9 @@ MUTANTS = [
         '"GIT_AUTHOR_DATE": "2000-01-01T00:00:00Z"',
         '"GIT_AUTHOR_DATE": "2000-01-02T00:00:00Z"',
         "test_arms",
-        ["TestArmC.test_the_sandbox_is_a_fresh_clone_of_main_on_the_native_commit"],
+        [
+            "TestNativeWorkspace.test_the_images_workspace_is_the_pinned_starter_in_its_native_repository"
+        ],
     ),
     (
         "arms.py",
@@ -4261,20 +3916,21 @@ MUTANTS = [
     ),
     (
         "arms.py",
-        "a workspace change in A, B or O is not looked for",
-        'moved = [] if arm == "C" else native.changed(box, ctx["workspace"], (DELIVERY_DIR,))',
+        "a workspace change is not looked for",
+        'moved = native.changed(box, ctx["workspace"], kept)',
         "moved = []",
         "test_arms",
         [
             "TestDirectArms.test_a_file_written_outside_the_specification_is_a_boundary_violation",
             "TestDirectArms.test_a_product_file_changed_or_removed_is_a_boundary_violation_too",
+            "TestStopBoundary.test_a_product_file_changed_is_a_violation_whatever_the_run_ended_as",
         ],
     ),
     (
         "arms.py",
         "the specification is a workspace change",
-        'native.changed(box, ctx["workspace"], (DELIVERY_DIR,))',
-        'native.changed(box, ctx["workspace"], ())',
+        'kept = drive_c.KEPT if arm == "C" else (DELIVERY_DIR,)',
+        'kept = drive_c.KEPT if arm == "C" else ()',
         "test_arms",
         ["TestDirectArms.test_git_and_the_specification_are_not_a_workspace_change"],
     ),
@@ -4299,133 +3955,13 @@ MUTANTS = [
     ),
     (
         "drive_c.py",
-        "the image's repository is kept (the old setup)",
-        '    "rm -rf .git && git init -q -b main . && git remote add origin',
-        '    "git init -q -b main . && git remote add origin',
-        "test_arms",
-        [
-            "TestArmC.test_the_images_own_history_branch_and_remote_are_not_kept",
-            "TestArmC.test_the_sandbox_is_a_fresh_clone_of_main_on_the_native_commit",
-        ],
-    ),
-    (
-        "drive_c.py",
-        "main tracks nothing",
-        ' && git branch -q --set-upstream-to=origin/main main"',
-        '"',
-        "test_arms",
-        ["TestArmC.test_the_sandbox_is_a_fresh_clone_of_main_on_the_native_commit"],
-    ),
-    (
-        "drive_c.py",
-        "the origin is on master",
-        '    native.git(app, "branch", "-q", "-m", "main")\n',
-        "",
-        "test_arms",
-        ["TestArmC.test_the_sandbox_is_a_fresh_clone_of_main_on_the_native_commit"],
-    ),
-    (
-        "drive_c.py",
-        "a starter with ignored files is run",
-        "    if ignored:\n",
-        "    if False:\n",
-        "test_arms",
-        [
-            (
-                "TestStopBoundary.test_a_starter_file_its_own_i"
-                "gnore_rule_matches_ends_the_run_before_any_call"
-            )
-        ],
-    ),
-    (
-        "drive_c.py",
-        "a repository left otherwise is used",
-        (
-            "    problems = repository_problems(box.sh(SEEN,"
-            " check=False).stdout, base, native_commit)\n    if problems:"
-        ),
-        (
-            "    problems = repository_problems(box.sh(SEEN,"
-            " check=False).stdout, base, native_commit)\n    if False:"
-        ),
-        "test_arms",
-        ["TestArmC.test_a_sandbox_repository_left_otherwise_ends_the_setup"],
-    ),
-    (
-        "drive_c.py",
-        "unreachable objects are not listed",
-        "    \"git fsck --unreachable --no-reflogs 2>&1 | sed 's/^/unreachable /'; \"\n",
-        "",
-        "test_arms",
-        ["TestArmC.test_a_sandbox_repository_left_otherwise_ends_the_setup"],
-    ),
-    (
-        "drive_c.py",
-        "another head is the base",
-        'want = {"head": base,',
-        'want = {"head": None,',
-        "test_arms",
-        [
-            "TestArmC.test_a_sandbox_repository_not_as_set_up_is_a_mismatch",
-            "TestArmC.test_the_run_ends_at_ready_for_dev_and_starts_no_further_pass",
-        ],
-    ),
-    (
-        "drive_c.py",
-        "another ref is allowed in the sandbox",
-        '    if sorted(got["ref"]) != refs:',
-        "    if False:",
-        "test_arms",
-        [
-            "TestArmC.test_a_sandbox_repository_not_as_set_up_is_a_mismatch",
-            "TestArmC.test_a_sandbox_repository_left_otherwise_ends_the_setup",
-        ],
-    ),
-    (
-        "drive_c.py",
-        "an unreachable object is allowed",
-        '    if got["unreachable"]:',
-        "    if False:",
-        "test_arms",
-        [
-            "TestArmC.test_a_sandbox_repository_not_as_set_up_is_a_mismatch",
-            "TestArmC.test_a_sandbox_repository_left_otherwise_ends_the_setup",
-        ],
-    ),
-    (
-        "drive_c.py",
-        "another reflog entry is allowed",
-        '    if got["reflog"] != ["reset: moving to origin/main"]:',
-        "    if False:",
-        "test_arms",
-        [
-            "TestArmC.test_a_sandbox_repository_not_as_set_up_is_a_mismatch",
-            "TestArmC.test_a_sandbox_repository_left_otherwise_ends_the_setup",
-        ],
-    ),
-    (
-        "drive_c.py",
-        "unreadable plugin files are allowed",
-        (
-            "    if problems:\n        raise sandbox.ContainerMismatch(sandbox.PREFIX"
-            ' + getattr(box, "name", "local"), problems)\n    url ='
-        ),
-        (
-            "    if False:\n        raise sandbox.ContainerMismatch(sandbox.PREFIX"
-            ' + getattr(box, "name", "local"), problems)\n    url ='
-        ),
-        "test_arms",
-        ["TestArmC.test_a_plugin_the_candidates_user_cannot_read_ends_the_setup"],
-    ),
-    (
-        "drive_c.py",
         "an unreadable plugin file is not found",
         "-type f ! -perm -0444 -print",
         "-type f -name nothing -print",
         "test_arms",
         [
-            "TestArmC.test_what_the_candidates_user_cannot_read_or_run_is_a_mismatch",
-            "TestArmC.test_a_plugin_the_candidates_user_cannot_read_ends_the_setup",
+            "TestArmC.test_what_the_candidates_user_cannot_read_is_a_mismatch",
+            "TestArmC.test_a_plugin_the_candidates_user_cannot_read_ends_the_run_before_any_call",
         ],
     ),
     (
@@ -4434,15 +3970,7 @@ MUTANTS = [
         "-type d ! -perm -0555 -print",
         "-type d -name nothing -print",
         "test_arms",
-        ["TestArmC.test_what_the_candidates_user_cannot_read_or_run_is_a_mismatch"],
-    ),
-    (
-        "drive_c.py",
-        "gh's mode is not checked",
-        "find '{gh}' ! -perm 0755 -print; ",
-        "",
-        "test_arms",
-        ["TestArmC.test_what_the_candidates_user_cannot_read_or_run_is_a_mismatch"],
+        ["TestArmC.test_what_the_candidates_user_cannot_read_is_a_mismatch"],
     ),
     (
         "sandbox.py",
@@ -4766,20 +4294,12 @@ MUTANTS = [
     (
         "spec_eval.py",
         "the entry points' code names the fake CLIs",
-        'STUB = "evals/replay/forge-stub/gh"\n',
-        'STUB = "evals/replay/forge-stub/gh"\nFAKES = "fake_cli/claude"\n',
+        'RESOLVED = "cleanup-resolved.json"\n',
+        'RESOLVED = "cleanup-resolved.json"\nFAKES = "fake_cli/claude"\n',
         "test_e2e",
         [
             "TestEntryPoints.test_no_switch_and_no_manifest_field_selects_a_scripted_cli_or_a_local_box"
         ],
-    ),
-    (
-        "drive_c.py",
-        "the forge's input pipe is left open (end to end)",
-        "            self.proc.stdin.close()\n",
-        "",
-        "test_e2e",
-        ["TestEntryPoints.test_the_whole_pilot_through_the_entry_points"],
     ),
     # ---- PR 4: judgments tallied only under the current conditions (Paul's review) ----
     (
@@ -5309,14 +4829,6 @@ MUTANTS = [
                 "TestCommandLines.test_a_door_is_egress_py_on_the_outside_network_with_no_mount_and_no_variable"
             ),
         ],
-    ),
-    (
-        "drive_c.py",
-        "arm C reaches the forge past the sandbox",
-        '    url = "http://%s:%d" % box.forward(forge.port)',
-        '    url = "http://127.0.0.1:%d" % forge.port',
-        "test_arms",
-        ["TestArmC.test_the_forge_is_reached_where_the_sandbox_says"],
     ),
     (
         "spec_eval.py",
@@ -6267,6 +5779,76 @@ MUTANTS = [
         "test_cli",
         ["TestErrors.test_codex_auth_failure_reported_in_its_events"],
     ),
+    # ---- an evaluator account out of credit is no outcome of the candidate (revision 5) ----
+    (
+        "cli_codex.py",
+        "quota: a credit failure is not looked for",
+        'elif any(QUOTA.search(text) for text in [stderr_text, *seen["errors"]]):',
+        "elif False:",
+        "test_cli",
+        ["TestErrors.test_codex_credit_failure_is_quota_not_a_failure_of_the_call"],
+    ),
+    (
+        "cli_codex.py",
+        "quota: a credit failure in codex's events is not read",
+        'elif any(QUOTA.search(text) for text in [stderr_text, *seen["errors"]]):',
+        "elif QUOTA.search(stderr_text):",
+        "test_cli",
+        ["TestErrors.test_codex_credit_failure_is_quota_not_a_failure_of_the_call"],
+    ),
+    (
+        "cli_codex.py",
+        "quota: only the wording of attempt 1 is matched",
+        'r"(?i)no credits remaining|insufficient_quota|exceeded your current quota"',
+        'r"(?i)no credits remaining"',
+        "test_cli",
+        ["TestErrors.test_codex_credit_failure_is_quota_not_a_failure_of_the_call"],
+    ),
+    (
+        "client_adapter.py",
+        "quota: a Client call out of credit is a terminal error of the dialogue",
+        'raise QuotaExhausted("client")',
+        'return end("terminal", error="client.supervision_failed")',
+        "test_client",
+        ["TestEvaluatorPlace.test_a_call_out_of_credit_ends_the_run_and_is_no_terminal_error"],
+    ),
+    (
+        "client_adapter.py",
+        "quota: a Supervisor call out of credit is a terminal error of the dialogue",
+        'raise QuotaExhausted("supervisor")',
+        'return end("terminal", error="client.supervision_failed")',
+        "test_client",
+        ["TestEvaluatorPlace.test_a_call_out_of_credit_ends_the_run_and_is_no_terminal_error"],
+    ),
+    (
+        "client_adapter.py",
+        "quota: arm B and arm C end as if the candidate had caused it",
+        'raise QuotaExhausted("client")',
+        'return end("terminal", error="client.supervision_failed")',
+        "test_arms",
+        [
+            "TestClarify.test_an_evaluator_out_of_credit_ends_arm_b_as_infrastructure",
+            "TestArmCOutcomes.test_an_evaluator_out_of_credit_ends_arm_c_as_infrastructure",
+        ],
+    ),
+    (
+        "arms.py",
+        "quota: the run's specification and arm C's record are lost with the container",
+        "            except client_adapter.QuotaExhausted:\n",
+        "            except ZeroDivisionError:\n",
+        "test_arms",
+        [
+            "TestArmCOutcomes.test_an_evaluator_out_of_credit_in_the_review_keeps_the_draft_and_the_record"
+        ],
+    ),
+    (
+        "drive_c.py",
+        "turn limit: the spec session starts past the limit the intake spent",
+        '        if not failed and len(call.records) >= call.limits["arm_c_rounds_per_run"]:\n',
+        "        if False:\n",
+        "test_arms",
+        ["TestArmCOutcomes.test_a_turn_limit_the_intake_spends_starts_no_spec_session"],
+    ),
     (
         "containers/claude-version.sh",
         "the claude wrapper takes any argument",
@@ -6397,6 +5979,251 @@ MUTANTS = [
         "$cli --help\n",
         "test_manifest",
         ["TestVersionWrappers.test_codex_runs_the_pinned_evaluator_image_by_the_manifest_s_id"],
+    ),
+    # ---- arm C on the forge-free commands (revision 6) ----
+    (
+        "arms.py",
+        "a turn that ends a session is sent to the Client",
+        "if failed or done(said):",
+        "if failed:",
+        "test_arms",
+        [
+            "TestClarify.test_the_last_line_ends_clarification",
+            "TestArmC.test_intake_then_spec_completes_and_every_turn_but_the_last_reaches_the_client",
+        ],
+    ),
+    (
+        "arms.py",
+        "an empty turn is relayed",
+        'return "agent_failed", "empty_turn"',
+        "pass",
+        "test_arms",
+        [
+            "TestClarify.test_a_turn_that_says_nothing_fails_the_run",
+            "TestArmCOutcomes.test_a_failed_or_empty_turn_ends_the_run_with_its_history",
+        ],
+    ),
+    (
+        "arms.py",
+        "a session's first turn runs without its plugin",
+        "record, turn = call(text, extra=extra),",
+        "record, turn = call(text),",
+        "test_arms",
+        ["TestArmC.test_each_command_is_a_new_session_with_the_plugin_and_its_turns_resume_it"],
+    ),
+    (
+        "arms.py",
+        "the question ids start again in each session",
+        "len(dialogue.records())\n",
+        "0\n",
+        "test_arms",
+        [
+            "TestArmC.test_intake_then_spec_completes_and_every_turn_but_the_last_reaches_the_client",
+            "TestArmCOutcomes.test_one_question_limit_spans_both_sessions_and_its_end_is_the_dialogues",
+        ],
+    ),
+    (
+        "arms.py",
+        "the intake record is not kept",
+        '            if arm == "C":\n                drive_c.keep(box, run_dir)\n',
+        "",
+        "test_arms",
+        ["TestArmC.test_the_specification_is_the_delivery_directory_and_the_intake_is_kept_apart"],
+    ),
+    (
+        "drive_c.py",
+        "the intake's end is taken from any turn",
+        "lambda said: read(box, RECORD) is not None",
+        "lambda said: True",
+        "test_arms",
+        ["TestArmC.test_intake_then_spec_completes_and_every_turn_but_the_last_reaches_the_client"],
+    ),
+    (
+        "drive_c.py",
+        "the spec's draft is taken for its end",
+        "lambda said: spec_status(box) != DRAFT",
+        "lambda said: spec_status(box) is not None",
+        "test_arms",
+        [
+            "TestArmC.test_intake_then_spec_completes_and_every_turn_but_the_last_reaches_the_client",
+            "TestArmCOutcomes.test_one_turn_limit_spans_both_sessions",
+        ],
+    ),
+    (
+        "drive_c.py",
+        "the spec command is not the pinned command line",
+        'SPEC = "/roz-gate:spec %s %s %s" % (REQUEST, RECORD, OUTPUT)',
+        'SPEC = "/roz-gate:spec %s %s %s" % (REQUEST, RECORD, "spec")',
+        "test_arms",
+        ["TestArmC.test_each_command_is_a_new_session_with_the_plugin_and_its_turns_resume_it"],
+    ),
+    (
+        "drive_c.py",
+        "the intake record is written into the specification",
+        'REQUEST, RECORD = "intake-request.md", "intake-record.md"',
+        'REQUEST, RECORD = "intake-request.md", "specification/intake-record.md"',
+        "test_arms",
+        ["TestArmC.test_the_specification_is_the_delivery_directory_and_the_intake_is_kept_apart"],
+    ),
+    (
+        "drive_c.py",
+        "the record is not kept with the run",
+        "for name in (REQUEST, RECORD):",
+        "for name in (REQUEST,):",
+        "test_arms",
+        ["TestArmC.test_the_specification_is_the_delivery_directory_and_the_intake_is_kept_apart"],
+    ),
+    (
+        "drive_c.py",
+        "no implementer persona is put in the workspace",
+        "    write(box, PERSONA, persona)\n",
+        "",
+        "test_arms",
+        ["TestArmC.test_the_plugin_and_the_implementer_persona_and_no_config_are_in_the_sandbox"],
+    ),
+    (
+        "drive_c.py",
+        "a status in backquotes is not read",
+        '.strip("`*")',
+        '.strip("*")',
+        "test_arms",
+        ["TestArmC.test_a_status_is_read_as_the_commands_write_it"],
+    ),
+    (
+        "drive_c.py",
+        "the next heading is read as the status",
+        '                if after.startswith("#"):\n                    return None\n',
+        "",
+        "test_arms",
+        ["TestArmC.test_a_status_is_read_as_the_commands_write_it"],
+    ),
+    (
+        "drive_c.py",
+        "a plugin the candidate cannot read is installed",
+        "    problems = modes_problems(box)\n    if problems:",
+        "    problems = modes_problems(box)\n    if False:",
+        "test_arms",
+        ["TestArmC.test_a_plugin_the_candidates_user_cannot_read_ends_the_run_before_any_call"],
+    ),
+    (
+        "drive_c.py",
+        "a starter's own .claude is taken",
+        "for p in KEPT[1:] if",
+        "for p in KEPT[2:] if",
+        "test_arms",
+        ["TestArmC.test_a_starter_that_holds_a_path_the_check_leaves_out_is_refused"],
+    ),
+    (
+        "drive_c.py",
+        "the plugin's .claude files are a workspace change",
+        'KEPT = (OUTPUT, ".claude", REQUEST, RECORD)',
+        "KEPT = (OUTPUT, REQUEST, RECORD)",
+        "test_arms",
+        [
+            "TestStopBoundary.test_the_request_the_record_and_claude_files_are_no_change_and_nothing_else_is"
+        ],
+    ),
+    (
+        "arms.py",
+        "arm C's request and record are a workspace change",
+        'kept = drive_c.KEPT if arm == "C" else (DELIVERY_DIR,)',
+        "kept = (DELIVERY_DIR,)",
+        "test_arms",
+        [
+            "TestStopBoundary.test_the_request_the_record_and_claude_files_are_no_change_and_nothing_else_is"
+        ],
+    ),
+    (
+        "drive_c.py",
+        "an incomplete intake is invalid",
+        'return "blocked", "intake " + said',
+        'return "invalid", "intake " + said',
+        "test_arms",
+        ["TestArmCOutcomes.test_an_incomplete_intake_blocks_the_run_and_no_spec_is_started"],
+    ),
+    (
+        "drive_c.py",
+        "a draft spec is invalid",
+        'return "blocked", "spec " + said',
+        'return "invalid", "spec " + said',
+        "test_arms",
+        ["TestArmCOutcomes.test_a_draft_spec_blocks_the_run_and_keeps_what_it_wrote"],
+    ),
+    (
+        "drive_c.py",
+        "a spec that stopped before its draft completes",
+        '        return "blocked", "spec stopped before its draft"',
+        "        return None",
+        "test_arms",
+        ["TestArmCOutcomes.test_a_spec_that_stops_before_its_draft_blocks_the_run"],
+    ),
+    (
+        "drive_c.py",
+        "a reviewed spec with no documents completes",
+        "    if empty:\n",
+        "    if False:\n",
+        "test_arms",
+        [
+            "TestArmCOutcomes.test_a_reviewed_spec_with_a_document_missing_or_empty_is_a_protocol_failure"
+        ],
+    ),
+    (
+        "drive_c.py",
+        "an empty document is taken for one",
+        'if not (read(box, p) or "").strip()',
+        "if read(box, p) is None",
+        "test_arms",
+        [
+            "TestArmCOutcomes.test_a_reviewed_spec_with_a_document_missing_or_empty_is_a_protocol_failure"
+        ],
+    ),
+    (
+        "drive_c.py",
+        "any intake status starts the spec",
+        '    if said != "confirmed":\n',
+        "    if False:\n",
+        "test_arms",
+        ["TestArmCOutcomes.test_a_status_that_is_none_of_the_commands_is_invalid"],
+    ),
+    (
+        "drive_c.py",
+        "any spec status completes",
+        '    if said != "reviewed":\n',
+        "    if False:\n",
+        "test_arms",
+        ["TestArmCOutcomes.test_a_status_that_is_none_of_the_commands_is_invalid"],
+    ),
+    (
+        "drive_c.py",
+        "arm C is bounded by arm B's turn limit",
+        '"arm_c_rounds_per_run", "C", name, EXTRA)',
+        '"arm_b_turns_per_run", "C", name, EXTRA)',
+        "test_arms",
+        ["TestArmCOutcomes.test_one_turn_limit_spans_both_sessions"],
+    ),
+    (
+        "drive_c.py",
+        "the wall limit loses arm C's sessions",
+        "    except client_adapter.OutOfTime:\n",
+        "    except ZeroDivisionError:\n",
+        "test_arms",
+        ["TestArmCOutcomes.test_the_wall_limit_ends_arm_c"],
+    ),
+    (
+        "drive_c.py",
+        "the wall limit in arm C is the agent's failure",
+        '        failed = "timeout", "run_wall_seconds"',
+        '        failed = "agent_failed", "late"',
+        "test_arms",
+        ["TestArmCOutcomes.test_the_wall_limit_ends_arm_c"],
+    ),
+    (
+        "manifest.json",
+        "arm C's plugin is not v2.27.0",
+        '"tag": "v2.27.0"',
+        '"tag": "v2.26.0"',
+        "test_manifest",
+        ["TestCommittedManifest.test_arm_c_runs_the_plugin_at_v2_27_0_and_nothing_of_the_forge"],
     ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are

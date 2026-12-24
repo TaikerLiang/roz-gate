@@ -87,8 +87,6 @@ CONTAINER = {
     "candidate": ("images", "cli", "extra_args", "network", "allow", "credential_env"),
     "evaluator": ("image", "cli", "network", "allow", "credential_env"),
 }
-STUB = "evals/replay/forge-stub/gh"
-ARM_C = "arm_c_config.json"
 # under --out, written by hand: the cleanup.json files whose leftovers were removed
 RESOLVED = "cleanup-resolved.json"
 
@@ -395,7 +393,7 @@ def doors(manifest, role):
             "allow": c[role]["allow"]}  # fmt: skip
 
 
-def prepare(entry, manifest, base, limits, digest, ctx, texts, out, environ):
+def prepare(entry, manifest, limits, digest, ctx, texts, out, environ):
     """Everything one live run is made of, and nothing started: the run's
     directory, the candidate's container, what `arms.run` is given, and, for
     arms B and C, the evaluator's container and the Dialogue's arguments.
@@ -443,13 +441,7 @@ def prepare(entry, manifest, base, limits, digest, ctx, texts, out, environ):
     if arm == "B":
         made["kw"]["clarification"] = texts["clarification_system"]
     if arm == "C":
-        config = json.loads((base / ARM_C).read_text())
-        made["kw"]["plugin"] = {
-            "repo": str(REPO),
-            "commit": manifest["pins"]["plugin"]["commit"],
-            "config": {**config["common"], **config["tasks"][entry["task"]]},
-            "stub": str(REPO / STUB),
-        }
+        made["kw"]["plugin"] = {"repo": str(REPO), "commit": manifest["pins"]["plugin"]["commit"]}
     return made
 
 
@@ -576,7 +568,7 @@ def generate(args, manifest, limits, digest):
             print(f"generate stopped before {entry['run_id']}: {problem}", file=sys.stderr)
             return 1
         ctx = task_context.load(args.upstream, entry["task"], selection)
-        made = prepare(entry, manifest, base, limits, digest, ctx, texts, args.out, os.environ)
+        made = prepare(entry, manifest, limits, digest, ctx, texts, args.out, os.environ)
 
         def evaluator(made=made):
             made["evaluator"].start()

@@ -161,6 +161,19 @@ or judgments beyond one per run plus headroom.
 | `pilot_candidate_cost_usd` | 100 | the CLI's own estimate, compared after the fact. **Ruling**: a figure, or `not_enforced` on a subscription |
 | `pilot_evaluator_tokens` | 11000000 | T1 showed codex reports input and output tokens: the worst case below, rounded up. **Ruling**: confirmed with its cost |
 
+**Revision 5** (the maintainer's ruling of 2026-12-20, after attempt 1):
+`process_timeout_seconds` 1800, `run_wall_seconds` 7200,
+`arm_c_rounds_per_run` 14; nothing else changed. In attempt 1 arm C's
+spec-refinement pass took 798 s of the 900 s call limit, and six passes took
+23 min of the 60 min run limit before the remaining spec-review and gate
+passes. The `pilot_*` aggregates are kept, so they are no longer the
+12-run worst case: that is now 78 candidate calls (A and O 3 × 1 each, B
+3 × 10, C 3 × 14) and 12 × 7205 + 15 × 905 = 100,035 s. They still cover
+the SWECLAR-020 block the rerun is limited to: 1 + 10 + 14 + 1 = 26
+candidate calls, 2 × 48 = 96 evaluator calls, and 4 × 7205 + 7 × 905 =
+35,155 s with three judgments of headroom. Neither the evaluator calls nor
+the tokens depend on these three limits.
+
 ### The evaluator's tokens (`pilot_evaluator_tokens`)
 
 The ledger counts `input_tokens + output_tokens` of every Client, Supervisor

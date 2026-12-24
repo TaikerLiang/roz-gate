@@ -1,11 +1,11 @@
 {
   "issue": 479,
   "title": "SWE-Clar specification-artifact pilot, execution manifest",
-  "status": "PROTOCOL FROZEN at revision 4. The containers, the models and the limits carry the values the maintainer accepted on 2026-12-20 after the live smoke calls (live-preflight-proposal.md \u00a7 10). The pilot is NOT approved: the execution freeze's and the limits' approved_by are empty, and only the maintainer sets them.",
+  "status": "PROTOCOL FROZEN at revision 6: arm C runs the plugin's forge-free /roz-gate:intake and /roz-gate:spec at v2.27.0 (ruling arm_c_forge_free_2026_12_24). The containers, the models and the limits carry the values the maintainer accepted on 2026-12-20 after the live smoke calls (live-preflight-proposal.md \u00a7 10), as revision 5 changed them and attempt 3 returned the evaluator to gpt-6-sol (ruling evaluator_model_attempt_3_2026_12_21). The pilot is NOT approved: the execution freeze's and the limits' approved_by are empty, and only the maintainer sets them.",
   "protocol_freeze": {
     "state": "established",
-    "protocol_revision": 4,
-    "protocol_digest": "c1bf7bb89a35eeca8b1ace22f4c290710babc9a36908f1c69bd0095337b2830e",
+    "protocol_revision": 6,
+    "protocol_digest": "1049e073b09b39209d14235ecaea6e81306fc117327ed643710aa97d31a50682",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -19,14 +19,16 @@
       "1": "PR #480 (merged 2026-12-16): the protocol and the CLI adapters. 2026-12-16: the revision-1 hashes were regenerated after the SWECLAR-020 scoring-policy correction (ruling judgment_scope_2026_12_16). The revision stays 1: this PR was not merged, no execution manifest freeze existed and nothing had run. Hashes from earlier commits of this PR are not valid. 2026-12-16, again, after the maintainer's review of the PR (P2-1 to P2-3: the protocol digest and the freeze refusal; no reported model identity; a conflicting session id): spec_eval.py, cli_claude.py, cli_codex.py and README.md changed, the revision stays 1 for the same reason, and protocol_digest is new.",
       "2": "2026-12-16, PR 2 of #479: the shared Client/Supervisor adapter, the decision policy and arm C's holder join the frozen files; the pins join the protocol digest; spec_eval.py binds an execution approval to the runtime configuration as well. No execution manifest freeze existed and nothing had run. Frozen again on 2026-12-16 after the maintainer's four rulings on PR #481 (rulings, *_2026_12_16: client_answer, message_after_a_request, invalid_envelope, evaluator_isolation); the revision stays 2, as the PR was not merged. Hashes from earlier commits of the PR are not valid. Frozen again on 2026-12-17 after the maintainer's review of the PR at 49bfe1e (the identity of a recommendation request, and rulings.title_markers_2026_12_17); the revision stays 2 for the same reason. Frozen again on 2026-12-18 after the ruling on explicit request ids (rulings.recommendation_request_id_2026_12_18); the revision stays 2 for the same reason.",
       "3": "2026-12-18, PR 3 of #479: the four arms, arm C's driver and its configuration, the task-context loader, the sandbox command lines, the bundle, the judge and rubric v0 join the frozen files, with #439's forge server and client, the two modules those and its holder import (submit.py, askhuman.py) and the replay forge stub, which arm C runs unchanged; limits.json gains arm_c_rounds_per_run (null); spec_eval.py gains generate and judge, and the containers (all null) join the runtime digest; the run outcomes are renamed (README, Artifact and outcome contracts). No execution manifest freeze existed, no container was started and nothing had run.",
-      "4": "2026-12-19, PR 4 of #479, frozen again with each of its commits: an exchange the run's limit stops is kept in dialogue/partial.jsonl, usage.json holds every call of a run with its role, and every run that starts is sealed, an exception ending it as infrastructure with its traceback (the setup of the evaluator's container included); an infrastructure outcome ends the invocation. egress.py, the allow-list proxy a run's network is to leave through, joins the frozen files. ledger.py joins them too: limits.json gains six aggregate limits (pilot_*, all null), read against the sealed runs and judgments before every run and every judgment, and arm_b_turns_per_run (null), which ends an arm B run as round_limit before a turn past it (ruling of 2026-12-19: a reply the policy rejects costs no Client question, so the turns were bounded by the wall limit only). arm_c_config.json: test and acceptance_test are neutral placeholders that say specification-only evaluation does not apply to implementation testing and exit 1; upstream's public_test is kept as provenance only (ruling of 2026-12-19). No execution manifest freeze existed and no model had been called. Frozen again, at the same revision, by PR 5 of #479 (merged 2026-12-20: the evaluator's model read from its session's rollout file; a 401 in codex's events classified auth) and by PR 6 (2026-12-20: the accepted container values, models and limits, which change limits.json; an established, unapproved execution freeze refused as such; containers/claude-version.sh and codex-version.sh, the version check's CLIs, join the frozen files), each with each of its commits: no execution manifest freeze existed before PR 6's last commit, and no pilot run had started."
+      "4": "2026-12-19, PR 4 of #479, frozen again with each of its commits: an exchange the run's limit stops is kept in dialogue/partial.jsonl, usage.json holds every call of a run with its role, and every run that starts is sealed, an exception ending it as infrastructure with its traceback (the setup of the evaluator's container included); an infrastructure outcome ends the invocation. egress.py, the allow-list proxy a run's network is to leave through, joins the frozen files. ledger.py joins them too: limits.json gains six aggregate limits (pilot_*, all null), read against the sealed runs and judgments before every run and every judgment, and arm_b_turns_per_run (null), which ends an arm B run as round_limit before a turn past it (ruling of 2026-12-19: a reply the policy rejects costs no Client question, so the turns were bounded by the wall limit only). arm_c_config.json: test and acceptance_test are neutral placeholders that say specification-only evaluation does not apply to implementation testing and exit 1; upstream's public_test is kept as provenance only (ruling of 2026-12-19). No execution manifest freeze existed and no model had been called. Frozen again, at the same revision, by PR 5 of #479 (merged 2026-12-20: the evaluator's model read from its session's rollout file; a 401 in codex's events classified auth) and by PR 6 (2026-12-20: the accepted container values, models and limits, which change limits.json; an established, unapproved execution freeze refused as such; containers/claude-version.sh and codex-version.sh, the version check's CLIs, join the frozen files), each with each of its commits: no execution manifest freeze existed before PR 6's last commit, and no pilot run had started.",
+      "5": "2026-12-20, after attempt 1 of the pilot (7 runs on revision 4, aborted and kept: rulings.rerun_revision_5_2026_12_20): an implementer dispatch is recorded as implementer_dispatches and is no boundary violation (drive_c.py); arm C's repository gets a repository-local git identity (drive_c.CLONE); a codex call whose account is out of credit or quota is the class quota, and a Client or Supervisor call of that class ends the run as infrastructure (cli_codex.py, client_adapter.py); the evaluator is gpt-5.6-luna (rulings.evaluator_model_2026_12_20, runtime only); limits.json raises process_timeout_seconds, run_wall_seconds and arm_c_rounds_per_run (rulings.limits_revision_5_2026_12_20). Revision 4's execution freeze, established and never approved, was set aside so that freeze could run, and was established again at revision 5's digests with approved_by empty.",
+      "6": "2026-12-24, after attempt 3 (stopped at run 02 by the Anthropic workspace's usage limit: rulings.attempt_4_2026_12_24): arm C runs Roz Gate v2.27.0 (pins.plugin) with no forge, no holder and no gate: session 1 /roz-gate:intake, session 2 a new session /roz-gate:spec, each through arm B's relay (arms.clarify), the end of each session read from the files on disk (drive_c.py; rulings.arm_c_forge_free_2026_12_24). The stop boundary is the other arms' workspace check, the request, the intake record and .claude/ aside. holder.py, arm_c_config.json, ../hil-bench/holder.py, forge_server.py, submit.py, askhuman.py, forge_client.py and ../../replay/forge-stub/gh leave the frozen files: arm C runs none of them. limits.json is unchanged but approved_by. Revision 5's execution freeze and both approved_by (attempt 3's) were set aside so that freeze could run, and the execution freeze was established again at revision 6's protocol digest and the unchanged runtime digest, with approved_by empty."
     }
   },
   "execution_freeze": {
     "state": "established",
     "approved_by": "",
-    "protocol_revision": 4,
-    "protocol_digest": "c1bf7bb89a35eeca8b1ace22f4c290710babc9a36908f1c69bd0095337b2830e",
+    "protocol_revision": 6,
+    "protocol_digest": "1049e073b09b39209d14235ecaea6e81306fc117327ed643710aa97d31a50682",
     "runtime_digest": "d3ab52f449d1ba01df092b08b515f67182c68269032b396a810ca4d4db945d33",
     "requires": [
       "model-free preparation complete (all four PRs of #479 merged)",
@@ -35,7 +37,7 @@
       "the maintainer's formal approval of this manifest at a named protocol_revision, protocol_digest and runtime_digest"
     ],
     "rule": "No command in this directory sets it. generate refuses while state is not `established`, approved_by is empty, protocol_revision is not the protocol freeze's, protocol_digest is not the digest the current files give, or runtime_digest is not the digest of the runtime configuration this manifest records (each role's CLI, model id and reasoning setting, and both CLI versions); it also refuses when an installed CLI is at another version. `check` prints both digests. The approval names all three, so it survives neither a change of the protocol nor one of the runtime configuration.",
-    "established": "2026-12-20, by PR 6 of #479, at the digests above, with approved_by empty: the maintainer's approval is approved_by here and in limits.json, and nothing else"
+    "established": "2026-12-20, by PR 6 of #479 at revision 4; established again for revision 5 (2026-12-20) and for revision 6 (2026-12-24) at the digests above, with approved_by empty: the maintainer's approval is approved_by here and in limits.json, and nothing else"
   },
   "design": {
     "task_selection": {
@@ -89,9 +91,9 @@
     },
     "plugin": {
       "name": "roz-gate",
-      "version": "2.26.0",
-      "tag": "v2.26.0",
-      "commit": "89a4c59f66fa2130f62c664a235eb645166061de"
+      "version": "2.27.0",
+      "tag": "v2.27.0",
+      "commit": "cc1145646e673ea2dbff890fe19e93544ed3f20d"
     }
   },
   "cli": {
@@ -129,7 +131,7 @@
       "cli": "codex exec",
       "name": "OpenAI GPT-6 Sol",
       "model_id": "gpt-6-sol",
-      "model_id_note": "the identifier codex 0.46.0 accepted for GPT-6 Sol on 2026-12-20 (S2b, T1)",
+      "model_id_note": "the identifier codex 0.46.0 accepted for GPT-6 Sol on 2026-12-20 (S2b, T1). Revision 5 ran on gpt-5.6-luna (T3) for attempt 2; the maintainer returned the evaluator to gpt-6-sol for attempt 3 on 2026-12-21 (rulings.evaluator_model_attempt_3_2026_12_21)",
       "reasoning": null,
       "reasoning_note": "the CLI's default: no reasoning setting is passed (ruling, 2026-12-15)",
       "confirmed": true,
@@ -170,35 +172,27 @@
   },
   "limits": {
     "file": "limits.json",
-    "sha256_without_approved_by": "1e3b597e4be68d6ac729641ffdf13728cbc6135328dc38beee498804966032be"
+    "sha256_without_approved_by": "63db314f5f74a25349b926d1f060541ece5bad9034a711077e5068474a25a90c"
   },
   "frozen_files": {
-    "README.md": "0ec9677ac2a557c41077ab0c2852248bf3eccdda70d9a77d0f0788c41e1b14d7",
+    "README.md": "99d7331ca561f30f5b77041b4234b0a8648b839667dd67a7c92791fd2717707b",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
-    "cli_codex.py": "4ce8fcec9a37ddfe66e8b69216b7b2217b267b838faaec2a05a20ec9195a9b85",
-    "spec_eval.py": "4d89261e1b4883c8848c1d7e6ccf909f4180144dd117efb74f0c1be85ef02f91",
-    "client_adapter.py": "41e7d940b1d6896e2e02464868dc65ab1e00e44dbcf972846b5d5bb70163b390",
+    "cli_codex.py": "d5f29238c991874fe2218a1de641721e2e361bc77e32c453f4c82b16069c0560",
+    "spec_eval.py": "f6acf35b124524729dadc5c5d8911a6303516134d6e75bb58587b025ea48b766",
+    "client_adapter.py": "11ee44ea8ae5806424811b142c2cc8c3c76d6bb5bf7f7c03501ed09fb5a0b389",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
-    "holder.py": "837cd9eefc962a016cb6d5ecc693452064720ab333a0271ac678840afd743509",
-    "../hil-bench/holder.py": "5122347d4fe3afc541e43e0171c10b8158a362d6480a6e6073ea3a5048fb8e54",
-    "arms.py": "2cab0ba4c399e9a15a088296bb34c2b7b29f46eec73147c662297501b8f9c814",
-    "drive_c.py": "f3fbc64b501c1e789e1da379cc64c290adeaa1312202ebd4c383f2f5d2f786de",
-    "arm_c_config.json": "cfec1a7c42c153ac0264cd4d286fcea692e8da62d68298e2ca1256c148ce9966",
+    "arms.py": "33e96de07e2e848b24086003b51745e0cc700f1732472b740113586da9e5d5ca",
+    "drive_c.py": "566d79828092749f2c3230f909db27536bcc440b8caa18f61670a6317cbb2ed1",
     "task_context.py": "462c0a44ba43eb4ad5e9a0d9446ecbacb6ff8b93c5aa0f9923541fcb23dd1d4b",
     "sandbox.py": "2972603a66843b09eeb7efb71d86176c18a5b006c49e6b111a4a279e99e500f6",
     "bundle.py": "58efb837437eaae33ee8a3aeaf9ef543ec8acfd61704a689326caa397efced42",
     "anonymize.py": "55913debdf5bb513a278d167232f2c54cde16df06083f047d61688fcdf090dfc",
     "judge.py": "de5f29245c2fd734da502b17084f04eda550ea9acc99f71d6c8dbf19ee8a411a",
     "rubric-v0.md": "d1fec579162875a514e1558b9468ebb9d5cf2e8f22b6e260d2da057c5315b2de",
-    "../hil-bench/forge_server.py": "dde4f497a47c89f7669519a050a1adcc8a23704f4ad122b01a105179f30eaf4d",
-    "../hil-bench/submit.py": "8769c05c4351e54467abc4927cd82b0252f0ac596c16f69041e239be4e58960a",
-    "../hil-bench/askhuman.py": "d5bdc52315da09025881ec80942671dec1908cd58b72eb2c8f2bc83660171d12",
-    "../hil-bench/forge_client.py": "fdbbac799ff47170aeafc11648a4646ca82c4d982781a2f8264b304576ed9cc8",
-    "../../replay/forge-stub/gh": "6efc589ca9c943c35e5d0c739a67615a691d16e9306b9b86e730884eef21b21e",
     "egress.py": "797157935deab9bcd0980e4ef44c44db1288aff799d01de386c3c7a36f03d023",
-    "ledger.py": "28fe4a749984d742f48594e9500192bbb78c2852ea108025cc834b2621facdaf",
-    "history.py": "55a12dcbae035bd8ab12fdd77c9358cc347b07089ab2d5ef149af19c60f47f93",
+    "ledger.py": "2404c1a5a42145324b2a09c7127b3c8ee1b372bee0742e45acb3850f8b9d98e6",
+    "history.py": "2e59386c40f736fac3c896b6ba3dff38e171745226d3747e7eb88d7d0f306703",
     "native.py": "1ff8f6e0621ad69f69ad2234d11725f2734d249a126ea338d18cbcc05c1360eb",
     "langfuse_payloads.py": "08ee28b4cb0bcc48097530631044db9329d3d7c0c0db605f6b3ad92df03d5211",
     "report.py": "271a7a1ab6e387e48b81aff858faf8c224f57a9cd3afca8db222db4fc753b1d3",
@@ -226,6 +220,12 @@
     "recommendation_request_id_2026_12_18": "every recommendation request has an explicit id shared by arms B and C (`Recommended option [R001]: Blue`), and is tracked and settled by that id, never by thread or by which is the latest. The limit of one request holds per identified request, not per thread; an independent new question may get its own, within the global limits. A missing, unknown, ambiguous or already settled id settles nothing. Raw messages, the handling of substantive questions and an initial question's own recommendation are unchanged. For the pilot, false blocks on mixed or restated questions are accepted over false approvals",
     "evaluator_no_mount_2026_12_19": "the evaluator's container (Client, Supervisor, Judge) has no mount at all; replaces the one-mount part of evaluator_isolation_2026_12_16. /work is a plain directory of the container; per call the schema is copied in and the -o final message copied out with docker cp, the raw stream returns over stdout; /work is emptied between calls; a failed copy in is infrastructure before any model call and a failed copy out is not taken for no output; the calls run as uid 1000; nothing a role can see names the run, the arm or the host user",
     "arm_c_test_placeholder_2026_12_19": "arm_c_config.json's test and acceptance_test are neutral placeholders stating that specification-only evaluation does not apply to implementation testing, and exit 1; upstream's own public_test command is kept as provenance only; no test command that can report a false success",
-    "initial_git_state_2026_12_19": "option (a), native base everywhere, C on main. A/B/O use the image's native repository as it is, nothing copied over it; before the first model call /workspace (.git excluded) is compared with the pinned starter (file set, sha256, modes) and the repository with the native commit rebuilt on the host with upstream prepare_task.py's recipe (HEAD = that commit, branch master, only ref, clean status); any difference is container_mismatch (integrity, infrastructure, zero model calls); the workspace-change baseline is that workspace, .git excluded. C: the forge origin is the bit-identical native commit with the init commit on top, default branch main; in the container the image's .git is removed and a fresh repository fetches origin and resets to origin/main, main tracking origin/main; checked: HEAD = init commit, parent = native commit, refs main/origin/main/origin/HEAD only, no unreachable object, reflog only this setup's. Remote, init commit, branch main, issue and fixed repo name are declared differences"
+    "initial_git_state_2026_12_19": "option (a), native base everywhere, C on main. A/B/O use the image's native repository as it is, nothing copied over it; before the first model call /workspace (.git excluded) is compared with the pinned starter (file set, sha256, modes) and the repository with the native commit rebuilt on the host with upstream prepare_task.py's recipe (HEAD = that commit, branch master, only ref, clean status); any difference is container_mismatch (integrity, infrastructure, zero model calls); the workspace-change baseline is that workspace, .git excluded. C: the forge origin is the bit-identical native commit with the init commit on top, default branch main; in the container the image's .git is removed and a fresh repository fetches origin and resets to origin/main, main tracking origin/main; checked: HEAD = init commit, parent = native commit, refs main/origin/main/origin/HEAD only, no unreachable object, reflog only this setup's. Remote, init commit, branch main, issue and fixed repo name are declared differences",
+    "evaluator_model_2026_12_20": "from revision 5 the Client, the Supervisor and the Judge run on gpt-5.6-luna (GPT-5.6 Luna, confirmed by T3, models.evaluator.confirmed_by), in place of gpt-6-sol; the candidate stays claude-opus-5-5; containers and images unchanged",
+    "rerun_revision_5_2026_12_20": "attempt 1 (7 runs on revision 4, ~/.cache/roz-gate-research/479/pilot) is aborted and kept: an implementer dispatch the plugin's stage (2) makes was counted as a boundary violation, arm C's repository had no git identity, and the evaluator account's credit exhaustion was recorded as the candidate's outcome. The pilot is rerun on revision 5, the SWECLAR-020 block only: runs 01 to 04 of the frozen schedule, by generate --run, one at a time; the task selection, the design (3 tasks x 4 arms) and the schedule are not changed. Success: each of the four arms a completed run with one valid judgment. Every attempt is archived and disclosed",
+    "limits_revision_5_2026_12_20": "limits.json: process_timeout_seconds 900 -> 1800, run_wall_seconds 3600 -> 7200, arm_c_rounds_per_run 10 -> 14; nothing else changes and approved_by stays empty. In attempt 1 arm C's spec-refinement pass took 798 s of the 900 s call limit, and six passes took 23 min of the 60 min run limit before the remaining spec-review and gate passes. The pilot_* aggregates are kept: they cover the SWECLAR-020 block (26 candidate calls, 96 evaluator calls, 35,155 s with three judgments of headroom), no longer the 12-run worst case (live-preflight-proposal.md \u00a7 6)",
+    "evaluator_model_attempt_3_2026_12_21": "Attempt 2 (revision 5, evaluator gpt-5.6-luna, --out ~/.cache/roz-gate-research/479/pilot-attempt2, kept): runs 01 O, 02 B and 04 A completed; 03 C ended blocked on its spec CR's first question, where the Supervisor reversed its own authoritative-code finding between two reviews of the same draft and then reported contract_conflict, a terminal error the candidate did not cause. The maintainer ruled (2026-12-21): the Client, the Supervisor and the Judge return to gpt-6-sol (confirmed by S2b and T1), and the whole SWECLAR-020 block (runs 01-04) is run again as attempt 3 under a new --out, so that all four arms share one evaluator. Nothing else changes; attempts 1 and 2 are kept and disclosed.",
+    "arm_c_forge_free_2026_12_24": "2026-12-23/24, revision 6: arm C runs Roz Gate v2.27.0 (cc11456) with its forge-free commands, each with --plugin-dir in the run's sandbox: session 1 /roz-gate:intake <request> <record>, session 2 a fresh session /roz-gate:spec <request> <record> specification. The request holds task_context.public_task; the output directory is the delivery directory A, B and O use. Questions are relayed exactly as in arm B (the turn's text to the same Dialogue.ask unchanged, the released reply resumes the session); one dialogue and one question limit span both sessions. completed: spec.md and technical-spec.md there and not empty, spec-status.md's ## Status reviewed. No forge and no gate/approval role: no trusted holder, no gate labels (ready-for-spec, ready-for-dev) and no approval step; reviewed is no approval. The Client/Supervisor loop in Dialogue.ask is unchanged, and arm C's questions go through it exactly as arm B's. The request and the intake record are not part of the judged artifact: both outside specification/ and kept in the run's history (intake/). Any change outside specification/ is a boundary violation, the request, the record and .claude/ aside; an implementer dispatch is an observation (revision 5). Personas: the implementer persona file from templates/implementer.md, no config block. The forge, the holder and the patrol path are off arm C's path and their files leave the frozen list; the evaluator stays gpt-6-sol and the candidate claude-opus-5-5",
+    "attempt_4_2026_12_24": "Attempt 3 (revision 5, evaluator gpt-6-sol, its own --out, kept) stopped at run 02 (B) when the Anthropic workspace's usage limit was reached (until 2027-01-01): the Claude CLI reported its <synthetic> message in place of a model, recorded as model_mismatch, an integrity violation, and no later run started; arm C did not run. Attempt 4 is the SWECLAR-020 block again (runs 01-04, one generate --run each, in order) on revision 6, under --out ~/.cache/roz-gate-research/479/pilot-attempt4, once the maintainer approves revision 6. Attempts 1 to 3 are kept and disclosed"
   }
 }

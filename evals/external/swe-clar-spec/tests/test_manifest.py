@@ -15,7 +15,6 @@ import hashlib
 import io
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -28,7 +27,6 @@ from unittest import mock
 HERE = Path(__file__).resolve().parent
 CODE = Path(os.environ.get("SPEC_EVAL_DIR") or HERE.parent)
 sys.path.insert(0, str(CODE))
-import drive_c  # noqa: E402
 import spec_eval  # noqa: E402
 
 FAKES = {name: [str(CODE / "fake_cli" / name)] for name in ("claude", "codex")}
@@ -36,9 +34,6 @@ FAKES = {name: [str(CODE / "fake_cli" / name)] for name in ("claude", "codex")}
 
 # a fixed date: the throwaway commit's id, which the fixture's digest covers,
 # is the same in every run
-NOT_APPLICABLE = (
-    "sh -c 'echo \"not applicable: specification-only evaluation; no %s test is run\" >&2; exit 1'"
-)
 WHEN = {k: "2026-12-16T00:00:00Z" for k in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE")}
 
 
@@ -726,7 +721,6 @@ ENVIRONMENT = {
     "resources": {"cpus": 2, "memory_mb": 2048, "pids": 256},
 }
 KEYS = {"FIXTURE_CANDIDATE_KEY": "sk-candidate-0123", "FIXTURE_EVALUATOR_KEY": "sk-evaluator-4567"}
-ARM_C = {"common": {"forge": "github", "test": "none"}, "tasks": {"FIXTURE-1": {"test": "t1"}}}
 
 
 USED = {
@@ -772,7 +766,6 @@ class TestEntryPoints(Case):
 
     def setUp(self):
         super().setUp()
-        (self.dir / "arm_c_config.json").write_text(json.dumps(ARM_C))
         self.manifest = json.loads(self.path.read_text())
         self.ctx = {"environment": ENVIRONMENT, "knowledge": {"k": 1}}
         self.texts = {"clarification_system": "CLARIFY"}
@@ -780,7 +773,7 @@ class TestEntryPoints(Case):
     def prepare(self, arm):
         entry = {"run_id": f"09-FIXTURE-1-{arm}-r1", "task": "FIXTURE-1", "arm": arm}
         return spec_eval.prepare(
-            entry, self.manifest, self.dir, {"a": 1}, "DIGEST", self.ctx, self.texts,
+            entry, self.manifest, {"a": 1}, "DIGEST", self.ctx, self.texts,
             self.tmp / "out", KEYS,
         )  # fmt: skip
 
@@ -869,16 +862,11 @@ class TestEntryPoints(Case):
             self.assertNotIn("sk-evaluator-4567", text)
             self.assertIn("FIXTURE_CANDIDATE_KEY", text)
 
-    def test_arm_c_runs_the_pinned_plugin_with_the_frozen_configuration(self):
+    def test_arm_c_runs_the_pinned_plugin(self):
         made = self.prepare("C")
         self.assertEqual(
             made["kw"]["plugin"],
-            {
-                "repo": str(spec_eval.REPO),
-                "commit": self.manifest["pins"]["plugin"]["commit"],
-                "config": {"forge": "github", "test": "t1"},
-                "stub": str(spec_eval.REPO / "evals/replay/forge-stub/gh"),
-            },
+            {"repo": str(spec_eval.REPO), "commit": self.manifest["pins"]["plugin"]["commit"]},
         )
         self.assertIsNotNone(made["dialogue"])
         self.assertNotIn("clarification", made["kw"])
@@ -1479,53 +1467,22 @@ class TestCommittedManifest(unittest.TestCase):
             ["claude-opus-5-5", "gpt-6-sol"],
         )
 
-    def test_arm_c_is_configured_for_the_three_tasks_and_frozen(self):
-        config = json.loads((CODE / "arm_c_config.json").read_text())
-        selection = json.loads((CODE / "task-selection.json").read_text())
-        self.assertEqual(list(config["tasks"]), [t["id"] for t in selection["tasks"]])
-        for task in config["tasks"].values():
-            self.assertEqual(task, {"test": NOT_APPLICABLE % "implementation"})
-        self.assertEqual(config["common"]["acceptance_test"], NOT_APPLICABLE % "acceptance")
-        self.assertEqual(config["common"]["forge"], "github")
-        for name in ("arm_c_config.json", "rubric-v0.md", "judge.py", "arms.py", "drive_c.py"):
-            self.assertIn(name, self.manifest["frozen_files"])
-
-    def test_arm_cs_test_commands_say_they_do_not_apply_and_never_succeed(self):
-        # what drive_c.init_files writes, read back as the plugin's hooks read
-        # a config line (`^-\s*key:\s*(.+)$`), then run: quotes and colons survive
-        config = json.loads((CODE / "arm_c_config.json").read_text())
-        stamp = "<!-- roz-gate workflow-template v9 -->\n"
-        for task in config["tasks"]:
-            merged = {**config["common"], **config["tasks"][task]}
-            with mock.patch.object(drive_c, "git", return_value=stamp):
-                md = drive_c.init_files("repo", "commit", merged)["CLAUDE.md"]
-            self.assertNotIn("/public_tests", md)
-            self.assertNotIn("provenance", md)
-            for key in ("test", "acceptance_test"):
-                (line,) = re.findall(r"^-\s*%s:\s*(.+)$" % key, md, re.M)
-                self.assertEqual(line, merged[key])
-                done = subprocess.run(["sh", "-c", line], capture_output=True, text=True)
-                self.assertEqual((done.returncode, done.stdout), (1, ""))
-                self.assertIn("not applicable: specification-only evaluation", done.stderr)
-
-    def test_upstreams_own_test_command_is_kept_as_provenance_only(self):
-        config = json.loads((CODE / "arm_c_config.json").read_text())
-        provenance = config["provenance"]
-        self.assertIn("public_test", provenance["source"])
-        self.assertIn(
-            json.loads((CODE / "task-selection.json").read_text())["upstream_commit"],
-            provenance["source"],
-        )
+    def test_arm_c_runs_the_plugin_at_v2_27_0_and_nothing_of_the_forge(self):
+        plugin = self.manifest["pins"]["plugin"]
         self.assertEqual(
-            provenance["upstream_public_test"],
-            {task: "python /public_tests/test_public.py" for task in config["tasks"]},
+            (plugin["version"], plugin["tag"], plugin["commit"]),
+            ("2.27.0", "v2.27.0", "cc1145646e673ea2dbff890fe19e93544ed3f20d"),
         )
-        self.assertNotIn("upstream_public_test", json.dumps([config["common"], config["tasks"]]))
+        frozen = self.manifest["frozen_files"]
+        for name in ("rubric-v0.md", "judge.py", "arms.py", "drive_c.py", "native.py"):
+            self.assertIn(name, frozen)
+        # revision 6: arm C runs no forge, no holder and no config block
+        for name in ("holder.py", "arm_c_config.json", "../../replay/forge-stub/gh"):
+            self.assertNotIn(name, frozen)
+        self.assertEqual([f for f in frozen if f.startswith("../hil-bench/")], [])
 
     def test_every_module_a_frozen_file_imports_from_beside_it_is_frozen(self):
         frozen = self.manifest["frozen_files"]
-        for name in ("submit.py", "askhuman.py", "forge_server.py", "forge_client.py"):
-            self.assertIn("../hil-bench/" + name, frozen)
         for rel in [f for f in frozen if f.endswith(".py")]:
             tree = ast.parse((CODE / rel).read_text())
             names = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
@@ -1537,7 +1494,7 @@ class TestCommittedManifest(unittest.TestCase):
 
     def test_the_execution_freeze_is_established_and_not_approved(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
-        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 4)
+        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 6)
         execution = self.manifest["execution_freeze"]
         self.assertEqual(
             (
@@ -1550,7 +1507,7 @@ class TestCommittedManifest(unittest.TestCase):
             (
                 "established",
                 "",
-                4,
+                6,
                 spec_eval.protocol_digest(self.manifest, CODE),
                 spec_eval.runtime_digest(self.manifest),
             ),

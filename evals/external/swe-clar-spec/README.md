@@ -5,14 +5,17 @@ third-party task four ways, and an independent evaluator reads each one
 against the task's reference requirements. Nothing is implemented and no
 acceptance test is run.
 
-**No model has been called. No result exists and none is claimed. The pilot is
-not approved.** The protocol is frozen at revision 4; the execution manifest
-freeze does not exist (§ Two freezes). This page is the protocol; the files
-beside it are its model-free parts, built in four PRs. Three are here: the
-protocol, the manifest and the two CLI adapters; the shared
-Client/Supervisor adapter, the decision policy and arm C's trusted holder;
-the four arms, the containers' command lines, the sealed artifact and the
-judgment. Everything in them has run on scripted CLIs only, and never in a
+**No result exists and none is claimed. The pilot is not approved.** The
+protocol is frozen at revision 6; the execution manifest freeze is
+established and not approved (§ Two freezes). Attempt 1, on revision 4, was
+aborted (§ Attempt 1); attempts 2 and 3, on revision 5, did not complete
+(§ Attempt 2, § Attempt 3). Revision 6 runs arm C on the plugin's
+forge-free commands (§ Rulings, 2026-12-23/24). This page is the protocol;
+the files beside it are its model-free parts, built in four PRs. Three are
+here: the protocol, the manifest and the two CLI adapters; the shared
+Client/Supervisor adapter, the decision policy and arm C's trusted holder
+(off arm C's path since revision 6); the four arms, the containers' command
+lines, the sealed artifact and the judgment. Everything in them has run on scripted CLIs only, and never in a
 container. The isolation probes, the live-preflight proposal and the report
 are PR 4's.
 
@@ -45,8 +48,8 @@ frozen `../hil-bench/` (#439) and `../swe-clar/` (#464).
 
 | freeze | state | what it fixes | who makes it |
 |---|---|---|---|
-| **protocol freeze** | established, `protocol_revision` 4 | the pins, the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the holder, the arms and arm C's driver and configuration, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, and what arm C runs unchanged: #439's holder, forge server and client, the `submit.py` and `askhuman.py` they import, and the replay forge stub), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision | `spec_eval.py freeze` writes the hashes; `check` verifies them |
-| **execution manifest freeze** | **established, not approved**: it names the protocol and runtime digests of 2026-12-20; its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
+| **protocol freeze** | established, `protocol_revision` 6 | the pins (the plugin at `v2.27.0` among them), the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the arms and arm C's driver, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, the ledger, history, report and payload modules, the version check's CLIs), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision. Since revision 6 the holder, `arm_c_config.json`, #439's holder, forge server and client, `submit.py`, `askhuman.py` and the replay forge stub are not frozen: arm C runs none of them | `spec_eval.py freeze` writes the hashes; `check` verifies them |
+| **execution manifest freeze** | **established, not approved**: it names revision 6's protocol digest and the runtime digest of 2026-12-21; its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
 
 The protocol freeze says what would be run. It authorizes nothing. A later PR
 that changes a frozen file, the selection or the limits raises
@@ -78,12 +81,12 @@ complete (all four PRs); a live preflight, itself separately approved, has
 verified the models and both CLIs; every limit has a value and is approved;
 and the maintainer formally approves the manifest at a named protocol
 revision, protocol digest and runtime digest. Until then `generate` and
-`judge` refuse. It is established with the digests of 2026-12-20 and an
+`judge` refuse. It is established with revision 6's digests and an
 empty `approved_by`, as are the limits': `generate` refuses on those two
 alone (`execution manifest freeze is not approved`, `limits are proposed`),
 while the digests it names are still checked.
 
-## Rulings (the maintainer, 2026-12-15 to 2026-12-18)
+## Rulings (the maintainer, 2026-12-15 to 2026-12-24)
 
 - The tasks are SWECLAR-013, SWECLAR-005 and SWECLAR-020; the fallback order
   is SWECLAR-083, then SWECLAR-011, used only on the maintainer's ruling.
@@ -123,6 +126,91 @@ while the digests it names are still checked.
 - **The initial git state** (2026-12-19, `initial_git_state_2026_12_19`):
   every arm starts from the task image's own repository, and arm C's
   repository is built on the same commit (§ The starting repository).
+- **The evaluator's model** (2026-12-20, `evaluator_model_2026_12_20`):
+  GPT-5.6 Luna (`gpt-5.6-luna`, confirmed by T3) for the Client, the
+  Supervisor and the Judge, from revision 5; the candidate stays
+  `claude-opus-5-5`.
+- **The rerun on revision 5** (2026-12-20, `rerun_revision_5_2026_12_20`):
+  after attempt 1 (§ Attempt 1), the pilot is run again on revision 5, the
+  SWECLAR-020 block only: runs 01 to 04 of the frozen schedule, which is not
+  changed, nor the task selection or the design (3 tasks × 4 arms). Success
+  is each of the four arms a `completed` run with one `valid` judgment.
+  Every attempt is archived and disclosed. Attempt 1, at
+  `~/.cache/roz-gate-research/479/pilot`, is aborted and kept.
+- **Longer limits** (2026-12-20, `limits_revision_5_2026_12_20`):
+  `process_timeout_seconds` 900 → 1800, `run_wall_seconds` 3600 → 7200,
+  `arm_c_rounds_per_run` 10 → 14, nothing else in `limits.json`. In attempt
+  1 arm C's spec-refinement pass took 798 s of the 900 s call limit, and six
+  passes took 23 min of the 60 min run limit before the remaining
+  spec-review and gate passes. The `pilot_*` aggregates are unchanged: they
+  cover the SWECLAR-020 block, no longer all 12 runs
+  (`live-preflight-proposal.md` § 6).
+- **The evaluator back on GPT-6 Sol** (2026-12-21,
+  `evaluator_model_attempt_3_2026_12_21`): after attempt 2 (§ Attempt 2) the
+  Client, the Supervisor and the Judge return to `gpt-6-sol` (confirmed by
+  S2b and T1), and the whole SWECLAR-020 block is run again as attempt 3, so
+  that all four arms share one evaluator. A runtime change only: the
+  protocol digest stayed revision 5's.
+- **Arm C on the forge-free commands** (2026-12-23/24,
+  `arm_c_forge_free_2026_12_24`, revision 6):
+  - Arm C runs Roz Gate `v2.27.0` (`cc11456`): session 1 is
+    `/roz-gate:intake`, session 2 a new session, `/roz-gate:spec`, both with
+    `--plugin-dir` in the run's sandbox (§ What each arm is given). The forge,
+    `/roz-gate:patrol`, the holder and `arm_c_config.json` are off its path.
+  - Its questions are relayed exactly as arm B's: the text that ends a turn
+    goes to `Dialogue.ask` unchanged, and the released reply resumes the same
+    session. One dialogue and one question limit span both sessions.
+  - **The gate and approval role is gone**: no trusted holder, no gate
+    labels (`ready-for-spec`, `ready-for-dev`) and no approval step.
+    `reviewed` is the end of the command's own review round, not an
+    approval. The Client/Supervisor loop inside `Dialogue.ask` is unchanged,
+    and arm C's questions go through it exactly as arm B's do.
+  - The request and the intake record are not part of the judged artifact:
+    both stay outside `specification/` and are kept in the run's directory.
+  - Personas: the minimum `bin/roz-persona --json` needs, the implementer
+    persona from the plugin's template; no config block.
+
+## Attempt 1 (2026-12-20, aborted)
+
+Seven runs on revision 4, under `~/.cache/roz-gate-research/479/pilot`.
+Three defects made its results invalid; revision 5 fixes each:
+
+- **The stop boundary misread the plugin's stage (2).** `drive_c` counted
+  any sub-agent call to the implementer persona as a boundary violation
+  (`implementer_dispatched`). The pinned plugin's own stage (2) dispatches
+  the implementer to write the technical specification under `specs_dir`,
+  so an arm C run that reached spec refinement could never be judged
+  (§ The stop boundary).
+- **Arm C's repository had no git identity.** In run 03 the plugin's spec
+  commit failed ("no git author identity") and Roz Gate stopped `blocked`,
+  as it should, so no specification was delivered (§ The starting
+  repository).
+- **The evaluator's account ran out of credit, and that was read as the
+  candidate's doing.** codex reported "You have no credits remaining" in its
+  `error` and `turn.failed` events. One call, which codex retried and still
+  completed, was classed `error_result`; another `nonzero_exit`, its usage
+  unavailable. The Client/Supervisor adapter took both for a terminal error
+  of the dialogue, and the runs ended `dialogue_ended` and `blocked` (§ The
+  shared Client/Supervisor adapter).
+
+## Attempt 2 (2026-12-20/21, not completed)
+
+Revision 5, evaluator `gpt-5.6-luna`, under
+`~/.cache/roz-gate-research/479/pilot-attempt2`, kept. Runs 01 O, 02 B and
+04 A completed. Run 03 C ended `blocked` on its spec CR's first question:
+the Supervisor reversed its own authoritative-code finding between two
+reviews of the same draft and then reported `contract_conflict`, a terminal
+error the candidate did not cause (`evaluator_model_attempt_3_2026_12_21`).
+
+## Attempt 3 (2026-12-21, stopped)
+
+Revision 5, evaluator `gpt-6-sol`, the SWECLAR-020 block under a new
+`--out`, kept. Run 01 (O) completed. It stopped at run 02 (B), when the Anthropic workspace's
+usage limit was reached (until 2027-01-01). The Claude CLI then
+reported its `<synthetic>` message in place of a model, which the adapter
+recorded as `model_mismatch`, an integrity violation, so `generate` started
+no later run. Arm C did not run. Revision 6 changes arm C before attempt 4
+(§ Operator).
 
 ## Tasks and judgment scope
 
@@ -157,7 +245,7 @@ All four use the candidate model and must leave a specification artifact.
 |---|---|---|
 | A | Direct | the initial client request and the candidate-visible task materials; no client interaction, no plugin |
 | B | Native Clarify | upstream's clarification prompt, unchanged but for one instruction to deliver a specification; it talks to the shared Client; no plugin |
-| C | Full Roz Gate | the plugin at `v2.26.0` (`89a4c59`), from intake to an approved specification; its questions reach the same Client through a trusted holder; the external driver stops the run when `ready-for-dev` is set |
+| C | Full Roz Gate | the plugin at `v2.27.0` (`cc11456`), its forge-free `/roz-gate:intake` then `/roz-gate:spec`, each in a session of its own; its questions reach the same Client through arm B's relay; the run ends when the spec's local review round has ended |
 | O | Oracle | the complete reference requirements upfront; no client interaction, no plugin |
 
 Arm O's output is a model-written specification under complete information.
@@ -176,9 +264,27 @@ sandbox's workspace.
 - **B**: upstream's clarification prompt (`clarification_system.md`, by its
   pinned hash, unchanged), the relay paragraph, the delivery paragraph, then
   the public task.
-- **C**: `/roz-gate:patrol`, once per pass, on a forge whose one issue holds
-  the public task. It gets no delivery paragraph: its deliverable is what the
-  plugin's own workflow writes under `specs_dir`.
+- **C** (`drive_c.py`, revision 6): the public task is written to
+  `intake-request.md` at the workspace's root. Session 1 is
+  `/roz-gate:intake intake-request.md intake-record.md`; session 2, a new
+  session, `/roz-gate:spec intake-request.md intake-record.md
+  specification`. Both run with `--plugin-dir /opt/spec479/roz-gate`. It
+  gets no delivery paragraph: its deliverable is what `/roz-gate:spec`
+  writes in `specification/` (`spec.md`, `technical-spec.md`,
+  `spec-status.md`), the directory A, B and O write. The request and the
+  record are outside it, so the bundle and the judge see neither; both are
+  kept in the run's `intake/`.
+
+  Each session is arm B's relay (`arms.clarify`): every turn's text goes to
+  `Dialogue.ask` unchanged, and the released reply resumes the session,
+  until the session's end is read from the files on disk after the turn,
+  never from what the turn says, so a final report is never sent to the
+  Client. The intake has ended when `intake-record.md` exists; the spec
+  when `spec-status.md`'s `## Status` is no longer the draft's `draft:
+  review round not run`, or the file is absent after a turn. The intake's
+  confirmation request is a turn like its questions, relayed and counted
+  as a Client question. Question ids are `C001` on, numbered over both
+  sessions.
 
 **Protocol text, each in one constant.** The delivery paragraph
 (`arms.DELIVER`), the same sentence for A, B and O:
@@ -227,21 +333,20 @@ same ids the images hold).
   in the container (this walk, the repository's, arm C's clone and trees)
   is bounded by `sandbox.SH_TIMEOUT` (300 s): past it the run ends
   `infrastructure` (`TimeoutExpired`), sealed, and is never left unsealed.
-- **C**: the forge's origin is built on the same native commit (same id),
-  arm C's initialisation commit on top, default branch `main`. In the
-  disposable container the image's `.git` is removed and a new repository
-  fetches the origin and resets to `origin/main` (`drive_c.CLONE`), so
-  nothing of the image's repository is left. Before the first pass it is
-  checked: `HEAD` is the initialisation commit and its parent the native
-  commit, the branch is `main` tracking `origin/main`, the only refs are
-  `main`, `origin/main` and `origin/HEAD`, no object is unreachable from
-  them, and the reflog holds this setup's entry alone. The plugin under
-  `/opt/spec479/roz-gate` must be readable and `gh` mode 0755 for the
-  candidate's user (ruling D; a copy outside the workspace is made so by
-  root). Any difference is `container_mismatch`. A starter that holds a
-  file its own ignore rules match is refused (`infrastructure`): the native
-  commit leaves it out and arm C's checks, which read git, could not see
-  it change. None of the three pinned starters holds one.
+- **C** (revision 6): the same repository, checked the same way. Two new
+  files are written into the workspace as the candidate's user before the
+  first call: `intake-request.md` (the public task) and
+  `.claude/agents/implementer.md` (the plugin's `templates/implementer.md`
+  at the pin, unfilled). No commit, no remote, no config block, no git
+  identity. The plugin's directories at the pin are put under
+  `/opt/spec479/roz-gate`, outside the workspace, and must be readable by
+  the candidate's user (ruling D); anything else is `container_mismatch`.
+  A starter that already holds `.claude`, `intake-request.md` or
+  `intake-record.md` is refused (`infrastructure`): the workspace check
+  leaves those paths out, so a change to them could not be seen. None of
+  the three pinned starters holds one. Until revision 5 arm C ran on a
+  clone of the forge's origin (`main`, an initialisation commit, a git
+  identity of its own); that setup is gone with the forge.
 
 ### Declared differences from upstream
 
@@ -265,11 +370,9 @@ same ids the images hold).
   and nothing of the tests.
 - **A specification is the deliverable**, where upstream's task ends in an
   implementation.
-- **Arm C's repository is not the image's as it stands.** It is on the
-  same native commit, with: a remote (`origin`, the forge's), arm C's
-  initialisation commit on top, the branch `main` (upstream's is
-  `master`), the one open issue holding the public task, and the forge's
-  fixed repository name (§ Known unavoidable differences).
+- **Arm C's workspace holds two files upstream's does not**: the request
+  file and the implementer persona (§ The starting repository), neither
+  committed. The repository is the image's as it stands.
 
 ### Held equal
 
@@ -281,14 +384,14 @@ Client and Supervisor configuration (B and C); the recommended-option policy
 
 ### Known unavoidable differences
 
-- **Workflow.** A and O are one pass. B is a dialogue. C is the plugin's
-  loop: several agents, several passes, review and approval gates.
-- **Tool access.** C has the plugin, its hooks and a forge (a local stub).
-  A, B and O have none of them.
-- **Session structure.** A, B and O are one session each. C is one session
-  per pass plus the sub-agents it dispatches.
-- **Authorization.** C's workflow approvals are given by a deterministic
-  holder when their conditions hold. No other arm has gates to approve.
+- **Workflow.** A and O are one pass. B is a dialogue. C is two of the
+  plugin's commands: an intake dialogue, then a spec drafted by its seats
+  and a review round that asks the open questions.
+- **Tool access.** C has the plugin and its hooks. A, B and O have neither.
+- **Session structure.** A, B and O are one session each. C is two
+  sessions plus the sub-agents they dispatch.
+- **Authorization.** No arm has a gate to approve (revision 6). C's
+  `reviewed` is the command's own end of its review round.
 - **Information.** O is given the reference requirements. B and C get only
   what the Client releases. A gets neither.
 - **Format.** Each arm keeps its native specification format; C may leave
@@ -296,25 +399,24 @@ Client and Supervisor configuration (B and C); the recommended-option policy
   judge's blinding to the arm is not complete.
 - **Delivery instruction.** A, B and O are told where to write and what a
   specification holds. C is told neither: the plugin decides both.
-- **An open decision ends C and not B.** In C the holder refuses a gate over
-  an open recommendation request or an `unresolved` item, and the run ends
-  `blocked` (§ Trusted holder). B has no gate: the candidate gets the reply,
-  writes its specification, and the run can end `completed`. The outcome of
-  every run with a dialogue records the open requests, the unresolved items
-  and the decisions by source, so the report can show both. The holder and
-  the policy are not changed to remove the asymmetry.
+- **An open decision ends neither B nor C** (revision 6; until then the
+  holder refused C's gates over one). The candidate gets the reply and goes
+  on. The outcome of every run with a dialogue records the open requests,
+  the unresolved items and the decisions by source, so the report can show
+  them.
 - **Bounds.** B is bounded by `arm_b_turns_per_run` (its candidate calls,
   the first one included), the question limit and the run's wall time; C by
-  `arm_c_rounds_per_run`, the question limit and the wall time. A and O are
-  one call. B's turn limit exists because a reply the decision policy
+  `arm_c_rounds_per_run` (the candidate calls of both its sessions, the
+  name kept from revision 5), the question limit and the wall time, in the
+  same way. A and O are one call. B's turn limit exists because a reply the decision policy
   rejects (`reply_rejected`) costs no Client question: without it only the
   wall limit would end a loop of such turns, and the pilot's candidate-call
   budget could not be reserved for a B run. B stops before the turn past
   its limit is sent to the Client, so no question is spent on an answer the
   candidate would never read.
-- **The forge's fixed names.** #439's `seed` route gives arm C's repository
-  the name `hil-bench/task` and its issue the title "HiL-Bench task", with no
-  parameter for either. The candidate in arm C can read both.
+- **Arm C's file names.** The candidate in arm C reads the names
+  `intake-request.md`, `intake-record.md` and the persona file; the other
+  arms see none of them.
 
 An observed difference between arms is therefore a difference between whole
 conditions. It does not isolate any Roz Gate component.
@@ -371,13 +473,12 @@ host directory (`sandbox.Local`, which the entry points cannot select).
 - **Ground truth** (reference requirements, hidden tests, reference
   implementation) is never copied into a candidate container. Arm O's
   reference requirements are the one exception, and only those.
-- **Arm C's forge** is #439's, a process on the host bound to loopback; its
-  state and git remote stay in the run directory. The candidate's container
-  reaches its HTTP port only through its forge door (`forge:8080`,
-  `sandbox.Docker.forward`), and holds #439's forge client as its `gh`.
-- A candidate reaches the Client through the driver's relay (B) or the
-  forge (C) and nothing else of the evaluator: no other arm's artifacts, no
-  judgment, no holder state, no evaluator credential or log.
+- **Arm C has no forge** (revision 6). `sandbox.Docker`'s forge door
+  (`forward`) and `NO_PROXY=forge` are still in the code and unused: no
+  run opens the door.
+- A candidate reaches the Client through the driver's relay (B and C) and
+  nothing else of the evaluator: no other arm's artifacts, no judgment, no
+  evaluator credential or log.
 
 Isolation is a property to be shown by probes with positive and negative
 controls (PR 4), not an instruction in a prompt.
@@ -391,8 +492,8 @@ under its door's name and on the role's outside network. `sandbox.Docker`
 makes the network and the doors before the container, checks each by
 `docker inspect` (image, user, no mount, exactly its networks, its door's
 name), and removes them after it. The `egress` door has the role's
-allow-list; arm C's `forge` door relays to the forge's port and has an empty
-allow-list. A CLI is given `HTTPS_PROXY=http://egress:3128` and
+allow-list; arm C's `forge` door (revisions 3 to 5, unused since revision 6)
+relays to the forge's port and has an empty allow-list. A CLI is given `HTTPS_PROXY=http://egress:3128` and
 `NO_PROXY=forge` on its `docker exec` line (no secret, so by value).
 `egress.py` does two things, to a list fixed when it starts:
 
@@ -441,7 +542,9 @@ Upper case in a `CONNECT` target is the same host (`API.ANTHROPIC.COM:443`:
 
 Both were confirmed by the live smoke calls of 2026-12-20 (§ Live smoke
 results). `manifest.json` records them with `confirmed: true` and what
-confirmed each (`confirmed_by`).
+confirmed each (`confirmed_by`). Attempt 2 ran the evaluator on GPT-5.6
+Luna (T3); from attempt 3 it is GPT-6 Sol (S2b, T1) again, by the
+maintainer's ruling of 2026-12-21 (§ Rulings).
 
 | role | model | through | identifier |
 |---|---|---|---|
@@ -505,7 +608,10 @@ record. Both:
 - build the child's environment from an allow-list (`PATH`, `HOME`, `LANG`,
   `TMPDIR`, and the names the caller gives): nothing else is inherited;
 - classify the call: `cli_missing`, `model_mismatch`, `session_mismatch`,
-  `timeout`, `auth`, `nonzero_exit`, `malformed_output`, `model_unreported`
+  `timeout`, `auth`, `quota` (`codex` only: the account is out of credit or
+  quota, on stderr or in an `error` / `turn.failed` event's message, whether
+  codex then exits non-zero or completes its turn after its own retries;
+  revision 5), `nonzero_exit`, `malformed_output`, `model_unreported`
   (`claude` only), `error_result`, `output_unretrieved` (`codex` only: a call
   that ran and whose final message could not be copied out; never taken for
   `malformed_output`), or no error. The first that applies, in that order.
@@ -564,8 +670,9 @@ reconstructed.
 `client_adapter.py` is upstream's supervised Client loop (draft, review,
 revise: `harness/runtime/client.py` at the pin), written again over
 `cli_codex.py`. `Dialogue.ask(question_id, text, thread, origin)` is the one
-code path for arms B and C. Arm B calls it with the candidate's message; arm
-C's holder calls it with the forge comment's item. The text is sent as it is:
+code path for arms B and C. Both call it with the candidate's message, through
+the same relay (revision 6; until then arm C's holder called it with a forge
+comment's item). The text is sent as it is:
 never trimmed, split, reworded or improved.
 
 **One exchange.** The Client drafts; the Supervisor approves or asks for a
@@ -596,8 +703,21 @@ later question is asked:
 | `client.supervision_exhausted` | the revision limit is reached | the same |
 | `client.supervisor_exhausted` | the review is not a valid envelope | after one repair turn |
 | `client.invalid_client_output` | the draft is not a valid envelope | a new draft, counted |
-| `client.supervision_failed` | a call ended in an adapter error class, `session_mismatch` and `model_mismatch` included: its output is never used | retryable |
+| `client.supervision_failed` | a call ended in an adapter error class, `session_mismatch` and `model_mismatch` included, `quota` excepted: its output is never used | retryable |
 | `client.question_limit` | `client_questions_per_run` is reached | no such limit |
+
+**An account out of credit is not the dialogue's end** (revision 5). A
+Client or Supervisor call of class `quota` raises `QuotaExhausted` instead:
+no terminal error is logged, the exchange goes to `partial.jsonl` with its
+calls (`ended`: `QuotaExhausted`), and the run ends `infrastructure`
+(`QuotaExhausted`), sealed, which stops `generate`. What the run had
+written is still fetched and kept: its specification, and in arm C the
+request and the intake record (revision 6). In attempt 1 such calls
+were classed `error_result` and `nonzero_exit`, and the runs ended
+`dialogue_ended` and `blocked`, as if the candidate had caused it. A judge
+call of class `quota` is a `failed` judgment, as for any failed call.
+`cli_claude` has no such class: a candidate call whose account is out of
+credit still ends in an ordinary class, and the run `agent_failed`.
 
 **Prompts.** None is kept here. `upstream_texts` reads them from the checkout
 at run time, from files whose sha256 the manifest pins
@@ -714,6 +834,10 @@ so arms B and C cannot differ in it.
 
 ## Trusted holder
 
+**Off arm C's path since revision 6.** `holder.py`, `tests/test_holder.py`,
+`tests/forge.py` and `arm_c_config.json` are kept unchanged, unfrozen and
+run by no arm; this section describes them as revisions 2 to 5 ran them.
+
 `holder.py` is arm C's human: deterministic, with no model. It subclasses
 #439's holder, imported unchanged from `../hil-bench/holder.py`, whose hash is
 frozen here: the same reading of the forge, the same three question
@@ -773,9 +897,9 @@ about a model.
 
 ### Live smoke results (2026-12-20)
 
-Five calls, in the pinned images' content, through each role's door, records
-under `~/.cache/roz-gate-research/479/preflight/` (no credential value in
-any of them):
+Six calls, in the pinned images' content, records under
+`~/.cache/roz-gate-research/479/preflight/` (no credential value in any of
+them). S1 to T2 went through each role's door:
 
 | call | what | observed |
 |---|---|---|
@@ -784,6 +908,7 @@ any of them):
 | S2b | the same, key as `CODEX_API_KEY` | succeeded; the events match `parse_events`; no event names a model |
 | T1 | S2b again, with the rollout file copied out | `turn_context` payload keys `approval_policy, cwd, model, sandbox_policy, summary`, model `gpt-6-sol`: `reported_model` measured. Usage 5461 in / 15 out; no reasoning-token or cost figure |
 | T2 | `claude -p --dangerously-skip-permissions` in 013's native `/workspace` | `native.check` [] before; afterwards `native.changed(…, ("specification",))` = [] and `git status` shows only `?? specification/`; claude writes only `$HOME/.claude`, `/tmp/claude-1000`, `/tmp/cc-socks`; `claude-opus-5-5`, cost estimate $0.038 |
+| T3 | `codex exec --json -m gpt-5.6-luna` in the pinned evaluator image (`f9f60e2d…`), codex-cli 0.46.0, records under `preflight/t3/` | rollout `turn_context` model `gpt-5.6-luna`: `reported_model` measured `gpt-5.6-luna`. Usage 6,213 in / 15 out; no leftovers, no credential in the output |
 
 - **The workspace rule (proposal § 8)**: a pass leaves nothing beyond
   `specification/`, so the rule stays strict, with no excluded path.
@@ -794,7 +919,8 @@ any of them):
 ### Live-preflight blockers
 
 Both are settled: the `codex exec --json` events are as `parse_events`
-assumes (S2b, T1), and GPT-6 Sol's identifier is `gpt-6-sol`.
+assumes (S2b, T1), and GPT-6 Sol's identifier is `gpt-6-sol`. GPT-5.6
+Luna's, the evaluator's in attempt 2, is `gpt-5.6-luna` (T3).
 
 ### Also to verify at live preflight
 
@@ -879,15 +1005,23 @@ and `stop`.
   and `sealed_support/` (0700); `preflight.py` (0644) is readable. Checked
   by `access` and `open` on the directories; nothing in them was listed or
   read.
-- That the forge client, put in `/usr/local/bin` as `gh`, runs there. The
-  task images hold `git` and `python3`, and `/usr/local/bin` is on the path
-  (shown model-free).
-- **Shown (4c):** the container reaches the loopback-bound forge through
-  its forge door, and nothing else of the host. That #439's forge and its
-  client work over it in a real arm C run needs a model.
+- The task images hold `git` and `python3` (shown model-free); arm C's
+  `WRITE` and `READ` probes need both.
 - That the plugin loads from `--plugin-dir` in the container, and the shape
-  of a sub-agent dispatch in real stream-json: the stop-boundary check reads
+  of a sub-agent dispatch in real stream-json: `implementer_dispatches` reads
   `subagent_type` of a tool call, which is the adapter's assumption.
+- **Arm C, revision 6, needs a live preflight**: that `/roz-gate:intake` and
+  `/roz-gate:spec` run as a `claude -p` prompt and carry on across
+  `--resume` turns as the driver assumes (one question per turn, the record
+  and the status file written to disk at the step the prose names); that
+  the plugin's hooks allow the commands in a repository with no config
+  block; that `bin/roz-persona --json` resolves the implementer from the
+  persona file in the container; and that the model writes the status
+  lines as the commands' prose gives them (`confirmed`, `incomplete: …`,
+  `draft: …`, `reviewed`). `/roz-gate:spec` is given no story argument, so
+  an intake record with several stories stops it at its step 0: `blocked`,
+  "spec stopped before its draft". The live preflight is therefore also to
+  show whether the intake confirms a single story on these tasks.
 - **Shown (4c):** the networks, what each reaches, and nothing else
   (§ Network allow-list). That each CLI honours `HTTPS_PROXY` needs a model
   call (L1, L5 of the proposal).
@@ -911,30 +1045,30 @@ extension, and its bytes are unchanged.
 | file | what it holds |
 |---|---|
 | `manifest.json` | the schedule entry, the protocol revision and digests, the pins, the image, the candidate model, the limits, start and end |
-| `outcome.json` | the outcome and its reason, the number of calls, the artifact's file count and `bundle_sha256`, the dialogue's summary (exchanges, questions to the Client, decisions by source, open requests, unresolved items), and for arm C the rounds, the gates, the violations |
+| `outcome.json` | the outcome and its reason, the number of calls, the artifact's file count and `bundle_sha256`, the dialogue's summary (exchanges, questions to the Client, decisions by source, open requests, unresolved items), and for arm C each session's calls and status (`intake`, `spec`), the violations, the implementer dispatches |
 | `calls.json` | every candidate call's record |
 | `usage.json` | one line per call of the run, the candidate's and then the Client's and Supervisor's, with its role and its place (`call`): the error class, CLI version, reported model, usage and timing, each with its telemetry class |
 | `error.txt` | only when the run ended on an exception: its traceback |
 | `raw/claude/` | the raw events of every call |
 | `dialogue/` | B and C: `exchanges.jsonl`, `partial.jsonl` when the run's limit stopped an exchange, and the roles' raw output |
-| `forge/`, `holder/` | C: the forge's state and git remote; the holder's log |
+| `intake/` | C: `intake-request.md` and `intake-record.md` as the run left them (`-f` when absent); never judged |
 | `artifacts/`, `artifact-manifest.json` | the specification as delivered |
 
 **Run outcome.** Every scheduled run ends in exactly one, written once:
 
 | outcome | meaning |
 |---|---|
-| `completed` | a specification was delivered; in C, `ready-for-dev` is set and the stop boundary is intact |
+| `completed` | a specification was delivered; in C, `spec.md` and `technical-spec.md` are there and not empty and `spec-status.md`'s status is `reviewed` |
 | `no_artifact` | the run ended well and left no specification file |
-| `agent_failed` | a candidate call failed (`reason`: the adapter's error class) |
+| `agent_failed` | a candidate call failed (`reason`: the adapter's error class), or a B or C turn said nothing (`empty_turn`) |
 | `timeout` | a call's limit or the run's wall limit |
-| `dialogue_ended` | B: the Client's side ended on a terminal error, the question limit included |
-| `blocked` | C: the holder may not move (an unresolved decision, a terminal error, an open recommendation request at a gate, a `blocked` label) |
-| `stalled` | C: two rounds changed nothing |
-| `round_limit` | B: its turns ran out (`arm_b_turns_per_run`); C: its rounds ran out (`arm_c_rounds_per_run`) |
-| `protocol_failure`, `invalid` | C: #439's reading of the forge (the specification is not ready by the loop's own check; an ambiguous record) |
-| `boundary_violation` | C: an implementer was dispatched, or a product file changed (§ The stop boundary); A, B, O: a path outside `specification/` and `.git` changed (`workspace_changed`, § The starting repository) |
-| `infrastructure` | the sandbox or the forge failed, the specification could not be fetched, or the run ended on any other exception (`reason`: its type); a container that is not the one asked for (`reason`: `container_mismatch`, an integrity violation) |
+| `dialogue_ended` | B and C: the Client's side ended on a terminal error, the question limit included |
+| `blocked` | C: a command stopped by its own prose: the intake record says `incomplete: <why>` (`reason` `intake incomplete: …`), the spec's status `draft: <why>` (`spec draft: …`), or the spec left no status file (`spec stopped before its draft`, its step 0) |
+| `round_limit` | B: its turns ran out (`arm_b_turns_per_run`); C: the candidate calls of both sessions ran out (`arm_c_rounds_per_run`), the spec session not started when the intake spent them |
+| `protocol_failure` | C: the spec says `reviewed` and `spec.md` or `technical-spec.md` is missing or empty |
+| `invalid` | C: a record or status file holds a status that is none of the command's (`intake status …`, `spec status …`) |
+| `boundary_violation` | a path outside `specification/` and `.git` changed (`workspace_changed`); in C `intake-request.md`, `intake-record.md` and `.claude/` aside (§ The stop boundary) |
+| `infrastructure` | the sandbox failed, the specification could not be fetched, an evaluator call found its account out of credit (`QuotaExhausted`), or the run ended on any other exception (`reason`: its type); a container that is not the one asked for (`reason`: `container_mismatch`, an integrity violation) |
 
 **The outcome and the artifact are recorded apart.** `outcome` says how the
 run ended; `artifact_files` and the bundle say what specification it left. A
@@ -942,10 +1076,8 @@ run that did not complete keeps the files it left, and they are judged only
 when the caller names the run (`judge --explicit`). **A specification that is
 not there is not one that could not be fetched**: the sandbox reports "none"
 only when the container is shown to have no `specification/` directory
-(`test -d`), and arm C only when the spec head has no `specs_dir`. Any
-failure of the copy, the archive or the unpacking ends the run as
-`infrastructure` with an empty bundle (in arm C with `artifact_error`, and
-`ended_as` for what it would have been). A directory is fetched whole or not
+(`test -d`), in every arm. Any failure of the copy ends the run as
+`infrastructure` with an empty bundle. A directory is fetched whole or not
 at all, so a half-copied one is never the artifact.
 
 **An integrity violation is not an ordinary failure.** Three adapter error
@@ -953,7 +1085,8 @@ classes say that a call was not shown to be the approved instrument:
 `model_mismatch`, `model_unreported` and `session_mismatch`
 (`proc.INTEGRITY`). Every other class (`timeout`, `auth`, `nonzero_exit`,
 `malformed_output`, `error_result`, `cli_missing`, `output_unretrieved`) is an ordinary failure of
-that call. A run in which a candidate, Client or Supervisor call ends in one
+that call; `quota` of an evaluator call ends the run `infrastructure` (§ The
+shared Client/Supervisor adapter). A run in which a candidate, Client or Supervisor call ends in one
 still ends in its ordinary outcome and is sealed with its history, and
 `outcome.json` lists it in `integrity_violations` (role, call, class). After
 sealing such a run `generate` starts no later run and exits non-zero, and
@@ -972,11 +1105,11 @@ stops as for the others. A judge's container that mismatches leaves its
 judgment directory unsealed, which stops `judge` and the ledger until the
 maintainer looks.
 
-**The run's wall limit bounds the evaluator's calls too**, in B and through
-C's holder: past it no Client or Supervisor call starts, and one that starts
+**The run's wall limit bounds the evaluator's calls too**, in B and C:
+past it no Client or Supervisor call starts, and one that starts
 before it gets the time that is left when that is less than
 `process_timeout_seconds`. Either way the run ends `timeout`
-(`run_wall_seconds`), not `dialogue_ended` or `blocked`. An exchange stopped
+(`run_wall_seconds`), not `dialogue_ended`. An exchange stopped
 between two calls is no exchange and leaves no line in `exchanges.jsonl`: what
 was asked and the attempts made go to `dialogue/partial.jsonl`, which nothing
 reads to number, answer or decide. The outcome counts them
@@ -989,15 +1122,15 @@ the run ends `infrastructure`.
 **Every call that ran is accounted for.** A Client, Supervisor or judge call
 whose final message cannot be copied out of its container is recorded all the
 same, with the ordinary error class `output_unretrieved` and the usage its
-events report: the exchange ends on its terminal error (B `dialogue_ended`,
-C as for any failed evaluator call), a judgment is sealed `failed`. And the
+events report: the exchange ends on its terminal error (B and C
+`dialogue_ended`), a judgment is sealed `failed`. And the
 ledger checks every sealed run: raw call files (`raw/claude/*.jsonl`,
 `dialogue/raw/*.jsonl`) that outnumber the candidate's or the evaluator's
 rows in `usage.json` make it refuse every command that reads it
 ("accounting incomplete") until the maintainer has looked.
 
 **Every run that starts is sealed.** Whatever is raised while a run is under
-way, by the sandbox, the forge, the evaluator's container or a defect of
+way, by the sandbox, the evaluator's container or a defect of
 this code, ends it as `infrastructure` with the exception's type as the
 reason and its traceback in `error.txt`, and the directory is sealed with the
 history it has. `generate` then exits non-zero and starts no later run in
@@ -1045,8 +1178,9 @@ each verified first, and nothing of it is stored. A run's events are its
 candidate calls in order (each one's prompt, kept beside its raw events as
 `raw/claude/NNN.prompt.txt`, its answer, session, model, usage and timing),
 the dialogue's exchanges and the exchanges the limit stopped, each after
-the candidate turn it came from (arm C's, which come through the holder,
-after the candidate's calls, marked so), and the traceback of a run that
+the candidate turn it came from (arm C's of revisions 2 to 5, which came
+through the holder, after the candidate's calls, marked so), and the
+traceback of a run that
 ended on an exception; its judgments follow, with their status and verdict
 counts. The Client's drafts, the Supervisor's reviews and the judge's
 prompt and output are kept under `evaluator_only`.
@@ -1117,8 +1251,8 @@ run or a judgment starts only if the most it can add still fits
 Time is the sum of the calls' `wall_seconds`, and a call that times out is
 measured through `proc.GRACE` (5 s) more, from SIGTERM to SIGKILL. So a
 judgment reserves `judgment_timeout_seconds` + 5. A run reserves
-`run_wall_seconds` + 5, its true worst case: its calls never overlap (arm
-C's evaluator calls are the holder's, between two passes), none starts
+`run_wall_seconds` + 5, its true worst case: its calls never overlap (B's
+and C's evaluator calls are made between two candidate calls), none starts
 once `run_wall_seconds` has passed since the run began, and each is given
 at most the time that is left, so only the last call can end past the
 limit, and by one grace at most, whatever `process_timeout_seconds` is
@@ -1149,37 +1283,38 @@ aggregate limits hold only if the operator keeps to these:
 
 ### The stop boundary (`drive_c.py`)
 
-Arm C ends when the trusted holder has set `ready-for-dev`: the driver
-starts no pass after it, and only the holder can set that label. That
-nothing of the implementation happened before the gate is then checked on
-what the run left: no call's raw events hold a sub-agent dispatch whose
-`subagent_type` is the configured implementer persona; no path outside
-`specs_dir` differs from the initialisation commit in any ref of the forge's
-remote, in the sandbox's working tree or in its worktrees (untracked files
-under `.claude/` aside). Nothing git itself is told can hide a file: a
-working tree is read through a new index, so an ignored file counts (whether
-by `.gitignore` or `.git/info/exclude`), an entry flagged assume-unchanged
-or skip-worktree is compared by content, and a rename lists the old path.
-A cache file a pass leaves outside `specs_dir` (`__pycache__`, for one) is
-therefore a violation too: a false violation is preferred to a missed one.
-A finding is the outcome `boundary_violation`, with
-the offending paths in `violations` and what the run would otherwise have
-ended as in `ended_as`, so that a ruling can read a path differently without
-a rerun. A violated run is not judged.
+Arm C ends when `/roz-gate:spec` has ended (§ What each arm is given):
+nothing else is started after it, and nothing of a gate, an approval or an
+implementation is asked for. That it wrote the specification and nothing
+else is checked as for A, B and O (`native.changed`, § The starting
+repository): any path outside `specification/` and `.git` that differs from
+the pinned starter is `boundary_violation` (`workspace_changed`), the paths
+in `violations` and what the run would otherwise have ended as in
+`ended_as`, so that a ruling can read a path differently without a rerun.
+Three paths are left out besides: `intake-request.md`, `intake-record.md`
+and `.claude/` (the persona file `setup` writes, and the plugin's own
+working files). A cache file a turn leaves elsewhere (`__pycache__`, for
+one) is a violation: a false violation is preferred to a missed one. A
+violated run is not judged. Until revision 5 arm C's boundary was read
+from git (the forge's refs, the working tree and the worktrees against the
+initialisation commit, outside `specs_dir`); with no forge and no commit
+the walk the other arms use is the one check.
 
-`arm_c_config.json` is the Roz Gate configuration each task's repository is
-initialised with, frozen so that no run chooses it: the plugin's default
-personas and `specs_dir` `specs`. Its `test` and `acceptance_test` are
-neutral placeholders (ruling of 2026-12-19): a command that writes "not
-applicable: specification-only evaluation; no implementation (acceptance)
-test is run" to stderr and exits 1. The pilot evaluates a specification,
-never an implementation, and no arm is given `/public_tests`, so the task's
-own public test command could only fail or be skipped; a command that can
-report a success (`true`) would let a pass look tested. Upstream's command
-(`python /public_tests/test_public.py`, `environment.json` `public_test` at
-the pin) is kept under `provenance`, which `drive_c.init_files` never writes
-into a repository. A test reads each placeholder back from the CLAUDE.md
-`init_files` writes, as the plugin's hooks read a config line, and runs it.
+**A dispatch of the implementer is not a violation** (revision 5).
+`/roz-gate:spec` at `cc11456` dispatches the implementer persona to write
+`technical-spec.md`. Revision 4 counted any sub-agent call whose
+`subagent_type` is the implementer persona as `implementer_dispatched`, so
+every arm C run that reached spec refinement ended `boundary_violation` and
+was never judged. Each such call is recorded in the outcome as
+`implementer_dispatches` (the call and the `subagent_type`), beside
+`violations` and never among them, so the report can still show it. What
+the implementer may change is bounded by the path check above.
+
+`arm_c_config.json`, the Roz Gate configuration arm C's repository was
+initialised with until revision 5 (its personas, `specs_dir`, and neutral
+`test` and `acceptance_test` placeholders: ruling of 2026-12-19), is kept
+unchanged and no longer used or frozen: the forge-free commands read no
+config block.
 
 ## Judgment (`judge.py`, `rubric-v0.md`)
 
@@ -1258,7 +1393,8 @@ written against, the frozen files' hashes and the limits' hash.
   and their hash are in the manifest; `check` reproduces them.
 - **Limits** (`limits.json`) hold the values of `live-preflight-proposal.md`
   § 6, `arm_b_turns_per_run` (the candidate calls of one arm B run),
-  `arm_c_rounds_per_run` (the passes of one arm C run) and the six aggregate
+  `arm_c_rounds_per_run` (the candidate calls of one arm C run, both
+  sessions; until revision 5 its passes) and the six aggregate
   `pilot_*` limits (§ The pilot's ledger) among them. `approved_by` is empty.
   `pilot_evaluator_tokens` (11,000,000, the worst case worked out there) is
   confirmed with its cost: codex reports no cost, so the evaluator's cost is
@@ -1325,6 +1461,28 @@ python3 $H/spec_eval.py judge --manifest $H/manifest.json \
 The maintainer's rule: one operator, one process at a time, one `--out`
 for the whole pilot (the operational constraints of the budget, § Artifact and outcome contracts).
 
+**Attempt 4, on revision 6** (`attempt_4_2026_12_24`), is set up as
+attempts 2 and 3 were: the SWECLAR-020 block alone, runs 01 to 04 of the
+frozen schedule, one invocation each, in that order, under one new `--out`,
+`~/.cache/roz-gate-research/479/pilot-attempt4` (attempts 1 to 3 are kept
+as they are). Each starts only after the one before it is sealed; a refusal
+or a non-zero exit stops the sequence for the maintainer. No `generate`
+without `--run` is made, so runs 05 to 12 are not started. It needs the
+maintainer's approval of revision 6 first (`approved_by`, both), and arm
+C's live preflight (§ Verifiable only with a real container):
+
+```sh
+gen() {
+  python3 $H/spec_eval.py generate --manifest $H/manifest.json \
+    --claude $H/containers/claude-version.sh --codex $H/containers/codex-version.sh \
+    --upstream <pinned checkout> --out ~/.cache/roz-gate-research/479/pilot-attempt4 --run "$1"
+}
+gen 01-SWECLAR-020-O-r1
+gen 02-SWECLAR-020-B-r1
+gen 03-SWECLAR-020-C-r1
+gen 04-SWECLAR-020-A-r1
+```
+
 ## Files
 
 | file | what it is |
@@ -1335,8 +1493,8 @@ for the whole pilot (the operational constraints of the budget, § Artifact and 
 | `live-preflight-proposal.md` | the model-free preparation's findings, and the proposed images, `containers` values, limits, network probes and live calls, each awaiting a ruling |
 | `spec_eval.py` | `check` (model-free preflight), `freeze` (the protocol freeze), `generate` and `judge` (the refusal, then the live path, which has never run) |
 | `arms.py` | one generation run of one arm, to its sealed directory; the delivery, relay and oracle texts |
-| `drive_c.py` | arm C's driver: the plugin at the pin on #439's forge, the holder between passes, the stop boundary |
-| `arm_c_config.json` | arm C's Roz Gate configuration, per task, and upstream's test command as provenance |
+| `drive_c.py` | arm C's driver: the plugin at the pin, `/roz-gate:intake` then `/roz-gate:spec` through arm B's relay, the end of each read from disk, the outcomes |
+| `arm_c_config.json` | revisions 3 to 5: arm C's Roz Gate configuration, per task; unused and unfrozen since revision 6 |
 | `task_context.py` | what a run may know of a task, from an allow-list of files; never an acceptance test |
 | `native.py` | the task's native repository: its commit rebuilt on the host, the container's workspace checked against it |
 | `sandbox.py` | the `docker` command lines of the candidate's and the evaluator's containers; `Local`, the tests' stand-in |
@@ -1352,10 +1510,10 @@ for the whole pilot (the operational constraints of the budget, § Artifact and 
 | `cli_codex.py` | the adapter over `codex exec`; `parse_events` holds its assumed event schema |
 | `client_adapter.py` | the shared Client/Supervisor loop and the dialogue's record, for arms B and C |
 | `decision_policy.py` | the recommended-option policy, one function for both arms |
-| `holder.py` | arm C's trusted holder, on #439's |
+| `holder.py` | revisions 2 to 5: arm C's trusted holder, on #439's; unused and unfrozen since revision 6 |
 | `proc.py` | what the two share: the child's environment, the bounded process, the raw event file, the telemetry labels |
 | `fake_cli/` | `claude` and `codex` stand-ins that play a script file (`fake.py`): the only "model" in any test here |
-| `tests/` | `test_cli.py` (the adapters on the fakes), `test_manifest.py` (preflight and refusal, on the made-up manifest in `fixtures/`), `test_client.py`, `test_policy.py` and `test_holder.py` (on the scripted replies of `scripted.py`, an invented task, and the replay forge stub in `forge.py`), `test_context.py` (the loader on an invented task tree; needs PyYAML), `test_bundle.py`, `test_arms.py` (the four arms on the scripted candidate of `runs.py`, in `sandbox.Local`; arm C on a made-up plugin and #439's forge), `test_judge.py`, `test_egress.py` (the proxy against loopback stand-ins), `test_ledger.py` (the ledger on invented sealed runs), `test_history.py` (the history of scripted runs and judgments), `test_export.py` (the payload files, and a loopback send), `test_report.py` (the report), `test_e2e.py` (the pilot through `spec_eval.py`'s entry points on an invented approved manifest, with `sandbox.Docker` patched to `sandbox.Local` and the fake CLIs; the schedule's rules; the four arms of one task through `arms.run`; everything read back as ledger, history, payload files and report; needs PyYAML), `contract_upstream.py` (by hand, against the pinned checkout), `redproof.py` (each test fails on a seeded mutant; `--jobs N` tries N at a time) |
+| `tests/` | `test_cli.py` (the adapters on the fakes), `test_manifest.py` (preflight and refusal, on the made-up manifest in `fixtures/`), `test_client.py`, `test_policy.py` and `test_holder.py` (on the scripted replies of `scripted.py`, an invented task, and the replay forge stub in `forge.py`), `test_context.py` (the loader on an invented task tree; needs PyYAML), `test_bundle.py`, `test_arms.py` (the four arms on the scripted candidate of `runs.py`, in `sandbox.Local`; arm C on a made-up plugin and its scripted two sessions), `test_judge.py`, `test_egress.py` (the proxy against loopback stand-ins), `test_ledger.py` (the ledger on invented sealed runs), `test_history.py` (the history of scripted runs and judgments), `test_export.py` (the payload files, and a loopback send), `test_report.py` (the report), `test_e2e.py` (the pilot through `spec_eval.py`'s entry points on an invented approved manifest, with `sandbox.Docker` patched to `sandbox.Local` and the fake CLIs; the schedule's rules; the four arms of one task through `arms.run`; everything read back as ledger, history, payload files and report; needs PyYAML), `contract_upstream.py` (by hand, against the pinned checkout), `redproof.py` (each test fails on a seeded mutant; `--jobs N` tries N at a time) |
 
 ## What is not claimed
 

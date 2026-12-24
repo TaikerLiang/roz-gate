@@ -10,9 +10,9 @@ that is not sealed, or not as it was sealed, is not skipped
 kept beside each, what it answered, its session, usage and timing), its
 dialogue's exchanges and the exchanges its limit stopped, and the
 traceback of a run that ended on an exception. An exchange follows the
-candidate turn it came from (`origin.turn`); one with no turn (arm C's,
-through the holder) follows the candidate's calls, in the dialogue's own
-order, and says so (`placed`).
+candidate turn it came from (`origin.turn`); one with no turn (arm C's
+through the holder, before revision 6) follows the candidate's calls, in
+the dialogue's own order, and says so (`placed`).
 
 Text only the evaluator saw (the Client's drafts, the Supervisor's reviews,
 the judge's prompt and output) is kept as it is here, marked

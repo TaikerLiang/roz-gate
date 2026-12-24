@@ -611,6 +611,25 @@ class TestEvaluatorPlace(Case):
             with self.assertRaises(client_adapter.Terminated):
                 d.ask("q2", Q, "t", HERE)
 
+    def test_a_call_out_of_credit_ends_the_run_and_is_no_terminal_error(self):
+        # attempt 1 of the pilot: the evaluator's account ran dry. That is no
+        # answer of the Client's and nothing the candidate did: the exchange
+        # is no exchange, its calls are kept in partial.jsonl, and it raises
+        dry = [
+            {"emit": {"type": "thread.started", "thread_id": "s"}},
+            {"emit": {"type": "error", "message": "You have no credits remaining."}},
+            {"emit": TURN},
+            {"last_message": ""},
+        ]
+        for replies, n, role in (([dry], 1, "client"), ([draft("Blue."), dry], 2, "supervisor")):
+            d = self.dialogue(replies, name=f"dialogue-{role}")
+            with self.assertRaises(client_adapter.QuotaExhausted):
+                d.ask("q1", Q, "t", HERE)
+            self.assertEqual((self.calls(), d.records()), (n, []))
+            (cut,) = d.partial()
+            self.assertEqual(cut["ended"], "QuotaExhausted")
+            self.assertEqual(cut["attempts"][0][f"{role}_call"]["error"], "quota")
+
     def test_a_message_the_cli_never_wrote_is_no_message(self):
         silent = [{"emit": {"type": "thread.started", "thread_id": "s"}}, {"emit": TURN}]
         d = self.dialogue([silent])
