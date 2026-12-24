@@ -228,7 +228,9 @@ a state that looks clean.
    The lock stays.
 3. **Bring the amended tip into QA.** `git fetch`, then
    `git worktree add $(git rev-parse --git-common-dir)/roz-gate/wt/<qa-branch> <qa-branch>`
-   (a refusal — the branch is checked out elsewhere — is the STOP exit). In
+   (a refusal — the branch is checked out elsewhere, a killed resume's
+   worktree at that path included — is the STOP exit, removing nothing: the
+   must-read names the path `git worktree list` shows). In
    that worktree, read the **amendment base** first —
    `git merge-base HEAD origin/<spec-branch>` — then
    `git merge --no-edit origin/<spec-branch>` (a conflict is the STOP exit,
@@ -252,15 +254,25 @@ a state that looks clean.
      → CR-READY the QA CR;
    - **(ii) back to spec review** — a non-empty finding batch → B2.5,
      verbatim (append, commit + push `<spec-branch>`, the threads,
-     LABEL-ADD `status: in-spec-review`); the QA CR stays draft;
+     LABEL-ADD `status: in-spec-review`); the QA CR stays draft. B2.5's
+     `<spec-branch>` worktree is the caller's when it holds one
+     (`spec-answers` keeps its own); otherwise create it as B2.2 does —
+     `git worktree add …/roz-gate/wt/<spec-branch> <spec-branch>`, then
+     `git merge --ff-only origin/<spec-branch>` (a refusal or a
+     non-fast-forward is the STOP exit);
    - **(iii) STOP** — anything else, **an incomplete suite with no new
      question included** (a draft nobody is working on is the stranded
      state this procedure exists to end) → the caller's STOP exit:
      `status: blocked` alone and its comment, whose resume line is
      **To resume:** clear `status: blocked` — nothing else; patrol's
-     `resume-qa` finishes the QA resume. The marker stays.
+     `resume-qa` finishes the QA resume. A refused `worktree add` (step 3,
+     or (ii)'s) puts the path first: **To resume:** once nothing runs in
+     `<path>`, `git worktree remove --force <path>`, then clear
+     `status: blocked`; patrol's `resume-qa` finishes the QA resume. The
+     marker stays.
    Each outcome is durable on the forge — the ready flag, the label and its
    threads, the `blocked` label and its comment.
-   Then `git worktree remove --force` the `<qa-branch>` worktree,
-   `git worktree prune`, and — for (i) and (ii) — LABEL-REMOVE
+   Then, on every exit, `git worktree remove --force` each worktree this
+   procedure created (the `<qa-branch>` one, and (ii)'s `<spec-branch>`
+   one), `git worktree prune`, and — for (i) and (ii) — LABEL-REMOVE
    `status: processing`, **last**.

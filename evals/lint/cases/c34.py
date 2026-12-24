@@ -40,6 +40,14 @@ src("C34: outcome (iii) includes an incomplete suite (O1)", _B2,
     "- **(iii) STOP** — anything else, **an incomplete suite with no new\n"
     "     question included**")
 src("C34: the lock comes off last", _B2, "`status: processing`, **last**.")
+src("C34: a killed resume's leftover QA worktree is the STOP exit, removed by the holder", _B2,
+    "a killed resume's\n   worktree at that path included — is the STOP exit, removing nothing")
+src("C34: the refused worktree's resume line names the removal first", _B2,
+    "**To resume:** once nothing runs in\n     `<path>`, `git worktree remove --force <path>`")
+src("C34: outcome (ii) creates B2.5's spec worktree when the caller holds none", _B2,
+    "otherwise create it as B2.2 does")
+src("C34: every worktree the procedure created comes off on every exit", _B2,
+    "on every exit, `git worktree remove --force` each worktree this\n   procedure created")
 # ---- spec-answers cites it ---------------------------------------------------------
 _SA = read("commands/spec-answers.md")
 _MID = section(_SA, r"^- \*\*Mid-flight re-entry\*\*", r"^- \*\*Pre-QA re-entry\*\*")
