@@ -120,9 +120,9 @@
       "model_id": "claude-sonnet-5-5",
       "reasoning": null,
       "reasoning_note": "the CLI's default: no reasoning setting is passed (ruling, 2026-12-15)",
-      "confirmed": false,
-      "confirmed_by": "",
-      "confirmation_note": "revision 7 (rulings.candidate_sonnet_2026_12_24): not confirmed until a live call shows `claude -p --model claude-sonnet-5-5` reporting exactly claude-sonnet-5-5 in system/init, every message and modelUsage (P0, P1); generate refuses until then. Attempts 1 to 3 ran claude-opus-5-5, confirmed 2026-12-20 by S1 and T2."
+      "confirmed": true,
+      "confirmed_by": "2026-12-24, P0a and P1 (revision 7, approved by the maintainer): P0a `claude -p --model claude-sonnet-5-5` as uid 1000 in the pinned candidate-013 image (sha256:c774db90...), through its door: system/init and the result's modelUsage reported exactly claude-sonnet-5-5 (reported_model measured, models_seen [claude-sonnet-5-5]), the file asked for written under specification/ unattended, cost_usd_estimate 0.0472. P1 arm C on a synthetic task through spec_eval.prepare + arms.run: 6 candidate calls, every init, message (112) and modelUsage claude-sonnet-5-5 only, sub-agents included (roz-gate:product, roz-gate:em, implementer); outcome completed, no integrity violation. P0b and P1's 8 Client/Supervisor calls reported gpt-6-sol",
+      "confirmation_note": "revision 7 (rulings.candidate_sonnet_2026_12_24): confirmed by P0a and P1 on 2026-12-24 (confirmed_by). Neither digest covers confirmed; README.md's models table, frozen, still reads 'not confirmed: P0, P1' as written before the calls. Attempts 1 to 3 ran claude-opus-5-5, confirmed 2026-12-20 by S1 and T2."
     },
     "evaluator": {
       "used_by": [
