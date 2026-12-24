@@ -199,6 +199,8 @@ come back in `agents/`, `commands/`, `references/` or `templates/`.
 | C20 | references/next-stage-path-b.md | ## Path B — implementation + review (3)+(5) | Has the implementation landed on the spec branch before (4) launches? | MECHANICAL POLICY | roz-check | #134 ← rows C22 / C6 | CR-FIND, `roz-branch` snapshot | — | C20 | — | identified |
 | C14 | commands/init.md | - `fix_rounds` — optional: the fix-and-rerun budget on a red suite at (6) | Has the fix-and-rerun budget run out? | MECHANICAL POLICY | roz-check | #134 | `fix_rounds`, the rounds already spent (no observable count today) | — | C14 | — | not_ready |
 | C17, C23 | references/patrol-scan.md | actionable: fidelity-audit | Is the audit / review that never ran the actionable step? | MECHANICAL POLICY | roz-check | #134 ← rows C16 / C22 (policy) | rows C16 / C22 (policy) | — | C17, C23 | — | identified |
+| C34, C35 | references/patrol-scan.md | → actionable → **resume-qa** (below) | Is a QA resume owed and allowed — the QA CR a draft, every spec-CR thread resolved, an outstanding `· resuming qa` marker or the QA branch behind the spec branch? | MECHANICAL POLICY | roz-check | #134 | THREADS-LIST, ISSUE-COMMENTS-LIST, BRANCH-COMPARE | a failed compare → `waiting on: branches unknown` | C34, C35 | — | identified |
+| C36, C37, C38 | references/next-stage-path-b2.md | A push is not an outcome | Which one durable outcome ends the QA resume, and may the lock come off yet? | MECHANICAL POLICY | roz-check | #134 ← row C34, C35 | CR-READY, LABEL-REMOVE, THREADS-LIST, the QA seat's finding batch | — | C36, C37, C38, C34 | — | identified |
 | A4 | references/patrol-scan.md | Any unresolved thread whose last comment is a human answer | Is an `in-user-review` issue with an unheard human item actionable? | MECHANICAL POLICY | roz-check | #134 ← rows A1–A3 | rows A1, A2, A3 | — | A4, F1 | — | identified |
 | E11 | commands/spec-answers.md | **A fold may ask once** (#206) | Is this question second-order (raised by a fold's answer), so deferred? | MECHANICAL POLICY | roz-check | #134 | the thread's marker lineage (CR comments) | — | E11 | — | identified |
 | A10 | references/intake-brief.md | **[intake] · reply** | May an intake summary be written now? | MECHANICAL POLICY | hook A | — | the holder's latest comment | no holder comment → denied | A10, RuleA | not required: the hook is the source of truth | authoritative |
@@ -398,13 +400,13 @@ at all are listed under *Unguarded executable prose*, by section — a
 different unit, kept apart.
 
 <!-- prohibitions -->
-Scope: `agents/`, `commands/`, `references/`, `templates/` — 39 files, 524 prohibition words, each inside one quote. A quote belongs to one row, or — one word, two rules — to several, each naming its clause.
+Scope: `agents/`, `commands/`, `references/`, `templates/` — 39 files, 525 prohibition words, each inside one quote. A quote belongs to one row, or — one word, two rules — to several, each naming its clause.
 
 | class | rules | sources |
 |---|---|---|
 | `hooked` | 8 | 19 |
 | `deterministic-candidate` | 11 | 31 |
-| `guarded-by-case` | 72 | 159 |
+| `guarded-by-case` | 73 | 160 |
 | `prose-only` | 128 | 166 |
 | `not-a-rule` (reasons) | 12 | 154 |
 
@@ -631,6 +633,7 @@ Of the `prose-only` rules, **78 are `unguarded`** — not semantic, and nothing 
 | P229 | The config command never edits `CLAUDE.md` or `CLAUDE.local.md` itself | `commands/config.md` (“`CLAUDE.md` or `CLAUDE.local.md`”) | `prose-only` | prose | unguarded — a replay case on `/roz-gate:config` setting a key: neither file changes — not a deterministic candidate today: the predicate is which command is writing, not which path is written (`init` writes `CLAUDE.md` legitimately), and no tool call or local state carries a trustworthy command identity. It becomes one if the architecture introduces a command-context / capability boundary |
 | P230 | A seat never posts a CR comment with `gh pr comment --edit-last` — it would overwrite the operator's own last comment | `references/forge-github.md` | `prose-only` | prose | unguarded — a hook deny on `--edit-last` in a `gh pr comment` call — the predicate is decidable from one call's input; the maintainer ruled prose, no hook (#408, 2026-11-20). The forge stub implements `--edit-last` as gh does, so a run that uses it is scored on what gh would have done |
 | P231 | A roz-forge refusal (exit 2, no forge call made) is a STOP, never retried as a bare gh / glab call | `references/forge-github.md` · `references/forge-gitlab.md` | `prose-only` | prose | unguarded — a replay case in bot mode: a forced mint failure, then no bare gh / glab write in the run |
+| P232 | Patrol's resume-qa action never folds an answer or dispatches `implementer`; it writes the QA resume (B2.9) alone | `commands/patrol.md` | `guarded-by-case` | commands/patrol.md | C34 |
 
 **Not a rule** — a prohibition word that forbids an agent nothing. One row per reason; every fragment is listed, none is matched by pattern.
 
