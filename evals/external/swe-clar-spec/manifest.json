@@ -27,7 +27,7 @@
   },
   "execution_freeze": {
     "state": "established",
-    "approved_by": "",
+    "approved_by": "Paul Liang, 2026-12-25 (#479): revision 7 (protocol digest 26c17b17..., runtime digest 9657b516...) for attempt 4, the SWECLAR-020 block only (runs 01-04, O, B, C, A in the frozen order), candidate claude-sonnet-5-5, evaluator gpt-6-sol, under the frozen protocol and the existing limits; entered by Claude on the maintainer's written instruction",
     "protocol_revision": 7,
     "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
     "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
