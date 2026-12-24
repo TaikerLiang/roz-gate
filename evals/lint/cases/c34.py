@@ -51,6 +51,10 @@ src("C34: a STOP after (ii) posted a thread resumes into spec review", _B2,
     "inside (ii) after its first thread posted is a spec round already\n"
     "     open: **To resume:** clear `status: blocked`, apply\n"
     "     `status: in-spec-review`")
+src("C34: a no-change resume reaches its outcome (window B)", _B2,
+    "A clean worktree\n"
+    "   (`git status --porcelain` empty — the suite a killed run already\n"
+    "   pushed) dispatches no commit")
 src("C34: outcome (ii) creates B2.5's spec worktree when the caller holds none", _B2,
     "otherwise create it as B2.2 does")
 src("C34: every worktree the procedure created comes off on every exit", _B2,

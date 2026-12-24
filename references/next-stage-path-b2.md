@@ -252,7 +252,10 @@ a state that looks clean.
    recommendation (`(assumed)`). B2.4's "since `technical-spec.md`'s last
    commit" reads `none` when the fold edited that file.
 5. Commit what `qa` changed through the **commit** sub-agent and push
-   `<qa-branch>` from the returned `sha`. Not an outcome yet.
+   `<qa-branch>` from the returned `sha`. A clean worktree
+   (`git status --porcelain` empty — the suite a killed run already
+   pushed) dispatches no commit: push `<qa-branch>` from `HEAD`, and an
+   up-to-date remote is not an error. Not an outcome yet.
 6. **Record exactly one outcome**, then unlock:
    - **(i) ready** — `qa` reports the suite complete, its finding batch is
      empty, and THREADS-LIST on the spec CR shows **every** thread resolved
