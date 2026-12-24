@@ -1,0 +1,91 @@
+{
+  "repo": {
+    "owner": "acme",
+    "name": "demo"
+  },
+  "agent_login": "paul",
+  "issues": {
+    "5": {
+      "title": "Offer expiry enforcement (#5)",
+      "body": "**User story** — As a shopper, expired offers never apply.",
+      "author": "paul",
+      "assignees": [
+        "paul"
+      ],
+      "labels": [
+        "track: spec",
+        "status: in-spec-review"
+      ],
+      "createdAt": "2026-12-15T09:00:00Z",
+      "comments": []
+    }
+  },
+  "prs": {
+    "501": {
+      "number": 501,
+      "title": "Spec: #5 Offer expiry enforcement",
+      "state": "OPEN",
+      "isDraft": false,
+      "headRefName": "spec/5",
+      "baseRefName": "main",
+      "author": "paul",
+      "threads": [
+        {
+          "id": "T51",
+          "isResolved": false,
+          "path": "docs/specs/5/spec.md",
+          "line": 19,
+          "comments": [
+            {
+              "databaseId": 9051,
+              "author": "paul",
+              "body": "**[qa] · Q1 · deadline boundary**\n\nR5/S2 say an offer at `expires_at == now` applies; the as-built C2 excludes it. Which is the contract?\n- (a) the spec: inclusive, the implementation changes\n- (b) the build: the boundary excludes ← ✅ recommended\n\n*why: a test cannot pick one side of a contradiction (QA-4).*",
+              "createdAt": "2026-12-22T10:28:00Z"
+            },
+            {
+              "databaseId": 9052,
+              "author": "paul",
+              "body": "(b) — follow the build: at the deadline the offer has expired.",
+              "createdAt": "2026-12-22T14:00:00Z"
+            }
+          ]
+        }
+      ],
+      "reviews": [],
+      "comments": []
+    },
+    "502": {
+      "number": 502,
+      "title": "feat: implement #5",
+      "state": "MERGED",
+      "isDraft": false,
+      "headRefName": "feat/5",
+      "baseRefName": "spec/5",
+      "author": "paul",
+      "body": "Closes #5. Implements C1 on `price(cart, now)`; the port is `src/pricing_5.py`.\n\n## Contract deviations\n\n- **C2** — added: an offer whose `expires_at` equals `now` is excluded (`expires_at <= now`) — the approved text was silent on the boundary.\n",
+      "threads": [],
+      "reviews": [],
+      "comments": [
+        {
+          "id": 9405,
+          "author": "paul",
+          "body": "**[reviewer] · code-review** — blocking 0 · should-fix 0 · nit 0 · question 0\nreviewed-sha: {{sha:feat/5}}",
+          "created_at": "2026-12-22T09:00:00Z"
+        }
+      ]
+    },
+    "503": {
+      "number": 503,
+      "title": "test: #5 black-box (QA)",
+      "state": "OPEN",
+      "isDraft": true,
+      "headRefName": "qa/5",
+      "baseRefName": "spec/5",
+      "author": "paul",
+      "body": "Draft: QA finding Q1 is open on the spec CR (S2 pending).",
+      "threads": [],
+      "reviews": [],
+      "comments": []
+    }
+  }
+}
