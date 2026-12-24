@@ -229,10 +229,14 @@ ambiguity). The main agent distills the question and its
 recommendation into an inline thread on the still-open spec CR; the affected
 work pauses and the issue re-enters `status: in-spec-review` (the backward
 transition). The decision folds in through (2a)'s machinery; the label clears
-and the paused side resumes. A (5) review finding that is really a contract
-ambiguity takes the same route through the main agent — never settled on the
-implementation CR, where the contract stays unamended and QA keeps testing
-the old text.
+and the paused side resumes — QA through **the QA resume**
+(`references/next-stage-path-b2.md` B2.9), which holds the `processing` lock
+until its outcome is durable (ready, back to spec review, or `blocked`) and
+leaves a `**[<command>] · resuming qa**` marker, so a killed resume is
+patrol's `resume-qa`, not a silent draft (#495). A (5) review finding
+that is really a contract ambiguity takes the same route through the main
+agent — never settled on the implementation CR, where the contract stays
+unamended and QA keeps testing the old text.
 
 **(5) Code review** — on the implementation CR. `reviewer` receives the
 spec docs, the approved→as-built contract diff and the CR's `## Contract
@@ -451,6 +455,7 @@ and a read the forge refuses is `blockers unknown`, never "none" (#205).
 | `in-spec-review` → `ready-for-dev` (all threads resolved) | **you** |
 | in flight → `in-spec-review` (backward; QA ambiguity, or QA's contract-review findings) | main agent |
 | review-clean implementation CR → merged into `spec/{n}`, (4) launched | `next-stage` (patrol's `next-stage (qa)` row) — no gate label |
+| fold on `spec/{n}` mid-flight → QA resumed on the amended contract | `spec-answers` (B2.9), or patrol's `resume-qa` row when that run died before its outcome — no gate label |
 | QA CR audited and thread-clean → the (6) verdict run | `integrate` (patrol's `integrate` row) — no gate label: there is no "go integrate" signal; a pass that does not reach it reports `queued: integrate` (#207) |
 | `in-user-review` → `in-spec-review` (backward; a (7) comment changes what a rule means) | main agent |
 | → `in-user-review` (both tracks; and back from (2a) after a (7) amendment) | main agent |

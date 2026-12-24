@@ -637,6 +637,9 @@ tool, not a stage of the loop (`evals/CONTRIBUTING.md` § 11).
 - **Stale `processing` + a phase label** — a run was killed mid-flight. Look at
   what the dead run left (the phase label says where), clear the lock, re-run;
   commands are idempotent on re-entry.
+  `processing` **alone**, beside no phase label, is a QA resume killed in
+  flight (it holds the lock to its outcome): clear it and the next patrol
+  pass's `resume-qa` finishes the resume.
 - **`status: blocked`** — read the issue comment: evidence + recommendation,
   and its last must-read line, **To resume:** — which label to apply and
   where to answer. Decide, do that; the step re-runs from clean state.
@@ -644,7 +647,10 @@ tool, not a stage of the loop (`evals/CONTRIBUTING.md` § 11).
   stopped on purpose. Fix the labels by hand (you have the evidence); commands
   never repair labels themselves.
 - **QA CR never leaves draft** — QA is paused on an open question; check the
-  spec CR for an unresolved thread, or the issue for `in-spec-review`.
+  spec CR for an unresolved thread, or the issue for `in-spec-review`. Every
+  thread resolved and no label: a QA resume died before its outcome — the
+  next patrol pass's `resume-qa` finishes it (a `**[<command>] · resuming
+  qa**` comment on the issue says one is owed).
 
 ## License / provenance
 

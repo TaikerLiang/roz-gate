@@ -85,6 +85,9 @@ c.expect("pattern", "D6 (#363): the item scan found the procedure's step lists",
 src("D6 (#363): patrol's QA fix dispatch points to B2.7, no step list", "commands/patrol.md",
     "the fidelity-dispatch procedure** (`references/next-stage-path-b2.md` B2.7,\n"
     "   every step, with `seat=qa`)")
-src("D6 (#363): spec-answers' QA re-dispatch points to B2.4, no step list",
+src("D6 (#363): spec-answers' QA re-dispatch points to the QA resume, no step list (#495)",
     "commands/spec-answers.md",
-    "under the QA dispatch procedure (`references/next-stage-path-b2.md` B2.4, every step)")
+    "run **the QA resume**\n  (`references/next-stage-path-b2.md` B2.9, every step)")
+src("D6 (#495): the QA resume runs B2.4 as the QA dispatch procedure, every step",
+    "references/next-stage-path-b2.md",
+    "4. **B2.4, the QA dispatch procedure, every step**")
