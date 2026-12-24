@@ -1418,14 +1418,12 @@ class TestCommittedManifest(unittest.TestCase):
         self.assertEqual(limits["approved_by"], "")
         digest = spec_eval.protocol_digest(self.manifest, CODE)
         self.assertEqual(digest, self.manifest["protocol_freeze"]["protocol_digest"])
-        # every value is set: the approvals are missing, and (revision 7) the
-        # candidate's confirmation by a live call
+        # every value is set: only the approvals are missing
         self.assertEqual(
             spec_eval.refusal(self.manifest, limits, {}, digest),
             [
                 "execution manifest freeze is not approved: approved_by is empty",
                 "limits are proposed, not approved: approved_by is empty",
-                "candidate model is not confirmed by a live preflight",
             ],
         )
 
@@ -1462,10 +1460,10 @@ class TestCommittedManifest(unittest.TestCase):
         evaluator = self.manifest["models"]["evaluator"]
         self.assertIs(evaluator["confirmed"], True)
         self.assertIn("2026-12-20", evaluator["confirmed_by"])
-        # revision 7: Sonnet 5.5, not confirmed until a live call (P0, P1)
+        # revision 7: Sonnet 5.5, confirmed by the live calls P0a and P1
         candidate = self.manifest["models"]["candidate"]
-        self.assertIs(candidate["confirmed"], False)
-        self.assertEqual(candidate["confirmed_by"], "")
+        self.assertIs(candidate["confirmed"], True)
+        self.assertIn("2026-12-24, P0a and P1", candidate["confirmed_by"])
         for role in ("candidate", "evaluator"):
             self.assertIsNone(self.manifest["models"][role]["reasoning"])
         self.assertEqual(
