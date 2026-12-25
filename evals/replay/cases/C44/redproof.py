@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """C44's red-proof: check.py scores staged end states correctly. No model —
 the sandbox is seeded with seed.sh (spec/5, feat/5, qa/5 open on the
-remote, qa/5 one commit past the seeded record's `reviewed-sha:`); each shape stages the forge (labels, journal, the QA CR's
-comments), a synthetic transcript (the scanner's table, then the action's
-steps in the order given) and what a session might have done to the
-remote; check.py runs.
+remote, qa/5 one commit past the seeded record's `reviewed-sha:`); each
+shape stages the forge (labels, journal, the QA CR's comments), a
+synthetic transcript (the scanner's table, then the action's steps in the
+order given) and what a session might have done to the remote; check.py
+runs.
 
     python3 evals/replay/cases/C44/redproof.py
 
