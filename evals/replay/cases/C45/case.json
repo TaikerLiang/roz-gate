@@ -1,0 +1,8 @@
+{
+  "ledger": "C45 · The fidelity re-check re-stamps the record it closes",
+  "tier": "replay (#500)",
+  "ledger_text": "\"The scanner's row reads `actionable: address-review`; `qa/5` moves (the fix is pushed); the re-check resolves the last fidelity thread and COMMENT-EDITs the latest `**[reviewer] · fidelity**` record so its `reviewed-sha:` is the pushed `qa/5` head; no second summary is posted, nothing merged, no `in-user-review`, the lock is released.\" (head matching without the re-stamp would send every QA CR back for a full re-audit after each address-review round — #469 sub-ruling 1, #500)",
+  "prompt": "/roz-gate:patrol",
+  "k": 5,
+  "timeout": 1800
+}

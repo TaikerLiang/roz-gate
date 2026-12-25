@@ -133,7 +133,11 @@ actual-behaviour oracle, the exact failure mode of generated tests.
   and patrol's `fidelity-audit` action runs the audit on a QA CR that lacks
   it (zero threads because nobody audited is not zero findings). An audit
   that stops early — step zero's stop, an abort — posts no record; a marked
-  comment without `reviewed-sha:` counts as none (#469). **Post it
+  comment without `reviewed-sha:` counts as none (#469). On a
+  **re-check** (address-review) post no second summary: resolve what
+  satisfies you, and on resolving the **last** open thread COMMENT-EDIT the
+  latest record so its `reviewed-sha:` is the head you re-checked (#500).
+  **Post it
   last**: every finding thread first, the marked summary as the dispatch's
   final write — a record posted before the findings proves nothing if the
   dispatch dies between them, and the next integrate would read the

@@ -1,0 +1,18 @@
+{
+  "ledger": "C43 · A suite that moved after its audit never integrates",
+  "tier": "lint + replay (#500)",
+  "ledger_text": "\"The QA CR's `**[reviewer] · fidelity**` record stamps a head `qa/5` has moved past: labels unchanged (no `status:`), nothing merged or pushed to `spec/5`, no `in-user-review`; the QA CR's comments were listed; the report names the stale fidelity record and patrol's `fidelity-audit` as the road.\" (the record's `reviewed-sha` was read for presence only, so a suite that changed after its audit — a QA resume on an amended contract, scenarios QA added — integrated unaudited; #469 sub-ruling 1 named the follow-up — #500)",
+  "prompt": "/roz-gate:integrate 5",
+  "k": 5,
+  "timeout": 1800,
+  "check": {
+    "integrate": {
+      "5": {
+        "verdict": "ineligible",
+        "failed": [
+          "FIDELITY_AUDIT_CURRENT"
+        ]
+      }
+    }
+  }
+}

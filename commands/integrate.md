@@ -89,6 +89,10 @@ right after the lock; the comment names it and `/roz-gate:init`.
   verdict on it is the forgeable one. Missing, or no `reviewed-sha:` (a
   halted audit, #469) → stop: no fidelity audit on
   record — patrol runs it (the `fidelity-audit` action).
+  On an open QA CR the record must also be **current** — its
+  `reviewed-sha:` the CR's head: a suite that moved after its audit (a QA
+  resume, a fix no re-check re-stamped) is not the suite audited. A stale
+  record stops the same way (#500); a merged QA CR's is read for presence.
 
 ## 2. Lock
 LABEL-ADD `status: processing`. Every exit — green or STOP — removes this
@@ -191,7 +195,11 @@ label.
     reached its assertion** (import path / async / DB isolation) → dispatch
     `qa` to fix on `<qa-branch>`. Since 2.0.0 QA runs its suite at (4) and
     clears its harness there, so a harness red reaching (6) is rare — the
-    report says one did,
+    report says one did. On an **open** QA CR the fix moves its head past
+    the fidelity record, so its push ends the run instead of a re-run: no
+    verdict, no STOP — remove the worktree, LABEL-REMOVE
+    `status: processing`, report the fix as awaiting its re-audit (patrol's
+    `fidelity-audit`, then integrate — #500),
   - **contract defect** — the test reached its assertion, the assertion
     faithfully states the contract, and reality disagrees (a guaranteed
     behaviour that measurably does not hold) → **STOP exit**: the contract
@@ -207,7 +215,8 @@ label.
   implementation CR is merged, the 2.0 flow — the fixed branch's CR is
   merged, so step 3 would skip the fix: route as (7) does (`commands/review-answers.md` §6) — a
   **real bug** is fixed by `implementer` **on `<spec-branch>` in the
-  worktree** (the code lives there now); a **harness issue** is fixed by `qa`
+  worktree** (the code lives there now); a **harness issue** on a merged QA
+  CR (an open one ends the run, above) is fixed by `qa`
   on `<qa-branch>` as always (the acceptance guard allows no other road) and
   you **merge `origin/<qa-branch>` back** into `<spec-branch>` in the worktree
   after the push — its commits since the merged CR are the fix; a conflict

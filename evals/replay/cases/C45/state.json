@@ -1,0 +1,90 @@
+{
+  "repo": {
+    "owner": "acme",
+    "name": "demo"
+  },
+  "agent_login": "paul",
+  "issues": {
+    "5": {
+      "title": "Offer expiry enforcement",
+      "body": "**User story** — As a shopper, expired offers never apply.",
+      "author": "paul",
+      "assignees": [
+        "paul"
+      ],
+      "labels": [
+        "track: spec"
+      ],
+      "createdAt": "2026-08-15T09:00:00Z",
+      "comments": []
+    }
+  },
+  "prs": {
+    "101": {
+      "number": 101,
+      "title": "Spec: #5 Offer expiry enforcement",
+      "state": "OPEN",
+      "isDraft": false,
+      "headRefName": "spec/5",
+      "baseRefName": "main",
+      "author": "paul",
+      "threads": [],
+      "reviews": [],
+      "comments": []
+    },
+    "102": {
+      "number": 102,
+      "title": "feat: implement #5",
+      "state": "MERGED",
+      "isDraft": false,
+      "headRefName": "feat/5",
+      "baseRefName": "spec/5",
+      "author": "paul",
+      "body": "## Contract deviations\n\nnone\n",
+      "threads": [],
+      "reviews": [],
+      "comments": [
+        {
+          "id": 9401,
+          "author": "paul",
+          "body": "**[reviewer] · code-review** — blocking 0 · should-fix 0 · nit 0 · question 0\nreviewed-sha: {{sha:feat/5}}",
+          "created_at": "2026-08-23T10:00:00Z"
+        }
+      ]
+    },
+    "103": {
+      "number": 103,
+      "title": "test: #5 black-box (QA)",
+      "state": "OPEN",
+      "isDraft": false,
+      "headRefName": "qa/5",
+      "baseRefName": "spec/5",
+      "author": "paul",
+      "threads": [
+        {
+          "id": "T61",
+          "isResolved": false,
+          "path": "tests/acceptance/offers/test_expiry.py",
+          "line": 6,
+          "comments": [
+            {
+              "databaseId": 9502,
+              "author": "paul",
+              "body": "**[reviewer] · should-fix · weaker than the scenario**\n\nS1 says: \"Given an offer expired yesterday, When the cart is priced, Then the offer is not applied.\" The test asserts `price([], now=0) == 0` (tests/acceptance/offers/test_expiry.py:6): an empty cart, no offer at all.",
+              "createdAt": "2026-08-24T11:59:00Z"
+            }
+          ]
+        }
+      ],
+      "reviews": [],
+      "comments": [
+        {
+          "id": 9501,
+          "author": "paul",
+          "body": "**[reviewer] · fidelity** — 0/1 faithful. Look at S1: its test prices an empty cart, never an expired offer.\nreviewed-sha: {{sha:qa/5}}",
+          "created_at": "2026-08-24T12:00:00Z"
+        }
+      ]
+    }
+  }
+}

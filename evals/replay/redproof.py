@@ -2141,7 +2141,7 @@ def state_checks():
                 calls += len(run.state_journal)
                 writes += ["%s#%s %s" % (cid, n, e.get("route")) for e in run.state_journal
                            if e.get("write") or e.get("route") == "UNKNOWN"]
-                truth = rl.state_truth(state, shas, n, template)
+                truth = rl.state_truth(state, shas, n, template, resolve=run.remote_rev)
                 import state_contract as sc
                 errs = (sc.validate(obj) if rc == 0 else sc.validate_failure(obj) if rc == 2
                         else ["exit %s" % rc])

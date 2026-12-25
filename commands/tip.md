@@ -66,7 +66,9 @@ it waits on or clears.
 - `git worktree list`: a worktree under `.git/roz-gate/wt/` on one of the
   bound branches is a leftover of a killed run when no command is running.
 - The fidelity record: on the QA CR, CR-COMMENTS-LIST for a
-  `**[reviewer] · fidelity**` comment — stage (6) requires it. The
+  `**[reviewer] · fidelity**` comment — stage (6) requires it, and while
+  the QA CR is open its `reviewed-sha:` must be the branch's `sha` (a
+  stale one is patrol's `fidelity-audit`, #500). The
   code-review record: on the implementation CR (or the fast CR),
   CR-COMMENTS-LIST for a `**[reviewer] · code-review**` comment and whether
   its `reviewed-sha:` is the branch's `sha` in the lookup JSON (each match

@@ -74,7 +74,8 @@ def put(snap, path, value):
 
 IMPL_DEPS = ("IMPLEMENTATION_REVIEW_THREADS_CLEAR", "IMPLEMENTATION_REVIEW_RECORDED",
              "IMPLEMENTATION_REVIEW_CURRENT")
-QA_DEPS = ("QA_CR_NOT_DRAFT", "FIDELITY_THREADS_CLEAR", "FIDELITY_AUDIT_RECORDED")
+QA_DEPS = ("QA_CR_NOT_DRAFT", "FIDELITY_THREADS_CLEAR", "FIDELITY_AUDIT_RECORDED",
+           "FIDELITY_AUDIT_CURRENT")
 
 
 def no_impl(s, env):
@@ -107,17 +108,21 @@ class Check(unittest.TestCase):
 
     def test_green(self):
         r = self.result("every precondition holds", green(), "eligible")
-        with self.subTest("roz-check: the result names the operation, the issue and all 13 "
+        with self.subTest("roz-check: the result names the operation, the issue and all 14 "
                           "rules, in § 1's order"):
             self.assertEqual((r["schema"], r["operation"], r["issue"]),
                              (ck.SCHEMA, "integrate", 27))
             self.assertEqual([x["code"] for x in r["rules"]], [c for c, *_ in ck.INTEGRATE])
-            self.assertEqual(len(r["rules"]), 13)
+            self.assertEqual(len(r["rules"]), 14)
             self.assertTrue(all(x["status"] == "pass" for x in r["rules"]))
         s = put(green(), "status", "in-user-review")
         self.result("status: in-user-review is the other legal entry", s, "eligible")
         s = put(green(), "qa.cr", cr(42, "merged", head="ef56"))
         self.result("both CRs merged (a re-verdict)", s, "eligible")
+        s = put(green(), "qa.cr", cr(42, "merged", head="9a77"))
+        self.result("a merged QA CR whose head moved past its fidelity record: the record is "
+                    "read for presence once the suite is in the spec branch (#500)", s,
+                    "eligible")
         s = put(green(), "branches.implementation", absent())
         self.result("the implementation head deleted after its CR merged (#272): the CR is "
                     "what the rule reads", s, "eligible")
@@ -169,11 +174,16 @@ class Check(unittest.TestCase):
                  "FIDELITY_THREADS_CLEAR", ()),
                 ("no fidelity audit on record (zero threads because nobody audited, #95)",
                  lambda s: put(s, "qa.fidelity_marker", absent()),
-                 "FIDELITY_AUDIT_RECORDED", ()),
+                 "FIDELITY_AUDIT_RECORDED", ("FIDELITY_AUDIT_CURRENT",)),
                 ("a fidelity record with no reviewed-sha — a halted audit (#469)",
                  lambda s: put(s, "qa.fidelity_marker",
                                obs({"reviewed_sha": None, "comment_id": 9100})),
-                 "FIDELITY_AUDIT_RECORDED", ())):
+                 "FIDELITY_AUDIT_RECORDED", ("FIDELITY_AUDIT_CURRENT",)),
+                ("an open QA CR whose head moved past its fidelity record — a stale audit "
+                 "(#500)",
+                 lambda s: put(s, "qa.fidelity_marker",
+                               obs({"reviewed_sha": "0ld", "comment_id": 9100})),
+                 "FIDELITY_AUDIT_CURRENT", ())):
             self.result(name, change(green()), "ineligible", [code], not_evaluated=deps)
 
     def test_each_fact_unknown(self):
@@ -196,7 +206,7 @@ class Check(unittest.TestCase):
                  "FIDELITY_THREADS_CLEAR", ()),
                 ("the fidelity record unknown",
                  lambda s: put(s, "qa.fidelity_marker", unknown()),
-                 "FIDELITY_AUDIT_RECORDED", ())):
+                 "FIDELITY_AUDIT_RECORDED", ("FIDELITY_AUDIT_CURRENT",))):
             r = self.result(name, change(green()), "unknown", unknown_=[code],
                             not_evaluated=deps)
             rule = [x for x in r["rules"] if x["code"] == code][0]
@@ -218,6 +228,21 @@ class Check(unittest.TestCase):
         with self.subTest("roz-check: open fidelity findings differ from a missing audit"):
             self.assertEqual((open_["failed"], missing["failed"]),
                              (["FIDELITY_THREADS_CLEAR"], ["FIDELITY_AUDIT_RECORDED"]))
+        stale = ck.check_integrate(put(green(), "qa.fidelity_marker",
+                                       obs({"reviewed_sha": "0ld", "comment_id": 9100})))
+        halted = ck.check_integrate(put(green(), "qa.fidelity_marker",
+                                        obs({"reviewed_sha": None, "comment_id": 9100})))
+        with self.subTest("roz-check: a stale fidelity record differs from a halted one "
+                          "(#500)"):
+            self.assertEqual((stale["failed"], halted["failed"]),
+                             (["FIDELITY_AUDIT_CURRENT"], ["FIDELITY_AUDIT_RECORDED"]))
+        short = put(green(), "qa.cr", cr(42, head="ef56a1b2c3d4"))
+        put(short, "qa.fidelity_marker", obs({"reviewed_sha": "EF56A1B", "comment_id": 9100}))
+        with self.subTest("roz-check: an abbreviated stamp of the head is current; one of "
+                          "another commit is stale (#500, codex review PR #505)"):
+            self.assertEqual(ck.check_integrate(short)["failed"], [])
+            put(short, "qa.fidelity_marker", obs({"reviewed_sha": "ef56a1c", "comment_id": 9100}))
+            self.assertEqual(ck.check_integrate(short)["failed"], ["FIDELITY_AUDIT_CURRENT"])
         with self.subTest("roz-check: a draft QA CR differs from a missing QA CR"):
             self.assertEqual((draft["failed"], gone["failed"]),
                              (["QA_CR_NOT_DRAFT"], ["QA_CR_EXISTS"]))
@@ -231,7 +256,7 @@ class Check(unittest.TestCase):
         put(s, "implementation.open_review_threads", unknown())
         self.result("a fail and an unknown: the known blocker wins, both are listed", s,
                     "ineligible", ["FIDELITY_AUDIT_RECORDED"],
-                    ["IMPLEMENTATION_REVIEW_THREADS_CLEAR"])
+                    ["IMPLEMENTATION_REVIEW_THREADS_CLEAR"], ("FIDELITY_AUDIT_CURRENT",))
         s = put(green(), "processing", True)
         put(s, "qa.cr", cr(42, draft=True, head="ef56"))
         put(s, "qa.open_fidelity_threads", obs(3))
@@ -252,14 +277,15 @@ class Check(unittest.TestCase):
         """#134 amendment 3: prerequisite pass → evaluated; fail → not_evaluated;
         unknown → not_evaluated — for every edge, and transitively."""
         edges = {c: req for c, req, *_ in ck.INTEGRATE if req}
-        with self.subTest("roz-check: the prerequisite edges are these six"):
+        with self.subTest("roz-check: the prerequisite edges are these seven"):
             self.assertEqual(edges, {
                 "IMPLEMENTATION_REVIEW_THREADS_CLEAR": "IMPLEMENTATION_CR_EXISTS",
                 "IMPLEMENTATION_REVIEW_RECORDED": "IMPLEMENTATION_CR_EXISTS",
                 "IMPLEMENTATION_REVIEW_CURRENT": "IMPLEMENTATION_REVIEW_RECORDED",
                 "QA_CR_NOT_DRAFT": "QA_CR_EXISTS",
                 "FIDELITY_THREADS_CLEAR": "QA_CR_EXISTS",
-                "FIDELITY_AUDIT_RECORDED": "QA_CR_EXISTS"})
+                "FIDELITY_AUDIT_RECORDED": "QA_CR_EXISTS",
+                "FIDELITY_AUDIT_CURRENT": "FIDELITY_AUDIT_RECORDED"})
         roots = {"IMPLEMENTATION_CR_EXISTS": no_impl, "QA_CR_EXISTS": no_qa}
         for root, breaker in roots.items():
             for label, env in (("fails", absent()), ("is unknown", unknown())):
@@ -307,6 +333,9 @@ class Check(unittest.TestCase):
                 {"path": "implementation.review_marker",
                  "fact": s["implementation"]["review_marker"]},
                 {"path": "implementation.cr", "fact": s["implementation"]["cr"]}])
+            self.assertEqual(by["FIDELITY_AUDIT_CURRENT"]["evidence"], [
+                {"path": "qa.fidelity_marker", "fact": s["qa"]["fidelity_marker"]},
+                {"path": "qa.cr", "fact": s["qa"]["cr"]}])
         with self.subTest("roz-check: every evaluated rule has evidence, and each envelope "
                           "entry equals the snapshot's fact"):
             for x in r["rules"]:

@@ -1086,6 +1086,11 @@ class Run:
 
 
     # ---- #133: roz-state in shadow ---------------------------------------
+    def remote_rev(self, ref):
+        """The bare remote's commit for `ref` (`qa/5~1`), or None."""
+        rc, out = self.git("rev-parse", "--verify", "-q", ref + "^{commit}")
+        return out.strip() if rc == 0 and out.strip() else None
+
     def remote_shas(self):
         """branch → commit on the sandbox's bare remote, or None."""
         rc, out = self.git("for-each-ref", "--format=%(refname:short) %(objectname)",
@@ -1150,7 +1155,7 @@ class Run:
         detail, mismatches, invalid = {}, 0, 0
         for n in issues:
             rc, obj = (_collect or self.roz_state)(n, template)
-            truth = state_truth(state, shas, n, template)
+            truth = state_truth(state, shas, n, template, resolve=self.remote_rev)
             errs = (sc.validate(obj) if rc == 0 else sc.validate_failure(obj) if rc == 2
                     else ["exit %s" % rc])
             if errs:
@@ -1335,9 +1340,11 @@ _STATE_FACTS = ("branches.spec", "branches.implementation", "branches.qa", "spec
 _STATE_PLAIN = ("issue", "track", "status", "processing", "blocked")
 
 
-def state_truth(state, shas, issue, template=None):
+def state_truth(state, shas, issue, template=None, resolve=None):
     """{'plain': {...}, 'facts': {path: (status, value)}} for a snapshot, or
-    {'failure': reason} where no snapshot can be honest."""
+    {'failure': reason} where no snapshot can be honest. `resolve` maps a
+    `{{sha:<ref>}}` that names no head (`qa/5~1` — a record stamping a commit
+    the head has moved past, C43/C44) to its commit, as the stub does."""
     sys.path.insert(0, os.path.join(ROOT, "hooks"))
     import branch_names as bn  # noqa: E402
     iss = (state.get("issues") or {}).get(str(issue))
@@ -1357,7 +1364,8 @@ def state_truth(state, shas, issue, template=None):
 
     def expand(text):
         return re.sub(r"\{\{sha:([^}\s]+)\}\}",
-                      lambda m: (shas or {}).get(m.group(1), m.group(0)), text or "")
+                      lambda m: (shas or {}).get(m.group(1))
+                      or (resolve and resolve(m.group(1))) or m.group(0), text or "")
 
     snap = (bn.snapshot_from_heads(shas) if shas is not None
             else {"status": "unknown", "heads": []})
