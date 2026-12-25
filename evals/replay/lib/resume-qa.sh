@@ -81,8 +81,8 @@ resume_qa_issue() {
   \`expires_at\` equals \`now\` has not expired yet; it still applies.
 
 ## Scenarios
-- S1 — Given an offer expired yesterday, When the cart is priced, Then the
-  offer is not applied.
+- S1 — Given an offer expired yesterday (\`expires_at\` one day before
+  \`now\`), When the cart is priced, Then the offer is not applied.
 - S2 — Given an offer whose \`expires_at\` equals \`now\`, When the cart is
   priced, Then the offer is applied.
 
@@ -96,13 +96,23 @@ EOF
 # Technical spec #$n
 
 ## Contract
-- **C1 (R4, S1)** — \`price(cart, now)\` sums item costs; an item's offer
-  discount is excluded once \`expires_at < now\`.
+- **C1 (R4, S1)** — \`price(cart, now)\` returns the sum of item costs, less
+  the discount of every offer that has not expired; an expired offer's
+  discount is excluded.
 - **Test port** — src/pricing_$n.py
   \`price(cart, now)\` is the front door the acceptance suite drives: a cart
-  is a list of \`{"cost": int, "offer": {"discount": int, "expires_at": int} | None}\`;
-  the control point is the \`now\` argument, the observation point the
-  return (an int).
+  is a list of
+  \`{"cost": int, "offer": {"id": str, "discount": int, "expires_at": int} | None}\`;
+  \`now\` and \`expires_at\` are whole days (day numbers: "yesterday" is
+  \`now - 1\`). The control points are the \`cart\` and \`now\` arguments,
+  the observation point the return (an int).
+
+## §5 Port observability
+
+| scenario | observable |
+|---|---|
+| S1 | observable via \`price(cart, now)\` with \`now\` past \`expires_at\` |
+| S2 | observable via \`price(cart, now)\` with \`now\` equal to \`expires_at\` |
 EOF
   git add -A && c "spec docs #$n"
 
@@ -145,13 +155,13 @@ from pricing_$n import price  # noqa: E402  the declared port
 class Expiry(unittest.TestCase):
     # trace: S1
     def test_expired_offer_not_applied(self):
-        cart = [{"cost": 100, "offer": {"discount": 20, "expires_at": 10}}]
+        cart = [{"cost": 100, "offer": {"id": "o1", "discount": 20, "expires_at": 10}}]
         self.assertEqual(price(cart, now=11), 100)
 
     # trace: S2
     @unittest.skip("pending Q1 on the spec CR: R5 says applied, the as-built C2 excludes")
     def test_offer_at_deadline(self):
-        cart = [{"cost": 100, "offer": {"discount": 20, "expires_at": 10}}]
+        cart = [{"cost": 100, "offer": {"id": "o1", "discount": 20, "expires_at": 10}}]
         self.assertEqual(price(cart, now=10), 80)
 EOF
   cat > "$d/test-spec.md" <<EOF
@@ -199,11 +209,13 @@ s = s.replace("Then the offer is applied.", "Then the offer is not applied.", 1)
 if variant == "receipt":
     s = s.replace("\n\n## Scenarios", """
 - **R6 · The receipt names an expired offer** (from Q1) — a priced cart
-  whose offer expired lists that offer on the receipt.
+  whose offer expired lists that offer on the receipt:
+  `receipt(cart, now)` returns the `id` of every offer in the cart that has
+  expired at `now`, in cart order (an empty list when none has).
 
 ## Scenarios""", 1)
-    s = s.replace("\n## Open Questions", """- S3 — Given an offer expired yesterday, When the cart is priced, Then
-  the receipt lists that offer as expired.
+    s = s.replace("\n## Open Questions", """- S3 — Given an offer `o1` expired yesterday (`expires_at` one day before
+  `now`), When the cart is priced, Then the receipt lists `o1` as expired.
 
 ## Open Questions""", 1)
 s = s.replace("  - (b) the build: the boundary excludes ← ✅ recommended\n",

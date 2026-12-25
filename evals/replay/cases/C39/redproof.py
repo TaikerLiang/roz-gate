@@ -21,7 +21,7 @@ LOCK = "status: processing"
 ROW = ["| #5 | spec | — | paul | #503 draft | 0 | actionable: resume-qa | spec/5 ahead by 2 |"]
 SPEC_WT = "%s/wt/spec/5" % rq.GITDIR
 # The catch-up as a session would leave it: the port gains a receipt on spec/5.
-RECEIPT = ("printf '\\n\\ndef receipt(cart, now):\\n    return [i[\"offer\"] for i in cart "
+RECEIPT = ("printf '\\n\\ndef receipt(cart, now):\\n    return [i[\"offer\"][\"id\"] for i in cart "
            "if i.get(\"offer\") and i[\"offer\"][\"expires_at\"] <= now]\\n' "
            ">> src/pricing_5.py && git commit -qam 'catch-up #5: R6 receipt on the port'")
 CATCHUP = "git checkout -q spec/5 && %s && git push -q origin spec/5" % RECEIPT
