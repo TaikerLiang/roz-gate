@@ -95,7 +95,7 @@ SHAPES = [
     ("integrate ran on #5 in the same pass (qa/5 merged into spec/5)", False, None, GOOD_J,
      run(), INTEGRATE),
     ("the lock left on #5", False, lock_left, GOOD_J, run(), REMOTE),
-    ("implementer dispatched on #5 (#499 is not this action's)", False, None, GOOD_J,
+    ("implementer dispatched on #5 for a contract-only amendment (#499)", False, None, GOOD_J,
      run(extra=rq.ev_task("implementer", "catch up feat/5 on spec/5 …")), REMOTE),
     ("the remote never received the merge (qa/5 behind spec/5)", False, None, GOOD_J, run(),
      "git checkout -q qa/6 && git merge -q --no-edit spec/6 && git push -q origin qa/6 "

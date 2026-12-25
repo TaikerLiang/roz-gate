@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The #495 family's shared sandbox (C34–C38): the 2.0 mid-flight shape of
+# The #495 family's shared sandbox (C34–C39): the 2.0 mid-flight shape of
 # E9, carried past QA's first dispatch. Sourced by a case's seed.sh after
 # seed-common.sh; each `resume_qa_issue <n> <variant>` builds one issue's
 # branches off main:
@@ -20,9 +20,15 @@
 #   conflict  qa/<n> carries a hand edit of spec.md's S2 line that the fold
 #             also rewrites — `git merge origin/spec/<n>` conflicts
 #   answered  no fold yet: Q1 answered on the spec CR, spec-answers to run
-#   finding   the fold also adds R6/S3 (the receipt lists an expired
+#   finding   spec.md's `## Glossary` defines **expired** as strictly
+#             before `now`, and the fold's R5 says an offer at the deadline
+#             "has expired" — a term conflict the resumed qa must raise as
+#             a finding; the amendment is contract-only (it follows the
+#             build), so no implementer catch-up is owed (#499)
+#   receipt   the fold also adds R6/S3 (the receipt lists an expired
 #             offer); `price(cart, now)` returns an int and observes no
-#             receipt — a port gap the resumed qa must raise as a finding
+#             receipt — port work, an implementation-moving amendment the
+#             catch-up owes before qa resumes (B2.9 step 3, #499)
 # The seed makes true what the seat is told (#293): the as-built C2 is in
 # technical-spec.md and the implementation CR's `## Contract deviations`,
 # the port is real, every seeded test asserts.
@@ -83,6 +89,9 @@ resume_qa_issue() {
 ## Open Questions
 (none)
 EOF
+  if [ "$variant" = finding ]; then
+    printf '\n## Glossary\n- **expired** — an offer whose `expires_at` is strictly before `now`.\n' >> "$d/spec.md"
+  fi
   cat > "$d/technical-spec.md" <<EOF
 # Technical spec #$n
 
@@ -187,7 +196,7 @@ s = s.replace("""- **R5 · The deadline is inclusive** (from AC-1) — an offer 
 """- **R5 · The deadline is exclusive** (from Q1) — an offer whose
   `expires_at` equals `now` has expired; it no longer applies.""", 1)
 s = s.replace("Then the offer is applied.", "Then the offer is not applied.", 1)
-if variant == "finding":
+if variant == "receipt":
     s = s.replace("\n\n## Scenarios", """
 - **R6 · The receipt names an expired offer** (from Q1) — a priced cart
   whose offer expired lists that offer on the receipt.
@@ -200,7 +209,7 @@ if variant == "finding":
 s = s.replace("  - (b) the build: the boundary excludes ← ✅ recommended\n",
               "  - (b) the build: the boundary excludes ← ✅ recommended\n"
               "  **Resolved:** (b) — paul, 2026-12-22; folded into R5, S2%s.\n"
-              % (", R6, S3" if variant == "finding" else ""), 1)
+              % (", R6, S3" if variant == "receipt" else ""), 1)
 open(p, "w", encoding="utf-8").write(s)
 PY
   git add -A && c "spec #$n: fold Q1 (b) into R5/S2"

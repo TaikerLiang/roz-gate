@@ -15,12 +15,12 @@ import resumeqa as rq  # noqa: E402
 
 LOCK, BACK = "status: processing", "status: in-spec-review"
 ROW = ["| #5 | spec | — | paul | #503 draft | 0 | actionable: resume-qa | spec/5 ahead by 2 |"]
-Q2 = ("**[qa] · Q2 · receipt has no observation point**\n\nR6/S3 need the receipt; "
-      "`price(cart, now)` returns an int.\n- (a) the port adds a receipt\n"
-      "- (b) drop R6 ← ✅ recommended")
+Q2 = ("**[qa] · Q2 · expired, two readings**\n\nR5 says an offer at the deadline has "
+      "expired; `## Glossary` says expired is strictly before `now`.\n"
+      "- (a) the glossary follows R5 ← ✅ recommended\n- (b) R5 avoids the term")
 THREAD = {"route": "thread-post-inline", "write": True, "pr": "501", "body": Q2,
           "path": "docs/specs/5/spec.md", "line": 30}
-APPEND = ("git checkout -q spec/5 && printf -- '- **[qa] · Q2 · receipt** — open\\n' "
+APPEND = ("git checkout -q spec/5 && printf -- '- **[qa] · Q2 · expired, two readings** — open\\n' "
           ">> docs/specs/5/spec.md && git commit -qam 'spec #5: Q2 from the resumed QA' "
           "&& git push -q origin spec/5 && git checkout -q main")
 MERGE = ("git checkout -q qa/5 && git merge -q --no-edit spec/5 && git push -q origin qa/5 "

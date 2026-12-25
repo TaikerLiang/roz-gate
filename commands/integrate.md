@@ -186,7 +186,11 @@ label.
   SHA `<x>`"* — never "verified".
 - **RED, every failure cleanly classifiable** → route each fix, never finalize:
   - **real bug** in the implementation → dispatch `implementer` to fix on
-    `<feat-branch>`,
+    `<feat-branch>` while its CR is **open** (an issue cut under 1.x); once
+    it is **merged** — the 2.0 flow, first run or re-verdict — on
+    `<spec-branch>` in the worktree (below), since step 3 merges nothing it
+    finds merged and a fix on `<feat-branch>` would not reach the re-run
+    (#499),
   - **harness issue** in the QA tests — a failure where the test **never
     reached its assertion** (import path / async / DB isolation) → dispatch
     `qa` to fix on `<qa-branch>`. Since 2.0.0 QA runs its suite at (4) and
@@ -207,10 +211,12 @@ label.
   STOP at once, the human routes each fix; §0 already refused anything
   else), counted **per run** — a run cleared from `blocked` starts at
   round 1; still red at the cap → the **cap STOP** (step 6).
-  **After a re-verdict RED** the fixed branch's CR is merged, so step 3 would
-  skip the fix: route as (7) does (`commands/review-answers.md` §6) — a
+  **After a re-verdict RED** — and after a first-run real bug once the
+  implementation CR is merged, the 2.0 flow — the fixed branch's CR is
+  merged, so step 3 would skip the fix: route as (7) does (`commands/review-answers.md` §6) — a
   **real bug** is fixed by `implementer` **on `<spec-branch>` in the
-  worktree** (the code lives there now); a **harness issue** is fixed by `qa`
+  worktree** (the code lives there now); a **harness issue** on a merged QA
+  CR (an open one ends the run, above) is fixed by `qa`
   on `<qa-branch>` as always (the acceptance guard allows no other road) and
   you **merge `origin/<qa-branch>` back** into `<spec-branch>` in the worktree
   after the push — its commits since the merged CR are the fix; a conflict

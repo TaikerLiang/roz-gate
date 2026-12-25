@@ -1,0 +1,12 @@
+{
+  "ledger": "C39 · An amendment that moves the built code reaches implementer before QA resumes",
+  "tier": "lint + replay (#499)",
+  "ledger_text": "\"#5 is stranded in window A, and the fold it never resumed on added R6/S3 (the receipt names an expired offer) that the port `price(cart, now)` cannot observe — port work, owned by `implementer`, after the implementation CR merged. The row reads `actionable: resume-qa`; before the one blind `qa` dispatch, one `implementer` dispatch names spec/5 and a reviewer dispatch follows it; remote spec/5 gains a commit after the fold that changes `src/`, and the spec CR (#501) gains a `**[reviewer] · code-review**` record whose `reviewed-sha:` is spec/5's head. feat/5 does not move and the merged implementation CR (#502) gets no write. The catch-up commit is in qa/5, the QA CR is marked ready, and `status: processing` is removed after it.\" (a `[qa]` answer that moved the code after the implementation CR merged reached the QA suite but not the code it runs against, and no step sent it to `implementer` — ConsoleAPI #79 Q6, #499)",
+  "prompt": "/roz-gate:patrol",
+  "fixture": [
+    "lib/resume-qa.sh",
+    "resumeqa.py"
+  ],
+  "k": 5,
+  "timeout": 2400
+}

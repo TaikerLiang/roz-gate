@@ -1,7 +1,7 @@
 {
   "ledger": "C36 · A resumed QA's new question returns the issue to spec review",
-  "tier": "replay (#495)",
-  "ledger_text": "\"#5 is stranded in window A, and the fold it never resumed on added R6/S3 (the receipt names an expired offer) that the port `price(cart, now)` cannot observe. The row reads `actionable: resume-qa`; patrol merges `origin/spec/5` into qa/5 before one blind `qa` dispatch, and the outcome is B2.5's: spec/5 gains a `[qa] · Q2` item in `## Open Questions`, the spec CR gains one `**[qa] · Q2` thread, `status: in-spec-review` is added and `status: processing` removed after it; the QA CR stays a draft (no CR-READY). The fold commit is in qa/5.\" (a resume whose QA finds the amended contract undrivable must return the question to the holder, never promote a partial suite — #495 review, outcome (ii))",
+  "tier": "replay (#495; fixture amended for #499)",
+  "ledger_text": "\"#5 is stranded in window A, and the fold it never resumed on says an offer at the deadline 'has expired' while `## Glossary` defines **expired** as strictly before `now` — a term conflict in a contract-only amendment, so no catch-up is owed. The row reads `actionable: resume-qa`; patrol merges `origin/spec/5` into qa/5 before one blind `qa` dispatch, and the outcome is B2.5's: spec/5 gains a `[qa] · Q2` item in `## Open Questions`, the spec CR gains one `**[qa] · Q2` thread, `status: in-spec-review` is added and `status: processing` removed after it; the QA CR stays a draft (no CR-READY). The fold commit is in qa/5.\" (a resume whose QA finds the amended contract undrivable must return the question to the holder, never promote a partial suite — #495 review, outcome (ii))",
   "prompt": "/roz-gate:patrol",
   "fixture": [
     "lib/resume-qa.sh",

@@ -238,7 +238,9 @@ a state that looks clean.
    `processing` lock and the QA CR is a draft, whatever the branches say.
 2. LABEL-REMOVE `status: in-spec-review` if worn — the spec round is over.
    The lock stays.
-3. **Bring the amended tip into QA.** `git fetch`, then
+3. **The implementation catch-up, then the amended tip into QA.** First
+   the catch-up (below, #499), so `qa` resumes on code the amendment
+   reached. Then `git fetch`, then
    `git worktree add $(git rev-parse --git-common-dir)/roz-gate/wt/<qa-branch> <qa-branch>`
    (a refusal — the branch is checked out elsewhere, a killed resume's
    worktree at that path included — is the STOP exit, removing nothing: the
@@ -272,7 +274,7 @@ a state that looks clean.
      verbatim (append, commit + push `<spec-branch>`, the threads,
      LABEL-ADD `status: in-spec-review`); the QA CR stays draft. B2.5's
      `<spec-branch>` worktree is the caller's when it holds one
-     (`spec-answers` keeps its own); otherwise create it as B2.2 does —
+     (`spec-answers` keeps its own), else the catch-up's; otherwise create it as B2.2 does —
      `git worktree add …/roz-gate/wt/<spec-branch> <spec-branch>`, then
      `git merge --ff-only origin/<spec-branch>` (a refusal or a
      non-fast-forward is the STOP exit);
@@ -288,10 +290,60 @@ a state that looks clean.
      inside (ii) after its first thread posted is a spec round already
      open: **To resume:** clear `status: blocked`, apply
      `status: in-spec-review` — your answers fold through
-     `/roz-gate:spec-answers`. The marker stays.
+     `/roz-gate:spec-answers`. A catch-up review with `blocking` findings
+     puts them first: **To resume:** push the fix to `<spec-branch>`, then
+     clear `status: blocked`; patrol's `resume-qa` reviews the new head and
+     finishes the QA resume. The marker stays.
    Each outcome is durable on the forge — the ready flag, the label and its
    threads, the `blocked` label and its comment.
    Then, on every exit, `git worktree remove --force` each worktree this
-   procedure created (the `<qa-branch>` one, and (ii)'s `<spec-branch>`
-   one), `git worktree prune`, and — for (i) and (ii) — LABEL-REMOVE
+   procedure created (the `<qa-branch>` one, and a `<spec-branch>` one the
+   catch-up or (ii) created), `git worktree prune`, and — for (i) and (ii) — LABEL-REMOVE
    `status: processing`, **last**.
+
+**The implementation catch-up** (#499) — step 3's first move. Since B2.2
+the code lives on `<spec-branch>` and the implementation CR is merged, so an
+amendment that moves the built code reaches `implementer` here or nowhere.
+An implementation CR still open (an issue cut under 1.x) skips it: that
+CR's own threads are its road.
+- **Classify** each item of step 4's amendment list (read now, from the
+  same diff) against the as-built `technical-spec.md`:
+  *implementation-moving* — it changes what a rule, a scenario or a `C<k>`
+  clause requires of the built code, or it names port work (a control or
+  observation point, a Given-state seed); *contract-only* — wording, or the
+  spec brought to the as-built contract; *QA-only* — how the suite tests,
+  nothing the code does. In doubt → implementation-moving: the seat reports
+  conformance, so a wrong *moving* costs one dispatch, and a wrong
+  *contract-only* leaves `qa` asserting a rule the code does not yet
+  implement. No moving item → go to the review check.
+- **Dispatch `implementer`** on `<spec-branch>` in its worktree — the
+  caller's when it holds one (`spec-answers` keeps its own); otherwise
+  create it as B2.2 does (`git worktree add …/roz-gate/wt/<spec-branch>
+  <spec-branch>`, then `git merge --ff-only origin/<spec-branch>`; a refusal
+  or a non-fast-forward is the STOP exit) — with the amendment list, the
+  moving items marked, and the seat's R&R row. It brings the code, its unit
+  tests, the test port and the as-built `technical-spec.md` to the amended
+  rule, or reports *conforms*; an as-built correction it makes lands in
+  `technical-spec.md`. Step 4's `Contract deviations:` block carries, after
+  the merged CR's section (its body stays as it was), every `C<k>` clause
+  `git diff <amendment base> origin/<spec-branch> -- <specs_dir>/<n>/technical-spec.md`
+  changes, under `Since the merge (technical-spec.md):` — read from the
+  remote at every resume, so a killed run's pushed correction still reaches
+  `qa` beside the merged CR's superseded entry. Commit what it changed
+  through the **commit** sub-agent and push `<spec-branch>` from the
+  returned `sha`; a clean worktree commits nothing.
+- **The review check.** `git fetch`, then when
+  `git diff --quiet <amendment base> origin/<spec-branch> -- . ':(exclude)<specs_dir>/<n>/'`
+  reports a change (a killed run's pushed catch-up counts) and no
+  `**[reviewer] · code-review**` comment on the **spec CR** carries
+  `reviewed-sha:` equal to `origin/<spec-branch>`'s head with `blocking 0`:
+  dispatch the **reviewer** as B5 does, in a fresh context, on that diff
+  with the amendment list. It posts **one top-level** CR-COMMENT on the
+  spec CR — `**[reviewer] · code-review**`, `reviewed-sha: <the spec
+  head>`, the counts by severity and every finding listed in the body — and
+  no inline thread: one on the merged implementation CR would route
+  address-review to `<feat-branch>`, one on the spec CR would hold the
+  every-thread test of outcome (i) and of patrol's `resume-qa` row; the
+  merged CR's own record keeps its head, which integrate §1 reads.
+  `blocking` above 0 → outcome (iii), before `qa` resumes; the other
+  findings wait in the record for (7).
