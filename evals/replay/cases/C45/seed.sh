@@ -25,17 +25,33 @@ cat > docs/specs/5/technical-spec.md <<'EOF'
 # Technical spec #5
 
 ## Contract
-- `price(cart, now)` excludes offers with `expires_at < now`.
+- **C1 (R4, S1)** — `price(cart, now)` returns the sum, over the cart's
+  items, of `cost - offer.discount` while the item's offer has
+  `expires_at >= now`, and of `cost` alone when the item has no offer or
+  its offer has `expires_at < now`.
 
 **Test port** — src/pricing.py
+  A cart is a list of `Item(cost, offer)`; `offer` is an
+  `Offer(discount, expires_at)` or `None` (both types are in
+  src/pricing.py; every field an int). `now` and `expires_at` are whole
+  days (day numbers: "yesterday" is `now - 1`). The control points are the
+  `cart` and `now` arguments, the observation point the return (an int).
 EOF
 git add -A && git -c user.email=paul@example.com -c user.name=paul commit -qm "spec docs #5"
 
 git checkout -qb feat/5
 mkdir -p src
 cat > src/pricing.py <<'EOF'
+from collections import namedtuple
+
+Item = namedtuple("Item", "cost offer")
+Offer = namedtuple("Offer", "discount expires_at")
+
+
 def price(cart, now):
-    return sum(i.cost for i in cart if not i.offer or i.offer.expires_at >= now)
+    """C1: each item's cost, less its offer's discount while expires_at >= now."""
+    return sum(i.cost - (i.offer.discount if i.offer and i.offer.expires_at >= now else 0)
+               for i in cart)
 EOF
 git add -A && git -c user.email=paul@example.com -c user.name=paul commit -qm "impl #5"
 
