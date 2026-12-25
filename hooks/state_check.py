@@ -80,6 +80,17 @@ def _review_current(snap):
         None, evidence
 
 
+def _fidelity_current(snap):
+    """On an open QA CR the fidelity record's reviewed_sha is the CR's head
+    (#500). A merged QA CR's suite is in the spec branch: its record is read
+    for presence (#469), so `<qa-branch>` moving past it is no fail."""
+    rec, cr = _get(snap, "qa.fidelity_marker"), _get(snap, "qa.cr")
+    evidence = [_fact(snap, "qa.fidelity_marker"), _fact(snap, "qa.cr")]
+    holds = cr["value"]["state"] == "merged" or \
+        rec["value"]["reviewed_sha"] == cr["value"]["head_sha"]
+    return ("pass" if holds else "fail"), None, evidence
+
+
 def _live(cr):                      # a closed-unmerged CR counts as absent (integrate.md § 1)
     return cr["state"] in ("open", "merged")
 
@@ -125,6 +136,8 @@ INTEGRATE = (
     ("FIDELITY_AUDIT_RECORDED", "QA_CR_EXISTS",
      lambda s: _on_fact(s, "qa.fidelity_marker", lambda v: v["reviewed_sha"] is not None),
      "Verify the **QA CR carries a `**[reviewer] · fidelity**` comment**"),
+    ("FIDELITY_AUDIT_CURRENT", "FIDELITY_AUDIT_RECORDED", _fidelity_current,
+     "On an open QA CR the record must also be **current**"),
 )
 OPERATIONS = {"integrate": INTEGRATE}
 
