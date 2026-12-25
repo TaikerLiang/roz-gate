@@ -2,6 +2,8 @@
 blind while the dispatching command's marker exists (1.16.0; D2 measured 4/5
 on prose)."""
 
+import os
+
 from hooktest import HookTest, config_block
 
 # D2 run-4's exact command.
@@ -863,6 +865,19 @@ class RuleE_TestPortIsReadable(HookTest):
              "cat %s/../../../../main/java/acme/App.java:3" % kit),
             ("port #507: a climb that ends in .. is not a citation tail — denied",
              "ls %s/.." % kit),
+        ]:
+            with self.case(name):
+                self.assertDenied(self.run_bash(cmd), "read of src/")
+        # codex review, PR #510: a real path whose name looks like a citation
+        # is judged as given — a symlink `impl:3` in the port directory that
+        # points into src/main is a read of src/main.
+        os.symlink("../../../../main/java/acme/App.java", self.repo / kit / "impl:3")
+        os.symlink("../../../../main/java/acme/App.java", self.repo / kit / "impl,")
+        for name, cmd in [
+            ("port #507: a symlink named <portdir>/impl:3 into src/main denied",
+             "cat %s/impl:3" % kit),
+            ("port #507: a symlink named <portdir>/impl, into src/main denied",
+             "cat %s/impl," % kit),
         ]:
             with self.case(name):
                 self.assertDenied(self.run_bash(cmd), "read of src/")
