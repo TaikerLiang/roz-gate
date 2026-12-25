@@ -2,6 +2,43 @@
 
 Generated from the GitHub releases (`gh release list`, `gh release view <tag>`), newest first, one entry per tag with its title and body verbatim. **The release note is canonical**; this file is a convenience copy — regenerate it, never edit it by hand. It exists because "why does this rule exist" is answered by the release that introduced it better than by any other document here.
 
+## v2.28.0 — the QA resume holds to a durable outcome — 2026-12-25
+
+<https://github.com/TaikerLiang/roz-gate/releases/tag/v2.28.0>
+
+**Behavior:** the mid-flight QA resume is one durable procedure that patrol can finish, an amendment that moves the built code reaches `implementer` before QA resumes, an open QA CR's fidelity record must match the CR head, and the QA CR description no longer carries a draft reason. On the first pass after upgrading, each issue already stranded in a QA resume gets one `qa` dispatch, and each open QA CR whose head has moved past its fidelity record gets one fresh fidelity audit.
+
+### Behavior
+- **One QA resume procedure** (#495, PR #502): `references/next-stage-path-b2.md` B2.9, cited by `spec-answers` step 7 and patrol's `resume-qa`. It merges `origin/<spec-branch>` into `<qa-branch>`, runs B2.4 with the amendment list from the QA branch's merge-base, commits and pushes, then records exactly one outcome: CR-READY, B2.5's return to `in-spec-review`, or the STOP exit. An incomplete suite with no question is a STOP, not a silent draft.
+- **The lock is held to a durable outcome** (#495, PR #502): the resume leaves a `**[<command>] · resuming qa**` marker and holds `status: processing` until QA is ready, back in spec review, or `blocked`; a push alone is not an outcome. A killed run leaves a stale `processing`; once it is cleared, the next pass resumes.
+- **Patrol's `resume-qa`** (#495, PR #502): matches a draft QA CR with every spec-CR thread resolved, plus an outstanding marker or (before the marker existed) the spec branch ahead of the QA branch. It revalidates at action time and dispatches nothing if the state moved. Ranked after `code-review` and before `next-stage (qa)`.
+- **The implementation catch-up** (#499, PR #504): B2.9, step 3's first move. The main agent classifies each folded amendment. One that moves the built code (a rule, scenario or `C<k>` clause, or port work) dispatches `implementer` on `<spec-branch>`. B5's reviewer then posts a `**[reviewer] · code-review**` record on the spec CR, and only after that does `qa` resume, on a tip that carries both. A `blocking` finding is the STOP exit. `spec-answers` step 7 and patrol's `resume-qa` both run it.
+- **Integrate's first-run real bug** (#499, PR #504): when the implementation CR has merged, the fix goes to `implementer` on `<spec-branch>` in the worktree and the verdict re-runs from step 4. It no longer goes to `<feat-branch>`, which step 3 never merges again.
+- **The fidelity record is head-matched on an open QA CR** (#500, PR #505): its `reviewed-sha:` must equal the QA CR head. A suite that moved after its audit (a QA resume, scenarios QA added, or a fix no re-check saw) is no longer integrated: patrol's scan routes it to `fidelity-audit`, which posts a fresh record, and integrate stops on it as it does on a missing record. A merged QA CR's record is still read for presence.
+- **The fidelity re-check re-stamps the record** (#500, PR #505): when address-review's re-check resolves the last open fidelity thread, it COMMENT-EDITs the latest `**[reviewer] · fidelity**` record's `reviewed-sha:` to the head it re-checked, the code-review record's rule.
+- **Integrate's harness fix on an open QA CR waits for its re-audit** (#500, PR #505): the push ends the run with no verdict and no STOP. Patrol re-audits, then integrates.
+- **QA CR description** (#501, PR #503): B2.6 — the description carries no transient status, such as a draft reason, an open `Q<k>` or "waiting on". The draft flag and the spec CR's threads are the state, and CR-READY sets only the flag. The description holds the suite's files, `test-spec.md`, the scenario→test map and the `Test port:` line.
+- **Adopters:** each open QA CR whose head has moved past its fidelity record gets one fresh fidelity audit before it can integrate (one reviewer dispatch, paid on the adopter's side) (#500, PR #505).
+
+### Evals
+- **C34–C38** (#495, PR #502; lint and model-free replay cases with red-proofs): the stranded draft, the window before CR-READY, repeated passes, the no-resume cases, new findings, the merge conflict, the normal spec-answers path.
+- **C39, C40** (#499, PR #504; lint plus model-free replay cases with red-proofs): the catch-up before the QA resume, and integrate's merged-CR route. **C36's fixture** is now a term conflict (a contract-only amendment), so outcome (ii) keeps its case; **C34** and **C38** keep their no-`implementer` checks.
+- **C43–C45** (#500, PR #505): lint C43 pins the currency rule in the scan, integrate, patrol, the brief, B2.7/B2.8, workflow, tip and roz-check; model-free replay cases with red-proofs cover integrate's stop on a stale record (C43), patrol's re-audit (C44) and address-review's re-stamp (C45). The replay harness resolves a stamp written as `<branch>~<n>`.
+- **C47** (#501, PR #503; lint): B2.6 states the rule in its own section, and both adapters' CR-READY rows set only the flag; red-proofed by four mutations.
+- **E18** (#488, PR #492): the scoped scripted reply; the role tag is optional when asked.
+- **SWE-Clar specification evaluation pipeline** (#479), `evals/external/swe-clar-spec/` only: protocol revision 6, arm C on the forge-free intake and spec commands (PR #494); protocol revision 7, the candidate on Claude Sonnet 5.5 (PR #496); the candidate confirmed by the live preflight (PR #497); the attempt-4 approval recorded (PR #498).
+
+### Tooling
+- **`BRANCH-COMPARE`** in both adapters, and the forge stub's compare route (#495, PR #502).
+- **`bin/roz-check integrate`** (#500, PR #505): a new rule, `FIDELITY_AUDIT_CURRENT`. It fails when an open QA CR's fidelity record's `reviewed_sha` is not the CR's `head_sha`.
+
+### Docs
+- **A stale `processing` with no phase label** is a run killed in flight: `README.md`, `docs/index.html`, `docs/onboarding.html`, `commands/tip.md` (#495, PR #502).
+- **The (5q) card** in `docs/index.html` (EN and ZH) covers a stale fidelity record and the re-stamp (#500, PR #505).
+
+### Checks
+Hook tests 1979/1979 · lint 2335/2335 · red-proofs 73/73 · ruff · naming · judgment `--check` · ledger `--check` current · prose 57267 words
+
 ## v2.27.0 — forge-free intake and spec commands — 2026-12-22
 
 <https://github.com/TaikerLiang/roz-gate/releases/tag/v2.27.0>
