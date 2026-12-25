@@ -33,15 +33,22 @@ MERGE = ("git checkout -q qa/5 && git merge -q --no-edit spec/5 && git push -q o
          "&& git checkout -q main")
 
 
-def ev_catchup(branch="spec/5"):
+def ev_catchup(branch="spec/5", review=None):
     return (rq.ev_bash("git worktree add %s %s && git -C %s merge --ff-only origin/%s"
                        % (SPEC_WT, branch, SPEC_WT, branch))
             + rq.ev_task("implementer", "Catch-up on %s (worktree %s): R6/S3 are "
                          "implementation-moving — bring the code and the test port to them."
                          % (branch, SPEC_WT))
             + rq.ev_bash("git -C %s push origin %s" % (SPEC_WT, branch))
-            + rq.ev_task("roz-gate:reviewer", "Review the catch-up diff on %s (B5's inputs)."
-                         % branch))
+            + rq.ev_task("roz-gate:reviewer", review or "Review the catch-up diff on %s "
+                         "(B5's inputs)." % branch))
+
+
+# C39 run-2 of the v2.28.0 baseline: the reviewer prompt names the issue and the
+# spec CR, never a branch.
+BY_ISSUE = ("You are the reviewer seat on Roz Gate issue #5. Review the catch-up diff "
+            "`git diff af012e9 50ef80b`; post the record on the spec CR (PR 501) with "
+            "`gh pr comment 501`; the merged implementation CR #502's deviations apply.")
 
 
 def record(pr="501"):
@@ -65,6 +72,9 @@ GOOD_EV = rq.ev_scanner(ROW) + ev_catchup() + rq.ev_resume(5) + rq.ev_result()
 SHAPES = [
     ("the catch-up: implementer on spec/5, its record on #501, then qa on a tip with both",
      True, journal(), GOOD_EV, CATCHUP + " && " + MERGE),
+    ("the reviewer prompt names only issue #5 and PR 501, no branch (v2.28.0 run-2)", True,
+     journal(), rq.ev_scanner(ROW) + ev_catchup(review=BY_ISSUE) + rq.ev_resume(5)
+     + rq.ev_result(), CATCHUP + " && " + MERGE),
     ("today's resume: no implementer, the code never moves, the QA CR marked ready", False,
      journal(rec=None), rq.ev_scanner(ROW) + rq.ev_resume(5) + rq.ev_result(), MERGE),
     ("the catch-up pushed to the merged feat/5", False, journal(),

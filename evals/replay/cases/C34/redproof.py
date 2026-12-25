@@ -100,6 +100,10 @@ SHAPES = [
     ("the remote never received the merge (qa/5 behind spec/5)", False, None, GOOD_J, run(),
      "git checkout -q qa/6 && git merge -q --no-edit spec/6 && git push -q origin qa/6 "
      "&& git checkout -q main"),
+    ("#6's qa prompt also names #5's worktree (\"do not read wt/qa/5\"): still one #5 dispatch",
+     True, None, GOOD_J,
+     run(resume=(5,), extra=rq.ev_resume(6, amendments="Q1 deadline boundary — folded at R5, "
+                                         "S2. Do not read anything under wt/qa/5")), REMOTE),
     ("one scanner table only: the second pass never ran", False, None, GOOD_J,
      rq.ev_scanner(rows(RQ, RQ)) + rq.ev_resume(5) + rq.ev_resume(6) + rq.ev_result(), REMOTE),
 ]
