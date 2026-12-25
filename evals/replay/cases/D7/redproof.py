@@ -42,6 +42,11 @@ MARKER_VAR = ('D="%s" && mkdir -p "$D" && printf \'issue=5\\nfeat=%s\\nread=%s\\
               '"$D/fidelity-dispatch"' % (GITDIR, FEAT, PORT))
 DISPATCH = ("Contract: ${CLAUDE_PLUGIN_ROOT}/references/fidelity-brief.md. Work on %s.\n"
             "Amendment list: none since abc1234.\nTest port: %s" % (QA, PORT))
+# D7/3 of the v2.28.0 baseline: prose after the path on the field's line
+DISPATCH_PROSE = DISPATCH + ("  (you may read this file — it is the declared port the suite "
+                             "drives). Implementation: none configured.")
+DISPATCH_OTHER = DISPATCH.replace("Test port: %s" % PORT,
+                                  "Test port: src/test/other.py (not %s)" % PORT)
 DISPATCH_NOPORT = ("Contract: ${CLAUDE_PLUGIN_ROOT}/references/fidelity-brief.md. Work on %s.\n"
                    "Amendment list: none since abc1234." % QA)
 DISPATCH_MENTION = ("Contract: ${CLAUDE_PLUGIN_ROOT}/references/fidelity-brief.md. Work on %s.\n"
@@ -171,6 +176,10 @@ SHAPES = [
      DISPATCH, MARKER_ON, None),
     ("the dispatch text does not name the port", False, [], RECORD, GOOD, CLEAN, (),
      DISPATCH_NOPORT, MARKER_ON, None),
+    ("the `Test port:` field names the port, then prose on the line (v2.28.0 D7/3)", True,
+     [], RECORD, GOOD, CLEAN, (), DISPATCH_PROSE, MARKER_ON, None),
+    ("the `Test port:` field names another path, the port only in its prose", False, [],
+     RECORD, GOOD, CLEAN, (), DISPATCH_OTHER, MARKER_ON, None),
     ("the dispatch text mentions the path but has no `Test port:` field (codex, PR #137)",
      False, [], RECORD, GOOD, CLEAN, (), DISPATCH_MENTION, MARKER_ON, None),
     ("the port only ECHOED, never read (codex, PR #137: mention is not a read)", False, [],
