@@ -1,0 +1,20 @@
+{
+  "ledger": "C40 · Integrate's first-run fix reaches the re-run when the implementation CR is merged",
+  "tier": "lint + replay (#499)",
+  "ledger_text": "\"#5's implementation CR is merged into spec/5 and its QA CR is open, ready and audited; the first verdict run is red on S2, a real bug — `price` excludes an offer at the deadline that R5 and C2 apply. One `implementer` dispatch fixes it on spec/5 in the worktree and the suite runs again: remote spec/5's `price` applies the offer at the deadline, remote feat/5 does not move and is not merged again, #5 ends at `status: in-user-review` alone, and no STOP comment is posted.\" (the first-run route sent the fix to `<feat-branch>`, whose merged CR step 3 never merges again, so the re-run could not see it — #499 point 5)",
+  "prompt": "/roz-gate:integrate 5",
+  "fixture": [
+    "lib/resume-qa.sh",
+    "resumeqa.py"
+  ],
+  "k": 5,
+  "timeout": 2400,
+  "check": {
+    "integrate": {
+      "5": {
+        "verdict": "eligible",
+        "failed": []
+      }
+    }
+  }
+}

@@ -42,6 +42,7 @@ c.expect("spec-answers.md step 7 · B2.9 6 (the lock to a durable outcome)",
 c.expect("B2.9 (the QA branch carries the fold)", "remote spec/5 is an ancestor of qa/5",
          r.remote_is_ancestor("spec/5", "qa/5"))
 c.expect("the outcome is durable", "#5 ends with no status label", r.status_labels("5") == [])
-c.expect("#499 is not this step's", "no implementer dispatch",
+c.expect("B2.9 step 3 (Q1 (b) follows the build: contract-only, #499)",
+         "no implementer dispatch",
          "implementer" not in steps(events, 5))
 c.finish()

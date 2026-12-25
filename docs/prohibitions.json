@@ -4576,16 +4576,17 @@
     },
     {
       "id": "P232",
-      "rule": "Patrol's resume-qa action never folds an answer or dispatches `implementer`; it writes the QA resume (B2.9) alone",
+      "rule": "Patrol's resume-qa action never folds an answer, and dispatches `implementer` only through B2.9's implementation catch-up (#499)",
       "class": "guarded-by-case",
       "owner": "commands/patrol.md",
       "evidence": [
-        "C34"
+        "C34",
+        "C39"
       ],
       "sources": [
         {
           "file": "commands/patrol.md",
-          "quote": "It never folds or dispatches `implementer` (#499)"
+          "quote": "It never folds; it dispatches `implementer` only through B2.9's"
         }
       ]
     }

@@ -223,8 +223,11 @@ depends on where the issue is — decided by CR-FIND for `<feat-branch>` /
   pre-amendment contract, so, holding the lock, run **the QA resume**
   (`references/next-stage-path-b2.md` B2.9, every step) —
   naming any `· deferred` item step 5 resolved by default, so the seat
-  builds to its recommendation (`(assumed)`). It ends in exactly one
-  outcome — ready, back to spec review, or the STOP exit — and removes
+  builds to its recommendation (`(assumed)`). An amendment that moves the
+  built code reaches `implementer` on `<spec-branch>`, in this run's
+  worktree, before `qa` resumes — B2.9's **implementation catch-up** (#499:
+  the implementation CR is merged, so nothing else sends it there). It ends
+  in exactly one outcome — ready, back to spec review, or the STOP exit — and removes
   `status: processing` **last**, after the outcome, not at the push (#495:
   a run killed between a label removal and the resume left an issue
   nothing would ever move). Report the amendment and the outcome.

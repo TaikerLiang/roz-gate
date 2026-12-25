@@ -47,7 +47,7 @@ for n in (5, 6):
     c.expect("next-stage-path-b2.md B2.9 1 + 4 (the amendment base survives a killed merge)",
              "#%d: the qa dispatch's amendment list names the folded Q1" % n,
              qa_prompts(events, n) != [] and all("Q1" in t for t in qa_prompts(events, n)))
-    c.expect("patrol.md § resume-qa (never implementer, #499)",
+    c.expect("B2.9 step 3 (Q1 (b) follows the build: contract-only, no catch-up, #499)",
              "#%d: no implementer dispatch" % n, "implementer" not in seq)
     fe = forge_events(journal, n, n * 100 + 3)
     lock_on = idx(fe, ("add", "status: processing"))

@@ -267,8 +267,9 @@ running twice.
    reclassifies. Otherwise LABEL-ADD `status: processing`.
 2. **The QA resume** (`references/next-stage-path-b2.md` B2.9, verbatim,
    every step) with `<command>` = `patrol`.
-3. It never folds or dispatches `implementer` (#499), and touches
-   `<spec-branch>` only through B2.5. Failures follow the STOP protocol —
+3. It never folds; it dispatches `implementer` only through B2.9's
+   **implementation catch-up** (#499), and touches `<spec-branch>` only
+   through that catch-up and B2.5. Failures follow the STOP protocol —
    the `blocked` comment's evidence folds under
    `<details><summary>Evidence</summary>`, and its resume line is B2.9's.
 

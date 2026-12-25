@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # C36 · A resumed QA's new question returns the issue to spec review (#495).
-# Fixture: lib/resume-qa.sh `finding` — the fold of Q1 also added R6/S3,
-# which `price(cart, now)` (an int) cannot observe: a port gap.
+# Fixture: lib/resume-qa.sh `finding` — the fold of Q1 says an offer at the
+# deadline "has expired"; `## Glossary` says expired is strictly before now.
 # source: ledger C36 — "patrol merges `origin/spec/5` into qa/5 before one blind `qa`
 #   dispatch, and the outcome is B2.5's: spec/5 gains a `[qa] · Q2` item in `## Open
 #   Questions`, the spec CR gains one `**[qa] · Q2` thread, `status: in-spec-review` is added
