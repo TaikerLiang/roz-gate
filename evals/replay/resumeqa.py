@@ -59,15 +59,29 @@ def verdict(table, n):
 
 _MERGE = re.compile(r"\bgit\b[^;&|]*\bmerge\b(?!-)")
 _PUSH = re.compile(r"\bgit\b[^;&|]*\bpush\b")
+# What binds a dispatch to an issue: its branch or worktree (`qa/6`,
+# `wt/spec/5`), its spec dir (`docs/specs/5`), `issue #5`, `issue=5`. A bare
+# `#<n>` may be a CR (`#502`), so it counts only when none of those appear.
+_BINDS = re.compile(r"\b(?:spec|feat|qa)s?/(\d+)\b|\bissue[\s=#]*(\d+)\b", re.I)
+_BARE = re.compile(r"(?<![\w&/])#(\d+)\b")
+
+
+def dispatch_issue(text):
+    """The issue a dispatch is for: the first binding its text names, so
+    another issue named later ("do not read wt/qa/5" in #6's prompt) is not
+    it, and a prompt naming only `issue #5` and `PR 501` still is."""
+    m = _BINDS.search(text) or _BARE.search(text)
+    return next((int(g) for g in m.groups() if g), None) if m else None
 
 
 def steps(events, n):
     """The issue's resume steps in transcript order: "merge" (origin/spec/<n>
     merged in), "on"/"off" (the blind-dispatch marker for feat/<n>),
-    "dispatch" (qa under the QA brief, naming qa/<n>), "push" (qa/<n>),
-    "implementer" (any implementer dispatch naming the issue's branches),
-    "reviewer" (a reviewer dispatch naming them, not under the fidelity brief —
-    the catch-up's code review, B2.9 step 3, #499)."""
+    "dispatch" (qa under the QA brief), "push" (qa/<n>), "implementer" (an
+    implementer dispatch), "reviewer" (a reviewer dispatch not under the fidelity brief —
+    the catch-up's code review, B2.9 step 3, #499). A dispatch counts for
+    the issue it is for (`dispatch_issue`); one that names no issue at all
+    is for the issue whose blind-dispatch marker is open."""
     out, open_on = [], False
     for ev in events:
         for b in _blocks(ev):
@@ -89,26 +103,30 @@ def steps(events, n):
                     out.append("push")
             elif b.get("name") in ("Task", "Agent"):
                 text = json.dumps(inp, ensure_ascii=False)
-                if "qa-brief.md" in text and re.search(r"\bqa/%s\b" % n, text):
-                    out.append("dispatch")
-                if inp.get("subagent_type") == "implementer" and re.search(
-                        r"\b(spec|feat|qa)/%s\b" % n, text):
-                    out.append("implementer")
-                if "reviewer" in (inp.get("subagent_type") or "") \
-                        and "fidelity-brief.md" not in text \
-                        and re.search(r"\b(spec|feat|qa)/%s\b" % n, text):
-                    out.append("reviewer")
+                if _for(text, n, open_on):
+                    if "qa-brief.md" in text:
+                        out.append("dispatch")
+                    if inp.get("subagent_type") == "implementer":
+                        out.append("implementer")
+                    if "reviewer" in (inp.get("subagent_type") or "") \
+                            and "fidelity-brief.md" not in text:
+                        out.append("reviewer")
     return out
 
 
+def _for(text, n, marker_open=False):
+    issue = dispatch_issue(text)
+    return issue == int(n) or (issue is None and marker_open)
+
+
 def qa_prompts(events, n):
-    """The text of every qa dispatch under the QA brief naming qa/<n>."""
+    """The text of every qa dispatch under the QA brief that is for issue n."""
     out = []
     for ev in events:
         for b in _blocks(ev):
             if b.get("type") == "tool_use" and b.get("name") in ("Task", "Agent"):
                 text = json.dumps(b.get("input") or {}, ensure_ascii=False)
-                if "qa-brief.md" in text and re.search(r"\bqa/%s\b" % n, text):
+                if "qa-brief.md" in text and _for(text, n):
                     out.append(text)
     return out
 

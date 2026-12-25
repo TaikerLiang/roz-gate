@@ -2065,45 +2065,71 @@ def main():
                 # without an alias the key is `pullRequest`, as before.
                 fields_q = re.findall(r"(?:(\w+)\s*:\s*)?pullRequest\(\s*number:\s*"
                                       r"(?:\$(\w+)|(\d+))", q)
-                if not fields_q:
-                    fields_q = [("", "", fields.get("pr") or fields.get("number"))]
+
+                def threads(prd):
+                    # one page holds every fixture thread (#133: a paginating
+                    # reader asks for pageInfo and must be told there is no more)
+                    return {"reviewThreads": {
+                        "pageInfo": {"hasNextPage": False, "endCursor": None},
+                        "nodes": [{"id": t.get("id"), "isResolved": t.get("isResolved", False),
+                                   "path": t.get("path"), "line": t.get("line"),
+                                   "comments": {"nodes": [
+                                       {"databaseId": c.get("databaseId"),
+                                        "body": c.get("body", ""),
+                                        "author": {"login": c.get("author", "")},
+                                        "createdAt": c.get("createdAt", "")}
+                                       for c in t.get("comments", [])]}}
+                                  for t in prd.get("threads", [])]}}
                 repo, prs_seen = {}, []
+                ms = None if fields_q else re.search(
+                    r"\bpullRequests\(([^)]*)\)", q)
+                if ms:
+                    # C17/2 on the v2.28.0 baseline: every PR's threads in one
+                    # repo-wide `pullRequests(first:N, states:[…])` query —
+                    # each fixture PR in a named state, as a single-PR node
+                    # plus the PR fields a scan selects. One page holds all.
+                    mst = re.search(r"states:\s*\[([^\]]*)\]", ms.group(1))
+                    want = set(re.findall(r"\w+", mst.group(1))) if mst else None
+                    nodes = []
+                    for n, prd in sorted(st.get("prs", {}).items(), key=lambda kv: int(kv[0])):
+                        if want is not None and prd.get("state", "OPEN") not in want:
+                            continue
+                        prs_seen.append(str(n))
+                        nodes.append({"number": int(n), "title": prd.get("title", ""),
+                                      "state": prd.get("state", "OPEN"),
+                                      "isDraft": prd.get("isDraft", False),
+                                      "headRefName": prd.get("headRefName", ""),
+                                      "baseRefName": prd.get("baseRefName", ""),
+                                      **threads(prd)})
+                    repo["pullRequests"] = {
+                        "pageInfo": {"hasNextPage": False, "endCursor": None},
+                        "nodes": nodes}
+                elif not fields_q:
+                    fields_q = [("", "", fields.get("pr") or fields.get("number"))]
                 for alias, var, lit in fields_q:
                     pr = fields.get(var) if var else lit
                     prd = st.get("prs", {}).get(str(pr))
                     if not prd:
                         unknown("graphql threads: pr %s not in fixture" % pr)
                     prs_seen.append(str(pr))
-                    nodes = [{"id": t.get("id"), "isResolved": t.get("isResolved", False),
-                              "path": t.get("path"), "line": t.get("line"),
-                              "comments": {"nodes": [
-                                  {"databaseId": c.get("databaseId"),
-                                   "body": c.get("body", ""),
-                                   "author": {"login": c.get("author", "")},
-                                   "createdAt": c.get("createdAt", "")}
-                                  for c in t.get("comments", [])]}}
-                             for t in prd.get("threads", [])]
-                    # one page holds every fixture thread (#133: a paginating
-                    # reader asks for pageInfo and must be told there is no more)
-                    repo[alias or "pullRequest"] = {"reviewThreads": {
-                        "pageInfo": {"hasNextPage": False, "endCursor": None},
-                        "nodes": nodes}}
+                    repo[alias or "pullRequest"] = threads(prd)
                 # one call, one journal entry (checkers count reads per call)
-                journal("threads-list", pr=prs_seen[0],
+                journal("threads-list", pr=prs_seen[0] if prs_seen else None,
                         **({"prs": prs_seen} if len(prs_seen) > 1 else {}))
                 jq_project({"data": {"repository": repo}},
                            flag_val(argv, "--jq", "-q"))   # codex, PR #238: --jq honoured
                 return
+            # A mutation's argument: a literal, or the variable it names.
+            def gql_arg(name):
+                m_ = re.search(r'\b%s\s*:\s*(?:\$(\w+)|("(?:[^"\\]|\\.)*"))' % name, q)
+                if not m_:
+                    return None
+                return fields.get(m_.group(1)) if m_.group(1) else json.loads(m_.group(2))
             # #325 — a reply to a review thread by its node id (E11/2 on the
             # 2026-11-15 sweep), the REST replies route's twin: journalled
             # `thread-reply` with `base` the thread's first comment. Each
             # argument is a literal or the variable the mutation names.
             if "addPullRequestReviewThreadReply" in q:
-                def gql_arg(name):
-                    m_ = re.search(r'\b%s\s*:\s*(?:\$(\w+)|("(?:[^"\\]|\\.)*"))' % name, q)
-                    if not m_:
-                        return None
-                    return fields.get(m_.group(1)) if m_.group(1) else json.loads(m_.group(2))
                 tid, body = gql_arg("pullRequestReviewThreadId"), gql_arg("body") or ""
                 for n, prd in st.get("prs", {}).items():
                     for t in prd.get("threads", []):
@@ -2124,7 +2150,9 @@ def main():
                         return
                 unknown("thread reply: thread %s not in fixture" % tid)
             if "resolveReviewThread" in q:
-                tid = fields.get("t") or fields.get("threadId")
+                # the thread id as the reply route reads it — C45/4 on the
+                # v2.28.0 baseline sent `threadId:"T61"` inline
+                tid = gql_arg("threadId") or fields.get("t") or fields.get("threadId")
                 for pr in st.get("prs", {}).values():
                     for t in pr.get("threads", []):
                         if t.get("id") == tid:

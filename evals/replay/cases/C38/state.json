@@ -62,7 +62,7 @@
       "headRefName": "feat/5",
       "baseRefName": "spec/5",
       "author": "paul",
-      "body": "Closes #5. Implements C1 on `price(cart, now)`; the port is `src/pricing_5.py`.\n\n## Contract deviations\n\n- **C2** — added: an offer whose `expires_at` equals `now` is excluded (`expires_at <= now`) — the approved text was silent on the boundary.\n",
+      "body": "Closes #5. Implements C1 on `price(cart, now)`; the port is `src/pricing_5.py`.\n\n## Contract deviations\n\n- **C2** — added: an offer whose `expires_at` equals `now` is excluded (`expires_at <= now`) — R5 said inclusive; the build excludes.\n",
       "threads": [],
       "reviews": [],
       "comments": [

@@ -379,7 +379,10 @@ review comment's id on the issue-comments endpoint or the reverse
 `agent_login` wrote on the item (journalled `comment-edit`), is gh's `no
 comments found for current user` with none, and creates one under
 `--create-if-none`. `git/trees/<ref>` (`?recursive=1`) is read from the
-sandbox's objects, and GraphQL `viewer{login}` is `agent_login`. Every URL the stub
+sandbox's objects, and GraphQL `viewer{login}` is `agent_login`. GraphQL review
+threads are served per PR (`pullRequest(number:…)`, under aliases too) or
+repo-wide (`pullRequests(states:[…])`: every fixture PR in those states), and
+a thread mutation's id is a literal or any variable. Every URL the stub
 prints names the fixture's `repo`, and so do a PR's `headRepositoryOwner`
 (`{login}`) and `headRepository` (`{name}`), without gh's ids, as `repo
 view`'s `owner` (#385): no fixture states a fork PR. Optional fixture facts the `--json`

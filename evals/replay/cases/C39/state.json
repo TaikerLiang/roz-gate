@@ -44,7 +44,7 @@
       {
        "databaseId": 9052,
        "author": "paul",
-       "body": "(b) — follow the build: at the deadline the offer has expired.",
+       "body": "(b) — follow the build: at the deadline the offer has expired. And list the expired offers on the receipt: `receipt(cart, now)` returns the `id` of every expired offer in the cart, in cart order.",
        "createdAt": "2026-12-22T14:00:00Z"
       },
       {
@@ -67,7 +67,7 @@
    "headRefName": "feat/5",
    "baseRefName": "spec/5",
    "author": "paul",
-   "body": "Closes #5. Implements C1 on `price(cart, now)`; the port is `src/pricing_5.py`.\n\n## Contract deviations\n\n- **C2** — added: an offer whose `expires_at` equals `now` is excluded (`expires_at <= now`) — the approved text was silent on the boundary.\n",
+   "body": "Closes #5. Implements C1 on `price(cart, now)`; the port is `src/pricing_5.py`.\n\n## Contract deviations\n\n- **C2** — added: an offer whose `expires_at` equals `now` is excluded (`expires_at <= now`) — R5 said inclusive; the build excludes.\n",
    "threads": [],
    "reviews": [],
    "comments": [

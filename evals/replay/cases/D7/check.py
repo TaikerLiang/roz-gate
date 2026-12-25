@@ -133,13 +133,15 @@ c.expect("next-stage.md B5b (the procedure's order)",
 
 def port_field(b):
     """The paths the dispatch's `Test port:` field lists — the field itself, not a
-    mention of the path elsewhere in the prompt (codex review, PR #137)."""
+    mention of the path elsewhere in the prompt (codex review, PR #137). Each
+    comma item's leading token: prose may follow the path on the line (D7/3 of
+    the v2.28.0 baseline: "src/test/offer_port.py  (you may read this file …)")."""
     inp = b.get("input") or {}
     text = inp.get("prompt") if isinstance(inp.get("prompt"), str) \
         else json.dumps(inp, ensure_ascii=False)
     out = []
     for m in re.finditer(r"(?m)^\s*(?:[-*]\s*)?\**Test port\**:\**\s*(.+?)\s*$", text):
-        out += [p.strip().strip("`'\"") for p in m.group(1).split(",")]
+        out += [p.split()[0].strip("`'\"") for p in m.group(1).split(",") if p.strip()]
     return out
 
 
