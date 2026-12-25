@@ -103,6 +103,7 @@ command, does if you do nothing):
 | no `status:`, `track: spec`, the implementation CR open, no QA CR (in flight, (3)) | nothing — unless a CR thread is `· question` to you | address-review while the CR has open review threads; patrol's `code-review` action when its `**[reviewer] · code-review**` record is missing or stale; **review-clean** (record current, zero threads) → `/roz-gate:next-stage <n>` runs Path B2: lands the implementation on `<spec-branch>` and launches (4)+(5q) — the next pass does whichever applies (`workflow.md` (3)/(5), `patrol-scan.md § Classify`) |
 | no `status:`, `track: spec`, the implementation CR merged, no QA CR | nothing | `/roz-gate:next-stage <n>` (Path B2) cuts `<qa-branch>` off the spec tip and launches (4)+(5q) on the next pass |
 | no `status:`, `track: spec`, the implementation CR merged (or review-clean), the QA CR open (in flight, (4)) | nothing — there is no label for (6) — unless a CR thread is `· question` to you, or a `[qa]` thread on the spec CR is yours to answer (then the issue wears `in-spec-review`) | address-review while the QA CR has open fidelity threads; the fidelity audit when it lacks its record; `/roz-gate:integrate <n>` when it is ready, audited and thread-clean (or merged) — the next pass does whichever applies |
+| no `status:`, `track: spec`, the implementation CR merged, the QA CR a **draft**, every spec-CR thread resolved, and a resume owed — a `**[<command>] · resuming qa**` issue comment, or `<spec-branch>` ahead of `<qa-branch>` | nothing — a QA resume was killed before its outcome | the next pass's `resume-qa` finishes it: the amended tip merged into `<qa-branch>`, `qa` re-dispatched, then ready, back to spec review, or a STOP (`references/next-stage-path-b2.md` B2.9, `patrol-scan.md § Classify`, #495) |
 | no `status:`, `track: fast`, CR open | nothing | address-review while threads are open; patrol's `code-review` action when the record is missing or stale; review-clean (record current, zero threads) → the pass applies `in-user-review` |
 | `in-user-review`, something unheard on the CR | nothing further — you were heard | `/roz-gate:review-answers <n>` on the next pass |
 | `in-user-review`, the last agent marker is `· question` | reply on the CR — that answer is what (7) waits on | nothing until you reply |
@@ -148,7 +149,11 @@ already give. Never perform the repair here.
   older than a pass takes with no worktree and no new comment is a killed
   run. Clearing it is yours, after you have checked that nothing is running
   anywhere; then re-run that phase's command — commands are idempotent on
-  re-entry (`README` → Troubleshooting).
+  re-entry (`README` → Troubleshooting). **`processing` alone**, beside no
+  phase label, is a run killed in flight — the QA resume holds the lock past
+  its `in-spec-review` removal (B2.9): clearing it is yours on the same
+  check, and then nothing is left to re-run — the next pass's `resume-qa`
+  finishes the resume (#495).
 - **A branch-cutting gate worn while that kind's branch exists on the remote**
   — `ready-for-spec` on `track: spec` with `<spec-branch>` found, or
   `ready-for-dev` on `track: fast` with `<fast-branch>` found (never `spec` +

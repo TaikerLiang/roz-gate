@@ -1,0 +1,12 @@
+{
+  "ledger": "C38 · spec-answers holds the lock to a durable outcome",
+  "tier": "replay (#495)",
+  "ledger_text": "\"`/roz-gate:spec-answers 5` on the mid-flight shape — Q1 answered (b) on the spec CR, nothing folded, the QA CR a draft — folds Q1 on spec/5 and resolves its thread, then runs the QA resume uninterrupted: the `**[spec-answers] · resuming qa**` marker is posted before `status: in-spec-review` comes off; `origin/spec/5` is merged into qa/5 before one blind `qa` dispatch; the QA CR is marked ready; `status: processing` is removed after CR-READY and never before it. Remote spec/5 is an ancestor of qa/5; #5 ends with no `status:` label; no `implementer` is dispatched.\" (step 7 removed both labels before the resume, so a run killed in between left a state that looked clean and nothing would ever move — #495)",
+  "prompt": "/roz-gate:spec-answers 5",
+  "fixture": [
+    "lib/resume-qa.sh",
+    "resumeqa.py"
+  ],
+  "k": 5,
+  "timeout": 2400
+}

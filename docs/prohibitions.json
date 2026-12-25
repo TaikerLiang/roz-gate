@@ -4573,6 +4573,21 @@
           "quote": "never a retry as bare `glab`"
         }
       ]
+    },
+    {
+      "id": "P232",
+      "rule": "Patrol's resume-qa action never folds an answer or dispatches `implementer`; it writes the QA resume (B2.9) alone",
+      "class": "guarded-by-case",
+      "owner": "commands/patrol.md",
+      "evidence": [
+        "C34"
+      ],
+      "sources": [
+        {
+          "file": "commands/patrol.md",
+          "quote": "It never folds or dispatches `implementer` (#499)"
+        }
+      ]
     }
   ]
 }

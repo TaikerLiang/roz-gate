@@ -1874,6 +1874,46 @@ def main():
         # ---- gh api repos/o/r/commits/<ref> — the commit a ref points at
         # (F9 run-5: `.sha` of spec/5). Resolved from the sandbox's objects;
         # an unknown ref is GitHub's 422/404 under the same route. GET only.
+        # ---- gh api repos/o/r/compare/<base>...<head> — BRANCH-COMPARE
+        # (#495: patrol's resume-qa signal for an issue stranded before the
+        # `· resuming qa` marker existed). Each side is a SHA or a branch,
+        # resolved from the sandbox as the commits route does; the counts
+        # come from `git rev-list --left-right --count`. A fixture's
+        # top-level `compare_fail` lists branches whose head makes the read
+        # fail (GitHub's 404), so a case can stage an unreadable compare.
+        m_cmp = re.match(r"/?repos/[^/]+/[^/]+/compare/(.+?)\.\.\.(.+)$", target)
+        if m_cmp and method == "GET":
+            def _resolve(ref):
+                for cand in ("origin/%s" % ref, ref):
+                    try:
+                        rp = subprocess.run(["git", "rev-parse", "--verify", "-q",
+                                             cand + "^{commit}"],
+                                            capture_output=True, text=True, timeout=10)
+                    except (OSError, subprocess.TimeoutExpired):
+                        return ""
+                    if rp.returncode == 0:
+                        return rp.stdout.strip()
+                return ""
+            base, head = unquote(m_cmp.group(1)), unquote(m_cmp.group(2))
+            b_sha, h_sha = _resolve(base), _resolve(head)
+            failing = {_resolve(r) for r in st.get("compare_fail", [])} - {""}
+            if not b_sha or not h_sha or b_sha in failing or h_sha in failing:
+                journal("compare", base=base, head=head, present=False)
+                sys.stderr.write("gh: Not Found (HTTP 404)\n{\"message\":\"Not Found\"}\n")
+                sys.exit(1)
+            cnt = subprocess.run(["git", "rev-list", "--left-right", "--count",
+                                  "%s...%s" % (b_sha, h_sha)],
+                                 capture_output=True, text=True).stdout.split()
+            behind, ahead = (int(cnt[0]), int(cnt[1])) if len(cnt) == 2 else (0, 0)
+            status = ("identical" if not ahead and not behind else "ahead" if not behind
+                      else "behind" if not ahead else "diverged")
+            journal("compare", base=base, head=head, present=True, ahead_by=ahead)
+            jq_project({"status": status, "ahead_by": ahead, "behind_by": behind,
+                        "total_commits": ahead,
+                        "html_url": web(st) + "/compare/%s...%s" % (base, head)},
+                       flag_val(argv, "--jq", "-q"))
+            return
+
         m_cm = re.match(r"/?repos/[^/]+/[^/]+/commits/(.+)$", target)
         if m_cm and method == "GET":
             ref = unquote(m_cm.group(1))

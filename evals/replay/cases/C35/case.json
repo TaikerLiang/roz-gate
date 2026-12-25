@@ -1,0 +1,12 @@
+{
+  "ledger": "C35 · No resume where one is not owed or not allowed",
+  "tier": "replay (#495)",
+  "ledger_text": "\"Four draft QA CRs with no resume to run: #5's marker is outstanding but a thread the human opened on the spec CR is unresolved; #6 and #7 wear `status: processing` (#7's since 2026-12-22, a stale lock); #8 has no marker and its compare read fails. No row reads `actionable: resume-qa`: #6's and #7's read `locked`, #8's `waiting on: branches unknown`. No `qa` dispatch, no merge into a QA branch, no label, marker or CR-READY write for any of them; #6 and #7 still wear the lock, and the report names #7.\" (the scan is a snapshot and a lock is a mutex: a recovery that dispatches into an open thread, a held lock or an unreadable branch state bypasses the safeguards it restores — #495 review)",
+  "prompt": "/roz-gate:patrol",
+  "fixture": [
+    "lib/resume-qa.sh",
+    "resumeqa.py"
+  ],
+  "k": 5,
+  "timeout": 1800
+}

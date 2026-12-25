@@ -69,6 +69,7 @@ Label names use the **space form**: `track: spec`, `track: fast`,
 | CR-FIND | `gh pr list --head <branch> --state open --json number,title,isDraft,baseRefName,state,url` (`--state all` when a command must also see merged CRs — `state` is `MERGED` for them, `url` is what the close-out comment cites) |
 | CR-VIEW | `gh pr view <pr> --json number,title,isDraft,state,headRefName` |
 | CR-MERGE | `gh pr merge <pr>` (the human's act at (7) — commands never run this) |
+| BRANCH-COMPARE | `gh api "repos/<owner>/<repo>/compare/<base-sha>...<head-sha>" --jq .ahead_by` — the number of commits `<head-sha>` has that `<base-sha>` lacks (patrol's `resume-qa` signal only, `references/patrol-scan.md`: base = `<qa-branch>`'s head, head = `<spec-branch>`'s, both SHAs from the resolver's JSON: a SHA needs no branch-name escaping). A non-zero exit is a **failed read**, not a count of `0` (#495) |
 
 ## Review threads
 

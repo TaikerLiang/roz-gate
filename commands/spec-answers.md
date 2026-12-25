@@ -218,25 +218,16 @@ depends on where the issue is — decided by CR-FIND for `<feat-branch>` /
 - **Mid-flight re-entry** — an open `<feat-branch>` or `<qa-branch>` CR exists
   (the thread was a contract ambiguity raised during (3) or (4), or one of
   QA's `[qa]` contract-review findings — since 2.0.0 the implementation CR
-  is normally already merged when QA's threads open): LABEL-REMOVE both
-  `status: in-spec-review` and `status: processing`, then re-dispatch the
-  paused side (normally `qa`) with the amended contract so it resumes —
+  is normally already merged when QA's threads open): the fold landed on
+  `<spec-branch>` (step 6) and `<qa-branch>` still carries the
+  pre-amendment contract, so, holding the lock, run **the QA resume**
+  (`references/next-stage-path-b2.md` B2.9, every step) —
   naming any `· deferred` item step 5 resolved by default, so the seat
-  builds to its recommendation (`(assumed)`). The
-  fold landed on `<spec-branch>` (step 6); `<qa-branch>` still carries the
-  pre-amendment contract, so **bring the amended tip into the QA worktree
-  first**: `git fetch`, then
-  `git worktree add $(git rev-parse --git-common-dir)/roz-gate/wt/<qa-branch> <qa-branch>`
-  (a refusal — the branch is checked out elsewhere — is the STOP exit) and,
-  in that worktree, `git merge --no-edit origin/<spec-branch>` (a conflict is
-  the STOP exit, naming the files). Dispatch `qa` **into that worktree**
-  under the QA dispatch procedure (`references/next-stage-path-b2.md` B2.4, every step); commit
-  what it changed through the **commit** sub-agent and push `<qa-branch>`
-  from the returned `sha`; then `git worktree remove --force` that worktree
-  and `git worktree prune`. When
-  `qa` reports its suite complete **and no `[qa]` thread is still open**,
-  CR-READY its CR — until then it stays draft. Report the amendment and
-  what resumed.
+  builds to its recommendation (`(assumed)`). It ends in exactly one
+  outcome — ready, back to spec review, or the STOP exit — and removes
+  `status: processing` **last**, after the outcome, not at the push (#495:
+  a run killed between a label removal and the resume left an issue
+  nothing would ever move). Report the amendment and the outcome.
 - **Pre-QA re-entry** — the implementation CR is merged and no `<qa-branch>`
   CR exists (B2.4 stopped before its dispatch): this is not post-integration.
   LABEL-REMOVE both `status: in-spec-review` and `status: processing` and
@@ -301,7 +292,11 @@ issue delivers (never code this spec asks for) — the must-read names the
 missing code and the branch or issue that holds it and the resume line
 reads **To resume:** sync `<default_branch>` yourself, then clear
 `status: blocked`, apply `status: in-spec-review`; nothing to answer — run
-the remedy first. A fold never merges another branch into the
+the remedy first. A STOP inside **the QA resume** (step 7, B2.9 — the
+spec round already over, `status: in-spec-review` already off) re-enters
+from in flight: the resume line reads **To resume:** clear `status: blocked`
+— nothing else; patrol's `resume-qa` finishes the QA resume — and the
+`· resuming qa` marker stays (#495). A fold never merges another branch into the
 spec branch (guard-gate rule K denies it). Name the half-done thread if there is
 one — a folded-but-unresolved thread will be re-folded on re-run, and the human
 should know. Already-resolved threads are idempotent; a re-run skips them.

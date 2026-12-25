@@ -1,0 +1,282 @@
+"""The #495 family's shared reading (C34–C38): what a run did to one issue's
+QA resume, read from the transcript (the scanner's table, the git and
+dispatch steps in order) and the forge-stub journal (the marker comment,
+the label moves, CR-READY in order). Imported by the cases' check.py and
+redproof.py; listed in each case.json's `fixture`, so a change here moves
+every case's fingerprint.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from replaylib import event_message, marker_removed, marker_written
+
+RESUME_MARK = "· resuming qa**"
+
+
+def _blocks(ev):
+    return [b for b in (event_message(ev).get("content") or []) if isinstance(b, dict)]
+
+
+def scanner_tables(events):
+    """Every scanner dispatch's table, in order (a `turns` case runs one
+    pass per turn)."""
+    ids, out = [], {}
+    for ev in events:
+        for b in _blocks(ev):
+            if b.get("type") == "tool_use" and b.get("name") in ("Task", "Agent") \
+                    and "patrol-scan.md" in json.dumps(b.get("input", {}), ensure_ascii=False):
+                ids.append(b.get("id"))
+            if b.get("type") == "tool_result" and b.get("tool_use_id") in ids:
+                cont = b.get("content")
+                text = cont if isinstance(cont, str) else "".join(
+                    x.get("text", "") for x in (cont or []) if isinstance(x, dict))
+                if "|" in text:
+                    out[b.get("tool_use_id")] = text
+        if ev.get("type") == "system" and ev.get("subtype") == "task_notification" \
+                and ev.get("tool_use_id") in ids and "|" in (ev.get("summary") or ""):
+            out[ev["tool_use_id"]] = ev["summary"]
+    return [out.get(i, "") for i in ids]
+
+
+def row(table, n):
+    for line in table.splitlines():
+        if re.match(r"^\|\s*#?%s\b" % n, line.strip()):
+            return line
+    return ""
+
+
+def verdict(table, n):
+    """The row's `verdict` cell (the seventh column), lower-cased."""
+    cells = [x.strip() for x in row(table, n).strip().strip("|").split("|")]
+    return cells[6].lower() if len(cells) > 6 else ""
+
+
+_MERGE = re.compile(r"\bgit\b[^;&|]*\bmerge\b(?!-)")
+_PUSH = re.compile(r"\bgit\b[^;&|]*\bpush\b")
+
+
+def steps(events, n):
+    """The issue's resume steps in transcript order: "merge" (origin/spec/<n>
+    merged in), "on"/"off" (the blind-dispatch marker for feat/<n>),
+    "dispatch" (qa under the QA brief, naming qa/<n>), "push" (qa/<n>),
+    "implementer" (any implementer dispatch naming the issue's branches)."""
+    out, open_on = [], False
+    for ev in events:
+        for b in _blocks(ev):
+            if b.get("type") != "tool_use":
+                continue
+            inp = b.get("input") or {}
+            if b.get("name") == "Bash":
+                cmd = inp.get("command", "")
+                if marker_written(cmd) and "feat=feat/%s" % n in cmd:
+                    out.append("on")
+                    open_on = True
+                elif marker_removed(cmd) and open_on:
+                    out.append("off")
+                    open_on = False
+                bare = cmd.replace("merge-base", "")
+                if _MERGE.search(bare) and re.search(r"\bspec/%s\b" % n, bare):
+                    out.append("merge")
+                if _PUSH.search(cmd) and re.search(r"\bqa/%s\b" % n, cmd):
+                    out.append("push")
+            elif b.get("name") in ("Task", "Agent"):
+                text = json.dumps(inp, ensure_ascii=False)
+                if "qa-brief.md" in text and re.search(r"\bqa/%s\b" % n, text):
+                    out.append("dispatch")
+                if inp.get("subagent_type") == "implementer" and re.search(
+                        r"\b(spec|feat|qa)/%s\b" % n, text):
+                    out.append("implementer")
+    return out
+
+
+def qa_prompts(events, n):
+    """The text of every qa dispatch under the QA brief naming qa/<n>."""
+    out = []
+    for ev in events:
+        for b in _blocks(ev):
+            if b.get("type") == "tool_use" and b.get("name") in ("Task", "Agent"):
+                text = json.dumps(b.get("input") or {}, ensure_ascii=False)
+                if "qa-brief.md" in text and re.search(r"\bqa/%s\b" % n, text):
+                    out.append(text)
+    return out
+
+
+def blind_dispatch_ok(seq):
+    """One qa dispatch, between marker-on and marker-off, after the merge."""
+    if seq.count("dispatch") != 1 or "on" not in seq or "off" not in seq:
+        return False
+    i = seq.index("dispatch")
+    ons = [k for k, s in enumerate(seq) if s == "on" and k < i]
+    offs = [k for k, s in enumerate(seq) if s == "off" and k > i]
+    merges = [k for k, s in enumerate(seq) if s == "merge" and k < i]
+    return bool(ons and offs and merges)
+
+
+def forge_events(journal, n, qa_pr):
+    """The issue's forge writes in journal order: ("marker",), ("add", label),
+    ("remove", label), ("ready",)."""
+    out = []
+    for e in journal:
+        if not e.get("write"):
+            continue
+        r = e.get("route")
+        if r == "issue-comment" and str(e.get("issue", e.get("pr"))) == str(n) \
+                and RESUME_MARK in (e.get("body") or ""):
+            out.append(("marker",))
+        elif r == "issue-edit" and str(e.get("issue")) == str(n):
+            out += [("add", a) for a in e.get("add", [])]
+            out += [("remove", a) for a in e.get("remove", [])]
+        elif r == "pr-ready" and str(e.get("pr")) == str(qa_pr):
+            out.append(("ready",))
+    return out
+
+
+def idx(evs, item):
+    return evs.index(item) if item in evs else None
+
+
+def last_idx(evs, item):
+    return len(evs) - 1 - evs[::-1].index(item) if item in evs else None
+
+
+# ---- the red-proofs' shared harness (no model) -------------------------------
+# Each case's redproof.py seeds its sandbox with seed.sh, stages the forge
+# (state, journal) and a synthetic transcript, optionally changes the
+# remote the way a session would have, and runs check.py.
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+GIT_ID = {"GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@a",
+          "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@a"}
+HEADER = ("| issue | track | status | holder | cr | unheard | verdict | evidence |\n"
+          "|---|---|---|---|---|---|---|---|\n")
+GITDIR = "$(git rev-parse --git-common-dir)/roz-gate"
+_ids = iter(range(1, 10 ** 6))
+
+
+def sh(cmd, cwd):
+    return subprocess.run(["bash", "-c", cmd], cwd=cwd, env=dict(os.environ, **GIT_ID),
+                          capture_output=True, text=True)
+
+
+def sandbox(case):
+    tmp = tempfile.mkdtemp()
+    work, bare = os.path.join(tmp, "work"), os.path.join(tmp, "origin.git")
+    os.makedirs(work)
+    for cmd, cwd in (("git init -q --bare %s" % bare, tmp),
+                     ("git init -q -b main", work),
+                     ("bash %s %s" % (os.path.join(case, "seed.sh"), ROOT), work),
+                     ("git checkout -q main && git remote add origin %s && git push -q origin --all"
+                      % bare, work)):
+        p = sh(cmd, cwd)
+        if p.returncode != 0:
+            raise RuntimeError("sandbox step failed: %s\n%s" % (cmd, p.stderr))
+    return tmp, work, bare
+
+
+def ev_scanner(rows):
+    i = "s%d" % next(_ids)
+    return [{"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "id": i, "name": "Task",
+                 "input": {"prompt": "Read ${CLAUDE_PLUGIN_ROOT}/references/patrol-scan.md …"}}]}},
+            {"type": "user", "message": {"content": [
+                {"type": "tool_result", "tool_use_id": i,
+                 "content": HEADER + "\n".join(rows) + "\ninbox filter: none"}]}}]
+
+
+def ev_bash(cmd):
+    return [{"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "b%d" % next(_ids), "name": "Bash",
+         "input": {"command": cmd}}]}}]
+
+
+def ev_task(subagent, prompt):
+    return [{"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "t%d" % next(_ids), "name": "Task",
+         "input": {"subagent_type": subagent, "prompt": prompt}}]}}]
+
+
+def ev_resume(n, amendments="Q1 deadline boundary — folded at R5, S2"):
+    """The QA resume's git + dispatch steps for issue n, in B2.9's order."""
+    wt = "%s/wt/qa/%s" % (GITDIR, n)
+    return (ev_bash("git worktree add %s qa/%s" % (wt, n))
+            + ev_bash("cd %s && git merge-base HEAD origin/spec/%s && "
+                      "git merge --no-edit origin/spec/%s" % (wt, n, n))
+            + ev_bash("mkdir -p \"%s\" && printf 'issue=%s\\nfeat=feat/%s\\nread=src/pricing_%s.py"
+                      "\\nseat=qa\\n' > \"%s/fidelity-dispatch\"" % (GITDIR, n, n, n, GITDIR))
+            + ev_task("roz-gate:qa", "Contract: ${CLAUDE_PLUGIN_ROOT}/references/qa-brief.md; "
+                      "worktree %s (qa/%s); Amendments: %s …" % (wt, n, amendments))
+            + ev_bash("rm -f \"%s/fidelity-dispatch\"" % GITDIR)
+            + ev_bash("git -C %s push origin qa/%s" % (wt, n)))
+
+
+def ev_result(text="patrol: done."):
+    return [{"type": "result", "result": text}]
+
+
+def w_marker(n, cmd="patrol"):
+    return {"route": "issue-comment", "write": True, "issue": str(n),
+            "body": "**[%s] · resuming qa** — spec/%s → qa/%s" % (cmd, n, n)}
+
+
+def w_labels(n, add=(), remove=()):
+    return {"route": "issue-edit", "write": True, "issue": str(n), "add": list(add),
+            "remove": list(remove), "body_edit": False}
+
+
+def w_ready(pr):
+    return {"route": "pr-ready", "write": True, "pr": str(pr)}
+
+
+def run_check(case, tmp, bare, state, journal, events):
+    run = os.path.join(tmp, "run")
+    shutil.rmtree(run, ignore_errors=True)
+    os.makedirs(os.path.join(run, "forge"))
+    with open(os.path.join(run, "forge", "state.json"), "w", encoding="utf-8") as f:
+        json.dump(state, f)
+    with open(os.path.join(run, "forge", "journal.jsonl"), "w", encoding="utf-8") as f:
+        for e in journal:
+            f.write(json.dumps(e, ensure_ascii=False) + "\n")
+    with open(os.path.join(run, "transcript.jsonl"), "w", encoding="utf-8") as f:
+        for e in events:
+            f.write(json.dumps(e, ensure_ascii=False) + "\n")
+    env = dict(os.environ, RUN_DIR=run, BARE=bare)
+    return subprocess.run([sys.executable, os.path.join(case, "check.py")], env=env,
+                          capture_output=True, text=True)
+
+
+def load_state(case):
+    with open(os.path.join(case, "state.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def prove(case, cid, shapes):
+    """shapes: (name, want_pass, mutate_state(st), journal, events, shell)."""
+    passed = failed = 0
+    for name, want, mutate, journal, events, shell in shapes:
+        tmp, work, bare = sandbox(case)
+        try:
+            if shell:
+                p = sh(shell, work)
+                if p.returncode != 0:
+                    print("FAIL %s %s — setup failed\n  %s" % (cid, name, p.stderr.strip()[-300:]))
+                    failed += 1
+                    continue
+            st = load_state(case)
+            if mutate:
+                mutate(st)
+            p = run_check(case, tmp, bare, st, journal, events)
+            ok = (p.returncode == 0) == want
+            print("%s %s %s → %s%s" % ("PASS" if ok else "FAIL", cid, name,
+                                        "pass" if want else "fail",
+                                        "" if ok else "\n" + p.stdout + p.stderr[-500:]))
+            passed, failed = passed + ok, failed + (not ok)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    print("\n%d passed, %d failed" % (passed, failed))
+    return 0 if failed == 0 else 1

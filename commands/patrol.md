@@ -89,7 +89,7 @@ column.
 In-loop work: from the rows whose `verdict` starts with `actionable:`, order
 the issues **closest to done** first — priority:
 `/roz-gate:review-answers` > `/roz-gate:integrate` > address-review >
-fidelity-audit > code-review > `/roz-gate:next-stage` (`qa` — Path B2) >
+fidelity-audit > code-review > resume-qa > `/roz-gate:next-stage` (`qa` — Path B2) >
 `/roz-gate:spec-answers` > `/roz-gate:next-stage` (`ready-for-dev`) >
 `/roz-gate:next-stage` (`ready-for-spec`) — and act on the first **N** of
 them, one after another, in priority order, where N is the local key
@@ -244,6 +244,34 @@ an audited one. A latest record without `reviewed-sha:` (a halted audit,
    the lock. Failures follow the STOP protocol — the `blocked` comment's
    evidence folds under `<details><summary>Evidence</summary>`.
 
+### The resume-qa action — the QA resume a run left unfinished
+For a `track: spec` issue with no `status:`, its implementation CR merged,
+a **draft** QA CR, every spec-CR thread resolved, and a resume owed — an
+outstanding `**[<command>] · resuming qa**` marker, or (an issue stranded
+before the marker existed) `<spec-branch>` ahead of `<qa-branch>`: a
+`spec-answers` mid-flight re-entry, or an earlier `resume-qa`, died before
+its outcome (#495). It ranks above `next-stage (qa)` — the QA CR exists —
+and the scan puts it before address-review, so an owed resume does not
+starve behind fidelity threads on a suite the amendment is about to change;
+the lock, step 1's re-read and one action per issue per pass keep it from
+running twice.
+1. **Revalidate, then lock.** The table is a snapshot: re-read what the row
+   claims — the labels (ISSUE-VIEW), CR-FIND in the all-states form and
+   CR-VIEW for both CRs, THREADS-LIST on the spec CR, ISSUE-COMMENTS-LIST
+   for the marker, and BRANCH-COMPARE when no marker exists. The issue
+   already wears `status: processing` → another run holds it: report the
+   row, touch nothing. Anything else no longer matches, or a read fails →
+   dispatch nothing, take no lock, report the row
+   (`illegal: resume-qa state changed (<what>)`, or `waits on: branches
+   unknown`) with `needs you: yes`; it is not a STOP — the next pass
+   reclassifies. Otherwise LABEL-ADD `status: processing`.
+2. **The QA resume** (`references/next-stage-path-b2.md` B2.9, verbatim,
+   every step) with `<command>` = `patrol`.
+3. It never folds or dispatches `implementer` (#499), and touches
+   `<spec-branch>` only through B2.5. Failures follow the STOP protocol —
+   the `blocked` comment's evidence folds under
+   `<details><summary>Evidence</summary>`, and its resume line is B2.9's.
+
 ### The async-intake action — the inbox's engine ((1b))
 For an open issue with no `track:` label. **Gate holder** = the row's
 `holder` column — the issue's assignee (unassigned → the issue author, **if
@@ -340,7 +368,7 @@ in the scanner's order, nothing else in it:
   `queued: integrate`, `queued: address-review` — there is no label event to
   read an age from. A queued row is `needs you: —`. An in-flight
   `track: spec` row never needs a label from the holder: there is no label for
-  (6) — its road is the action its row names (`code-review`, `next-stage
+  (6) — its road is the action its row names (`code-review`, `resume-qa`, `next-stage
   (qa)`, `fidelity-audit`, `address-review`), then `integrate`, each patrol's
   own move from the CRs' state (#207: a holder who saw no `queued: integrate`
   re-applied `ready-for-dev` and made the illegal state above).

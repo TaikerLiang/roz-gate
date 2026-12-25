@@ -117,8 +117,9 @@ you, role `[qa]` — commit it through the **commit** sub-agent and push
 anchored to its line (every agent question comment starts with `**[`; the
 options are `- (a)` / `- (b)` bullets — rule F). LABEL-ADD
 `status: in-spec-review`: the backward transition. The answers fold through
-`/roz-gate:spec-answers`, whose mid-flight re-entry re-dispatches `qa` with
-the amended contract. QA did not stop — every scenario the contract can drive
+`/roz-gate:spec-answers`, whose mid-flight re-entry resumes `qa` on the
+amended contract through the QA resume (B2.9) — or patrol's `resume-qa`,
+when that run was interrupted. QA did not stop — every scenario the contract can drive
 is already written, a questioned one included (only an undrivable scenario
 waits) — so B2.6 still opens
 its CR. An empty batch
@@ -200,10 +201,89 @@ writes nothing here.
 - Report: the implementation landed at `<sha>` (or was already merged), the
   QA CR (draft or ready), the `[qa]` threads posted, the open fidelity
   threads. **Next:** the human answers the `[qa]` threads
-  (`/roz-gate:spec-answers` folds them and resumes `qa`); `qa` addresses the
+  (`/roz-gate:spec-answers` folds them and resumes `qa` through B2.9;
+an interrupted resume is patrol's `resume-qa`); `qa` addresses the
   QA CR's fidelity threads, and a **fresh implementation-blind reviewer
   dispatch re-checks and resolves** what it is satisfied with (patrol's
   address-review engine — the audited party never closes the audit's
   findings). QA CR ready, audited and thread-clean → `/roz-gate:integrate <n>`
   merges it and runs the recorded verdict. A QA CR with no
   `**[reviewer] · fidelity**` record is patrol's `fidelity-audit`.
+
+### B2.9 The QA resume — one procedure, two callers (#495)
+Run by `spec-answers` step 7 (mid-flight re-entry, after the last fold) and
+by patrol's `resume-qa` action (a resume a killed run left unfinished), each
+**verbatim, every step**; the caller already holds `status: processing` and
+holds it to step 6. A push is not an outcome — the lock outlives it, so a
+run killed anywhere before step 6 leaves a stale lock the holder sees instead of
+a state that looks clean.
+1. **The marker, first.** `git fetch`, read the **amendment base** —
+   `git merge-base origin/<qa-branch> origin/<spec-branch>`, the last
+   contract QA received — and ISSUE-COMMENT
+   `**[<command>] · resuming qa** — <spec-branch> → <qa-branch> · base <base-sha>`
+   (`<command>` is `spec-answers` or `patrol`) before any label moves —
+   skip it when the newest `· resuming qa` comment is still outstanding, and
+   take `<base-sha>` from that comment instead: after a killed run's merge
+   the branches no longer show what QA was owed. It
+   says a resume is **owed**, not that QA completed; it is spent by state
+   alone: outstanding while the issue wears no `status:` besides the
+   `processing` lock and the QA CR is a draft, whatever the branches say.
+2. LABEL-REMOVE `status: in-spec-review` if worn — the spec round is over.
+   The lock stays.
+3. **Bring the amended tip into QA.** `git fetch`, then
+   `git worktree add $(git rev-parse --git-common-dir)/roz-gate/wt/<qa-branch> <qa-branch>`
+   (a refusal — the branch is checked out elsewhere, a killed resume's
+   worktree at that path included — is the STOP exit, removing nothing: the
+   must-read names the path `git worktree list` shows). In
+   that worktree, first `git merge --ff-only origin/<qa-branch>` — the
+   remote's suite, not a stale local ref (a non-fast-forward is the
+   STOP exit, naming both SHAs) — then
+   `git merge --no-edit origin/<spec-branch>` (a conflict is the STOP exit,
+   naming the files). Already up to date is not an error: the merge landed
+   before a run died.
+4. **B2.4, the QA dispatch procedure, every step**, into that worktree —
+   contract currency, the dispatch marker with `seat=qa` on and off, the
+   `Test port:` line, `roz-implementation-dirs`' line,
+   `Contract deviations:` copied verbatim — with one change: the
+   **amendment list** is every `## Open Questions` item whose `**Resolved:**`
+   block `git diff <amendment base> origin/<spec-branch> -- <specs_dir>/<n>/`
+   adds, one line each (`<what> — folded at <ID>`), naming any `· deferred`
+   item resolved by default at re-entry, so `qa` builds to its
+   recommendation (`(assumed)`). B2.4's "since `technical-spec.md`'s last
+   commit" reads `none` when the fold edited that file.
+5. Commit what `qa` changed through the **commit** sub-agent and push
+   `<qa-branch>` from the returned `sha`. A clean worktree
+   (`git status --porcelain` empty — the suite a killed run already
+   pushed) dispatches no commit: push `<qa-branch>` from `HEAD`, and an
+   up-to-date remote is not an error. Not an outcome yet.
+6. **Record exactly one outcome**, then unlock:
+   - **(i) ready** — `qa` reports the suite complete, its finding batch is
+     empty, and THREADS-LIST on the spec CR shows **every** thread resolved
+     → CR-READY the QA CR;
+   - **(ii) back to spec review** — a non-empty finding batch → B2.5,
+     verbatim (append, commit + push `<spec-branch>`, the threads,
+     LABEL-ADD `status: in-spec-review`); the QA CR stays draft. B2.5's
+     `<spec-branch>` worktree is the caller's when it holds one
+     (`spec-answers` keeps its own); otherwise create it as B2.2 does —
+     `git worktree add …/roz-gate/wt/<spec-branch> <spec-branch>`, then
+     `git merge --ff-only origin/<spec-branch>` (a refusal or a
+     non-fast-forward is the STOP exit);
+   - **(iii) STOP** — anything else, **an incomplete suite with no new
+     question included** (a draft nobody is working on is the stranded
+     state this procedure exists to end) → the caller's STOP exit:
+     `status: blocked` alone and its comment, whose resume line is
+     **To resume:** clear `status: blocked` — nothing else; patrol's
+     `resume-qa` finishes the QA resume. A refused `worktree add` (step 3,
+     or (ii)'s) puts the path first: **To resume:** once nothing runs in
+     `<path>`, `git worktree remove --force <path>`, then clear
+     `status: blocked`; patrol's `resume-qa` finishes the QA resume. A STOP
+     inside (ii) after its first thread posted is a spec round already
+     open: **To resume:** clear `status: blocked`, apply
+     `status: in-spec-review` — your answers fold through
+     `/roz-gate:spec-answers`. The marker stays.
+   Each outcome is durable on the forge — the ready flag, the label and its
+   threads, the `blocked` label and its comment.
+   Then, on every exit, `git worktree remove --force` each worktree this
+   procedure created (the `<qa-branch>` one, and (ii)'s `<spec-branch>`
+   one), `git worktree prune`, and — for (i) and (ii) — LABEL-REMOVE
+   `status: processing`, **last**.

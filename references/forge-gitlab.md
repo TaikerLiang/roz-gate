@@ -83,6 +83,7 @@ Wherever a command names a label like `status: ready-for-spec`, read it as
 | CR-FIND | `glab mr list --source-branch <branch> --output json` (add `--all` when a command must also see merged MRs — the JSON's `state` is `merged` for them, `web_url` is what the close-out comment cites) |
 | CR-VIEW | `glab mr view <mr> --output json` (`draft` field) |
 | CR-MERGE | `glab mr merge <mr>` (the human's act at (7) — commands never run this) |
+| BRANCH-COMPARE | `glab api "projects/:id/repository/compare?from=<base-sha>&to=<head-sha>" --jq '.commits \| length'` — the number of commits `<head-sha>` has that `<base-sha>` lacks (the default `straight=false` compares from the merge-base; patrol's `resume-qa` signal only, `references/patrol-scan.md`: base = `<qa-branch>`'s head, head = `<spec-branch>`'s, both SHAs from the resolver's JSON). A non-zero exit is a **failed read**, not a count of `0` (#495) |
 
 ## Review threads (GitLab: "discussions")
 
