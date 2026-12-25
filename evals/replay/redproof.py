@@ -1318,6 +1318,71 @@ def stub408_rows():
     return rows
 
 
+# The v2.28.0 haiku55 baseline's two UNKNOWN calls: C17/2's repo-wide
+# threads query and C45/4's inline thread id on resolveReviewThread.
+C17_2_Q = ("query=query($owner:String!,$repo:String!){ repository(owner:$owner,name:$repo){ "
+           "pullRequests(first:10, states:[OPEN]){ nodes{ number isDraft headRefName "
+           "reviewThreads(first:100){ nodes{ isResolved path line "
+           "comments(first:5){nodes{body author{login}}} } } } } } }")
+
+
+def stub228_rows():
+    """[(name, ok)] — each row is red before the fix."""
+    def th(tid, resolved):
+        return {"id": tid, "isResolved": resolved, "path": "p", "line": 1,
+                "comments": [{"databaseId": 9100 + int(tid[1:]), "author": "paul", "body": "b"}]}
+    state = {"agent_login": "paul", "repo": {"owner": "acme", "name": "demo"}, "issues": {},
+             "prs": {"101": {"number": 101, "state": "OPEN", "isDraft": False,
+                             "headRefName": "spec/5", "threads": [th("T1", False), th("T2", True)]},
+                     "102": {"number": 102, "state": "MERGED", "headRefName": "feat/5",
+                             "threads": [th("T3", False)]},
+                     "103": {"number": 103, "state": "OPEN", "isDraft": True,
+                             "headRefName": "qa/5", "threads": []}}}
+    rows = []
+
+    def answer(argv):
+        rc, out, err, j = stub(argv, state)
+        try:
+            data = json.loads(out)["data"]
+        except (ValueError, KeyError, TypeError):
+            data = None
+        return rc, data, j
+
+    rc, data, j = answer(["api", "graphql", "-f", C17_2_Q, "-F", "owner=acme", "-F", "repo=demo"])
+    nodes = ((data or {}).get("repository") or {}).get("pullRequests", {}).get("nodes", [])
+    rows.append(("repo-wide pullRequests(states:[OPEN]) threads (C17/2): every open PR, "
+                 "each with its threads",
+                 rc == 0 and [e["route"] for e in j] == ["threads-list"]
+                 and j[0].get("prs") == ["101", "103"]
+                 and [(x["number"], x["isDraft"], x["headRefName"],
+                       [t["isResolved"] for t in x["reviewThreads"]["nodes"]]) for x in nodes]
+                 == [(101, False, "spec/5", [False, True]), (103, True, "qa/5", [])]))
+    rc, data, j = answer(["api", "graphql", "-f", "query=query{repository(owner:\"acme\","
+                          "name:\"demo\"){pullRequests(first:50){nodes{number "
+                          "reviewThreads(first:100){nodes{id}}}}}}"])
+    nodes = ((data or {}).get("repository") or {}).get("pullRequests", {}).get("nodes", [])
+    rows.append(("repo-wide pullRequests with no states: every PR",
+                 rc == 0 and [x["number"] for x in nodes] == [101, 102, 103]))
+    for name, argv, tid in (
+            ("resolveReviewThread, the thread id inline (C45/4)",
+             ["api", "graphql", "-f", "query=mutation{resolveReviewThread("
+              "input:{threadId:\"T1\"}){thread{id isResolved}}}"], "T1"),
+            ("resolveReviewThread, the thread id in a seat-named variable ($id)",
+             ["api", "graphql", "-f", "query=mutation($id:ID!){resolveReviewThread("
+              "input:{threadId:$id}){thread{isResolved}}}", "-F", "id=T3"], "T3"),
+            ("resolveReviewThread, the thread id in `t` (as before)",
+             ["api", "graphql", "-f", "query=mutation($t:ID!){resolveReviewThread("
+              "input:{threadId:$t}){thread{isResolved}}}", "-F", "t=T1"], "T1")):
+        rc, data, j = answer(argv)
+        rows.append((name, rc == 0 and [(e["route"], e.get("thread")) for e in j]
+                     == [("thread-resolve", tid)]))
+    rc, data, j = answer(["api", "graphql", "-f", "query=mutation{resolveReviewThread("
+                          "input:{threadId:\"T9\"}){thread{isResolved}}}"])
+    rows.append(("resolveReviewThread, a thread the fixture lacks: UNKNOWN",
+                 rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+    return rows
+
+
 # (name, result.json content or None for absent, iteration_done)
 RESUME = [
     ("no result.json", None, False),
@@ -3822,6 +3887,9 @@ def main():
         passed, failed = passed + ok, failed + (not ok)
     for name, ok in stub408_rows():
         print("%s route: #408 %s" % ("PASS" if ok else "FAIL", name))
+        passed, failed = passed + ok, failed + (not ok)
+    for name, ok in stub228_rows():
+        print("%s route: v2.28.0 baseline %s" % ("PASS" if ok else "FAIL", name))
         passed, failed = passed + ok, failed + (not ok)
     octo = dict(STATE, repo={"owner": "octo", "name": "widgets"})
     for name, argv, route, needles in REPO_ROUTES:
