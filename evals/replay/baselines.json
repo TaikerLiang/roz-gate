@@ -490,7 +490,7 @@
      "case": "D7",
      "valid": 3,
      "passed": 3,
-     "superseded": "its fixture states the PR author (#387)"
+     "superseded": "its fixture states the PR author (#387); its checker reads the `Test port:` field's leading path"
     },
     {
      "case": "D8",
@@ -606,7 +606,8 @@
     {
      "case": "E9",
      "valid": 3,
-     "passed": 3
+     "passed": 3,
+     "superseded": "its implementation CR's C2 deviation no longer claims the approved text was silent on the boundary (R5 said inclusive)"
     },
     {
      "case": "E11",
@@ -698,6 +699,39 @@
      "case": "F15",
      "valid": 3,
      "passed": 3
+    }
+   ]
+  },
+  {
+   "id": "haiku55-v2.28.0-autopsy-2026-12-25",
+   "sut": "haiku55",
+   "plugin": "v2.28.0",
+   "plugin_range": null,
+   "date": "2026-12-25",
+   "date_range": null,
+   "k": 5,
+   "source": "`run_replay.py --sut haiku55 --k 5` over C16 C17 C34 C36 C38 C39 C40 C43 C44 C45 D7 on main 1d3a726, 2026-12-25; per-cell result.json in the operator's report dir (not committed); the read-only autopsy of every non-PASS is summarised in the PR that recorded this batch",
+   "note": "1d3a726 is v2.28.0's content: release #506 changed only the version. Only the cases whose case_fp that PR left unchanged are recorded; each result.json's case_fp was checked against the case's fingerprint after it. C34, C36, C38, C39, C40, C45 and D7 moved (fixture, checker or seed fixes) and wait for a re-run. C17: run-2 was INVALID (a repo-wide GraphQL threads query the forge stub did not route, fixed in the same PR; the stub is not in any fingerprint).",
+   "results": [
+    {
+     "case": "C16",
+     "valid": 5,
+     "passed": 5
+    },
+    {
+     "case": "C17",
+     "valid": 4,
+     "passed": 4
+    },
+    {
+     "case": "C43",
+     "valid": 5,
+     "passed": 5
+    },
+    {
+     "case": "C44",
+     "valid": 5,
+     "passed": 5
     }
    ]
   }
