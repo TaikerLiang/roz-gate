@@ -188,8 +188,10 @@ writes nothing here.
   and posts two-way-cited findings as inline threads on the **QA CR**
   plus one top-level summary comment opening with `**[reviewer] · fidelity**`
   and carrying `reviewed-sha:` — the record that the audit ran, which integrate requires and patrol's
-  `fidelity-audit` action produces when B2.7 never did. Its findings are
-  evidence for the human, never a verdict.
+  `fidelity-audit` action produces when B2.7 never did. It covers the
+  head it names: a later push to `<qa-branch>` (a QA resume, a fix) leaves
+  it stale until a re-check re-stamps it or a fresh audit replaces it
+  (#500). Its findings are evidence for the human, never a verdict.
 
 ### B2.8 Remove the worktrees, unlock + report
 - `git worktree remove --force` both `…/roz-gate/wt/<spec-branch>` and
@@ -208,7 +210,8 @@ an interrupted resume is patrol's `resume-qa`); `qa` addresses the
   address-review engine — the audited party never closes the audit's
   findings). QA CR ready, audited and thread-clean → `/roz-gate:integrate <n>`
   merges it and runs the recorded verdict. A QA CR with no
-  `**[reviewer] · fidelity**` record is patrol's `fidelity-audit`.
+  `**[reviewer] · fidelity**` record is patrol's `fidelity-audit`; so is
+  an open one whose record is stale (#500).
 
 ### B2.9 The QA resume — one procedure, two callers (#495)
 Run by `spec-answers` step 7 (mid-flight re-entry, after the last fold) and

@@ -226,7 +226,7 @@
         },
         {
           "file": "references/patrol-scan.md",
-          "quote": "the audit never ran. Implementation CR"
+          "quote": "the audit never ran. QA CR **open**"
         },
         {
           "file": "references/intake-brief.md",

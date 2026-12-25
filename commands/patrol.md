@@ -178,7 +178,10 @@ workspace).
    fidelity-dispatch procedure (contract currency by you, marker on,
    dispatch, marker off). A re-check
    posts no second summary — the first audit's `**[reviewer] · fidelity**`
-   comment stays the record. A halted record (no `reviewed-sha:`) is the
+   comment stays the record; when it resolves the **last** open fidelity
+   thread it COMMENT-EDITs the latest record so its `reviewed-sha:` is the
+   head it re-checked, and a head it did not re-check reads stale (#500).
+   A halted record (no `reviewed-sha:`) is the
    exception: the fidelity-audit action posts a new one, and the latest
    record decides (#469).
 4. Remove the worktree(s), clear the lock. Failures follow the STOP protocol
@@ -217,7 +220,9 @@ For a `track: spec` issue whose QA CR exists, is not a draft, and carries no
 `**[reviewer] · fidelity**` comment: B2.7 stopped before the reviewer posted (a
 denied read, a killed run), and a thread-clean suite would otherwise read as
 an audited one. A latest record without `reviewed-sha:` (a halted audit,
-#469) counts as none. Patrol runs the audit alone — nothing else of B2.7.
+#469) counts as none. An open QA CR's stale record (`reviewed-sha` ≠ head,
+#500) is served the same way: the fresh audit posts a new record, and the
+latest decides. Patrol runs the audit alone — nothing else of B2.7.
 1. Lock: LABEL-ADD `status: processing`.
 2. `git fetch`, then
    `git worktree add $(git rev-parse --git-common-dir)/roz-gate/wt/<qa-branch> <qa-branch>`

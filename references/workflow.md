@@ -219,7 +219,11 @@ real thing only at (6), and the time saved by starting early was spent there).
   with its `reviewed-sha:` line
   — is the record that the audit ran: (6) requires it, and patrol runs the
   audit on a QA CR that lacks it (a halted audit posts none, #469); both
-  CRs must be thread-clean before (6).
+  CRs must be thread-clean before (6). While the QA CR is open the record
+  must be **current** — its `reviewed-sha` the CR head: the re-check that
+  resolves the last fidelity thread re-stamps it, and a head that moved
+  without one (a QA resume, a harness fix) is a stale record patrol
+  re-audits (#500).
 
 If **QA or the implementer** hits a contract ambiguity mid-flight, it stops
 and reports to the main agent — it never interprets, and it never decides
