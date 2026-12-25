@@ -37,8 +37,10 @@ for _name, _lit in (
     ("implementer works on the spec branch", "**Dispatch `implementer`** on `<spec-branch>` in "
      "its worktree"),
     ("the seat may report conformance", "or reports *conforms*"),
-    ("its as-built corrections reach qa's deviations", "appended to step 4's `Contract "
-     "deviations:` block"),
+    ("its as-built corrections reach qa's deviations from the remote diff",
+     "every `C<k>` clause `git diff <amendment base> origin/<spec-branch> -- "
+     "<specs_dir>/<n>/technical-spec.md` changes, under `Since the merge (technical-spec.md):` "
+     "— read from the remote at every resume"),
     ("the review keys on the spec head and a clean count", "`reviewed-sha:` equal to "
      "`origin/<spec-branch>`'s head with `blocking 0`"),
     ("a killed run's pushed catch-up is still reviewed", "(a killed run's pushed catch-up "

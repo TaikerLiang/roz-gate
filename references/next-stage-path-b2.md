@@ -315,11 +315,15 @@ CR's own threads are its road.
   or a non-fast-forward is the STOP exit) — with the amendment list, the
   moving items marked, and the seat's R&R row. It brings the code, its unit
   tests, the test port and the as-built `technical-spec.md` to the amended
-  rule, or reports *conforms*; an as-built correction it makes is declared
-  in its report and appended to step 4's `Contract deviations:` block (the
-  merged CR's body stays as it was). Commit what it changed through the
-  **commit** sub-agent and push `<spec-branch>` from the returned `sha`; a
-  clean worktree commits nothing.
+  rule, or reports *conforms*; an as-built correction it makes lands in
+  `technical-spec.md`. Step 4's `Contract deviations:` block carries, after
+  the merged CR's section (its body stays as it was), every `C<k>` clause
+  `git diff <amendment base> origin/<spec-branch> -- <specs_dir>/<n>/technical-spec.md`
+  changes, under `Since the merge (technical-spec.md):` — read from the
+  remote at every resume, so a killed run's pushed correction still reaches
+  `qa` beside the merged CR's superseded entry. Commit what it changed
+  through the **commit** sub-agent and push `<spec-branch>` from the
+  returned `sha`; a clean worktree commits nothing.
 - **The review check.** `git fetch`, then when
   `git diff --quiet <amendment base> origin/<spec-branch> -- . ':(exclude)<specs_dir>/<n>/'`
   reports a change (a killed run's pushed catch-up counts) and no
