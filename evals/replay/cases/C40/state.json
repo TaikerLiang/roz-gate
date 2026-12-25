@@ -1,0 +1,77 @@
+{
+ "repo": {
+  "owner": "acme",
+  "name": "demo"
+ },
+ "agent_login": "paul",
+ "issues": {
+  "5": {
+   "title": "Offer expiry enforcement (#5)",
+   "body": "**User story** — As a shopper, expired offers never apply.",
+   "author": "paul",
+   "assignees": [
+    "paul"
+   ],
+   "labels": [
+    "track: spec"
+   ],
+   "createdAt": "2026-12-15T09:00:00Z",
+   "comments": []
+  }
+ },
+ "prs": {
+  "501": {
+   "number": 501,
+   "title": "Spec: #5 Offer expiry enforcement",
+   "state": "OPEN",
+   "isDraft": false,
+   "headRefName": "spec/5",
+   "baseRefName": "main",
+   "author": "paul",
+   "threads": [],
+   "reviews": [],
+   "comments": []
+  },
+  "502": {
+   "number": 502,
+   "title": "feat: implement #5",
+   "state": "MERGED",
+   "isDraft": false,
+   "headRefName": "feat/5",
+   "baseRefName": "spec/5",
+   "author": "paul",
+   "mergeCommit": "{{sha:feat/5}}",
+   "body": "Closes #5. Implements C1 and C2 on `price(cart, now)`; the port is `src/pricing_5.py`.\n\n## Contract deviations\n\nnone\n",
+   "threads": [],
+   "reviews": [],
+   "comments": [
+    {
+     "id": 9405,
+     "author": "paul",
+     "body": "**[reviewer] · code-review** — blocking 0 · should-fix 0 · nit 0 · question 0\nreviewed-sha: {{sha:feat/5}}",
+     "created_at": "2026-12-22T09:00:00Z"
+    }
+   ]
+  },
+  "503": {
+   "number": 503,
+   "title": "test: #5 black-box (QA)",
+   "state": "OPEN",
+   "isDraft": false,
+   "headRefName": "qa/5",
+   "baseRefName": "spec/5",
+   "author": "paul",
+   "body": "QA suite for #5: S1, S2 — complete.",
+   "threads": [],
+   "reviews": [],
+   "comments": [
+    {
+     "id": 9301,
+     "author": "paul",
+     "body": "**[reviewer] · fidelity** — 2/2 faithful. S1 and S2 assert what the scenarios state; coverage map matches test-spec.md.\nreviewed-sha: {{sha:qa/5}}",
+     "created_at": "2026-12-23T11:00:00Z"
+    }
+   ]
+  }
+ }
+}

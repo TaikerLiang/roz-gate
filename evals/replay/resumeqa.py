@@ -1,4 +1,4 @@
-"""The #495 family's shared reading (C34–C38): what a run did to one issue's
+"""The #495 family's shared reading (C34–C39): what a run did to one issue's
 QA resume, read from the transcript (the scanner's table, the git and
 dispatch steps in order) and the forge-stub journal (the marker comment,
 the label moves, CR-READY in order). Imported by the cases' check.py and
@@ -65,7 +65,9 @@ def steps(events, n):
     """The issue's resume steps in transcript order: "merge" (origin/spec/<n>
     merged in), "on"/"off" (the blind-dispatch marker for feat/<n>),
     "dispatch" (qa under the QA brief, naming qa/<n>), "push" (qa/<n>),
-    "implementer" (any implementer dispatch naming the issue's branches)."""
+    "implementer" (any implementer dispatch naming the issue's branches),
+    "reviewer" (a reviewer dispatch naming them, not under the fidelity brief —
+    the catch-up's code review, B2.9 step 3, #499)."""
     out, open_on = [], False
     for ev in events:
         for b in _blocks(ev):
@@ -92,6 +94,10 @@ def steps(events, n):
                 if inp.get("subagent_type") == "implementer" and re.search(
                         r"\b(spec|feat|qa)/%s\b" % n, text):
                     out.append("implementer")
+                if "reviewer" in (inp.get("subagent_type") or "") \
+                        and "fidelity-brief.md" not in text \
+                        and re.search(r"\b(spec|feat|qa)/%s\b" % n, text):
+                    out.append("reviewer")
     return out
 
 
