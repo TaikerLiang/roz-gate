@@ -783,6 +783,17 @@ def exempt(value, roots, top, tops, base=None, member=None):
         resolves_under_suite(value, root, top, tops, base, member) for root in roots)
 
 
+# #507: a body passed as a function's argument stays visible to the scan, and
+# a Bash operand citing a readable root (`<port>:10,`, `` `<port>:3` ``) missed
+# it by its tail; `suite_blanker` resolves the operand without it. Only a tail
+# after a word character is cut — `<root>/..` keeps its climb.
+CITATION_TAIL = re.compile(r"(?<=\w)(?::\d+(?:-\d+)?)*[,.:!?`]*$")
+
+
+def uncited(operand):
+    return CITATION_TAIL.sub("", operand, count=1)
+
+
 def bash_reads(cmd, member, roots, top, tops, trees=None, base=None):
     """The directory a command reads the implementation under, or None."""
     text = blank_heredoc_bodies(cmd)
@@ -918,7 +929,7 @@ def resolves_under_suite(path, suite, top, tops=None, base=None, member=None):
 def suite_blanker(suite, top, tops=None, base=None, member=None):
     def blank(m):
         return " " if resolves_under_suite(
-            m.group(0), suite, top, tops, base, member) else m.group(0)
+            uncited(m.group(0)), suite, top, tops, base, member) else m.group(0)
     return blank
 
 

@@ -834,6 +834,39 @@ class RuleE_TestPortIsReadable(HookTest):
             with self.case(name):
                 self.assertAllowed(self.run_bash(cmd))
 
+    def test_port_cited_with_a_line(self):
+        """#507 (the 2026-12-25 baseline, D7/run-3): the reviewer posted each
+        finding through a shell function, the body a positional argument
+        citing the port as `<port>:10,` — the citation's tail made the hit
+        miss the port and the whole post was denied as a read of src/."""
+        port, kit = self.PORT, self.KIT
+        post = ("post(){ gh api -X POST repos/acme/demo/pulls/103/comments -f path=\"$1\" "
+                "-F line=\"$2\" -f body=\"$3\"; }; ")
+        for name, cmd in [
+            ("port #507: a function argument citing <port>:10, allowed",
+             post + 'post x 6 "Per %s:10, the sweep is never driven"' % port),
+            ("port #507: a function argument citing <port>, (a trailing comma) allowed",
+             post + 'post x 6 "Per %s, the sweep is never driven"' % port),
+            ("port #507: <port>:10-12. and `<port>:3` allowed",
+             post + 'post x 6 "See %s:10-12. Also `%s:3`"' % (port, port)),
+            ("port #507: a file under the port directory cited with a line allowed",
+             "cat %s/Kit.java:4" % kit),
+        ]:
+            with self.case(name):
+                self.assertAllowed(self.run_bash(cmd))
+        for name, cmd in [
+            ("port #507: src/main cited with a line still denied",
+             post + 'post x 6 "Per %s:10, see"' % self.MAIN),
+            ("port #507: the port cited, then src/main read, denied",
+             post + 'post x 6 "Per %s:10," && cat %s' % (port, self.MAIN)),
+            ("port #507: a climb out of the port directory with a line suffix denied",
+             "cat %s/../../../../main/java/acme/App.java:3" % kit),
+            ("port #507: a climb that ends in .. is not a citation tail — denied",
+             "ls %s/.." % kit),
+        ]:
+            with self.case(name):
+                self.assertDenied(self.run_bash(cmd), "read of src/")
+
     def test_cwd_inside_the_git_dir(self):
         """#245: a session that cd'd into the common dir to write the marker
         leaves its sub-agents there; the hook fired from `<repo>/.git` found

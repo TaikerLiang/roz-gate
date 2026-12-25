@@ -186,6 +186,8 @@ class RuleE_ImplementationDirs(ImplementationDirsBase):
             ("roots: cat of the port allowed", "cat lib/port.py"),
             ("roots: the suite and the port in one command allowed",
              "cat %s/test_a.py lib/port.py" % SUITE),
+            ("roots #507: a function argument citing lib/port.py:3, allowed",
+             'post(){ gh api x -f body="$1"; }; post "Per lib/port.py:3, it returns 10"'),
         ]:
             with self.case(name):
                 self.assertAllowed(self.run_bash(cmd))
@@ -202,6 +204,8 @@ class RuleE_ImplementationDirs(ImplementationDirsBase):
         for name, cmd in [
             ("roots: cat of the port's sibling denied", "cat lib/port.py lib/other.py"),
             ("roots: a Bash climb out of the suite denied", "cat %s/../../models.py" % SUITE),
+            ("roots #507: lib/other.py cited with a line still denied",
+             'post(){ gh api x -f body="$1"; }; post "Per lib/other.py:3, it returns 10"'),
         ]:
             with self.case(name):
                 self.assertDenied(self.run_bash(cmd), "read of ")
