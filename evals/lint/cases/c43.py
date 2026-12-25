@@ -18,6 +18,10 @@ META = {
 src("C43: the scan routes an open QA CR's stale record to fidelity-audit",
     "references/patrol-scan.md",
     "its latest record **stale** (`reviewed-sha` ≠ head, the `sha` of `<qa-branch>`'s match")
+src("C43: a stale record with open fidelity threads stays address-review's",
+    "references/patrol-scan.md",
+    "**zero open fidelity threads** (open ones are address-review's — its re-check re-stamps "
+    "on the last resolve), and its latest record **stale**")
 src("C43: the scan's integrate clause needs the record current on an open QA CR",
     "references/patrol-scan.md",
     "(that `reviewed-sha` current while the QA CR is open, #500) → actionable → "
