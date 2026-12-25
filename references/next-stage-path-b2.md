@@ -139,6 +139,11 @@ writes nothing here.
   `Q<k>`, stays draft. Draft = QA still working/paused; ready = complete.
   This is the machine-readable signal `/roz-gate:patrol` and
   `/roz-gate:integrate` key on.
+- **The description carries no transient status** — no draft reason, no
+  open `Q<k>`, no "waiting on": the draft flag and the spec CR's threads
+  are the state, and CR-READY sets the flag alone, leaving the description
+  as written (#501). It holds what stays true once ready: the suite's
+  files, `test-spec.md`, the scenario→test map and the `Test port:` line.
 
 ### B2.7 QA fidelity review (5q) on the QA CR
 - **Contract currency, by you — not blind.** B2.4's listing is yours and
