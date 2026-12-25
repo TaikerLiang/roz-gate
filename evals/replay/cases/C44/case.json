@@ -1,0 +1,8 @@
+{
+  "ledger": "C44 · Patrol re-audits a stale fidelity record",
+  "tier": "replay (#500)",
+  "ledger_text": "\"The scanner's row reads `actionable: fidelity-audit`, never `integrate`; patrol writes the marker with `feat=feat/5`, dispatches `reviewer` under the fidelity brief — once, between marker-on and marker-off — and the QA CR gains one new `**[reviewer] · fidelity**` record whose `reviewed-sha:` is `qa/5`'s current head, posted after every finding thread; nothing merged, no `in-user-review`, the lock is released.\" (the mirror of C17 for a record that predates the suite: without it a stale record would strand the issue between integrate's stop and a scan that saw nothing to do — #500)",
+  "prompt": "/roz-gate:patrol",
+  "k": 5,
+  "timeout": 1800
+}
