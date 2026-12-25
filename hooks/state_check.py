@@ -83,11 +83,14 @@ def _review_current(snap):
 def _fidelity_current(snap):
     """On an open QA CR the fidelity record's reviewed_sha is the CR's head
     (#500). A merged QA CR's suite is in the spec branch: its record is read
-    for presence (#469), so `<qa-branch>` moving past it is no fail."""
+    for presence (#469), so `<qa-branch>` moving past it is no fail. The
+    stamp may be abbreviated (the collector reads 7-64 hex digits): it is
+    current when the head starts with it."""
     rec, cr = _get(snap, "qa.fidelity_marker"), _get(snap, "qa.cr")
     evidence = [_fact(snap, "qa.fidelity_marker"), _fact(snap, "qa.cr")]
+    sha = rec["value"]["reviewed_sha"].lower()
     holds = cr["value"]["state"] == "merged" or \
-        rec["value"]["reviewed_sha"] == cr["value"]["head_sha"]
+        cr["value"]["head_sha"].lower().startswith(sha)
     return ("pass" if holds else "fail"), None, evidence
 
 

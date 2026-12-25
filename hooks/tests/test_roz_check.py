@@ -236,6 +236,13 @@ class Check(unittest.TestCase):
                           "(#500)"):
             self.assertEqual((stale["failed"], halted["failed"]),
                              (["FIDELITY_AUDIT_CURRENT"], ["FIDELITY_AUDIT_RECORDED"]))
+        short = put(green(), "qa.cr", cr(42, head="ef56a1b2c3d4"))
+        put(short, "qa.fidelity_marker", obs({"reviewed_sha": "EF56A1B", "comment_id": 9100}))
+        with self.subTest("roz-check: an abbreviated stamp of the head is current; one of "
+                          "another commit is stale (#500, codex review PR #505)"):
+            self.assertEqual(ck.check_integrate(short)["failed"], [])
+            put(short, "qa.fidelity_marker", obs({"reviewed_sha": "ef56a1c", "comment_id": 9100}))
+            self.assertEqual(ck.check_integrate(short)["failed"], ["FIDELITY_AUDIT_CURRENT"])
         with self.subTest("roz-check: a draft QA CR differs from a missing QA CR"):
             self.assertEqual((draft["failed"], gone["failed"]),
                              (["QA_CR_NOT_DRAFT"], ["QA_CR_EXISTS"]))

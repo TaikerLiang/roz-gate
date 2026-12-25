@@ -49,8 +49,8 @@ src("C43: workflow (5q) defines the record's currency", "references/workflow.md"
 src("C43: tip reads the record against the branch's sha", "commands/tip.md",
     "the QA CR is open its `reviewed-sha:` must be the branch's `sha`")
 src("C43: roz-check carries the rule", "references/roz-check.md",
-    "| `FIDELITY_AUDIT_CURRENT` | the QA CR is `merged`, or the record's `reviewed_sha` equals "
-    "its `head_sha` | `FIDELITY_AUDIT_RECORDED` |")
+    "| `FIDELITY_AUDIT_CURRENT` | the QA CR is `merged`, or the record's `reviewed_sha` is "
+    "its `head_sha` or a prefix of it | `FIDELITY_AUDIT_RECORDED` |")
 src("C43: state_check implements it after the presence rule", "hooks/state_check.py",
     '("FIDELITY_AUDIT_CURRENT", "FIDELITY_AUDIT_RECORDED", _fidelity_current,')
 must_not_match("C43: roz-check no longer reads an open QA CR's record for presence only",

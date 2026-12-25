@@ -65,7 +65,7 @@ checks a spec CR at entry, so there is no such rule.
 | `QA_CR_NOT_DRAFT` | the QA CR's `draft` is false | `QA_CR_EXISTS` |
 | `FIDELITY_THREADS_CLEAR` | `qa.open_fidelity_threads` is observed `0` | `QA_CR_EXISTS` |
 | `FIDELITY_AUDIT_RECORDED` | `qa.fidelity_marker` is observed and its `reviewed_sha` is not `null` | `QA_CR_EXISTS` |
-| `FIDELITY_AUDIT_CURRENT` | the QA CR is `merged`, or the record's `reviewed_sha` equals its `head_sha` | `FIDELITY_AUDIT_RECORDED` |
+| `FIDELITY_AUDIT_CURRENT` | the QA CR is `merged`, or the record's `reviewed_sha` is its `head_sha` or a prefix of it | `FIDELITY_AUDIT_RECORDED` |
 
 Policy that lives here and not in `roz-state`:
 
