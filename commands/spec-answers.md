@@ -217,7 +217,8 @@ depends on where the issue is — decided by CR-FIND for `<feat-branch>` /
   `ready-for-dev` is the user's.
 - **Mid-flight re-entry** — an open `<feat-branch>` or `<qa-branch>` CR exists
   (the thread was a contract ambiguity raised during (3) or (4), or one of
-  QA's `[qa]` contract-review findings — since 2.0.0 the implementation CR
+  QA's `[qa]` contract-review findings, or the catch-up's `[implementer]`
+  question — since 2.0.0 the implementation CR
   is normally already merged when QA's threads open): the fold landed on
   `<spec-branch>` (step 6) and `<qa-branch>` still carries the
   pre-amendment contract, so, holding the lock, run **the QA resume**
@@ -226,7 +227,9 @@ depends on where the issue is — decided by CR-FIND for `<feat-branch>` /
   builds to its recommendation (`(assumed)`). An amendment that moves the
   built code reaches `implementer` on `<spec-branch>`, in this run's
   worktree, before `qa` resumes — B2.9's **implementation catch-up** (#499:
-  the implementation CR is merged, so nothing else sends it there). It ends
+  the implementation CR is merged, so nothing else sends it there); a
+  contract question the seat stops on there is back to spec review —
+  `[implementer]` threads, no `qa` dispatch (#508). It ends
   in exactly one outcome — ready, back to spec review, or the STOP exit — and removes
   `status: processing` **last**, after the outcome, not at the push (#495:
   a run killed between a label removal and the resume left an issue
