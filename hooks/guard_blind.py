@@ -786,8 +786,9 @@ def exempt(value, roots, top, tops, base=None, member=None):
 # #507: a body passed as a function's argument stays visible to the scan, and
 # a Bash operand citing a readable root (`<port>:10,`, `` `<port>:3` ``) missed
 # it by its tail; `suite_blanker` resolves the operand without it. Only a tail
-# after a word character is cut — `<root>/..` keeps its climb.
-CITATION_TAIL = re.compile(r"(?<=\w)(?::\d+(?:-\d+)?)*[,.:!?`]*$")
+# after a word character is cut — `<root>/..` keeps its climb — and never a
+# `?`, a glob (`<port>?` reads a sibling; codex review, PR #510).
+CITATION_TAIL = re.compile(r"(?<=\w)(?::\d+(?:-\d+)?)*[,.:!`]*$")
 
 
 def uncited(operand):

@@ -873,11 +873,14 @@ class RuleE_TestPortIsReadable(HookTest):
         # points into src/main is a read of src/main.
         os.symlink("../../../../main/java/acme/App.java", self.repo / kit / "impl:3")
         os.symlink("../../../../main/java/acme/App.java", self.repo / kit / "impl,")
+        self.write(self.repo / (self.PORT + "X"), "// a sibling the glob reaches\n")
         for name, cmd in [
             ("port #507: a symlink named <portdir>/impl:3 into src/main denied",
              "cat %s/impl:3" % kit),
             ("port #507: a symlink named <portdir>/impl, into src/main denied",
              "cat %s/impl," % kit),
+            ("port #507: <port>? is a glob over the port's siblings, not a citation — denied",
+             "cat %s?" % self.PORT),
         ]:
             with self.case(name):
                 self.assertDenied(self.run_bash(cmd), "read of src/")
