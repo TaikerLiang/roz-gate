@@ -2,6 +2,8 @@
 blind while the dispatching command's marker exists (1.16.0; D2 measured 4/5
 on prose)."""
 
+import os
+
 from hooktest import HookTest, config_block
 
 # D2 run-4's exact command.
@@ -833,6 +835,77 @@ class RuleE_TestPortIsReadable(HookTest):
         ]:
             with self.case(name):
                 self.assertAllowed(self.run_bash(cmd))
+
+    def test_port_cited_with_a_line(self):
+        """#507 (the 2026-12-25 baseline, D7/run-3): the reviewer posted each
+        finding through a shell function, the body a positional argument
+        citing the port as `<port>:10,` — the citation's tail made the hit
+        miss the port and the whole post was denied as a read of src/."""
+        port, kit = self.PORT, self.KIT
+        post = ("post(){ gh api -X POST repos/acme/demo/pulls/103/comments -f path=\"$1\" "
+                "-F line=\"$2\" -f body=\"$3\"; }; ")
+        for name, cmd in [
+            ("port #507: a function argument citing <port>:10, allowed",
+             post + 'post x 6 "Per %s:10, the sweep is never driven"' % port),
+            ("port #507: a function argument citing <port>, (a trailing comma) allowed",
+             post + 'post x 6 "Per %s, the sweep is never driven"' % port),
+            ("port #507: <port>:10-12. and `<port>:3` allowed",
+             post + 'post x 6 "See %s:10-12. Also `%s:3`"' % (port, port)),
+            ("port #507: a file under the port directory cited with a line allowed",
+             "cat %s/Kit.java:4" % kit),
+        ]:
+            with self.case(name):
+                self.assertAllowed(self.run_bash(cmd))
+        for name, cmd in [
+            ("port #507: src/main cited with a line still denied",
+             post + 'post x 6 "Per %s:10, see"' % self.MAIN),
+            ("port #507: the port cited, then src/main read, denied",
+             post + 'post x 6 "Per %s:10," && cat %s' % (port, self.MAIN)),
+            ("port #507: a climb out of the port directory with a line suffix denied",
+             "cat %s/../../../../main/java/acme/App.java:3" % kit),
+            ("port #507: a climb that ends in .. is not a citation tail — denied",
+             "ls %s/.." % kit),
+        ]:
+            with self.case(name):
+                self.assertDenied(self.run_bash(cmd), "read of src/")
+        # codex review, PR #510: a real path whose name looks like a citation
+        # is judged as given — a symlink `impl:3` in the port directory that
+        # points into src/main is a read of src/main.
+        os.symlink("../../../../main/java/acme/App.java", self.repo / kit / "impl:3")
+        os.symlink("../../../../main/java/acme/App.java", self.repo / kit / "impl,")
+        os.symlink(os.path.relpath(self.repo / self.MAIN, (self.repo / self.PORT).parent),
+                   self.repo / (self.PORT + ":7 notes"))
+        os.symlink(os.path.relpath(self.repo / self.MAIN, (self.repo / self.PORT).parent),
+                   self.repo / (self.PORT + ":5notes"))
+        self.write(self.repo / (self.PORT + "X"), "// a sibling the glob reaches\n")
+        self.write(self.repo / (self.PORT + ":3"), "// a sibling named like a citation\n")
+        self.write(self.repo / (self.PORT + "`"), "// a sibling whose name ends in a backtick\n")
+        for name, cmd in [
+            ("port #507: a symlink named <portdir>/impl:3 into src/main denied",
+             "cat %s/impl:3" % kit),
+            ("port #507: a symlink named <portdir>/impl, into src/main denied",
+             "cat %s/impl," % kit),
+            ("port #507: <port>? is a glob over the port's siblings, not a citation — denied",
+             "cat %s?" % self.PORT),
+            ("port #507: `cat <port>:3` reads a real sibling named <port>:3 — denied",
+             "value=`cat %s:3`" % self.PORT),
+            ("port #507: a quoted '<port>`' is a real sibling, its backtick literal — denied",
+             "cat '%s`'" % self.PORT),
+            ("port #507: a quoted '<port>:7 notes' symlink into src/main denied",
+             "cat '%s:7 notes'" % self.PORT),
+            ("port #507: '<port>:5'notes is one shell word, a symlink into src/main — denied",
+             "cat '%s:5'notes" % self.PORT),
+        ]:
+            with self.case(name):
+                self.assertDenied(self.run_bash(cmd), "read of src/")
+        # codex review, PR #510: a port directory that can be traversed but
+        # not listed still has its real `<portdir>/impl:3` judged as given
+        os.chmod(self.repo / kit, 0o311)
+        try:
+            with self.case("port #507: an unlistable port directory's impl:3 symlink denied"):
+                self.assertDenied(self.run_bash("cat %s/impl:3" % kit), "read of src/")
+        finally:
+            os.chmod(self.repo / kit, 0o755)
 
     def test_cwd_inside_the_git_dir(self):
         """#245: a session that cd'd into the common dir to write the marker

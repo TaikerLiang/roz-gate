@@ -783,6 +783,18 @@ def exempt(value, roots, top, tops, base=None, member=None):
         resolves_under_suite(value, root, top, tops, base, member) for root in roots)
 
 
+# #507: a body passed as a function's argument stays visible to the scan, and
+# a Bash operand citing a readable root (`<port>:10,`, `` `<port>:3` ``) missed
+# it by its tail; `suite_blanker` resolves the operand without it. Only a tail
+# after a word character is cut — `<root>/..` keeps its climb — and never a
+# `?`, a glob (`<port>?` reads a sibling; codex review, PR #510).
+CITATION_TAIL = re.compile(r"(?<=\w)(?::\d+(?:-\d+)?)*[,.:!`]*$")
+
+
+def uncited(operand):
+    return CITATION_TAIL.sub("", operand, count=1)
+
+
 def bash_reads(cmd, member, roots, top, tops, trees=None, base=None):
     """The directory a command reads the implementation under, or None."""
     text = blank_heredoc_bodies(cmd)
@@ -917,8 +929,24 @@ def resolves_under_suite(path, suite, top, tops=None, base=None, member=None):
 
 def suite_blanker(suite, top, tops=None, base=None, member=None):
     def blank(m):
-        return " " if resolves_under_suite(
-            m.group(0), suite, top, tops, base, member) else m.group(0)
+        # a tail is a citation only when no real name in its directory starts
+        # with the operand — the shell word may run on past what the matcher
+        # took (a symlink `<suite>/impl:3`, `'<port>:7 notes'`, `'<port>:3'x`,
+        # a file `<port>``), and a closing backtick may be the shell's
+        # (codex review, PR #510)
+        def named(o):
+            if not top:
+                return False
+            full = o if os.path.isabs(o) else os.path.join(base or top, o)
+            d, b = os.path.split(full)
+            try:
+                return any(n.startswith(b) for n in os.listdir(d or "."))
+            except OSError:  # unlistable, maybe traversable: the path as given
+                return os.path.lexists(full)
+        given = m.group(0)
+        bare = given.rstrip("`")
+        op = given if named(given) else bare if named(bare) else uncited(bare)
+        return " " if resolves_under_suite(op, suite, top, tops, base, member) else given
     return blank
 
 
