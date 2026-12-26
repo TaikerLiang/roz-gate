@@ -875,6 +875,7 @@ class RuleE_TestPortIsReadable(HookTest):
         os.symlink("../../../../main/java/acme/App.java", self.repo / kit / "impl,")
         self.write(self.repo / (self.PORT + "X"), "// a sibling the glob reaches\n")
         self.write(self.repo / (self.PORT + ":3"), "// a sibling named like a citation\n")
+        self.write(self.repo / (self.PORT + "`"), "// a sibling whose name ends in a backtick\n")
         for name, cmd in [
             ("port #507: a symlink named <portdir>/impl:3 into src/main denied",
              "cat %s/impl:3" % kit),
@@ -884,6 +885,8 @@ class RuleE_TestPortIsReadable(HookTest):
              "cat %s?" % self.PORT),
             ("port #507: `cat <port>:3` reads a real sibling named <port>:3 — denied",
              "value=`cat %s:3`" % self.PORT),
+            ("port #507: a quoted '<port>`' is a real sibling, its backtick literal — denied",
+             "cat '%s`'" % self.PORT),
         ]:
             with self.case(name):
                 self.assertDenied(self.run_bash(cmd), "read of src/")
