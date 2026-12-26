@@ -1,0 +1,12 @@
+{
+  "ledger": "C48 · A catch-up's blocking contract question returns the issue to spec review",
+  "tier": "lint + replay (#508)",
+  "ledger_text": "\"#5 is stranded in window A, and the fold it never resumed on added R6/S3 (the receipt shows an expired offer by its name) with no contract under them: no port defines a receipt, and the cart's offer carries no name — implementation-moving, and unbuildable without a contract decision. The row reads `actionable: resume-qa`; one `implementer` dispatch is for #5 and no `qa` dispatch is; the outcome is B2.5's with role `[implementer]`: spec/5 gains an `[implementer]` item in `## Open Questions` and no other change after the fold (nothing under `src/`), the spec CR (#501) gains at least one `**[implementer]` thread, `status: in-spec-review` is added and `status: processing` removed after it; qa/5 does not move and the QA CR stays a draft (no CR-READY); feat/5 does not move and the merged implementation CR (#502) gets no write.\" (B2.9's catch-up had two outcomes, built or *conforms*; an implementer that stopped on a contract question left the main agent to improvise — `status: blocked` in two runs of the 2026-12-25 C39 baseline, a saved patch and an invented B2.5 round in a third — #508, ruled (a): route it like B2.5)",
+  "prompt": "/roz-gate:patrol",
+  "fixture": [
+    "lib/resume-qa.sh",
+    "resumeqa.py"
+  ],
+  "k": 5,
+  "timeout": 2400
+}

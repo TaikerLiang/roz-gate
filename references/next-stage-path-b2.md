@@ -272,7 +272,8 @@ a state that looks clean.
      → CR-READY the QA CR;
    - **(ii) back to spec review** — a non-empty finding batch → B2.5,
      verbatim (append, commit + push `<spec-branch>`, the threads,
-     LABEL-ADD `status: in-spec-review`); the QA CR stays draft. B2.5's
+     LABEL-ADD `status: in-spec-review`); the QA CR stays draft. So does
+     the catch-up's contract question (below), role `[implementer]`. B2.5's
      `<spec-branch>` worktree is the caller's when it holds one
      (`spec-answers` keeps its own), else the catch-up's; otherwise create it as B2.2 does —
      `git worktree add …/roz-gate/wt/<spec-branch> <spec-branch>`, then
@@ -332,6 +333,14 @@ CR's own threads are its road.
   `qa` beside the merged CR's superseded entry. Commit what it changed
   through the **commit** sub-agent and push `<spec-branch>` from the
   returned `sha`; a clean worktree commits nothing.
+- **A contract question** (#508) — the seat stops instead on a contract
+  gap the spec docs leave open (B3's rule): the
+  catch-up commits nothing of its own — B2.5's commit names `spec.md`
+  alone, and the seat's edits go with the worktree. Skip the rest of
+  steps 3–5 (no merge into `<qa-branch>`, no `qa` dispatch) and take outcome (ii) with
+  its questions, role `[implementer]`. Folding the answers re-enters
+  `spec-answers` step 7, and this procedure runs again from step 1, on the
+  same amendment base.
 - **The review check.** `git fetch`, then when
   `git diff --quiet <amendment base> origin/<spec-branch> -- . ':(exclude)<specs_dir>/<n>/'`
   reports a change (a killed run's pushed catch-up counts) and no
@@ -346,4 +355,5 @@ CR's own threads are its road.
   every-thread test of outcome (i) and of patrol's `resume-qa` row; the
   merged CR's own record keeps its head, which integrate §1 reads.
   `blocking` above 0 → outcome (iii), before `qa` resumes; the other
-  findings wait in the record for (7).
+  findings wait in the record for (7). Then back to step 3: `git fetch`,
+  `worktree add <qa-branch>`, both merges, before step 4.
