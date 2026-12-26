@@ -937,7 +937,12 @@ def suite_blanker(suite, top, tops=None, base=None, member=None):
                 base or top, o))
         given = m.group(0)
         bare = given.rstrip("`")
-        op = given if lexists(given) else bare if lexists(bare) else uncited(bare)
+        # a quoted operand runs on past whitespace to its quote: the whole of
+        # it is the path when it exists (`'<port>:3 notes'`; codex review)
+        rest = re.match(r"[^'\"]*(?=['\"])", m.string[m.end():])
+        whole = given + rest.group(0) if rest and rest.group(0) else None
+        op = (whole if whole and lexists(whole) else given if lexists(given)
+              else bare if lexists(bare) else uncited(bare))
         return " " if resolves_under_suite(op, suite, top, tops, base, member) else given
     return blank
 
