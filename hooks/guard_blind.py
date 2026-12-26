@@ -929,14 +929,14 @@ def resolves_under_suite(path, suite, top, tops=None, base=None, member=None):
 
 def suite_blanker(suite, top, tops=None, base=None, member=None):
     def blank(m):
-        op = m.group(0)
-        # a tail is a citation only when the operand as given is no real
-        # path — a symlink `<suite>/impl:3` is judged as given (codex
-        # review, PR #510)
+        # a closing backtick is the shell's, not the path's (codex review,
+        # PR #510); a tail is a citation only when the operand as given is
+        # no real path — a symlink `<suite>/impl:3` is judged as given
+        op = m.group(0).rstrip("`")
         real = bool(top) and os.path.lexists(op if os.path.isabs(op) else os.path.join(
             base or top, op))
         return " " if resolves_under_suite(
-            op if real else uncited(op), suite, top, tops, base, member) else op
+            op if real else uncited(op), suite, top, tops, base, member) else m.group(0)
     return blank
 
 
