@@ -937,11 +937,12 @@ def suite_blanker(suite, top, tops=None, base=None, member=None):
         def named(o):
             if not top:
                 return False
-            d, b = os.path.split(o if os.path.isabs(o) else os.path.join(base or top, o))
+            full = o if os.path.isabs(o) else os.path.join(base or top, o)
+            d, b = os.path.split(full)
             try:
                 return any(n.startswith(b) for n in os.listdir(d or "."))
-            except OSError:
-                return False
+            except OSError:  # unlistable, maybe traversable: the path as given
+                return os.path.lexists(full)
         given = m.group(0)
         bare = given.rstrip("`")
         op = given if named(given) else bare if named(bare) else uncited(bare)

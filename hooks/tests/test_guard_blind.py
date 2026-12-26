@@ -898,6 +898,14 @@ class RuleE_TestPortIsReadable(HookTest):
         ]:
             with self.case(name):
                 self.assertDenied(self.run_bash(cmd), "read of src/")
+        # codex review, PR #510: a port directory that can be traversed but
+        # not listed still has its real `<portdir>/impl:3` judged as given
+        os.chmod(self.repo / kit, 0o311)
+        try:
+            with self.case("port #507: an unlistable port directory's impl:3 symlink denied"):
+                self.assertDenied(self.run_bash("cat %s/impl:3" % kit), "read of src/")
+        finally:
+            os.chmod(self.repo / kit, 0o755)
 
     def test_cwd_inside_the_git_dir(self):
         """#245: a session that cd'd into the common dir to write the marker
