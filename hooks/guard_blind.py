@@ -929,20 +929,22 @@ def resolves_under_suite(path, suite, top, tops=None, base=None, member=None):
 
 def suite_blanker(suite, top, tops=None, base=None, member=None):
     def blank(m):
-        # a tail is a citation only when no real path answers to the operand
-        # — as given (a symlink `<suite>/impl:3`, a file named `<port>``),
-        # or without a closing backtick, the shell's (codex review, PR #510)
-        def lexists(o):
-            return bool(top) and os.path.lexists(o if os.path.isabs(o) else os.path.join(
-                base or top, o))
+        # a tail is a citation only when no real name in its directory starts
+        # with the operand — the shell word may run on past what the matcher
+        # took (a symlink `<suite>/impl:3`, `'<port>:7 notes'`, `'<port>:3'x`,
+        # a file `<port>``), and a closing backtick may be the shell's
+        # (codex review, PR #510)
+        def named(o):
+            if not top:
+                return False
+            d, b = os.path.split(o if os.path.isabs(o) else os.path.join(base or top, o))
+            try:
+                return any(n.startswith(b) for n in os.listdir(d or "."))
+            except OSError:
+                return False
         given = m.group(0)
         bare = given.rstrip("`")
-        # a quoted operand runs on past whitespace to its quote: the whole of
-        # it is the path when it exists (`'<port>:3 notes'`; codex review)
-        rest = re.match(r"[^'\"]*(?=['\"])", m.string[m.end():])
-        whole = given + rest.group(0) if rest and rest.group(0) else None
-        op = (whole if whole and lexists(whole) else given if lexists(given)
-              else bare if lexists(bare) else uncited(bare))
+        op = given if named(given) else bare if named(bare) else uncited(bare)
         return " " if resolves_under_suite(op, suite, top, tops, base, member) else given
     return blank
 
