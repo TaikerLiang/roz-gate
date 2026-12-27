@@ -11,7 +11,9 @@ or seed change breaks what it proved.
 
 The harness has one too — `redproof.py` beside this runner: the forge
 stub's routes, the runners' resume rule and the Langfuse exporter's
-mapping, which no case exercises.
+mapping, which no case exercises — and `redproof_endpoints.py`, the
+endpoint rows' registry, session env, probe, budget and key-leak check
+against a local fake endpoint (#515).
 
 Every case must ship one. The cases below predate the rule — red-proofed in
 their commit messages — and are the only exemptions; the list only
@@ -49,7 +51,7 @@ def presence():
 
 
 def main():
-    proofs = [os.path.join(HERE, "redproof.py")]
+    proofs = [os.path.join(HERE, "redproof.py"), os.path.join(HERE, "redproof_endpoints.py")]
     proofs += sorted(glob.glob(os.path.join(HERE, "cases", "*", "redproof.py")))
     passed = failed = 0
     problems = presence()
@@ -64,7 +66,7 @@ def main():
     for proof in proofs:
         case = os.path.basename(os.path.dirname(proof))
         if case == "replay":
-            case = "harness"
+            case = "harness" if proof == proofs[0] else "endpoints"
         p = subprocess.run([sys.executable, proof], capture_output=True, text=True)
         lines = [line for line in (p.stdout + p.stderr).splitlines()
                  if line.startswith(("PASS ", "FAIL ")) or p.returncode != 0]
@@ -76,7 +78,8 @@ def main():
             print("FAIL redproof %s (exit %d)" % (case, p.returncode))
     print("\n%d passed, %d failed (red-proofs: %s)"
           % (passed, failed, ", ".join(
-              "harness" if p == proofs[0] else os.path.basename(os.path.dirname(p))
+              "harness" if p == proofs[0] else "endpoints" if p == proofs[1]
+              else os.path.basename(os.path.dirname(p))
               for p in proofs)))
     return 0 if failed == 0 else 1
 

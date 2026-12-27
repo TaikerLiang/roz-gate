@@ -1,5 +1,6 @@
 # SUT registry — model-portability benchmark rows.
-# name: {mode: subscription|api, model: <id>, base_url?: <url>, key_env?: <VAR>}
+# name: {mode: subscription|api, model: <id>, base_url?: <url>, key_env?: <VAR>, ...}
+# (the fields: endpoints.py; `setting` defaults to claude-code)
 # Keys live in env vars only: the registry holds variable NAMES, never values.
 #
 # opus is the fixed reference baseline (the protocol's ceiling reference, not
@@ -20,10 +21,11 @@ opus55: {mode: subscription, model: claude-opus-5-5}
 # on; a haiku55 row is never compared with an opus row of the same case.
 haiku55: {mode: subscription, model: claude-haiku-5-5}
 
-# TODO — API rows via an OpenAI-compatible translation proxy (LiteLLM-shaped,
-# ANTHROPIC_BASE_URL). The runner's resolution already accommodates these;
-# the rows are unwired until the proxy exists. Never scored 0 on plumbing
-# failure — a row whose smoke gate fails is marked harness-incompatible.
-# gpt55:  {mode: api, model: gpt-5.5,  base_url: "http://localhost:4000", key_env: LITELLM_KEY}
-# qwen38: {mode: api, model: qwen3.8,  base_url: "http://localhost:4000", key_env: LITELLM_KEY}
-# glm52:  {mode: api, model: glm5.2,   base_url: "http://localhost:4000", key_env: LITELLM_KEY}
+# Endpoint rows (#515): `claude -p` against an Anthropic-Messages endpoint
+# (`/v1/messages`), no translation proxy. Rows for in-house endpoints, and
+# their results, live in the untracked models.local.yaml beside this file
+# (gitignored; a row there replaces one of the same name here). The fields,
+# the credentials, http/https/CA/proxy and the budget caps: README.md
+# § Endpoint rows. A row whose smoke gate fails is marked
+# harness-incompatible, never scored 0. For example:
+# qwen-cc: {model: qwen3.7-plus, base_url: "https://dashscope-intl.aliyuncs.com/apps/anthropic", key_env: DASHSCOPE_API_KEY, auth: bearer, price_in: <usd/Mtok>, price_out: <usd/Mtok>}

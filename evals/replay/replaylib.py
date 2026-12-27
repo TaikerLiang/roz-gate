@@ -792,6 +792,88 @@ def session_error(transcript):
     return None
 
 
+# An endpoint row's transport failure as the CLI reports it in the result
+# (#515 ruling 8): an HTTP 5xx, a connection or TLS failure, a response it
+# could not parse. The iteration is INVALID, never scored. Applied to
+# endpoint rows only; a subscription row's reasons are as before.
+TRANSPORT_ERR_RE = re.compile(
+    r"(?i)API Error: *5\d\d|API Error: *(?:Connection|Request timed out|Cannot connect)"
+    r"|Connection error|fetch failed|socket hang up|ECONNREFUSED|ECONNRESET|ETIMEDOUT"
+    r"|ENOTFOUND|EAI_AGAIN|certificate|self[- ]signed|UNABLE_TO_VERIFY|invalid JSON"
+    r"|Unexpected token|could not parse|failed to parse")
+
+
+def transport_error(transcripts):
+    """`transport: <the CLI's text>` when a transcript's last result is an
+    error of the transport family, else None."""
+    for t in transcripts:
+        is_err, text = False, ""
+        try:
+            for line in open(t, encoding="utf-8"):
+                try:
+                    ev = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(ev, dict) and ev.get("type") == "result":
+                    is_err, text = bool(ev.get("is_error")), str(ev.get("result") or "")
+        except OSError:
+            continue
+        if is_err and TRANSPORT_ERR_RE.search(text):
+            return "transport: %s" % text[:120]
+    return None
+
+
+# A malformed tool call the runtime rejected (#515 ruling 8): Claude Code
+# answers a call whose input fails the tool's schema with an
+# `InputValidationError`, and a call of a tool it does not have with `No such
+# tool available`, both as an error tool_result. Scored as usual; counted.
+TOOL_CALL_ERR_RE = re.compile(r"InputValidationError|No such tool available")
+
+
+def tool_call_errors(transcripts):
+    """{"tool_calls": distinct tool_use ids, "tool_call_errors": those whose
+    result is a malformed-call rejection} over the transcripts, seats'
+    events included."""
+    calls, bad = set(), set()
+    for t in transcripts:
+        try:
+            for line in open(t, encoding="utf-8"):
+                try:
+                    ev = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(ev, dict):
+                    continue
+                for b in event_message(ev).get("content") or []:
+                    if not isinstance(b, dict):
+                        continue
+                    if b.get("type") == "tool_use" and b.get("id"):
+                        calls.add(b["id"])
+                    elif b.get("type") == "tool_result" and b.get("is_error"):
+                        c = b.get("content")
+                        text = c if isinstance(c, str) else json.dumps(c, ensure_ascii=False)
+                        if TOOL_CALL_ERR_RE.search(text):
+                            bad.add(b.get("tool_use_id"))
+        except OSError:
+            continue
+    return {"tool_calls": len(calls), "tool_call_errors": len(bad & calls)}
+
+
+def run_transcripts(rdir):
+    """An iteration's transcripts, one per `claude -p` process: its
+    turn-<i>.jsonl files (a turns case, F6's driver) in turn order, else
+    transcript.jsonl."""
+    turns = []
+    for name in os.listdir(rdir) if os.path.isdir(rdir) else ():
+        m = re.match(r"^turn-(\d+)\.jsonl$", name)
+        if m:
+            turns.append((int(m.group(1)), os.path.join(rdir, name)))
+    if turns:
+        return [p for _, p in sorted(turns)]
+    t = os.path.join(rdir, "transcript.jsonl")
+    return [t] if os.path.isfile(t) else []
+
+
 class Run:
     """Read-side view of one replay iteration's artifacts."""
 

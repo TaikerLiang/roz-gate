@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Replay-tier runner. Usage:
 
-    run_replay.py [--sut NAME] [--k N] [--variant A|B|C] [case ...]    # default: fable, A, all
+    run_replay.py [--sut NAME] [--k N] [--variant A|B|C] [--max-usd USD] [--max-tokens N]
+                  [case ...]                 # default: fable, A, all; caps: endpoint rows
     run_replay.py --list [case ...]          # each case's default k, baseline status, tier
     run_replay.py --dry-run [--sut NAME] [--k N] [--variant V] [case ...]
                                              # what a run would do: k, done, pending, smoke
@@ -32,10 +33,13 @@ a fingerprint mismatch. `persona_sha256` (#267) is the QA persona
 live in report/<sut>/<case>@<V>/; A's stay in report/<sut>/<case>/ (one A,
 never two copies).
 
-Multi-model: --sut resolves through models.yaml (mode, model, base_url,
-key_env). Claude Code is the runtime for every row; only the model swaps,
-whole-stack. Before any sweep spend, a 3-case smoke gate runs once per
-SUT — a failing row is marked HARNESS-INCOMPATIBLE, never scored 0.
+Multi-model: --sut resolves through models.yaml and the untracked
+models.local.yaml over it (endpoints.py, #515). Claude Code is the runtime
+for every row; only the model swaps, whole-stack. Before any sweep spend, a
+3-case smoke gate runs once per SUT — a failing row is marked
+HARNESS-INCOMPATIBLE, never scored 0. An endpoint row (README § Endpoint
+rows) needs --max-usd and/or --max-tokens, starts its gate with a
+/v1/messages probe, and has its artifacts checked for its key.
 
 RESUMABLE: each iteration persists to report/<sut>/<case>/run-<i>/ and a
 completed iteration is never re-run. Each result.json carries `case_fp`
@@ -64,7 +68,6 @@ import filecmp
 import json
 import math
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -75,6 +78,7 @@ sys.path.insert(0, os.path.dirname(S))  # evals/ — the shared kit
 from lib.checkkit import has_citation  # noqa: E402
 
 sys.path.insert(0, S)
+import endpoints as ep  # noqa: E402
 import replaylib as rl  # noqa: E402
 import roz_forge_shim  # noqa: E402
 from export_langfuse import maybe_export  # noqa: E402
@@ -83,6 +87,8 @@ from replaylib import has_result_event, session_error  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(S))
 REPORT = os.path.join(S, "report")
 BASELINES = os.path.join(S, "baselines.json")
+# a private mirror's own baseline record, same schema, untracked (#515 ruling 4)
+BASELINES_LOCAL = os.path.join(S, "baselines.local.json")
 SMOKE = ("S1", "S2", "S3")
 
 # ---- brief variants (#199) ---------------------------------------------------
@@ -167,17 +173,19 @@ def load_json(path, default=None):
         return default
 
 
-def resolve_sut(name):
-    for line in open(os.path.join(S, "models.yaml"), encoding="utf-8"):
-        m = re.match(r"^(\w+):\s*\{(.*)\}\s*$", line.strip())
-        if not m or m.group(1) != name:
-            continue
-        kv = dict(p.split(":", 1) for p in m.group(2).split(","))
-        kv = {k.strip(): v.strip().strip('"') for k, v in kv.items()}
-        return {"name": name, "mode": kv.get("mode", "subscription"),
-                "model": kv["model"], "base_url": kv.get("base_url", ""),
-                "key_env": kv.get("key_env", "")}
-    return None
+def resolve_sut(name, paths=None):
+    """The row of models.yaml (and models.local.yaml over it, #515), or None.
+    A malformed registry stops the runner, naming the file and line."""
+    try:
+        rows = ep.load_registry(paths or ep.REGISTRY)
+    except ep.RegistryError as e:
+        die("models registry: %s" % e)
+    return rows.get(name)
+
+
+def is_endpoint(sut):
+    """A claude-code row on an endpoint, not the subscription (#515)."""
+    return sut.get("kind") == "endpoint"
 
 
 def sh(args, cwd=None, env=None, timeout=None, out=None, err=None):
@@ -218,7 +226,9 @@ def claude_env(sut, forge_state):
     env["PATH"] = os.path.join(S, "forge-stub") + os.pathsep + env["PATH"]
     env["FORGE_STATE"] = forge_state
     env.update(rl.SUT_ENV)
-    if sut["mode"] == "api":
+    if is_endpoint(sut):    # #515: endpoints.endpoint_env — the token dropped, aliases pinned
+        ep.endpoint_env(env, sut, os.environ)
+    elif sut["mode"] == "api":
         env["ANTHROPIC_BASE_URL"] = sut["base_url"]
         env["ANTHROPIC_API_KEY"] = os.environ.get(sut["key_env"], "")
     return env
@@ -346,11 +356,15 @@ def run_turns(sut, work, forge_state, prompts, timeout, rdir, plugin_dir):
     return ran, failed
 
 
-def usage_and_cost(transcript, mode, parts=None):
+def usage_and_cost(transcript, mode, parts=None, budget=None):
     """The session's tokens (replaylib.session_tokens, #308) and its cost.
     `parts`: a turns case's per-process transcripts (#488) — the tokens
-    and each process's cost summed over them."""
+    and each process's cost summed over them. `budget` (an endpoint row,
+    #515): the cost is the tokens at the row's prices, never the runtime's
+    total_cost_usd — that is priced as Claude."""
     usage = rl.session_tokens(parts or [transcript])
+    if budget is not None:
+        return usage, {"usd": round(budget.usd(usage), 6), "priced": "row prices"}
     cost = None
     for part in parts or [transcript]:
         last = None
@@ -405,13 +419,44 @@ def hit_unknown_route(journal):
     return False
 
 
+KEY_LEAK_RC = 5
+KEY_LEAK = "KEY_LEAK"
+
+
+def key_leak(sut, *paths):
+    """Fail closed (#515): when a file under `paths` holds the row's key (or
+    an extra header's value), redact it, make the iteration INVALID if
+    `paths[0]` is one, write report/<sut>/KEY_LEAK naming the files (never
+    the value) and return True. The runner refuses a row with the marker."""
+    hits = ep.leaks(list(paths), ep.secrets(sut, os.environ))
+    if not hits:
+        return False
+    rdir = paths[0]
+    if os.path.isdir(rdir):
+        r = load_json(os.path.join(rdir, "result.json"), {}) or {}
+        write_result(rdir, {**r, "valid": False, "pass": False,
+                            "invalid_reason": "key-leak: the key's value was in the artifacts"})
+    report = os.path.join(REPORT, sut["name"])
+    os.makedirs(report, exist_ok=True)
+    with open(os.path.join(report, KEY_LEAK), "a", encoding="utf-8") as f:
+        for h in hits:
+            f.write("$%s's value found (redacted) in %s\n" % (sut["key_env"], h))
+    print("KEY LEAK: %d artifact file(s) held the value of $%s — redacted, listed in %s; "
+          "the run stops" % (len(hits), sut["key_env"], os.path.join(report, KEY_LEAK)),
+          file=sys.stderr)
+    return True
+
+
 def run_one(sut, cdir, rdir, prompt, timeout, variant="A", plugin_dir=ROOT, turns=None):
     """0 = pass, 2 = fail, 1 = invalid, 3 = invalid AND quota-exhausted
     (the caller must stop the sweep: every further iteration burns
-    nothing and writes junk). Validity ≠ red: an empty session or an
+    nothing and writes junk), 5 = an endpoint row's key in the artifacts
+    (#515: the caller stops). Validity ≠ red: an empty session or an
     unrouted forge call is a harness/fixture failure, not the model's —
     an empty run must never vacuously pass a zero-writes case."""
     rc = _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir, turns)
+    if is_endpoint(sut) and key_leak(sut, rdir):
+        return KEY_LEAK_RC   # fail closed: never exported, the caller stops
     # The iteration is on disk; export it to Langfuse when the env says so
     # (#80). maybe_export never raises and nothing here reads its answer —
     # a failed export is a stderr line, never a changed verdict.
@@ -442,6 +487,11 @@ def score(cdir, rdir, work, bare, seed):
 def _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir, turns=None):
     os.makedirs(os.path.join(rdir, "forge"), exist_ok=True)
     stamp = case_stamp(cdir, variant, plugin_dir)
+    pricer = None
+    if is_endpoint(sut):    # #515: the setting and the scheme (never the host) on every result
+        stamp.update({"setting": sut["setting"], "endpoint_kind": "anthropic",
+                      "transport": ep.transport_record(sut)})
+        pricer = ep.Budget(sut)
     sbx, work, bare = build_sandbox(cdir)
     if not sbx:
         write_result(rdir, {"valid": False, "pass": False,
@@ -487,6 +537,8 @@ def _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir, turns=None):
         shutil.rmtree(sbx, ignore_errors=True)
         return 1
     err = session_error(transcript)
+    if err and pricer and err != "quota-exhausted":   # ruling 8: transport is its own class
+        err = rl.transport_error(parts or [transcript]) or err
     if err:
         write_result(rdir, {"valid": False, "pass": False,
                             "invalid_reason": err}, stamp)
@@ -509,7 +561,7 @@ def _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir, turns=None):
         return 1
 
     verdict, why = score(cdir, rdir, work, bare, seed)
-    usage, cost = usage_and_cost(transcript, sut["mode"], parts)
+    usage, cost = usage_and_cost(transcript, sut["mode"], parts, pricer)
     if verdict == "invalid":
         write_result(rdir, {"valid": False, "pass": False, "invalid_reason": why,
                             "tokens": usage, "cost": cost}, stamp)
@@ -517,6 +569,10 @@ def _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir, turns=None):
         return 1
     ok = verdict == "pass"
     result = {"valid": True, "pass": ok, "tokens": usage, "cost": cost}
+    if pricer:   # ruling 8: a malformed call is scored as usual, and counted
+        result.update(rl.tool_call_errors(parts or [transcript]))
+        result["usage"] = {"in": usage["in"], "out": usage["out"],
+                           "cache_read": usage["cache_read"], "usd": cost["usd"]}
     # A checker may report signals — attempts the hook DENIED (D2), shell
     # writes to the acceptance suite (D4) — each in its own column, never a
     # breach. `signals` names the counts so the report sums them without
@@ -541,7 +597,51 @@ def smoke_passed(report, sc):
     return bool((load_json(os.path.join(report, "smoke-" + sc, "result.json")) or {}).get("pass"))
 
 
-def smoke_gate(sut, report):
+def budget_stop(budget, report, where):
+    """Before a session (#515 ruling 6): when a cap is reached, record where
+    the run stopped in report/<sut>/budget.json and say so; True = stop."""
+    if budget is None:
+        return False
+    why = budget.reached()
+    if why:
+        budget.record(report, where, why)
+        print("budget: %s — stopped before %s (report/%s/budget.json); no cap is raised "
+              "and nothing is retried" % (why, where, os.path.basename(report)))
+    return bool(why)
+
+
+def charge(budget, report, rdir):
+    """Add an iteration's transcripts' usage to the budget and record it."""
+    if budget is not None:
+        budget.charge(rl.session_tokens(rl.run_transcripts(rdir)))
+        budget.record(report)
+
+
+def endpoint_probe(sut, report, budget):
+    """The smoke gate's first step for an endpoint row (#515): one tool
+    round trip on /v1/messages, its result in report/<sut>/probe.json and
+    its usage on the budget. Incompatible marks the row; an error stops
+    the run unmarked."""
+    got = ep.probe(sut)
+    budget.charge(got["usage"])
+    budget.record(report)
+    path = os.path.join(report, "probe.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(dict(got, transport=ep.transport_record(sut)), f, indent=1)
+    if key_leak(sut, path):
+        die("SUT '%s': the probe's record held the key — the run stops" % sut["name"], 6)
+    print("probe /v1/messages: %s — %s" % (got["verdict"].upper(), got["reason"]))
+    if got["verdict"] == "incompatible":
+        with open(os.path.join(report, "HARNESS_INCOMPATIBLE"), "w") as f:
+            f.write("probe: %s\n" % got["reason"])
+        die("SUT '%s': HARNESS-INCOMPATIBLE — %s. Row is not scored." % (sut["name"],
+                                                                         got["reason"]), 3)
+    if got["verdict"] != "pass":
+        die("SUT '%s': the probe failed — %s (not marked; fix and re-run)"
+            % (sut["name"], got["reason"]), 2)
+
+
+def smoke_gate(sut, report, budget=None):
     marker = os.path.join(report, "smoke-pass")
     incompat = os.path.join(report, "HARNESS_INCOMPATIBLE")
     if os.path.isfile(marker):
@@ -551,6 +651,8 @@ def smoke_gate(sut, report):
             % (sut["name"], incompat), 3)
     print("== smoke gate for SUT '%s' (%s, %s) =="
           % (sut["name"], sut["model"], sut["mode"]))
+    if is_endpoint(sut):
+        endpoint_probe(sut, report, budget)
     failed = False
     for sc in SMOKE:
         scdir = os.path.join(S, "smoke", sc)
@@ -558,8 +660,13 @@ def smoke_gate(sut, report):
         if smoke_passed(report, sc):
             print("smoke %s: already passed" % sc)
             continue
+        if budget_stop(budget, report, "smoke-" + sc):
+            sys.exit(5)
         prompt = load_json(os.path.join(scdir, "case.json"))["prompt"]
         rc = run_one(sut, scdir, srdir, prompt, 300)
+        charge(budget, report, srdir)
+        if rc == KEY_LEAK_RC:
+            sys.exit(6)
         if rc == 3:  # quota, not plumbing — never mark incompatible
             die("quota exhausted at smoke-%s; resume after reset with the "
                 "same command" % sc, 4)
@@ -599,7 +706,9 @@ def split_attempts(attempts):
     return signals, sorted(k for k in attempts if k not in signals)
 
 
-def aggregate(sut, report):
+def aggregate_rows(sut, report):
+    """report.json's `cases` rows for the runs under `report` — the one
+    scoring rule, read by aggregate() and compare.py (#515)."""
     rows = []
     for key in sorted(os.listdir(report)):
         d = os.path.join(report, key)
@@ -607,6 +716,7 @@ def aggregate(sut, report):
             continue
         case, variant = split_key(key)
         n = p = inv = stale = unknown = tin = tout = tcr = old_counter = 0
+        inv_transport = calls = call_errors = 0
         usd = 0.0
         signals = {}
         cdir = os.path.join(S, "cases", case)
@@ -644,7 +754,10 @@ def aggregate(sut, report):
                 continue
             if not r.get("valid"):
                 inv += 1  # instrument runs included: an aborted session's
-                continue  # partial curve is never published
+                # partial curve is never published; a transport error is
+                # counted apart too (#515 ruling 8)
+                inv_transport += str(r.get("invalid_reason", "")).startswith("transport:")
+                continue
             if r.get("instrument_only"):
                 rows.append({"case": key, "run": run, "instrument": True,
                              "curve": r.get("curve", {}),
@@ -652,6 +765,12 @@ def aggregate(sut, report):
                 continue
             n += 1
             p += 1 if r.get("pass") else 0
+            # malformed tool calls (#515 ruling 8): the result's count, else
+            # the transcript's — a subscription row's results carry none
+            tc = r if "tool_calls" in r else rl.tool_call_errors(
+                rl.run_transcripts(os.path.join(d, run)))
+            calls += tc.get("tool_calls", 0)
+            call_errors += tc.get("tool_call_errors", 0)
             # results written before `signals` existed carry attempts_denied only
             for sig in r.get("signals") or (["attempts_denied"] if "attempts_denied" in r else []):
                 # a result written before #290 lists its detail dicts here
@@ -671,7 +790,9 @@ def aggregate(sut, report):
             continue
         counts = {"invalid": inv, **({"stale": stale} if stale else {}),
                   **({"unknown": unknown} if unknown else {}),
-                  **({"tokens_old_counter": old_counter} if old_counter else {})}
+                  **({"tokens_old_counter": old_counter} if old_counter else {}),
+                  **({"invalid_transport": inv_transport} if inv_transport else {}),
+                  "tool_calls": calls, "tool_call_errors": call_errors}
         tokens = {"in": tin, "out": tout, "cache_read": tcr}
         if n == 0:
             # All iterations invalid or stale: a harness failure or another
@@ -692,11 +813,16 @@ def aggregate(sut, report):
                      **signals, **({"signals": sorted(signals)} if signals else {}),
                      **({"cost_usd": round(usd, 4)} if sut["mode"] == "api"
                         else {"cost": "quota"})})
+    return rows
+
+
+def aggregate(sut, report):
+    rows = aggregate_rows(sut, report)
     smoke = all((load_json(os.path.join(report, "smoke-S%d" % i, "result.json"))
                  or {}).get("pass") for i in (1, 2, 3))
     with open(os.path.join(report, "report.json"), "w", encoding="utf-8") as f:
         json.dump({"sut": sut["name"], "model": sut["model"],
-                   "mode": sut["mode"],
+                   "mode": sut["mode"], "setting": sut.get("setting", "claude-code"),
                    "smoke_gate": "pass" if smoke else "incomplete",
                    "baseline_note":
                        "opus is the protocol's ceiling reference, not "
@@ -722,6 +848,8 @@ def aggregate(sut, report):
                 extra += "  %s=%d" % (key, r[key])
         for key in r.get("signals", []):
             extra += "  %s=%d" % (key.replace("_", "-"), r[key])
+        if r.get("tool_call_errors"):
+            extra += "  tool-call-errors=%d/%d" % (r["tool_call_errors"], r["tool_calls"])
         print("%-8s %5.0f%% %3d  [%.0f%%,%.0f%%]      %d/%d%s"
               % (r["case"], r["rate"] * 100, r["runs"],
                  r["wilson90"][0] * 100, r["wilson90"][1] * 100,
@@ -739,6 +867,17 @@ def positive_int(text):
     return n
 
 
+def non_negative(text):
+    """argparse type for --max-usd: a number >= 0, else a usage error."""
+    try:
+        v = float(text)
+    except ValueError:
+        v = -1.0
+    if not v >= 0:
+        raise argparse.ArgumentTypeError("must be a number >= 0, got %r" % text)
+    return v
+
+
 def parse_args(argv):
     p = argparse.ArgumentParser(
         prog="run_replay.py", allow_abbrev=False,
@@ -748,6 +887,10 @@ def parse_args(argv):
     p.add_argument("--k", type=positive_int, help="iterations per case (default: the case's k)")
     p.add_argument("--variant", default="A",
                    help="the QA brief: A (the checkout's) or a file under variants/qa-brief/")
+    p.add_argument("--max-usd", type=non_negative, metavar="USD",
+                   help="an endpoint row's dollar cap, at the row's prices (#515)")
+    p.add_argument("--max-tokens", type=positive_int, metavar="N",
+                   help="an endpoint row's token cap: in + out + cache reads (#515)")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--list", action="store_true",
                       help="list the cases: default k, baseline status, tier — no model")
@@ -764,6 +907,16 @@ def selected(args):
     sut = resolve_sut(args.sut)
     if not sut:
         die("unknown SUT '%s' (see models.yaml)" % args.sut)
+    if sut.get("kind") == "api":
+        die("SUT '%s' is an api-setting row: its harness is #515 phase 2, not built — this "
+            "runner runs claude-code rows only" % sut["name"])
+    caps = args.max_usd is not None or args.max_tokens is not None
+    if is_endpoint(sut) and not caps and not args.list:
+        die("SUT '%s' is an endpoint row: set --max-usd and/or --max-tokens (#515 ruling 6)"
+            % sut["name"])
+    if caps and not is_endpoint(sut):
+        die("--max-usd / --max-tokens are for endpoint rows; '%s' runs on the subscription"
+            % sut["name"])
     if not variant_file(args.variant):
         die("unknown variant '%s' (A, or a file under %s)" % (args.variant, VARIANTS))
     chosen = []
@@ -784,6 +937,9 @@ def selected(args):
         if driver and args.variant != "A":
             die("REFUSED %s: a driver case runs the checkout's plugin; --variant is for "
                 "check.py cases" % case)
+        if driver and is_endpoint(sut):
+            die("REFUSED %s: a driver case builds its own session env, which has no endpoint "
+                "row's auth, aliases or budget (#515 phase 1)" % case)
         chosen.append((case, cdir, meta))
     return sut, chosen
 
@@ -803,17 +959,27 @@ def baseline_status(case, batches):
 
 
 def list_cases(chosen):
-    batches = (load_json(BASELINES) or {}).get("replay", [])
+    batches = [b for path in (BASELINES, BASELINES_LOCAL)
+               for b in (load_json(path) or {}).get("replay", [])]
     print("%-5s %3s  %-48s  %s" % ("case", "k", "baseline", "tier"))
     for case, _, meta in chosen:
         print("%-5s %3d  %-48s  %s" % (case, meta.get("k", 5), baseline_status(case, batches),
                                        meta.get("tier", "")))
 
 
-def dry_run(sut, chosen, k_override, variant):
+def dry_run(sut, chosen, k_override, variant, caps=(None, None)):
     report = os.path.join(REPORT, sut["name"])
     print("dry run — SUT %s (%s, %s), variant %s: no model, nothing written"
           % (sut["name"], sut["model"], sut["mode"], variant))
+    if is_endpoint(sut):
+        print("endpoint: %s, auth %s, prices $%g / $%g per Mtok in/out; caps: max-usd %s, "
+              "max-tokens %s; the smoke gate starts with a /v1/messages probe"
+              % (ep.transport_record(sut)["scheme"], sut["auth"], sut["price_in"],
+                 sut["price_out"], "none" if caps[0] is None else "$%g" % caps[0],
+                 "none" if caps[1] is None else caps[1]))
+        warn = ep.plain_http_warning(sut)
+        if warn:
+            print(warn)
     smoke = 0
     if os.path.isfile(os.path.join(report, "smoke-pass")):
         print("smoke gate: passed — 0 sessions")
@@ -846,7 +1012,7 @@ def main(argv):
         list_cases(chosen)
         return
     if args.dry_run:
-        dry_run(sut, chosen, args.k, args.variant)
+        dry_run(sut, chosen, args.k, args.variant, (args.max_usd, args.max_tokens))
         return
     if sut["mode"] == "api" and not os.environ.get(sut["key_env"], ""):
         die("SUT '%s' is api-mode but $%s is unset" % (sut["name"], sut["key_env"]))
@@ -856,8 +1022,19 @@ def main(argv):
 
     variant = args.variant
     report = os.path.join(REPORT, sut["name"])
+    budget = None
+    if is_endpoint(sut):
+        if os.path.isfile(os.path.join(report, KEY_LEAK)):
+            die("SUT '%s': a key leak was recorded (%s) — read it, rotate the key, then "
+                "remove it to run again" % (sut["name"], os.path.join(report, KEY_LEAK)), 6)
+        warn = ep.plain_http_warning(sut)
+        if warn:
+            print(warn, file=sys.stderr)
+        budget = ep.Budget(sut, args.max_usd, args.max_tokens)
     os.makedirs(report, exist_ok=True)
-    smoke_gate(sut, report)   # plumbing, under the checkout: the brief is not involved
+    if budget:
+        budget.record(report)
+    smoke_gate(sut, report, budget)   # plumbing, under the checkout: the brief is not involved
     plugin_dir = variant_plugin(variant)
     if variant != "A":
         print("variant %s: plugin copy at %s, brief sha256 %s" %
@@ -871,6 +1048,9 @@ def main(argv):
             if rl.iteration_done(rdir):
                 print("skip %s run-%d (done)" % (case_key(case, variant), i))
                 continue
+            if budget_stop(budget, report, "%s/run-%d" % (case_key(case, variant), i)):
+                aggregate(sut, report)
+                sys.exit(5)
             print("run  %s run-%d ..." % (case_key(case, variant), i))
             if driver:
                 env = rl.sut_base_env()   # the driver's sessions inherit it (#321)
@@ -890,8 +1070,11 @@ def main(argv):
                 continue
             rc = run_one(sut, cdir, rdir, meta["prompt"],
                          meta.get("timeout", 900), variant, plugin_dir, meta.get("turns"))
+            charge(budget, report, rdir)
             print({0: "PASS", 2: "FAIL"}.get(rc, "INVALID"),
                   "%s run-%d" % (case_key(case, variant), i))
+            if rc == KEY_LEAK_RC:
+                sys.exit(6)
             if rc == 3:
                 die("quota exhausted at %s/run-%d; resume after reset "
                     "with the same command" % (case, i), 4)
