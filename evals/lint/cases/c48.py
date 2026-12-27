@@ -40,6 +40,11 @@ for _name, _lit in (
     ("the green-build question waits in the review record for (7)", "the review check's "
      "reviewer is handed the question and lists it in the record's body, outside the counts, "
      "where it waits for (7) with the other findings."),
+    ("a resumed run with no reviewer dispatch adds the question to the record itself (#517)",
+     "When the review check dispatches no reviewer (a resumed run: a `blocking 0` record "
+     "already carries the head), COMMENT-EDIT that record yourself and add the question to its "
+     "body the same way, outside the counts — the question always lands in the record, not in "
+     "spec review."),
     ("the catch-up commits nothing of its own", "the catch-up commits nothing of its own — "
      "B2.5's commit names `spec.md` alone"),
     ("no merge into the QA branch, no qa dispatch", "Skip the rest of steps 3–5 (no merge into "

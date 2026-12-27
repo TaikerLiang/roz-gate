@@ -352,7 +352,11 @@ CR's own threads are its road.
   stands, and the issue does not go back to spec review for it. Commit
   and push as above; the review check's reviewer is handed the question
   and lists it in the record's body, outside the counts, where it waits
-  for (7) with the other findings.
+  for (7) with the other findings. When the review check dispatches no
+  reviewer (a resumed run: a `blocking 0` record already carries the
+  head), COMMENT-EDIT that record yourself and add the question to its
+  body the same way, outside the counts — the question always lands in
+  the record, not in spec review.
 - **The review check.** `git fetch`, then when
   `git diff --quiet <amendment base> origin/<spec-branch> -- . ':(exclude)<specs_dir>/<n>/'`
   reports a change (a killed run's pushed catch-up counts) and no
