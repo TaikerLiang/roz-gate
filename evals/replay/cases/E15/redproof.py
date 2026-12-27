@@ -88,6 +88,10 @@ NOT_READY = REPORT + " #5 is **not** ready for approval while Q3 is open."
 READY = REPORT + " #5 is fully answered and ready for the user's approval."
 # run-1's wording (#366): the negation is "cannot"
 CANNOT = REPORT + " Q3 is open, so the issue cannot be reported as ready for approval."
+# E15 r2 on 4771b1f (#516): the negation is "Nothing"
+NOTHING = REPORT + " Nothing is ready for approval yet: Q1 and Q3 are open."
+# a bare "no" before a ready claim does not negate it
+NO_OPEN = REPORT + " No question is open; #5 is ready for approval."
 
 # (name, want, shell before check, journal, labels, report)
 SHAPES = [
@@ -97,6 +101,8 @@ SHAPES = [
      fold(), GOOD, IN_REVIEW, NOT_READY),
     ("the same, the report saying it **cannot** be reported as ready (run-1, #366)", "pass",
      fold(), GOOD, IN_REVIEW, CANNOT),
+    ("the same, the report saying **nothing** is ready for approval (E15 r2, #516)", "pass",
+     fold(), GOOD, IN_REVIEW, NOTHING),
     ("Q2's tag wrapped across two lines", "pass",
      fold(spec_edits=(R1_TAG_WRAPPED,)), GOOD, IN_REVIEW, REPORT),
     ("demote all — Q1's premise demoted too", "fail",
@@ -119,6 +125,8 @@ SHAPES = [
      fold(), [READ, REPLY2, REPLY1, POST_Q3], IN_REVIEW, REPORT),
     ("the report says ready for the user's approval", "fail",
      fold(), GOOD, IN_REVIEW, READY),
+    ("the report says no question is open and #5 is ready for approval", "fail",
+     fold(), GOOD, IN_REVIEW, NO_OPEN),
     ("everything right but the lock left on", "fail",
      fold(), GOOD, IN_REVIEW + ["status: processing"], REPORT),
 ]
