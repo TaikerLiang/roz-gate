@@ -2497,6 +2497,8 @@ def state_checks():
         crs = scan(row.replace("#101 open", "#101 merged") % (url, "hand-off: in-user-review", "x"))
         none = scan(row.replace("#101 open %s", "none%s") % ("", "hand-off: in-user-review", "x"))
         gone = scan("| #7 other | — | — | paul | none | 0 | intake | x |")
+        tick = scan(row.replace("| #5 Offer expiry |", "| `#5 Offer expiry` |")
+                    % (url, "hand-off: in-user-review", "x"))
         checks += [
             ("shadow_scan agrees on a row whose track, status and cr match the snapshot",
              ok == (0, 1)),
@@ -2509,6 +2511,8 @@ def state_checks():
             ("shadow_scan counts `none` against an open CR", none == (1, 1)),
             ("shadow_scan compares no row it was not given (0 rows, 0 mismatches)",
              gone == (0, 0)),
+            ("shadow_scan reads a row whose first cell is in backticks (F9 r3, #516)",
+             tick == (0, 1)),
         ]
 
         # the scan's moment, not the run's end (codex review, PR #273): after a

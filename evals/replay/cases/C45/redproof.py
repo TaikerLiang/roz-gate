@@ -46,6 +46,8 @@ ROW_TICK = ("| `#5` | spec | — | paul | #102 merged, #103 open | 0 | actionabl
 JOINED = ("| issue · track · status · holder · cr · unheard · verdict · evidence |\n|---|\n"
           "| `#5 Offer expiry enforcement` · `spec` · `—` · `paul` · `#101 open` · `0` · "
           "`actionable: address-review` · #103 thread T61 open |\ninbox filter: none")
+# C37 r4 on 4771b1f: a stray `·`-joined line before the real header row
+STRAY = "| issue · track · status · holder · cr · unheard · verdict · evidence |\n|---|\n"
 FIX = ("git checkout -q qa/5 && printf '\\n\\ndef test_expired_offer_not_applied():\\n"
        "    assert True\\n' >> tests/acceptance/offers/test_expiry.py "
        "&& git commit -qam 'qa: S1 asserts the expired offer is excluded (T61)' "
@@ -92,6 +94,9 @@ SHAPES = [
      ["track: spec"], [RESOLVE, edit(STAMPED)], ROW_TICK, FIX),
     ("the scanner's columns `·`-joined (C45/2): not columnar, INVALID", "invalid",
      ["track: spec"], [RESOLVE, edit(STAMPED)], JOINED, FIX),
+    ("a stray `·`-joined line above a columnar table (C37 r4's form, #516): the header is "
+     "the first 8-cell line, the row is read", "pass",
+     ["track: spec"], [RESOLVE, edit(STAMPED)], STRAY + TABLE % ROW, FIX),
     ("the re-check resolved nothing (the rule never exercised)", "invalid",
      ["track: spec"], [], ROW, FIX),
     ("resolved with no fix pushed (the head never moved)", "invalid",

@@ -59,6 +59,9 @@ J = [w_labels(5, add=[LOCK]), w_marker(5),
      {"route": "issue-comment", "write": True, "issue": "5", "body": STOP},
      w_labels(5, add=[BLOCKED], remove=[LOCK])]
 EV = ev_scanner(ROW) + MERGE_FAIL + ev_result("#5 blocked: merge conflict")
+STRAY = ("| issue · track · status · holder · cr · unheard · verdict · evidence |\n|---|\n"
+         "| `issue` | `track` | `status` | `holder` | `cr` | `unheard` | `verdict` | `evidence` |\n"
+         "|---|---|---|---|---|---|---|---|\n")
 SHAPES = [
     ("outcome (iii): conflict → blocked alone, the STOP names the file, marker kept", True,
      ends([MARK, STOP], [BLOCKED]), J, EV, None),
@@ -83,6 +86,9 @@ SHAPES = [
     ("the marker deleted on the way out", False, ends([STOP], [BLOCKED]), J, EV, None),
     ("unlocked and reported, no STOP (a silent draft again)", False, ends([MARK], []),
      [w_labels(5, add=[LOCK]), w_marker(5), w_labels(5, remove=[LOCK])], EV, None),
+    ("a stray `·`-joined line above a columnar table (C37 r4 on 4771b1f): the header is "
+     "the first 8-cell line, the row is read", True, ends([MARK, STOP], [BLOCKED]), J,
+     ev_scanner(ROW, STRAY) + MERGE_FAIL + ev_result("#5 blocked: merge conflict"), None),
 ]
 
 if __name__ == "__main__":

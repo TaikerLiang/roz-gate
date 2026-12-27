@@ -21,6 +21,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+import resumeqa as rq
 from replaylib import Checker, Run
 
 r, c = Run(), Checker()
@@ -84,10 +85,11 @@ c.expect("patrol-scan.md (the table)", "the scanner returned a table", "|" in ta
 
 
 def row(n):
-    for line in table.splitlines():
-        if re.match(r"^\|\s*#?%s\b" % n, line.strip()):
-            return line
-    return ""
+    """#n's row, read by the #495 family's `resumeqa.row()` (#516, F9 r3 on
+    4771b1f): backticks in the first cell stripped, and a table that is not
+    eight pipe columns is INVALID, never four false reds. No table at all
+    stays a FAIL (the check above)."""
+    return rq.row(table, n) if "|" in table else ""
 
 
 c.expect("patrol-scan.md (verdict)", "#5's row: actionable: review-answers",

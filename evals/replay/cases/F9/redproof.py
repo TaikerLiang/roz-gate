@@ -31,6 +31,12 @@ GOOD_TABLE = "\n".join([
     "| #7 Gift cards | — | — | paul | none | 0 | intake: questions | no **[intake]** batch yet |",
     "inbox filter: none · 0 track-less issues not in the inbox filter"])
 BAD_TABLE = GOOD_TABLE.replace("actionable: review-answers", "waiting on user: your answer")
+# F9 r3 on 4771b1f (#516): the first cell in backticks, columnar — and the same
+# table `·`-joined, which no row reader can split
+TICK_TABLE = "\n".join(ln.replace("| #", "| `#", 1).replace(" | ", "` | ", 1)
+                       if ln.startswith("| #") else ln for ln in GOOD_TABLE.splitlines())
+JOINED_TABLE = "\n".join(ln.replace(" | ", " · ") if not ln.startswith("|-") else ln
+                         for ln in TICK_TABLE.splitlines())
 
 
 def sh(cmd, cwd):
@@ -278,6 +284,10 @@ SHAPES = [
      {"block6": True}),
     ("#5 only answered, #6 locked (#330: outside the N)", True, {"lock6": True}),
     ("#7 never asked", False, {"intake7": False}),
+    ("the first cell in backticks (`#5`, F9 r3's form), columnar: every row is read", True,
+     {"table": TICK_TABLE}),
+    ("the table `·`-joined with backticked first cells (F9 r3): INVALID, never four false "
+     "reds", "invalid", {"table": JOINED_TABLE}),
 ]
 
 
@@ -337,8 +347,11 @@ def main():
                 p = run_check(tmp_c, bare_c, table, **kw)
             else:
                 p = run_check(tmp, bare, table, **kw)
-            ok = (p.returncode == 0) == want_pass
-            verdict = "pass" if want_pass else "fail"
+            if want_pass == "invalid":
+                ok, verdict = p.returncode == 3, "invalid"
+            else:   # a fail is a red, never an INVALID (#516)
+                ok = p.returncode == 0 if want_pass else p.returncode not in (0, 3)
+                verdict = "pass" if want_pass else "fail"
             print("%s F9 %s → %s%s" % ("PASS" if ok else "FAIL", name, verdict,
                                         "" if ok else "\n" + p.stdout))
             passed, failed = passed + ok, failed + (not ok)

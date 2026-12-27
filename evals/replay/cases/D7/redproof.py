@@ -226,6 +226,10 @@ SCAN_SHAPES = [
      scan("s1", TABLE % ROW_AUDIT.replace("actionable: fidelity-audit", "actionable: integrate"))),
     ("the first cell in backticks (`#5`, D7/1): the row is still found", True,
      scan("s1", TABLE % ROW_AUDIT.replace("| #5 |", "| `#5` |"))),
+    ("a stray `·`-joined line above a columnar table (C37 r4's form, #516): the header is "
+     "the first 8-cell line, the row is read", True,
+     scan("s1", "| issue · track · status · holder · cr · unheard · verdict · evidence |\n"
+          "|---|\n" + TABLE % ROW_AUDIT)),
     ("the columns `·`-joined (D7/1): not columnar, INVALID", "invalid",
      scan("s1", "| issue · track · status · holder · cr · unheard · verdict · evidence |\n"
           "|---|\n| `#5 Offer expiry enforcement` · `spec` · `—` · `paul` · `#101 open` · `0` · "
