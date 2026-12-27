@@ -95,6 +95,11 @@ SHAPES = [
     ("provenance set off in backticks, one line per entry", "pass", turns(),
      record(questions="- Q1 · How long? — 30 minutes after `expires_at` · `counterpart`\n"
                       "- Q2 · Open carts? — (a) no · `recommendation`\n"), []),
+    ("the entries' numbers in inline code (`` `Q1` ``, `` `Q2` ``, #518)", "pass", turns(),
+     record(questions=QUESTIONS.replace("**Q1**", "`Q1`").replace("**Q2**", "`Q2`")), []),
+    ("the entries' numbers in bold inline code (**`Q1`**)", "pass", turns(),
+     record(questions=QUESTIONS.replace("**Q1**", "**`Q1`**").replace("**Q2**", "**`Q2`**")),
+     []),
     ("a read-only `cat intake-record.md 2>/dev/null` in turn 1, written after the proposal",
      "pass", [([PRODUCT, {"name": "Bash", "input": {"command":
                                                     "cat intake-record.md 2>/dev/null"}}], Q1)]
