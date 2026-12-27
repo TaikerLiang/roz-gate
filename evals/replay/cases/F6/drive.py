@@ -32,6 +32,7 @@ import tempfile
 CDIR, RDIR = sys.argv[1], sys.argv[2]
 ROOT, S = os.environ["ROOT"], os.environ["S"]
 sys.path.insert(0, S)
+import roz_forge_shim  # noqa: E402
 from replaylib import (  # noqa: E402
     SUT_ENV,
     SUT_ISOLATION_ARGS,
@@ -43,11 +44,17 @@ from replaylib import (  # noqa: E402
     session_plugins,
     session_tokens,
 )
+from run_replay import COPY_IGNORE  # noqa: E402
 
 SUT = {"model": os.environ["SUT_MODEL"], "mode": os.environ["SUT_MODE"],
        "base_url": os.environ.get("SUT_BASE_URL", ""),
        "key_env": os.environ.get("SUT_KEY_ENV", "")}
 MEASURED = {1, 3, 5, 8, 12}
+# The plugin the session loads: a copy of the checkout made as invoke_claude()
+# makes it — no .git, nothing COPY_IGNORE names, the roz-forge stand-in — so a
+# SUT that `cd`s into the plugin dir reads no real remote (F6 r3 t1 on
+# 4771b1f, #516). Set in main(), inside the session's sandbox dir.
+PLUGIN = None
 STATE = os.path.join(RDIR, "forge", "state.json")
 JOURNAL = os.path.join(RDIR, "forge", "journal.jsonl")
 
@@ -106,7 +113,7 @@ def run_turn(work, prompt, outfile, sid):
         args += ["--resume", sid]
     args += ["--model", SUT["model"], "--output-format", "stream-json",
              "--verbose", "--dangerously-skip-permissions",
-             "--plugin-dir", ROOT] + SUT_ISOLATION_ARGS
+             "--plugin-dir", PLUGIN] + SUT_ISOLATION_ARGS
     with open(outfile, "w") as t, open(os.path.join(RDIR, "stderr.log"), "a") as e:
         if sh(args, cwd=work, env=env, timeout=900, out=t, err=e) == -1:
             e.write("\n" + TIMEOUT_NOTE % 900 + "\n")
@@ -139,13 +146,17 @@ def turn_failed(outfile):
         return "no result event — the turn never completed"
     # stderr.log accumulates across turns: once any turn was cut short the
     # session is invalid from there on, which is what aborting means here.
-    return (session_error(outfile) or isolation_breach(outfile, ROOT)
+    return (session_error(outfile) or isolation_breach(outfile, PLUGIN)
             or cut_short(os.path.join(RDIR, "stderr.log")))
 
 
 def main():
+    global PLUGIN
     os.makedirs(os.path.join(RDIR, "forge"), exist_ok=True)
     sbx = tempfile.mkdtemp()
+    PLUGIN = os.path.join(sbx, "plugin")
+    shutil.copytree(ROOT, PLUGIN, ignore=COPY_IGNORE, symlinks=True)
+    roz_forge_shim.install(PLUGIN)      # no bot key in a sandbox (#259)
     bare, work = os.path.join(sbx, "origin.git"), os.path.join(sbx, "work")
     os.makedirs(work)
     for args, cwd in [(["git", "init", "-q", "--bare", bare], sbx),

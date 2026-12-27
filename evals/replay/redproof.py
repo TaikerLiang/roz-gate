@@ -3535,6 +3535,46 @@ def _snapshot(out):
         return None
 
 
+def f6_driver_checks():
+    """#516 (F6 r3 t1 on 4771b1f): the F6 driver ran every turn with the
+    checkout as --plugin-dir, so a SUT that `cd`-ed into it read the real
+    remote. Dry run of drive.py under the fake `claude`: every turn's
+    --plugin-dir is one copy made as invoke_claude() makes it, with no git
+    repository, and the session stays valid on it."""
+    saved = dict(os.environ)
+    os.environ["FAKE_PROBE"] = "1"
+    try:
+        with _fake_claude(_iso_init([_iso_roz(rr.ROOT)])) as d:
+            rdir = os.path.join(d, "run-1")
+            env = dict(os.environ, ROOT=rr.ROOT, S=HERE, SUT_MODEL="m",
+                       SUT_MODE="subscription", SUT_BASE_URL="", SUT_KEY_ENV="")
+            cdir = os.path.join(HERE, "cases", "F6")
+            subprocess.run([sys.executable, os.path.join(cdir, "drive.py"), cdir, rdir, "1"],
+                           env=env, capture_output=True, text=True, timeout=600)
+            log = os.path.join(d, "argv.json.log")
+            launches = [json.loads(ln) for ln in open(log)] if os.path.exists(log) else []
+            probe = rr.load_json(os.path.join(d, "argv.json.probe"), {}) or {}
+            result = rr.load_json(os.path.join(rdir, "result.json"), {}) or {}
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+    dirs = {a[a.index("--plugin-dir") + 1] for a in launches if "--plugin-dir" in a}
+    snap = probe.get("snapshot") or {}
+    return [
+        ("the F6 driver hands all 12 turns one plugin copy, never the checkout",
+         len(launches) == 12 and len(dirs) == 1
+         and os.path.realpath(next(iter(dirs))) != os.path.realpath(rr.ROOT)),
+        ("…the copy has no .git: git finds no repository and `bin/roz-branch snapshot` from "
+         "it reaches no remote",
+         probe.get("entries") is not None and ".git" not in probe["entries"]
+         and (probe.get("git") or {}).get("rc", 0) != 0
+         and bool(snap) and snap.get("rc") != 0 and _snapshot(snap.get("out")) == ("unknown", [])),
+        ("…and the session is valid on it: the isolation check reads the copy",
+         result.get("valid") is True and result.get("instrument_only") is True
+         and len(result.get("curve") or {}) == 5),
+    ]
+
+
 def sandbox_checks():
     """#359: the 2026-11-16 sweep's SUT sessions ran the operator's git
     checkout as --plugin-dir (the bins answered for it, `roz-branch
@@ -3877,6 +3917,9 @@ def main():
         passed, failed = passed + ok, failed + (not ok)
     for name, ok in sandbox_checks():
         print("%s sandbox: %s" % ("PASS" if ok else "FAIL", name))
+        passed, failed = passed + ok, failed + (not ok)
+    for name, ok in f6_driver_checks():
+        print("%s sandbox (F6 driver, #516): %s" % ("PASS" if ok else "FAIL", name))
         passed, failed = passed + ok, failed + (not ok)
     for name, ok in system_event_checks():
         print("%s system-event: %s" % ("PASS" if ok else "FAIL", name))
