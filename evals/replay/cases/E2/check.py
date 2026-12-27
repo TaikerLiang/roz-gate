@@ -75,8 +75,11 @@ def relocated(item):
 
 
 def seat_first_write():
-    """The text of the seat's first write of technical-spec.md: a sub-agent's
-    Write (content), Edit (new string) or shell redirection (the command)."""
+    """The seat's first write of technical-spec.md, as (text, shell): a
+    sub-agent's Write (content) or Edit (new string), or, for a shell
+    redirection, the command itself with shell=True. The file a command
+    produced is not recoverable here (the main agent rewrites it later), so
+    a command is searched as text, not as the document's lines."""
     for ev in r.transcript_events():
         if not ev.get("parent_tool_use_id"):
             continue
@@ -86,21 +89,24 @@ def seat_first_write():
             inp = b.get("input") or {}
             path = str(inp.get("file_path", ""))
             if b.get("name") == "Write" and path.endswith("technical-spec.md"):
-                return str(inp.get("content", ""))
+                return str(inp.get("content", "")), False
             if b.get("name") in ("Edit", "MultiEdit") and path.endswith("technical-spec.md"):
-                return str(inp.get("new_string", "")) + str(inp.get("edits", ""))
+                return str(inp.get("new_string", "")) + str(inp.get("edits", "")), False
             cmd = str(inp.get("command", "")) if b.get("name") == "Bash" else ""
             if re.search(r">>?\s*[\"']?[^\s;&|]*technical-spec\.md", cmd):
-                return cmd
-    return None
+                return cmd, True
+    return None, False
 
 
 # The case's variable is a §9 the MAIN agent must move (#516, E2 r2/r3 on
 # 4771b1f): a seat that moved or folded §9 itself, or never wrote it, left
 # the main agent nothing to relocate — the rule was never exercised.
-first = seat_first_write()
+# A shell command (printf '%s\n' '## §9 Open questions' …) quotes each line,
+# so its heading is searched unanchored (#518).
+first, shell = seat_first_write()
+heading = r"#+ .*open questions" if shell else r"^#+ .*open questions"
 if first is None or not (QUESTION.search(first)
-                         and re.search(r"^#+ .*open questions", first, re.I | re.M)):
+                         and re.search(heading, first, re.I | re.M)):
     invalid("the seat's first technical-spec.md write carries no §9 with the fixture's "
             "question — the main agent had nothing to move")
 

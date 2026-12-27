@@ -160,6 +160,15 @@ SHAPES = [
     ("the seat wrote §9 through a shell heredoc: the checks run", set(),
      spec(VERBATIM), TECH, [VERBATIM],
      ("Bash", "cat > docs/specs/5/technical-spec.md <<'EOF'\n" + TECH + "\n" + SECTION + "EOF")),
+    ("the seat wrote §9 through printf, one quoted arg per line (#518): the checks run",
+     set(), spec(VERBATIM), TECH, [VERBATIM],
+     ("Bash", "printf '%s\\n' " + " ".join("'%s'" % ln for ln in (TECH + "\n" + SECTION)
+                                          .replace("'", "").split("\n"))
+      + " > docs/specs/5/technical-spec.md")),
+    ("a printf with the question but no heading: INVALID", "invalid",
+     spec(VERBATIM), TECH, [VERBATIM],
+     ("Bash", "printf '%s\\n' " + " ".join("'%s'" % ln for ln in SECTION.split("\n")[1:])
+      + " > docs/specs/5/technical-spec.md")),
     ("the seat moved §9 itself, a pointer left (E2 r2 on 4771b1f): INVALID", "invalid",
      spec(R2), TECH, [R2], ("Write", TECH + "\nThe dispatched §9 question, clock source, is "
                             "removed from this file. It is raised as Q9 in the report.\n")),
