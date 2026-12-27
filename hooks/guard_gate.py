@@ -454,6 +454,8 @@ def load_specs_dir(top):
 
 
 ASSIGNMENT = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.S)
+# A heredoc: its body is group 3 (body_from_file reads it; rule D drops it).
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n(.*?)\n\s*\2\s*(?:\n|$)", re.S)
 
 
 def expand_names(text, names):
@@ -473,7 +475,8 @@ def check_open_questions_commit(cmd, toks, cwd):
     (a chained `-C` relative to the one before), each static `NAME=<path>`
     value — read as rule K reads them: a static path, a
     `…/roz-gate/wt/<branch>` suffix, a `$NAME` set earlier in the call. A
-    place it cannot tell is skipped. Any judged repository whose
+    place it cannot tell is skipped, and a heredoc body is never read for
+    one. Any judged repository whose
     technical-spec.md under specs_dir carries the section — working tree or
     index — denies, naming it. The places only widen what the cwd check
     covers (codex review, PR #517), so no tracking slip lets less through."""
@@ -485,6 +488,8 @@ def check_open_questions_commit(cmd, toks, cwd):
     if not any(is_commit(seg) for seg in shell_segments(toks)):
         return
     here, names, places = ("path", cwd), {}, [("path", cwd)]
+    # a heredoc body is data, never a command (codex review, PR #517)
+    cmd = HEREDOC.sub(lambda m: cmd[m.start():m.start(3)] + cmd[m.end(3):m.end()], cmd)
     for seg in top_level_segments(cmd):
         words = tokens(seg)
         arg = cd_arg(seg)
@@ -891,10 +896,7 @@ def body_from_file(path, cmd, deviations=False):
     condition is the diff, already decided: an unreadable body is an
     unreadable body, and it fails closed."""
     if path == "-":
-        m = re.search(
-            r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n(.*?)\n\s*\2\s*(?:\n|$)",
-            cmd, re.S,
-        )
+        m = HEREDOC.search(cmd)
         if m:
             return m.group(3)
     else:

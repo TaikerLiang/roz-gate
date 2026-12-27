@@ -672,6 +672,12 @@ class RuleD_OpenQuestionsHaveOneHome(HookTest):
                 'W=%s; git -C "$W" add -- docs && git -C "$W" commit -F - <<\'EOF\'\n'
                 "spec: #5\nEOF" % (repo / ".git/roz-gate/wt/spec/5"), clean),
                 "roz-gate/wt/spec/5/docs/specs/5/technical-spec.md")
+        # codex review, PR #517: a heredoc body is data — a `cd` line in a
+        # commit message names no place
+        with self.case("rule D: a `cd <guarded>` line in a commit-message heredoc is not a cd"):
+            self.assertAllowed(self.bash(
+                "git commit --allow-empty -F - <<'EOF'\nspec: #5\ncd %s\nEOF"
+                % (repo / ".git/roz-gate/wt/spec/5"), clean))
         with self.case("rule D: git -C <repo> commit with the section moved is allowed"):
             self.assertAllowed(self.bash("git -C %s commit -m x" % repo, clean))
 
