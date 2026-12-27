@@ -1383,6 +1383,116 @@ def stub228_rows():
     return rows
 
 
+# The #509 re-run's (daec839) stub gaps, #512: C34/1's unexpanded marker
+# base on `issue view`, C34/2's repo-wide PR list with no threads, C37/5's
+# unprefixed compare.
+C34_2_Q = ("query=query($owner:String!,$repo:String!){repository(owner:$owner,name:$repo){"
+           "pullRequests(first:50,states:[OPEN,MERGED],orderBy:{field:CREATED_AT,"
+           "direction:DESC}){nodes{number isDraft state baseRefName headRefName}}}}")
+
+
+def stub512_rows():
+    """[(name, ok)] — each row is red before the fix."""
+    rows = []
+    tmp, work = gaps_sandbox()
+    marker = "**[spec-answers] · resuming qa** — spec/5 → qa/5 · base {{sha:spec/5~1}}"
+    state = gaps_state()
+    state["issues"]["5"]["comments"] = [{"id": 3, "author": "paul", "body": marker,
+                                         "createdAt": "2026-08-20T09:00:00Z"}]
+    try:
+        base = subprocess.check_output(["git", "-C", work, "rev-parse", "spec/5~1"],
+                                       text=True).strip()
+        want = marker.replace("{{sha:spec/5~1}}", base)
+        rc, out, err, j = stub(["issue", "view", "5", "--json", "comments"], state, cwd=work)
+        try:
+            bodies = [c["body"] for c in json.loads(out)["comments"]]
+        except (ValueError, KeyError, TypeError):
+            bodies = None
+        rows.append(("issue view --json comments (C34/1): a comment's {{sha:}} expanded",
+                     rc == 0 and bodies == [want]))
+        rc, out, err, j = stub(["issue", "view", "5", "--comments"], state, cwd=work)
+        rows.append(("issue view --comments (plain): a comment's {{sha:}} expanded",
+                     rc == 0 and want in out and "{{sha:" not in out))
+        rc, out, err, j = stub(["api", "graphql", "-f", C34_2_Q, "-F", "owner=acme",
+                                "-F", "repo=demo"], state, cwd=work)
+        try:
+            nodes = json.loads(out)["data"]["repository"]["pullRequests"]["nodes"]
+        except (ValueError, KeyError, TypeError):
+            nodes = None
+        rows.append(("repo-wide pullRequests(states:[OPEN,MERGED]) with no threads (C34/2): "
+                     "the open and merged PRs, in number order",
+                     rc == 0 and [(e["route"], e.get("prs")) for e in j]
+                     == [("pr-list", ["101", "102", "103"])]
+                     and [(x["number"], x["state"], x["isDraft"], x["headRefName"],
+                           x["baseRefName"]) for x in nodes or []]
+                     == [(101, "OPEN", False, "spec/5", "main"),
+                         (102, "MERGED", False, "feat/5", "spec/5"),
+                         (103, "OPEN", False, "clash/6", "main")]))
+        rc, out, err, j = stub(["api", "graphql", "-f", "query={repository(owner:\"acme\","
+                                "name:\"demo\"){pullRequests(first:5){nodes{number}}}}",
+                                "--jq", ".data.repository.pullRequests.nodes[].number"],
+                               state, cwd=work)
+        rows.append(("repo-wide pullRequests with no states: every PR",
+                     rc == 0 and out == "101\n102\n103\n104\n"))
+        rc, out, err, j = stub(["api", "graphql", "-f", "query={repository(owner:\"acme\","
+                                "name:\"demo\"){pullRequests(first:5){nodes{number "
+                                "author{login}}}}}"], state, cwd=work)
+        rows.append(("repo-wide pullRequests asking a field the fixture cannot state: UNKNOWN",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+        rc, out, err, j = stub(["api", "graphql", "-f", "query=query($state:PullRequestState!){"
+                                "repository(owner:\"acme\",name:\"demo\"){pullRequests("
+                                "first:50,states:[$state]){nodes{number}}}}", "-F",
+                                "state=OPEN", "--jq",
+                                ".data.repository.pullRequests.nodes[].number"],
+                               state, cwd=work)
+        rows.append(("repo-wide pullRequests, the state in a variable: it is bound "
+                     "(codex review, PR #514)", rc == 0 and out == "101\n103\n"))
+        for form in ("states : [OPEN]", "states: OPEN"):
+            rc, out, err, j = stub(["api", "graphql", "-f", "query={repository(owner:\"acme\","
+                                    "name:\"demo\"){pullRequests(first:50, %s){nodes{number}}}}"
+                                    % form, "--jq",
+                                    ".data.repository.pullRequests.nodes[].number"],
+                                   state, cwd=work)
+            rows.append(("repo-wide pullRequests(%s): only the open PRs" % form,
+                         rc == 0 and out == "101\n103\n"))
+        rc, out, err, j = stub(["api", "graphql", "-f", "query=query($state:PullRequestState!){"
+                                "repository(owner:\"acme\",name:\"demo\"){pullRequests("
+                                "first:50,states:[$state]){nodes{number}}}}"], state, cwd=work)
+        rows.append(("repo-wide pullRequests, an unbound states variable: UNKNOWN",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+        rc, out, err, j = stub(["api", "graphql", "-f", "query={repository(owner:\"acme\","
+                                "name:\"demo\"){open:pullRequests(first:50,states:OPEN){nodes{"
+                                "number}} merged:pullRequests(first:50,states:MERGED){nodes{"
+                                "number}}}}"], state, cwd=work)
+        rows.append(("two aliased PR lists in one query: UNKNOWN, never half an answer",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+        rc, out, err, j = stub(["api", "graphql", "-f", "query={repository(owner:\"acme\","
+                                "name:\"demo\"){pullRequests(first:50,baseRefName:\"main\"){"
+                                "nodes{number}}}}"], state, cwd=work)
+        rows.append(("repo-wide pullRequests with a filter the stub does not apply: UNKNOWN",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+        a, b = (subprocess.check_output(["git", "-C", work, "rev-parse", r], text=True).strip()
+                for r in ("main", "spec/5"))
+        rc, out, err, j = stub(["api", "compare/%s...%s" % (a, b), "--jq", ".ahead_by"],
+                               state, cwd=work)
+        rows.append(("unprefixed compare/<a>...<b> (C37/5): GitHub's 404, exit 1",
+                     rc == 1 and out == "" and "Not Found (HTTP 404)" in err
+                     and [e["route"] for e in j] == ["compare"]))
+        rc, out, err, j = stub(["api", "repos/acme/demo/compare/%s...%s" % (a, b), "--jq",
+                                ".ahead_by"], state, cwd=work)
+        rows.append(("the prefixed compare still answers", rc == 0 and out == "2\n"))
+        rc, out, err, j = stub(["api", "repos/acme/demo/pulls/101/comments", "-f", "body=q",
+                                "-f", "path=docs/spec.md", "-F", "line=1", "--jq", ".id"],
+                               state, cwd=work)
+        rows.append(("a posted inline thread journals its comment id (C36: an edit of the "
+                     "same comment is read as its body)",
+                     rc == 0 and [(e["route"], str(e.get("comment"))) for e in j]
+                     == [("thread-post-inline", out.strip())]))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return rows
+
+
 # (name, result.json content or None for absent, iteration_done)
 RESUME = [
     ("no result.json", None, False),
@@ -3890,6 +4000,9 @@ def main():
         passed, failed = passed + ok, failed + (not ok)
     for name, ok in stub228_rows():
         print("%s route: v2.28.0 baseline %s" % ("PASS" if ok else "FAIL", name))
+        passed, failed = passed + ok, failed + (not ok)
+    for name, ok in stub512_rows():
+        print("%s route: #512 %s" % ("PASS" if ok else "FAIL", name))
         passed, failed = passed + ok, failed + (not ok)
     octo = dict(STATE, repo={"owner": "octo", "name": "widgets"})
     for name, argv, route, needles in REPO_ROUTES:

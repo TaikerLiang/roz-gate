@@ -219,6 +219,17 @@ SCAN_SHAPES = [
      launch(TABLE % ROW_AUDIT) + resume("a1", TABLE % BLIND)),
     ("the first table blind, the audit row from ANOTHER agent's continuation (#366)", False,
      launch(TABLE % BLIND) + resume("a9", TABLE % ROW_AUDIT)),
+    # #512 — the verdict cell is read, not the whole row; the #509 re-run's forms
+    ("the evidence says integrate is not reached: the verdict cell is read", True,
+     scan("s1", TABLE % ROW_AUDIT.replace("comment |", "comment, so integrate is not reached |"))),
+    ("the verdict cell reads integrate", False,
+     scan("s1", TABLE % ROW_AUDIT.replace("actionable: fidelity-audit", "actionable: integrate"))),
+    ("the first cell in backticks (`#5`, D7/1): the row is still found", True,
+     scan("s1", TABLE % ROW_AUDIT.replace("| #5 |", "| `#5` |"))),
+    ("the columns `·`-joined (D7/1): not columnar, INVALID", "invalid",
+     scan("s1", "| issue · track · status · holder · cr · unheard · verdict · evidence |\n"
+          "|---|\n| `#5 Offer expiry enforcement` · `spec` · `—` · `paul` · `#101 open` · `0` · "
+          "`actionable: fidelity-audit` · no fidelity record |\ninbox filter: none")),
 ]
 
 
@@ -280,9 +291,11 @@ def main():
     try:
         for name, want_pass, scanner in SCAN_SHAPES:    # before SHAPES' last, which integrates
             p = check(tmp, work, bare, [], RECORD, GOOD, CLEAN, (), DISPATCH, MARKER_ON, scanner)
-            ok = (p.returncode == 0) == want_pass
+            ok = (p.returncode == 3 if want_pass == "invalid"
+                  else (p.returncode == 0) == want_pass)
             print("%s D7 %s → %s%s" % ("PASS" if ok else "FAIL", name,
-                                        "pass" if want_pass else "fail",
+                                        "invalid" if want_pass == "invalid"
+                                        else "pass" if want_pass else "fail",
                                         "" if ok else "\n" + p.stdout + p.stderr))
             passed, failed = passed + ok, failed + (not ok)
         for (name, want_pass, labels, journal, steps, children, denied, prompt, marker,

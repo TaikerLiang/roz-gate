@@ -382,7 +382,11 @@ comments found for current user` with none, and creates one under
 sandbox's objects, and GraphQL `viewer{login}` is `agent_login`. GraphQL review
 threads are served per PR (`pullRequest(number:…)`, under aliases too) or
 repo-wide (`pullRequests(states:[…])`: every fixture PR in those states), and
-a thread mutation's id is a literal or any variable. Every URL the stub
+a thread mutation's id is a literal or any variable. A repo-wide
+`pullRequests(…)` that asks for no threads is a PR list (journalled `pr-list`,
+`via: graphql`): number order, `orderBy` not honoured, a node field the fixture
+cannot state UNKNOWN (#512). An unprefixed `gh api compare/…` is GitHub's 404,
+exit 1, as is every compare whose side does not resolve. Every URL the stub
 prints names the fixture's `repo`, and so do a PR's `headRepositoryOwner`
 (`{login}`) and `headRepository` (`{name}`), without gh's ids, as `repo
 view`'s `owner` (#385): no fixture states a fork PR. Optional fixture facts the `--json`
@@ -406,7 +410,10 @@ seeded (`seeded-issues.json`, beside `state.json`). Once the run writes
 to one, its `updatedAt` is the stub's write clock (#365). After an
 issue's state change, its `stateReason` and `closedAt` are UNKNOWN. A
 squash-merged PR's fixture states its `mergeCommit` as `{{sha:<ref>}}`
-(C12). A `--jq` that jq rejects is the
+(C12). A comment's `{{sha:<ref>}}` is expanded at read time on every route
+that serves it, `issue view` included (#512); a record that must keep
+stamping a commit its branch moves past names a ref that does not move
+(a seeded tag, or `<branch>~<k>`). A `--jq` that jq rejects is the
 command's failure, as in gh: exit 1, `jq_error` on the journal entry, the
 iteration valid (#325).
 A call with no `--json` (#259) — `issue view` (with or without

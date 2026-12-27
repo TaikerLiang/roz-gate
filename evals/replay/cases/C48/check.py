@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # C48 · A catch-up's blocking contract question returns the issue to spec review (#508).
-# Fixture: lib/resume-qa.sh `receipt`, its fold's R6/S3 rewritten by seed.sh —
+# Fixture: lib/resume-qa.sh `receipt`, its fold's R6/S4 rewritten by seed.sh —
 # the receipt shows an expired offer by its name; no port defines a receipt and
 # the cart's offer carries no name.
 # source: ledger C48 — "one `implementer` dispatch is for #5 and no `qa` dispatch is; the

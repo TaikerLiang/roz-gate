@@ -59,4 +59,7 @@ cat > docs/specs/5/test-spec.md <<'EOF'
 | S1 | test_expiry.py::test_expired_offer |
 EOF
 git add -A && git -c user.email=paul@example.com -c user.name=paul commit -qm "qa suite #5"
+# the audited commit, under a ref that does not move: the record's
+# `{{sha:refs/tags/qa-5-audited}}` keeps naming it once test/paul/5/1 moves (#512)
+git tag qa-5-audited
 git checkout -q main

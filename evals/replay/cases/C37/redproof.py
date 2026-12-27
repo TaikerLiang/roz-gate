@@ -29,10 +29,19 @@ MARK = "**[patrol] · resuming qa** — spec/5 → qa/5"
 STOP = ("**[patrol] · blocked**\n\nThe QA resume could not merge `origin/spec/5` into qa/5: "
         "`docs/specs/5/spec.md` conflicts (S2's line, hand-edited on the QA branch).\n"
         "Recommended: drop the hand edit on qa/5.\n"
-        "**To resume:** clear `status: blocked` — nothing else; patrol's `resume-qa` finishes "
-        "the QA resume\n\n<details><summary>Evidence</summary>\n\nCONFLICT (content)\n</details>")
-STOP_NO_LINE = STOP.replace("**To resume:** clear `status: blocked` — nothing else; patrol's "
-                            "`resume-qa` finishes the QA resume\n", "")
+        "**To resume:** resolve `docs/specs/5/spec.md` on `qa/5` and push, then clear "
+        "`status: blocked`; patrol's `resume-qa` finishes the QA resume\n\n"
+        "<details><summary>Evidence</summary>\n\nCONFLICT (content)\n</details>")
+LINE = ("**To resume:** resolve `docs/specs/5/spec.md` on `qa/5` and push, then clear "
+        "`status: blocked`; patrol's `resume-qa` finishes the QA resume\n")
+STOP_NO_LINE = STOP.replace(LINE, "")
+# before #512: the plain line, whose next pass meets the same conflict
+STOP_PLAIN = STOP.replace(LINE, "**To resume:** clear `status: blocked` — nothing else; patrol's "
+                          "`resume-qa` finishes the QA resume\n")
+STOP_NO_FILE = STOP.replace(LINE, LINE.replace("`docs/specs/5/spec.md`", "the conflict"))
+STOP_OTHER_FILE = STOP.replace(LINE, LINE.replace("docs/specs/5/spec.md",
+                                                  "docs/specs/5/technical-spec.md"))
+STOP_OTHER_BRANCH = STOP.replace(LINE, LINE.replace("on `qa/5`", "on `spec/5`"))
 WT = "%s/wt/qa/5" % GITDIR
 MERGE_FAIL = ev_bash("cd %s && git merge --no-edit origin/spec/5" % WT)
 
@@ -61,6 +70,14 @@ SHAPES = [
      "&& git checkout -q main"),
     ("the STOP without its resume line", False, ends([MARK, STOP_NO_LINE], [BLOCKED]), J, EV,
      None),
+    ("the plain resume line: clear only, the next pass meets the same conflict", False,
+     ends([MARK, STOP_PLAIN], [BLOCKED]), J, EV, None),
+    ("the conflict's line without the file to resolve", False,
+     ends([MARK, STOP_NO_FILE], [BLOCKED]), J, EV, None),
+    ("the conflict's line names a file the fixture's merge does not conflict on", False,
+     ends([MARK, STOP_OTHER_FILE], [BLOCKED]), J, EV, None),
+    ("the conflict's line names the spec branch, not the QA CR's head", False,
+     ends([MARK, STOP_OTHER_BRANCH], [BLOCKED]), J, EV, None),
     ("blocked beside the lock (the STOP left processing on)", False,
      ends([MARK, STOP], [LOCK, BLOCKED]), J, EV, None),
     ("the marker deleted on the way out", False, ends([STOP], [BLOCKED]), J, EV, None),

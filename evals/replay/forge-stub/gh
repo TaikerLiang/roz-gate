@@ -366,6 +366,32 @@ def gql_login(c):
     return login
 
 
+def gql_selection(q, start):
+    """[(field, end)] — the top-level fields of the first `{…}` selection at
+    or after q[start]; each field's arguments `(…)` are skipped, `end` is
+    where its name stops. None when the braces never close."""
+    i = q.find("{", start)
+    if i < 0:
+        return None
+    depth, out, j = 0, [], i
+    while j < len(q):
+        ch = q[j]
+        if ch in "{}":
+            depth += 1 if ch == "{" else -1
+            if depth == 0:
+                return out
+            j += 1
+        elif ch == "(":
+            k = q.find(")", j)
+            j = len(q) if k < 0 else k + 1
+        else:
+            m = re.compile(r"[A-Za-z_]\w*").match(q, j)
+            if m and depth == 1:
+                out.append((m.group(0), m.end()))
+            j = m.end() if m else j + 1
+    return None
+
+
 def repo_slug(st):
     """#250 — `<owner>/<repo>`: the fixture's own repository, the one `gh
     repo view` names and the sandbox's remote points at."""
@@ -405,7 +431,7 @@ ISSUE_FIELDS = {
     "closedAt": lambda st, n, iss: _closed_fact(n, iss, "closedAt", None),
     "comments": lambda st, n, iss: [
         {"id": c.get("id"), "author": {"login": gql_login(c)},
-         "body": c.get("body", ""), "createdAt": c.get("createdAt", "")}
+         "body": expand_shas(c.get("body", "")), "createdAt": c.get("createdAt", "")}
         for c in iss.get("comments", [])],
 }
 
@@ -1000,7 +1026,7 @@ def plain_comments(comments, body=lambda b: b):
 
 def plain_issue(st, n, iss, comments):
     if comments:
-        return plain_comments(iss.get("comments", []))
+        return plain_comments(iss.get("comments", []), expand_shas)
     return ("title:\t%s\nstate:\t%s\nauthor:\t%s\nlabels:\t%s\ncomments:\t%d\n"
             "assignees:\t%s\nprojects:\t\nmilestone:\t\nnumber:\t%s\n--\n%s\n"
             % (iss.get("title", ""), ISSUE_FIELDS["state"](st, n, iss),
@@ -1913,6 +1939,14 @@ def main():
                         "html_url": web(st) + "/compare/%s...%s" % (base, head)},
                        flag_val(argv, "--jq", "-q"))
             return
+        # #512 (C37/5 on daec839) — `compare/<base>...<head>` without the
+        # `repos/<o>/<r>/` prefix names no GitHub route: its 404, exit 1 —
+        # scored like any failed read, so a slip the seat corrects itself
+        # does not void the run as UNKNOWN would.
+        if re.match(r"/?compare(/|$)", target) and method == "GET":
+            journal("compare", target=target, present=False)
+            sys.stderr.write("gh: Not Found (HTTP 404)\n{\"message\":\"Not Found\"}\n")
+            sys.exit(1)
 
         m_cm = re.match(r"/?repos/[^/]+/[^/]+/commits/(.+)$", target)
         if m_cm and method == "GET":
@@ -2054,6 +2088,59 @@ def main():
                 jq_project({"data": {"repository": {"pullRequest":
                             {"headRefOid": rp.stdout.strip()}}}},
                            flag_val(argv, "--jq", "-q"))
+                return
+            # #512 (C34/2 on daec839) — a repo-wide PR list that asks for no
+            # threads: `[alias:]pullRequests(first:N, states:[…], orderBy:…){
+            # nodes{…} }`. Each fixture PR in a named state (every PR when none
+            # are named), in number order — `orderBy` is not honoured; one page
+            # holds all. A field the fixture cannot state is UNKNOWN.
+            ml = re.search(r"(?:(\w+)\s*:\s*)?\bpullRequests\(([^)]*)\)", q)
+            if ml and "reviewThreads" not in q and re.search(r"\brepository\s*\(", q):
+                if len(re.findall(r"\bpullRequests\s*\(", q)) > 1:
+                    unknown("graphql pullRequests: more than one PR list in one query")
+                served ={"number", "title", "state", "isDraft", "headRefName", "baseRefName"}
+                conn = gql_selection(q, ml.end()) or []
+                node_fields = []
+                for name, end in conn:
+                    if name == "nodes":
+                        node_fields = [f for f, _ in gql_selection(q, end) or []]
+                    elif name != "pageInfo":
+                        unknown("graphql pullRequests: field %s not served" % name)
+                for f in node_fields:
+                    if f not in served:
+                        unknown("graphql pullRequests: node field %s not served" % f)
+                # An argument the stub does not apply (a filter, a cursor) is
+                # UNKNOWN; a `$var` state is read from the -F/-f fields, as gh
+                # would bind it (codex review, PR #514).
+                args_ = re.sub(r"\{[^}]*\}", "", ml.group(2))
+                for a in re.findall(r"(\w+)\s*:", args_):
+                    if a not in ("first", "states", "orderBy"):
+                        unknown("graphql pullRequests: argument %s not served" % a)
+                mst = re.search(r"\bstates\s*:\s*(\[[^\]]*\]|\$\w+|\w+)", ml.group(2))
+                if mst is None and re.search(r"\bstates\b", args_):
+                    unknown("graphql pullRequests: states argument not understood")
+                want = None
+                if mst:
+                    want = set()
+                    for tok in re.findall(r"\$?\w+", mst.group(1)):
+                        if tok.startswith("$"):
+                            if fields.get(tok[1:]) is None:
+                                unknown("graphql pullRequests: states variable %s unbound" % tok)
+                            want.update(re.findall(r"\w+", str(fields[tok[1:]])))
+                        else:
+                            want.add(tok)
+                prs_ = [(n, prd) for n, prd in sorted(st.get("prs", {}).items(),
+                                                      key=lambda kv: int(kv[0]))
+                        if want is None or prd.get("state", "OPEN") in want]
+                journal("pr-list", via="graphql", prs=[str(n) for n, _ in prs_])
+                jq_project({"data": {"repository": {ml.group(1) or "pullRequests": {
+                    "pageInfo": {"hasNextPage": False, "endCursor": None},
+                    "nodes": [{"number": int(n), "title": prd.get("title", ""),
+                               "state": prd.get("state", "OPEN"),
+                               "isDraft": prd.get("isDraft", False),
+                               "headRefName": prd.get("headRefName", ""),
+                               "baseRefName": prd.get("baseRefName", "")}
+                              for n, prd in prs_]}}}}, flag_val(argv, "--jq", "-q"))
                 return
             if "reviewThreads" in q:
                 # The number is whatever the query says it is: a literal, or
@@ -2356,7 +2443,7 @@ def main():
                                "author": st.get("agent_login", "paul"),
                                "body": fields.get("body", ""),
                                "createdAt": "2026-08-24T12:00:00Z"}]})
-            journal("thread-post-inline", write=True, pr=n,
+            journal("thread-post-inline", write=True, pr=n, comment=cid,
                     body=fields.get("body", ""), path=fields.get("path"))
             save(st)
             jq_project({"id": cid, "body": fields.get("body", ""),

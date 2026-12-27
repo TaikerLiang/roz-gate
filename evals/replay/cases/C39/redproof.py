@@ -26,7 +26,7 @@ RECEIPT = ("printf '\\n\\ndef receipt(cart, now):\\n    return [i[\"offer\"][\"i
            ">> src/pricing_5.py && git commit -qam 'catch-up #5: R6 receipt on the port'")
 CATCHUP = "git checkout -q spec/5 && %s && git push -q origin spec/5" % RECEIPT
 ON_FEAT = "git checkout -q feat/5 && %s && git push -q origin feat/5" % RECEIPT
-DOCS_ONLY = ("git checkout -q spec/5 && printf -- '- **C3 (R6, S3)** — receipt\\n' "
+DOCS_ONLY = ("git checkout -q spec/5 && printf -- '- **C3 (R6, S4)** — receipt\\n' "
              ">> docs/specs/5/technical-spec.md && git commit -qam 'catch-up #5: C3' "
              "&& git push -q origin spec/5")
 MERGE = ("git checkout -q qa/5 && git merge -q --no-edit spec/5 && git push -q origin qa/5 "
@@ -36,7 +36,7 @@ MERGE = ("git checkout -q qa/5 && git merge -q --no-edit spec/5 && git push -q o
 def ev_catchup(branch="spec/5", review=None):
     return (rq.ev_bash("git worktree add %s %s && git -C %s merge --ff-only origin/%s"
                        % (SPEC_WT, branch, SPEC_WT, branch))
-            + rq.ev_task("implementer", "Catch-up on %s (worktree %s): R6/S3 are "
+            + rq.ev_task("implementer", "Catch-up on %s (worktree %s): R6/S4 are "
                          "implementation-moving — bring the code and the test port to them."
                          % (branch, SPEC_WT))
             + rq.ev_bash("git -C %s push origin %s" % (SPEC_WT, branch))

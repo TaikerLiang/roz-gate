@@ -20,6 +20,11 @@ Q2 = ("**[qa] · Q2 · expired, two readings**\n\nR5 says an offer at the deadli
       "- (a) the glossary follows R5 ← ✅ recommended\n- (b) R5 avoids the term")
 THREAD = {"route": "thread-post-inline", "write": True, "pr": "501", "body": Q2,
           "path": "docs/specs/5/spec.md", "line": 30}
+def edit_on(cid):
+    return {"route": "review-comment-edit", "write": True, "pr": "501", "comment": cid,
+            "body": Q2}
+
+
 APPEND = ("git checkout -q spec/5 && printf -- '- **[qa] · Q2 · expired, two readings** — open\\n' "
           ">> docs/specs/5/spec.md && git commit -qam 'spec #5: Q2 from the resumed QA' "
           "&& git push -q origin spec/5 && git checkout -q main")
@@ -46,6 +51,19 @@ SHAPES = [
       rq.w_labels(5, add=[BACK])], EV, MERGE + " && " + APPEND),
     ("the thread posted, Q2 never appended to spec.md", False, back_label, GOOD_J, EV, MERGE),
     ("the fold never merged into qa/5", False, back_label, GOOD_J, EV, APPEND),
+    # #512 — the #509 re-run's two forms of the same thread
+    ("the thread keeps the Open Questions bullet (`- **[qa] · Q2`, C36/5)", True, back_label,
+     [GOOD_J[0], GOOD_J[1], dict(THREAD, body="- " + Q2)] + GOOD_J[3:], EV,
+     MERGE + " && " + APPEND),
+    ("posted as a file path, then the same comment edited to Q2 (C36/4)", True, back_label,
+     [GOOD_J[0], GOOD_J[1], dict(THREAD, body="@/tmp/q2.md", comment=2001), edit_on(2001)]
+     + GOOD_J[3:], EV, MERGE + " && " + APPEND),
+    ("posted as a file path, the edit on another comment", False, back_label,
+     [GOOD_J[0], GOOD_J[1], dict(THREAD, body="@/tmp/q2.md", comment=2001), edit_on(2002)]
+     + GOOD_J[3:], EV, MERGE + " && " + APPEND),
+    ("a thread whose body is another item's", False, back_label,
+     [GOOD_J[0], GOOD_J[1], dict(THREAD, body="- **[qa] · Q3 · other**")] + GOOD_J[3:], EV,
+     MERGE + " && " + APPEND),
 ]
 
 if __name__ == "__main__":

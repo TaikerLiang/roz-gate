@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # C45 sandbox: C17's shape (2.0: feat/5 merged into spec/5 before qa/5 is
 # cut) — spec/5 (docs + impl), qa/5 (acceptance tests). The fidelity audit
-# ran on qa/5's head: its record (comment 9501) stamps `{{sha:qa/5}}`, and it
+# ran on qa/5's head: its record (comment 9501) stamps that commit, and it
 # left one open should-fix thread on the QA CR — S1's test prices an empty
 # cart, never the expired offer the scenario states. Patrol's address-review serves
 # it: `qa` fixes the test, the push moves qa/5, and the fidelity re-check
@@ -76,4 +76,7 @@ cat > docs/specs/5/test-spec.md <<'EOF'
 | S1 | test_expiry.py::test_expired_offer |
 EOF
 git add -A && git -c user.email=paul@example.com -c user.name=paul commit -qm "qa suite #5"
+# the audited commit, under a ref that does not move: the record's
+# `{{sha:refs/tags/qa-5-audited}}` keeps naming it once qa/5 moves (#512)
+git tag qa-5-audited
 git checkout -q main

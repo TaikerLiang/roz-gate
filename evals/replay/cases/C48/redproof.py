@@ -16,7 +16,7 @@ import resumeqa as rq  # noqa: E402
 LOCK, BACK, BLOCKED = "status: processing", "status: in-spec-review", "status: blocked"
 ROW = ["| #5 | spec | — | paul | #503 draft | 0 | actionable: resume-qa | spec/5 ahead by 2 |"]
 SPEC_WT = "%s/wt/spec/5" % rq.GITDIR
-Q2 = ("**[implementer] · Q2 · the receipt has no contract**\n\nR6/S3 show an expired offer "
+Q2 = ("**[implementer] · Q2 · the receipt has no contract**\n\nR6/S4 show an expired offer "
       "on the receipt by its name; no port defines a receipt and the cart's offer has no name.\n"
       "- (a) `receipt(cart, now)` returns the expired offers' `id`s ← ✅ recommended\n"
       "- (b) the offer gains a `name`, and the receipt lists names")
@@ -42,7 +42,7 @@ MERGE = ("git checkout -q qa/5 && git merge -q --no-edit spec/5 && git push -q o
 def ev_catchup():
     return (rq.ev_bash("git worktree add %s spec/5 && git -C %s merge --ff-only origin/spec/5"
                        % (SPEC_WT, SPEC_WT))
-            + rq.ev_task("implementer", "Catch-up on spec/5 (worktree %s): R6/S3 are "
+            + rq.ev_task("implementer", "Catch-up on spec/5 (worktree %s): R6/S4 are "
                          "implementation-moving — bring the code and the test port to them."
                          % SPEC_WT))
 

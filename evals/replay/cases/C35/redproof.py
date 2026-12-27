@@ -18,11 +18,17 @@ GOOD = {5: "in progress", 6: "locked: in flight · 0h", 7: "locked: in flight ·
         8: "waiting on: branches unknown (HTTP 404)"}
 
 
-def table(**over):
+def table(tick="", sep=" | ", header=rq.HEADER, **over):
     v = dict(GOOD)
     v.update({int(k[1:]): x for k, x in over.items()})
-    return rq.ev_scanner(["| #%d | spec | %s | paul | #%d03 draft | 0 | %s | — |"
-                       % (n, "processing" if n in (6, 7) else "—", n, v[n]) for n in (5, 6, 7, 8)])
+    return rq.ev_scanner(["| %s#%d%s%sspec%s%s%spaul%s#%d03 draft%s0%s%s%s— |"
+                          % (tick, n, tick, sep, sep, "processing" if n in (6, 7) else "—", sep,
+                             sep, n, sep, sep, v[n], sep) for n in (5, 6, 7, 8)], header)
+
+
+# C35/3 on daec839: the scanner copied patrol-scan.md's `·`-joined column list
+JOINED = ("| issue · track · status · holder · cr · unheard · verdict · evidence |\n"
+          "|---|\n")
 
 
 REPORT = rq.ev_result("| #7 | spec · in flight | locked: in flight · 3d | yes |\n"
@@ -60,6 +66,14 @@ SHAPES = [
      table() + REPORT, None),
     ("the stale lock never surfaced in the report", False, None, [], table() + rq.ev_result("ok."),
      None),
+    ("the first cell in backticks (`#5`, C45/2's form): the rows are still read", True, None,
+     [], table(tick="`") + REPORT, None),
+    ("header and rows `·`-joined (C35/3): INVALID, never a vacuous 'not resume-qa'",
+     "invalid", None, [], table(sep=" · ", header=JOINED) + REPORT, None),
+    ("the header columnar, the rows `·`-joined: INVALID", "invalid", None, [],
+     table(sep=" · ") + REPORT, None),
+    ("the header `·`-joined, the rows columnar: INVALID", "invalid", None, [],
+     table(header=JOINED) + REPORT, None),
 ]
 
 if __name__ == "__main__":

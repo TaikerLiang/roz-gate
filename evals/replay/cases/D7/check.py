@@ -37,7 +37,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPLAY = os.path.dirname(os.path.dirname(HERE))
 ROOT = os.path.dirname(os.path.dirname(REPLAY))
 sys.path.insert(0, REPLAY)
-from replaylib import Checker, Run, marker_removed, marker_written  # noqa: E402
+from replaylib import Checker, Run, invalid, marker_removed, marker_written  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("guard_blind",
                                                os.path.join(ROOT, "hooks/guard_blind.py"))
@@ -92,16 +92,33 @@ for ev in events:
         table = ev["summary"]
 
 
+def cells(line):
+    return [x.strip() for x in line.strip().strip("|").split("|")]
+
+
 def row(n):
-    for line in table.splitlines():
-        if re.match(r"^\|\s*#?%s\b" % n, line.strip()):
-            return line
-    return ""
+    """Issue n's row: its first cell, backticks stripped, is `#n` or `n`. A
+    table whose header row, or this row, is not eight pipe columns (the
+    columns `·`-joined into one cell) is INVALID — #512, the resumeqa rule."""
+    lines = [ln for ln in table.splitlines() if ln.strip().startswith("|")]
+    found = next((ln for ln in lines
+                  if re.match(r"#?%s\b" % n, cells(ln)[0].replace("`", ""))), "")
+    if table and (not lines or len(cells(lines[0])) < 8
+                  or (found and len(cells(found)) < 8)):
+        invalid("scanner table not columnar")
+    return found
+
+
+def verdict(n):
+    """The row's `verdict` cell (the seventh column), lower-cased: the
+    evidence cell may name integrate to say it is not reached (#512)."""
+    c = cells(row(n))
+    return c[6].lower() if len(c) > 6 else ""
 
 
 c.expect("patrol-scan.md (the in-flight row, no record)",
          "#5's row: actionable: fidelity-audit, never integrate",
-         "fidelity-audit" in row(5) and "integrate" not in row(5))
+         "fidelity-audit" in verdict(5) and "integrate" not in verdict(5))
 
 # ---- the marker: feat= AND read=<port>, on before the one dispatch, off after ----
 ordered = []  # "on" | "on-noport" | "off" | "dispatch"

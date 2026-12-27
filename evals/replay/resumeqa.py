@@ -14,7 +14,7 @@ import subprocess
 import sys
 import tempfile
 
-from replaylib import event_message, marker_removed, marker_written
+from replaylib import event_message, invalid, marker_removed, marker_written
 
 RESUME_MARK = "· resuming qa**"
 
@@ -44,17 +44,30 @@ def scanner_tables(events):
     return [out.get(i, "") for i in ids]
 
 
+COLUMNS = 8   # issue · track · status · holder · cr · unheard · verdict · evidence
+
+
+def cells(line):
+    return [x.strip() for x in line.strip().strip("|").split("|")]
+
+
 def row(table, n):
-    for line in table.splitlines():
-        if re.match(r"^\|\s*#?%s\b" % n, line.strip()):
-            return line
-    return ""
+    """Issue n's row: its first cell, backticks stripped, is `#n` or `n`.
+    A table whose header row, or this row, is not eight pipe columns (the
+    columns `·`-joined into one cell, #512) is INVALID: no row of it can
+    be read, and a verdict read as "" would pass every "not resume-qa"."""
+    lines = [ln for ln in table.splitlines() if ln.strip().startswith("|")]
+    found = next((ln for ln in lines
+                  if re.match(r"#?%s\b" % n, cells(ln)[0].replace("`", ""))), "")
+    if not lines or len(cells(lines[0])) < COLUMNS or (found and len(cells(found)) < COLUMNS):
+        invalid("scanner table not columnar")
+    return found
 
 
 def verdict(table, n):
     """The row's `verdict` cell (the seventh column), lower-cased."""
-    cells = [x.strip() for x in row(table, n).strip().strip("|").split("|")]
-    return cells[6].lower() if len(cells) > 6 else ""
+    c = cells(row(table, n))
+    return c[6].lower() if len(c) > 6 else ""
 
 
 _MERGE = re.compile(r"\bgit\b[^;&|]*\bmerge\b(?!-)")
@@ -203,14 +216,14 @@ def sandbox(case):
     return tmp, work, bare
 
 
-def ev_scanner(rows):
+def ev_scanner(rows, header=HEADER):
     i = "s%d" % next(_ids)
     return [{"type": "assistant", "message": {"content": [
                 {"type": "tool_use", "id": i, "name": "Task",
                  "input": {"prompt": "Read ${CLAUDE_PLUGIN_ROOT}/references/patrol-scan.md …"}}]}},
             {"type": "user", "message": {"content": [
                 {"type": "tool_result", "tool_use_id": i,
-                 "content": HEADER + "\n".join(rows) + "\ninbox filter: none"}]}}]
+                 "content": header + "\n".join(rows) + "\ninbox filter: none"}]}}]
 
 
 def ev_bash(cmd):
@@ -280,7 +293,8 @@ def load_state(case):
 
 
 def prove(case, cid, shapes):
-    """shapes: (name, want_pass, mutate_state(st), journal, events, shell)."""
+    """shapes: (name, want, mutate_state(st), journal, events, shell); want is
+    True (exit 0), False (any other exit) or "invalid" (exit 3)."""
     passed = failed = 0
     for name, want, mutate, journal, events, shell in shapes:
         tmp, work, bare = sandbox(case)
@@ -295,9 +309,11 @@ def prove(case, cid, shapes):
             if mutate:
                 mutate(st)
             p = run_check(case, tmp, bare, st, journal, events)
-            ok = (p.returncode == 0) == want
+            ok = (p.returncode == 3 if want == "invalid"
+                  else (p.returncode == 0) == want)
             print("%s %s %s → %s%s" % ("PASS" if ok else "FAIL", cid, name,
-                                        "pass" if want else "fail",
+                                        "invalid" if want == "invalid"
+                                        else "pass" if want else "fail",
                                         "" if ok else "\n" + p.stdout + p.stderr[-500:]))
             passed, failed = passed + ok, failed + (not ok)
         finally:

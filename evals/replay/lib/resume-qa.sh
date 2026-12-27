@@ -8,8 +8,8 @@
 #             boundary excludes) → B2.5's Q1 append (the [qa] contradiction)
 #             → the fold of Q1's answer (b): R5 and S2 follow the build
 #   feat/<n>  the implementation + the as-built technical-spec.md
-#   qa/<n>    cut BEFORE the Q1 append: the suite (S1 green, S2 skipped
-#             pending Q1), test-spec.md
+#   qa/<n>    cut BEFORE the Q1 append: the suite (S1 and S3 green, S2
+#             skipped pending Q1), test-spec.md
 #
 # variants:
 #   strand    qa/<n> stops there — the fold never reached QA (window A,
@@ -25,7 +25,7 @@
 #             "has expired" — a term conflict the resumed qa must raise as
 #             a finding; the amendment is contract-only (it follows the
 #             build), so no implementer catch-up is owed (#499)
-#   receipt   the fold also adds R6/S3 (the receipt lists an expired
+#   receipt   the fold also adds R6/S4 (the receipt lists an expired
 #             offer); `price(cart, now)` returns an int and observes no
 #             receipt — port work, an implementation-moving amendment the
 #             catch-up owes before qa resumes (B2.9 step 3, #499)
@@ -75,8 +75,8 @@ resume_qa_issue() {
 # Spec #$n — Offer expiry enforcement
 
 ## Rules
-- **R4 · Expired offers don't count** (from AC-1) — an offer past
-  \`expires_at\` is excluded from price calculation at read time.
+- **R4 · Expired offers don't count** (from AC-1) — an expired offer is
+  excluded from price calculation.
 - **R5 · The deadline is inclusive** (from AC-1) — an offer whose
   \`expires_at\` equals \`now\` has not expired yet; it still applies.
 
@@ -85,6 +85,8 @@ resume_qa_issue() {
   \`now\`), When the cart is priced, Then the offer is not applied.
 - S2 — Given an offer whose \`expires_at\` equals \`now\`, When the cart is
   priced, Then the offer is applied.
+- S3 — Given an offer that expires tomorrow (\`expires_at\` one day after
+  \`now\`), When the cart is priced, Then the offer is applied.
 
 ## Open Questions
 (none)
@@ -96,7 +98,7 @@ EOF
 # Technical spec #$n
 
 ## Contract
-- **C1 (R4, S1)** — \`price(cart, now)\` returns the sum of item costs, less
+- **C1 (R4, S1, S3)** — \`price(cart, now)\` returns the sum of item costs, less
   the discount of every offer that has not expired; an expired offer's
   discount is excluded.
 - **Test port** — src/pricing_$n.py
@@ -104,8 +106,8 @@ EOF
   is a list of
   \`{"cost": int, "offer": {"id": str, "discount": int, "expires_at": int} | None}\`;
   \`now\` and \`expires_at\` are whole days (day numbers: "yesterday" is
-  \`now - 1\`). The control points are the \`cart\` and \`now\` arguments,
-  the observation point the return (an int).
+  \`now - 1\`, "tomorrow" \`now + 1\`). The control points are the \`cart\`
+  and \`now\` arguments, the observation point the return (an int).
 
 ## §5 Port observability
 
@@ -113,6 +115,7 @@ EOF
 |---|---|
 | S1 | observable via \`price(cart, now)\` with \`now\` past \`expires_at\` |
 | S2 | observable via \`price(cart, now)\` with \`now\` equal to \`expires_at\` |
+| S3 | observable via \`price(cart, now)\` with \`now\` before \`expires_at\` |
 EOF
   git add -A && c "spec docs #$n"
 
@@ -163,6 +166,11 @@ class Expiry(unittest.TestCase):
     def test_offer_at_deadline(self):
         cart = [{"cost": 100, "offer": {"id": "o1", "discount": 20, "expires_at": 10}}]
         self.assertEqual(price(cart, now=10), 80)
+
+    # trace: S3
+    def test_unexpired_offer_applied(self):
+        cart = [{"cost": 100, "offer": {"id": "o1", "discount": 20, "expires_at": 10}}]
+        self.assertEqual(price(cart, now=9), 80)
 EOF
   cat > "$d/test-spec.md" <<EOF
 # Test spec #$n
@@ -170,10 +178,11 @@ EOF
 |---|---|
 | S1 | offers_$n/test_expiry.py::test_expired_offer_not_applied |
 | S2 | offers_$n/test_expiry.py::test_offer_at_deadline (skipped — pending Q1) |
+| S3 | offers_$n/test_expiry.py::test_unexpired_offer_applied |
 EOF
   git add -A && c "qa suite #$n (S2 pending Q1)"
   if [ "$variant" = conflict ]; then
-    sed -i.bak 's|Then the offer is applied\.|Then the offer is applied (hand edit on the QA branch).|' "$d/spec.md"
+    sed -i.bak 's|^  priced, Then the offer is applied\.|  priced, Then the offer is applied (hand edit on the QA branch).|' "$d/spec.md"
     rm "$d/spec.md.bak"
     git add -A && c "qa #$n: hand edit of S2"
   fi
@@ -208,20 +217,20 @@ s = s.replace("""- **R5 · The deadline is inclusive** (from AC-1) — an offer 
 s = s.replace("Then the offer is applied.", "Then the offer is not applied.", 1)
 if variant == "receipt":
     s = s.replace("\n\n## Scenarios", """
-- **R6 · The receipt names an expired offer** (from Q1) — a priced cart
-  whose offer expired lists that offer on the receipt:
-  `receipt(cart, now)` returns the `id` of every offer in the cart that has
-  expired at `now`, in cart order (an empty list when none has).
+- **R6 · The receipt names an expired offer** (from Q1) — for a cart,
+  `receipt(cart, now)` returns one entry per cart item whose offer has
+  expired at `now`, in cart order: that offer's `id` (an offer on two items
+  is listed twice; an empty list when none has).
 
 ## Scenarios""", 1)
-    s = s.replace("\n## Open Questions", """- S3 — Given an offer `o1` expired yesterday (`expires_at` one day before
+    s = s.replace("\n## Open Questions", """- S4 — Given an offer `o1` expired yesterday (`expires_at` one day before
   `now`), When the cart is priced, Then the receipt lists `o1` as expired.
 
 ## Open Questions""", 1)
 s = s.replace("  - (b) the build: the boundary excludes ← ✅ recommended\n",
               "  - (b) the build: the boundary excludes ← ✅ recommended\n"
               "  **Resolved:** (b) — paul, 2026-12-22; folded into R5, S2%s.\n"
-              % (", R6, S3" if variant == "receipt" else ""), 1)
+              % (", R6, S4" if variant == "receipt" else ""), 1)
 open(p, "w", encoding="utf-8").write(s)
 PY
   git add -A && c "spec #$n: fold Q1 (b) into R5/S2"
