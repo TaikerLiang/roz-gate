@@ -6,7 +6,7 @@ scanner's brief and patrol acts from its table.
 
 import re
 
-from lib.lintkit import c, read, src
+from lib.lintkit import c, must_not_match, read, src
 
 META = {
     "id": 'A8',
@@ -32,8 +32,15 @@ for _col in ("`issue`", "`track`", "`status`", "`holder`", "`cr`", "`unheard`", 
              "`evidence`"):
     src("A8: the brief's table contract names column %s" % _col, "references/patrol-scan.md",
         "| %s |" % _col)
-src("A8: patrol names the same columns", "commands/patrol.md",
-    "`issue · track · status · holder · cr · unheard ·\nverdict · evidence`")
+# #516: a ` · `-joined column list was copied as the header in 19 of 113
+# scanner tables (cells merged, 5 INVALID runs); both files show the row
+_HEADER = "| issue | track | status | holder | cr | unheard | verdict | evidence |"
+src("A8: the brief shows the table's header row, verbatim (#516)", "references/patrol-scan.md",
+    "verbatim — eight\ncells, one column each:\n\n```\n%s\n|---|---|---|---|---|---|---|---|\n```"
+    % _HEADER)
+src("A8: patrol names the same header row (#516)", "commands/patrol.md", "`%s`" % _HEADER)
+must_not_match("A8: no ` · `-joined column list is left to copy as the header (#516)",
+               r"`issue · track", _pat8 + _brf)
 src("A8: the scanner is handed the bot logins so `holder` is humans only (codex review)",
     "commands/patrol.md", "`bot_login` list (normalized")
 src("A8: the holder falls back to the author, never a bot", "references/patrol-scan.md",

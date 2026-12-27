@@ -27,7 +27,9 @@ META = {
     "title": "The reserved-word STOP reviews each hit against the contract",
     "tier": "lint (#256)",
     "ledger": "`references/next-stage-path-b.md` § Reserved-word check carries the six columns "
-              "(`hit`, `clause`, `kind`, `unknown`, `if false`, `action`), the four actions "
+              "(`hit`, `clause`, `kind`, `unknown`, `if false`, `action`) as a literal header "
+              "row (#516: a ` · `-joined list came back with two columns in one cell), the four "
+              "actions "
               "(`correct the spec`, `measure`, `accept a bounded risk`, `reword`) and the "
               "condition on `accept a bounded risk`; the promote check points at that table; "
               "spec-answers' fold rules carry *A demotion a guarantee needs is not folded*, its "
@@ -65,6 +67,14 @@ for act in ("correct the spec", "measure", "accept a bounded risk", "reword"):
 c.expect("pattern", "B10: `accept a bounded risk` only when `if false` is none (A3)",
          "`accept a bounded risk` (demote to `(assumed-empirical: <named risk>)`, only when "
          "`if false` is none — A3)" in _section)
+# #516 (C32 r1): the columns given as ` · `-joined prose came back as a merged
+# `| hit | clause · kind |` header; the section shows the row itself
+c.expect("pattern", "B10: the per-hit table's header row is shown verbatim (#516)",
+         "under this header row, verbatim — six cells, one column each: ``` "
+         "| hit | clause | kind | unknown | if false | action | |---|---|---|---|---|---| ```"
+         in _section)
+c.expect("pattern", "B10: no column definition is ` · `-joined to the next (#516)",
+         ") · `" not in _section)
 c.expect("pattern", "B10: the action comes last, after the review columns",
          "filled left to right so the action comes last" in _section)
 c.expect("pattern", "B10: never one action for every hit; the holder rules each row",

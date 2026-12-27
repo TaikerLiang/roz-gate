@@ -33,11 +33,19 @@ a tag merged into another (`(from Q4, unverified)`), a wrap-split compound
 and the word loose in a sentence are all hits, and nothing a line break can
 do hides one; the two-axis writing rule (A3) is the first line of defense,
 this grep the second. Any hit → the STOP exit, its comment one table,
-one row per hit, filled left to right so the action comes last: `hit`
-(file:line) · `clause` (its R/G/C/S id) · `kind` (`requirement`,
-`empirical premise` or `prose`) · `unknown` (what nobody knows) ·
+one row per hit, under this header row, verbatim — six cells, one column
+each:
+
+```
+| hit | clause | kind | unknown | if false | action |
+|---|---|---|---|---|---|
+```
+
+Its cells are filled left to right so the action comes last: `hit`
+(file:line); `clause` (its R/G/C/S id); `kind` (`requirement`,
+`empirical premise` or `prose`); `unknown` (what nobody knows);
 `if false` (the guarantee, scenario or acceptance criterion it breaks,
-or none) · `action`, exactly one of `correct the spec`, `measure`
+or none); `action`, exactly one of `correct the spec`, `measure`
 (implementer, at (2) cost), `accept a bounded risk` (demote to
 `(assumed-empirical: <named risk>)`, only when `if false` is none — A3)
 or `reword` (the word in prose; the gate reads words, not intent — #123).
