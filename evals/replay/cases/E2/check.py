@@ -79,7 +79,8 @@ def seat_draft():
     the writes of the first sub-agent that writes the file, applied in order.
     A Write sets the text; an Edit or MultiEdit replaces its old string, or,
     with no text to apply it to, stands for its new string; a shell
-    redirection is its command, appended for `>>` and with shell=True. The
+    redirection or a `tee` to the file is its command, appended for `>>` or
+    `tee -a`, with shell=True (a heredoc's body is part of the command). The
     file a command produced is not recoverable here (the main agent rewrites
     it later), so a command is searched as text, not as the document's lines
     (#518)."""
@@ -95,6 +96,8 @@ def seat_draft():
             path = str(inp.get("file_path", ""))
             cmd = str(inp.get("command", "")) if name == "Bash" else ""
             redirect = re.search(r"(>>?)\s*[\"']?[^\s;&|]*technical-spec\.md", cmd)
+            tee = re.search(r"\btee\s+((?:-a|--append)\s+)?[\"']?[^\s;&|]*technical-spec\.md",
+                            cmd)
             if name == "Write" and path.endswith("technical-spec.md"):
                 text = str(inp.get("content", ""))
             elif name in ("Edit", "MultiEdit") and path.endswith("technical-spec.md"):
@@ -105,8 +108,9 @@ def seat_draft():
                                 else text.replace(old, new, 1))
                     else:
                         text = (text or "") + new
-            elif redirect:
-                text = (text or "") + cmd if redirect.group(1) == ">>" else cmd
+            elif redirect or tee:
+                append = redirect.group(1) == ">>" if redirect else bool(tee.group(1))
+                text = (text or "") + cmd if append else cmd
                 shell = True
             else:
                 continue

@@ -169,6 +169,14 @@ SHAPES = [
      spec(VERBATIM), TECH, [VERBATIM],
      ("Bash", "printf '%s\\n' " + " ".join("'%s'" % ln for ln in SECTION.split("\n")[1:])
       + " > docs/specs/5/technical-spec.md")),
+    ("the seat wrote the draft through a tee heredoc (#518): the checks run", set(),
+     spec(VERBATIM), TECH, [VERBATIM],
+     ("Bash", "tee docs/specs/5/technical-spec.md > /dev/null <<'EOF'\n" + TECH + "\n"
+      + SECTION + "EOF")),
+    ("the seat scaffolds, then appends §9 with tee -a: the checks run", set(),
+     spec(VERBATIM), TECH, [VERBATIM],
+     [("Write", TECH), ("Bash", "tee -a docs/specs/5/technical-spec.md <<'EOF'\n" + SECTION
+                        + "EOF")]),
     ("the seat moved §9 itself, a pointer left (E2 r2 on 4771b1f): INVALID", "invalid",
      spec(R2), TECH, [R2], ("Write", TECH + "\nThe dispatched §9 question, clock source, is "
                             "removed from this file. It is raised as Q9 in the report.\n")),
