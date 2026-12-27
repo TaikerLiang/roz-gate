@@ -202,6 +202,9 @@ def build_sandbox(cdir):
         (["git", "checkout", "-q", "main"], work),
         (["git", "remote", "add", "origin", bare], work),
         (["git", "push", "-q", "origin", "--all"], work),
+        # a seeded tag names a commit a branch moves past (#512: an audit
+        # record's `{{sha:refs/tags/…}}`); fresh clones of the remote see it
+        (["git", "push", "-q", "origin", "--tags"], work),
     ]
     for args, cwd in steps:
         if sh(args, cwd=cwd).returncode != 0:
