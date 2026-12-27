@@ -454,13 +454,6 @@ def load_specs_dir(top):
 
 
 ASSIGNMENT = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.S)
-# A segment opening with one of these may change a shell variable some other
-# way than a plain `NAME=<value>` (codex review, PR #517): every tracked name
-# is dropped, so a later `$NAME` reads as unknown.
-NAME_CHANGERS = {"export", "unset", "declare", "typeset", "local", "readonly", "read",
-                 "eval", "source", ".", "set", "let", "getopts", "mapfile", "readarray",
-                 "printf", "for", "while", "until", "select", "if", "then", "else", "elif",
-                 "do", "case", "function", "(", "{"}
 
 
 def expand_names(text, names):
@@ -473,16 +466,17 @@ def expand_names(text, names):
 def check_open_questions_commit(cmd, toks, cwd):
     """Rule D: judged only when a shell segment IS a git commit (first
     non-assignment token `git`, `commit` among its tokens) — a comment
-    body that mentions committing is not one. The repository is the one the
-    commit runs in (#516): a `git -C <dir>`, else the last top-level
-    `cd <dir>` before it, read as rule K reads them — a static path, a
-    `…/roz-gate/wt/<branch>` suffix, or a `$NAME` a top-level `NAME=<path>`
-    set earlier in the call and nothing since could have changed (an
-    `export`, `unset`, `read`, a loop, a group … drops every name). A place
-    it cannot tell — a `cd` form it does not model (`cd -`, a flag, a bare
-    `cd`, `pushd`/`popd`) included — is the hook's cwd, as before. Every
-    technical-spec.md under specs_dir is read in the working tree and in
-    the index; either carrying the section denies, naming which."""
+    body that mentions committing is not one. The hook's cwd is always
+    judged, as before #516; so is every other place the call names (#516:
+    E2 r3 committed through `git -C "$W"` into a worktree the cwd check never
+    read) — each `cd` / `pushd` target, each `git -C` of every git segment
+    (a chained `-C` relative to the one before), each static `NAME=<path>`
+    value — read as rule K reads them: a static path, a
+    `…/roz-gate/wt/<branch>` suffix, a `$NAME` set earlier in the call. A
+    place it cannot tell is skipped. Any judged repository whose
+    technical-spec.md under specs_dir carries the section — working tree or
+    index — denies, naming it. The places only widen what the cwd check
+    covers (codex review, PR #517), so no tracking slip lets less through."""
     if toks is None:
         return
     def is_commit(seg):
@@ -490,29 +484,23 @@ def check_open_questions_commit(cmd, toks, cwd):
         return seg[0] == "git" and "commit" in seg
     if not any(is_commit(seg) for seg in shell_segments(toks)):
         return
-    here, names = ("path", cwd), {}
+    here, names, places = ("path", cwd), {}, [("path", cwd)]
     for seg in top_level_segments(cmd):
+        words = tokens(seg)
         arg = cd_arg(seg)
+        if arg is None and len(words) > 1 and words[0] == "pushd" \
+                and not words[1].startswith("-"):
+            arg = words[1]
         if arg is not None:
             here = place_after(expand_names(arg, names), here)
-            continue
-        words = tokens(seg)
-        if words and (words[0] in NAME_CHANGERS or words[0][:1] in ("(", "{")
-                      or words[0].endswith("()") or "()" in words
-                      or any(re.match(r"[A-Za-z_]\w*(\[|\+=)", w) for w in words)):
-            names = {}
-        if words and words[0] in ("cd", "pushd", "popd"):
-            # `cd -`, `cd -P …`, a bare `cd`, pushd/popd: not modeled
-            # (codex review, PR #517) — the place is unknown, judged in the cwd
-            here = UNKNOWN_PLACE
+            places.append(here)
             continue
         if words and all(ASSIGNMENT.match(w) for w in words):
             for w in words:
                 name, value = ASSIGNMENT.match(w).groups()
                 if static_path(value):
                     names[name] = value
-                else:
-                    names.pop(name, None)
+                    places.append(place_after(value, here))
             continue
         try:
             lex = shlex.shlex(seg, posix=True, punctuation_chars=True)
@@ -521,22 +509,27 @@ def check_open_questions_commit(cmd, toks, cwd):
         except ValueError:
             continue
         for part in shell_segments(sub):
-            if not is_commit(part):
+            at = here
+            for c_arg in git_c_args(part):
+                at = place_after(expand_names(c_arg, names), at)
+                places.append(at)
+            if is_commit(part):
+                places.append(at)
+    common = None
+    cwd_top = (git_out("-C", cwd, "rev-parse", "--show-toplevel") or "").strip()
+    for kind, where in dict.fromkeys(places):
+        if kind == "wt":
+            common = common or git_out("-C", cwd, "rev-parse", "--path-format=absolute",
+                                       "--git-common-dir")
+            if not common:
                 continue
-            c_arg = git_c_arg(part)
-            where = place_after(expand_names(c_arg, names), here) if c_arg is not None else here
-            if where[0] == "path":
-                judge_open_questions(where[1])
-            elif where[0] == "wt":
-                common = git_out("-C", cwd, "rev-parse", "--path-format=absolute",
-                                 "--git-common-dir")
-                judge_open_questions(os.path.join(common.strip(), "roz-gate", "wt", where[1])
-                                     if common else cwd)
-            else:
-                judge_open_questions(cwd)
+            where = os.path.join(common.strip(), "roz-gate", "wt", where)
+        elif kind != "path":
+            continue
+        judge_open_questions(where, cwd_top)
 
 
-def judge_open_questions(at):
+def judge_open_questions(at, cwd_top):
     top = (git_out("-C", at, "rev-parse", "--show-toplevel") or "").strip()
     if not top:
         return
@@ -565,7 +558,8 @@ def judge_open_questions(at):
         for where, text in versions:
             m = OPEN_QUESTIONS_SECTION.search(text)
             if m:
-                deny(OPEN_QUESTIONS_MSG % (rel, where, m.group(0).strip()))
+                named = rel if top == cwd_top else os.path.join(top, rel)
+                deny(OPEN_QUESTIONS_MSG % (named, where, m.group(0).strip()))
 
 
 def check_cr_open(cmd, toks):
@@ -1402,15 +1396,21 @@ def cd_arg(seg):
 
 
 def git_c_arg(toks):
+    found = git_c_args(toks)
+    return found[0] if found else None
+
+
+def git_c_args(toks):
+    """Every `-C <dir>` of the first `git` in `toks`, in order."""
     for i, t in enumerate(toks[:-1]):
         if t == "git":
-            j = i + 1
+            out, j = [], i + 1
             while j + 1 < len(toks) and toks[j].startswith("-"):
                 if toks[j] == "-C":
-                    return toks[j + 1]
+                    out.append(toks[j + 1])
                 j += 2 if toks[j] in GIT_VALUE_OPTS else 1
-            return None
-    return None
+            return out
+    return []
 
 
 def tokens(seg):

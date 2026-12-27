@@ -645,8 +645,18 @@ class RuleD_OpenQuestionsHaveOneHome(HookTest):
                            % change.split(" ")[0]):
                 self.assertDenied(self.bash('W=%s; %s; git -C "$W" commit -m x'
                                             % (clean, change), repo), "open-questions section")
-        with self.case("rule D: git -C <clean repo> from a repo with the section is allowed"):
-            self.assertAllowed(self.bash("git -C %s commit -m x" % clean, repo))
+        # codex review, PR #517: the cwd is always judged and the tracked places
+        # only add to it, so no tracking slip lets less through than before #516
+        with self.case("rule D: git -C <clean repo> from a repo with the section — the cwd "
+                       "is still judged, denied"):
+            self.assertDenied(self.bash("git -C %s commit -m x" % clean, repo),
+                              "open-questions section")
+        with self.case("rule D: `cd <missing> || git commit` from a guarded cwd denied"):
+            self.assertDenied(self.bash("cd %s/missing || git commit -m x" % clean, repo),
+                              "open-questions section")
+        with self.case("rule D: chained `git -C <clean> -C <guarded> commit` denied"):
+            self.assertDenied(self.bash("git -C %s -C %s commit -m x" % (clean, repo), clean),
+                              "open-questions section")
         self.git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q",
                  "--allow-empty", "-m", "init")
         self.git(repo, "worktree", "add", "-q", "-b", "spec/5",
@@ -656,6 +666,12 @@ class RuleD_OpenQuestionsHaveOneHome(HookTest):
             self.assertDenied(self.bash(
                 'git -C "$(git rev-parse --git-common-dir)/roz-gate/wt/spec/5" commit -m x',
                 repo / "sub"), "open-questions section")
+        with self.case("rule D: E2 r3's shape from a clean cwd into a guarded worktree denied, "
+                       "the worktree named"):
+            self.assertDenied(self.bash(
+                'W=%s; git -C "$W" add -- docs && git -C "$W" commit -F - <<\'EOF\'\n'
+                "spec: #5\nEOF" % (repo / ".git/roz-gate/wt/spec/5"), clean),
+                "roz-gate/wt/spec/5/docs/specs/5/technical-spec.md")
         with self.case("rule D: git -C <repo> commit with the section moved is allowed"):
             self.assertAllowed(self.bash("git -C %s commit -m x" % repo, clean))
 
