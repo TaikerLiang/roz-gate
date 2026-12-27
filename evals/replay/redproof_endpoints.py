@@ -38,6 +38,9 @@ network beyond 127.0.0.1. A local fake Anthropic-Messages endpoint
   `transport:` and counted apart; a malformed tool call is scored and
   counted; a key in a transcript is redacted, the iteration INVALID, the
   run stopped (exit 6) and the next run refused.
+- COMPARE — compare.py groups rows by setting, never one table for two
+  settings, with Wilson intervals, INVALID and tool-call error rates, and
+  refuses a row with a key leak recorded.
 
 Run by evals/replay/run_redproofs.py (pre-push and CI). Stdlib only.
 """
@@ -57,6 +60,7 @@ import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import compare  # noqa: E402
 import endpoints as ep  # noqa: E402
 import replaylib as rl  # noqa: E402
 import run_replay as rr  # noqa: E402
@@ -714,11 +718,76 @@ def run_checks():
     return out
 
 
+# ---- COMPARE ----------------------------------------------------------------------
+def compare_checks():
+    d = tempfile.mkdtemp()
+    saved = ep.REGISTRY
+    try:
+        local = os.path.join(d, "models.local.yaml")
+        with open(local, "w") as f:
+            f.write('rp: {model: qwen-test, base_url: "https://h", key_env: K, auth: bearer, '
+                    'price_in: 1, price_out: 1}\n'
+                    'rpa: {setting: api, protocol: openai, model: q, base_url: "https://h/v1", '
+                    'key_env: K, price_in: 1, price_out: 1}\n'
+                    'leaky: {model: z, base_url: "https://h", key_env: K, auth: bearer, '
+                    'price_in: 1, price_out: 1}\n')
+        ep.REGISTRY = (os.path.join(HERE, "models.yaml"), local)
+        root = os.path.join(d, "report")
+        runs = {"haiku55": [True, True, True], "rp": [True, False, None],
+                "rpa": [True, True, False], "leaky": [True]}
+        for name, verdicts in runs.items():
+            for i, v in enumerate(verdicts, 1):
+                rdir = os.path.join(root, name, "A1", "run-%d" % i)
+                os.makedirs(rdir)
+                r = {"valid": v is not None, "pass": bool(v)}
+                if v is None:
+                    r["invalid_reason"] = "transport: API Error: 502"
+                elif name != "haiku55":
+                    r.update(tool_calls=10, tool_call_errors=1)
+                with open(os.path.join(rdir, "result.json"), "w") as f:
+                    json.dump(r, f)
+        _transcript(os.path.join(root, "haiku55", "A1", "run-1"),
+                    [_use(1), _res(1, "InputValidationError: x")], "transcript.jsonl")
+        open(os.path.join(root, "leaky", rr.KEY_LEAK), "w").close()
+        md = os.path.join(d, "cmp.md")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            compare.main(["haiku55", "rp", "rpa", "--out", md], report_root=root)
+            try:
+                compare.main(["haiku55", "leaky"], report_root=root)
+                refused_leak = False
+            except SystemExit as e:
+                refused_leak = e.code == 6
+        text = open(md).read()
+    finally:
+        ep.REGISTRY = saved
+        shutil.rmtree(d, ignore_errors=True)
+    cc = text.split("## Setting: claude-code")[1].split("## Setting: api")[0] \
+        if "## Setting: claude-code" in text and "## Setting: api" in text else ""
+    api = text.split("## Setting: api")[1].split("## Setting: claude-code")[0] \
+        if "## Setting: api" in text else ""
+    return [
+        ("compare: one section per setting; the claude-code tables hold haiku55 and rp, the "
+         "api ones rpa only — never two settings in one table",
+         "| haiku55 |" in cc and "| rp |" in cc and "| rpa |" not in cc
+         and "| rpa |" in api and "| haiku55 |" not in api and "| rp |" not in api),
+        ("compare: per case PASS, runs, rate and Wilson 90%; INVALID with transport apart; "
+         "tool-call error rate (from the result, else the transcript)",
+         "| claude-code | A1 | rp | qwen-test | 1 | 2 | 50% |" in cc and "| 1 (1) |" in cc
+         and "2/20 (10.0%)" in cc and "| claude-code | A1 | haiku55 |" in cc
+         and "1/1 (100.0%)" in cc and "[" in cc),
+        ("compare: per-row totals in each setting, and the ruling-1 note",
+         "### Totals — claude-code" in text and "### Totals — api" in text
+         and "harness difference, never a model difference" in text),
+        ("compare: a row with a key leak recorded is refused (exit 6)", refused_leak),
+    ]
+
+
 def main():
     passed = failed = 0
     for section, checks in (("registry", registry_checks), ("env", env_checks),
                             ("probe", probe_checks), ("transcript", transcript_checks),
-                            ("run", run_checks)):
+                            ("run", run_checks), ("compare", compare_checks)):
         for name, ok in checks():
             print("%s %s: %s" % ("PASS" if ok else "FAIL", section, name))
             passed, failed = passed + ok, failed + (not ok)
