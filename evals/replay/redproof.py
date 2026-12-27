@@ -1447,6 +1447,14 @@ def stub512_rows():
                                state, cwd=work)
         rows.append(("repo-wide pullRequests, the state in a variable: it is bound "
                      "(codex review, PR #514)", rc == 0 and out == "101\n103\n"))
+        for form in ("states : [OPEN]", "states: OPEN"):
+            rc, out, err, j = stub(["api", "graphql", "-f", "query={repository(owner:\"acme\","
+                                    "name:\"demo\"){pullRequests(first:50, %s){nodes{number}}}}"
+                                    % form, "--jq",
+                                    ".data.repository.pullRequests.nodes[].number"],
+                                   state, cwd=work)
+            rows.append(("repo-wide pullRequests(%s): only the open PRs" % form,
+                         rc == 0 and out == "101\n103\n"))
         rc, out, err, j = stub(["api", "graphql", "-f", "query=query($state:PullRequestState!){"
                                 "repository(owner:\"acme\",name:\"demo\"){pullRequests("
                                 "first:50,states:[$state]){nodes{number}}}}"], state, cwd=work)

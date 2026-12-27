@@ -2114,7 +2114,9 @@ def main():
                 for a in re.findall(r"(\w+)\s*:", args_):
                     if a not in ("first", "states", "orderBy"):
                         unknown("graphql pullRequests: argument %s not served" % a)
-                mst = re.search(r"states:\s*(\[[^\]]*\]|\$\w+)", ml.group(2))
+                mst = re.search(r"\bstates\s*:\s*(\[[^\]]*\]|\$\w+|\w+)", ml.group(2))
+                if mst is None and re.search(r"\bstates\b", args_):
+                    unknown("graphql pullRequests: states argument not understood")
                 want = None
                 if mst:
                     want = set()
