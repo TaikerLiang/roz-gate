@@ -5,6 +5,10 @@ left the main agent to improvise (`status: blocked`, a saved patch, an
 invented B2.5 round). Ruled (a), 2026-12-25: route it like B2.5. The replay
 case measures the run; these anchors hold every surface that states the
 exit, and the review check's return to step 3's merges.
+#516 (C39 r1): a seat that built the amendment green and then asked took
+the exit, and its work was discarded. Ruled 2026-12-27: the exit is for a
+seat that stopped having written no code; a question after a green build
+waits in the catch-up's review record and the issue stays out of spec review.
 """
 
 import re
@@ -22,8 +26,16 @@ def flat(text):
 
 _B2 = flat(section(read("references/next-stage-path-b2.md"), r"^### B2\.9 ", r"^#{1,3} (?!B2\.9)"))
 for _name, _lit in (
-    ("the catch-up has a contract-question exit", "- **A contract question** (#508) — the seat "
-     "stops instead on a contract gap the spec docs leave open (B3's rule)"),
+    ("the catch-up has a contract-question exit, for a seat that wrote no code",
+     "- **A contract question** (#508) — the seat stops instead, having written no code, on a "
+     "contract gap the spec docs leave open (B3's rule)"),
+    ("a question after a green build keeps the build and stays out of spec review",
+     "- **A question after a green build** (#516) — the seat built the amendment, its tests "
+     "green, and raises a question beside it: the build stands, and the issue does not go back "
+     "to spec review for it."),
+    ("the green-build question waits in the review record for (7)", "the review check's "
+     "reviewer is handed the question and lists it in the record's body, outside the counts, "
+     "where it waits for (7) with the other findings."),
     ("the catch-up commits nothing of its own", "the catch-up commits nothing of its own — "
      "B2.5's commit names `spec.md` alone"),
     ("no merge into the QA branch, no qa dispatch", "Skip the rest of steps 3–5 (no merge into "
@@ -43,9 +55,12 @@ _MID = flat(section(read("commands/spec-answers.md"), r"^- \*\*Mid-flight re-ent
                     r"^- \*\*Pre-QA re-entry\*\*"))
 c.expect("pattern", "C48: spec-answers' mid-flight re-entry covers the catch-up's question",
          "or the catch-up's `[implementer]` question" in _MID)
-c.expect("pattern", "C48: spec-answers' mid-flight bullet names the exit",
-         "a contract question the seat stops on there is back to spec review — `[implementer]` "
-         "threads, no `qa` dispatch (#508)" in _MID)
-c.expect("pattern", "C48: workflow's mid-flight paragraph names the exit",
-         "a contract question it stops on takes the backward transition above — `[implementer]` "
-         "threads, no `qa` dispatch (#508)" in flat(read("references/workflow.md")))
+c.expect("pattern", "C48: spec-answers' mid-flight bullet names the exit and its limit",
+         "a contract question the seat stops on there, having written no code, is back to spec "
+         "review — `[implementer]` threads, no `qa` dispatch (#508); one it raises after a green "
+         "build waits in the catch-up's review record for (7) (#516)" in _MID)
+c.expect("pattern", "C48: workflow's mid-flight paragraph names the exit and its limit",
+         "a contract question it stops on, having written no code, takes the backward transition "
+         "above — `[implementer]` threads, no `qa` dispatch (#508); one raised after a green build "
+         "waits in the catch-up's review record for (7) (#516)"
+         in flat(read("references/workflow.md")))

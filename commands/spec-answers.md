@@ -228,8 +228,10 @@ depends on where the issue is — decided by CR-FIND for `<feat-branch>` /
   built code reaches `implementer` on `<spec-branch>`, in this run's
   worktree, before `qa` resumes — B2.9's **implementation catch-up** (#499:
   the implementation CR is merged, so nothing else sends it there); a
-  contract question the seat stops on there is back to spec review —
-  `[implementer]` threads, no `qa` dispatch (#508). It ends
+  contract question the seat stops on there, having written no code, is
+  back to spec review — `[implementer]` threads, no `qa` dispatch (#508);
+  one it raises after a green build waits in the catch-up's review record
+  for (7) (#516). It ends
   in exactly one outcome — ready, back to spec review, or the STOP exit — and removes
   `status: processing` **last**, after the outcome, not at the push (#495:
   a run killed between a label removal and the resume left an issue
