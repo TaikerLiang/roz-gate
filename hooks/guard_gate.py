@@ -470,8 +470,9 @@ def check_open_questions_commit(cmd, toks, cwd):
     commit runs in (#516): a `git -C <dir>`, else the last top-level
     `cd <dir>` before it, read as rule K reads them — a static path, a
     `…/roz-gate/wt/<branch>` suffix, or a `$NAME` a top-level `NAME=<path>`
-    set earlier in the call; a place it cannot tell is the hook's cwd, as
-    before. Every technical-spec.md under specs_dir is read in the working
+    set earlier in the call; a place it cannot tell — a `cd` form it does not
+    model (`cd -`, a flag, a bare `cd`, `pushd`/`popd`) included — is the
+    hook's cwd, as before. Every technical-spec.md under specs_dir is read in the working
     tree and in the index; either carrying the section denies, naming which."""
     if toks is None:
         return
@@ -487,6 +488,11 @@ def check_open_questions_commit(cmd, toks, cwd):
             here = place_after(expand_names(arg, names), here)
             continue
         words = tokens(seg)
+        if words and words[0] in ("cd", "pushd", "popd"):
+            # `cd -`, `cd -P …`, a bare `cd`, pushd/popd: not modeled
+            # (codex review, PR #517) — the place is unknown, judged in the cwd
+            here = UNKNOWN_PLACE
+            continue
         if words and all(ASSIGNMENT.match(w) for w in words):
             for w in words:
                 name, value = ASSIGNMENT.match(w).groups()

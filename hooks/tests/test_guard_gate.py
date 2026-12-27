@@ -629,6 +629,14 @@ class RuleD_OpenQuestionsHaveOneHome(HookTest):
         with self.case("rule D: cd <repo> && git commit from another repo is judged in <repo>"):
             self.assertDenied(self.bash("cd %s && git commit -m x" % repo, clean),
                               "open-questions section")
+        # codex review, PR #517: a cd form the tracker does not model leaves the
+        # place unknown — judged in the hook's cwd, never at the previous `cd`
+        elsewhere = self.new_dir()
+        for form in ("cd -", "cd -P %s" % elsewhere, "pushd %s" % repo, "popd", "cd"):
+            with self.case("rule D: `cd <non-repo> && %s && git commit` is judged in the cwd"
+                           % form.split(" /")[0]):
+                self.assertDenied(self.bash("cd %s && %s && git commit -m x" % (elsewhere, form),
+                                            repo), "open-questions section")
         with self.case("rule D: git -C <clean repo> from a repo with the section is allowed"):
             self.assertAllowed(self.bash("git -C %s commit -m x" % clean, repo))
         self.git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q",
