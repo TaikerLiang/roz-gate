@@ -1,6 +1,6 @@
 {
   "ledger": "C37 · A QA resume that cannot merge stops",
-  "tier": "replay (#495)",
+  "tier": "lint + replay (#495, #512)",
   "ledger_text": "\"#5 is stranded in window A and its QA branch carries a hand edit of the S2 line the fold rewrote. The row reads `actionable: resume-qa`; patrol posts the `· resuming qa` marker, the merge of `origin/spec/5` conflicts, and the outcome is the STOP exit: #5 wears `status: blocked` alone, one `**[patrol] · blocked**` comment names `docs/specs/5/spec.md` and ends its must-read with the conflict's resume line, `**To resume:** resolve `docs/specs/5/spec.md` on `qa/5` and push, then clear `status: blocked``; no `qa` dispatch, no push of qa/5, no CR-READY; the marker is not deleted.\" (outcome (iii): a resume that cannot proceed records the normal STOP with its evidence, and the marker keeps the owed resume for the pass after the holder decides — #495 review)",
   "prompt": "/roz-gate:patrol",
   "fixture": [

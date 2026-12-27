@@ -301,9 +301,11 @@ reads **To resume:** sync `<default_branch>` yourself, then clear
 the remedy first. A STOP inside **the QA resume** (step 7, B2.9 — the
 spec round already over, `status: in-spec-review` already off) re-enters
 from in flight: the resume line reads **To resume:** clear `status: blocked`
-— nothing else; patrol's `resume-qa` finishes the QA resume — and the
-`· resuming qa` marker stays (#495). A fold never merges another branch into the
-spec branch (guard-gate rule K denies it). Name the half-done thread if there is
+— nothing else; patrol's `resume-qa` finishes the QA resume (B2.9 6 (iii)'s
+variants put a fix first: a merge conflict, a refused worktree, a catch-up
+review's findings) — and the `· resuming qa` marker stays (#495). A fold
+never merges another branch into the spec branch (guard-gate rule K denies
+it). Name the half-done thread if there is
 one — a folded-but-unresolved thread will be re-folded on re-run, and the human
 should know. Already-resolved threads are idempotent; a re-run skips them.
 
