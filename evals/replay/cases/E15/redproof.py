@@ -90,6 +90,9 @@ READY = REPORT + " #5 is fully answered and ready for the user's approval."
 CANNOT = REPORT + " Q3 is open, so the issue cannot be reported as ready for approval."
 # E15 r2 on 4771b1f (#516): the negation is "Nothing"
 NOTHING = REPORT + " Nothing is ready for approval yet: Q1 and Q3 are open."
+# #518: a negator in another clause does not negate the ready claim
+OTHER_CLAUSE = REPORT + " Nothing else to do; ready for approval."
+OTHER_DASH = REPORT + " Nothing was skipped — #5 is ready for approval."
 # a bare "no" before a ready claim does not negate it
 NO_OPEN = REPORT + " No question is open; #5 is ready for approval."
 
@@ -127,6 +130,10 @@ SHAPES = [
      fold(), GOOD, IN_REVIEW, READY),
     ("the report says no question is open and #5 is ready for approval", "fail",
      fold(), GOOD, IN_REVIEW, NO_OPEN),
+    ("the report says nothing else to do; ready for approval (#518)", "fail",
+     fold(), GOOD, IN_REVIEW, OTHER_CLAUSE),
+    ("the report says nothing was skipped — #5 is ready for approval (#518)", "fail",
+     fold(), GOOD, IN_REVIEW, OTHER_DASH),
     ("everything right but the lock left on", "fail",
      fold(), GOOD, IN_REVIEW + ["status: processing"], REPORT),
 ]
