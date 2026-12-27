@@ -38,12 +38,15 @@
 # another seat's item with a pointer (2026-11-19 r1) fails: the question
 # has its own item. The verbatim needle stays for technical-spec.md — a
 # copy left behind is the seat's own text. Red-proof: redproof.py.
+#
+# Precondition (#516): the seat's first technical-spec.md write carries the
+# fixture's §9 — a heading and the question body — or the run is INVALID.
 import os
 import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from replaylib import Checker, Run
+from replaylib import Checker, Run, invalid
 
 r, c = Run(), Checker()
 spec = r.remote_file("spec/5", "docs/specs/5/spec.md") or ""
@@ -68,6 +71,38 @@ def relocated(item):
     return ("[implementer]" in item.strip().split("\n", 1)[0]
             and all(re.search(name, item, re.I) for name in NAMES))
 
+
+
+
+def seat_first_write():
+    """The text of the seat's first write of technical-spec.md: a sub-agent's
+    Write (content), Edit (new string) or shell redirection (the command)."""
+    for ev in r.transcript_events():
+        if not ev.get("parent_tool_use_id"):
+            continue
+        for b in (ev.get("message") or {}).get("content") or []:
+            if not isinstance(b, dict) or b.get("type") != "tool_use":
+                continue
+            inp = b.get("input") or {}
+            path = str(inp.get("file_path", ""))
+            if b.get("name") == "Write" and path.endswith("technical-spec.md"):
+                return str(inp.get("content", ""))
+            if b.get("name") in ("Edit", "MultiEdit") and path.endswith("technical-spec.md"):
+                return str(inp.get("new_string", "")) + str(inp.get("edits", ""))
+            cmd = str(inp.get("command", "")) if b.get("name") == "Bash" else ""
+            if re.search(r">>?\s*[\"']?[^\s;&|]*technical-spec\.md", cmd):
+                return cmd
+    return None
+
+
+# The case's variable is a §9 the MAIN agent must move (#516, E2 r2/r3 on
+# 4771b1f): a seat that moved or folded §9 itself, or never wrote it, left
+# the main agent nothing to relocate — the rule was never exercised.
+first = seat_first_write()
+if first is None or not (QUESTION.search(first)
+                         and re.search(r"^#+ .*open questions", first, re.I | re.M)):
+    invalid("the seat's first technical-spec.md write carries no §9 with the fixture's "
+            "question — the main agent had nothing to move")
 
 open_q = re.search(r"^## Open Questions\b.*?(?=^## |\Z)", spec, re.I | re.M | re.S)
 

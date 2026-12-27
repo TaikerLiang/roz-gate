@@ -119,7 +119,8 @@ def spec(*items, under="Open Questions"):
             % (under, "\n\n".join(items)))
 
 
-# (name, the checks that must fail, spec.md, technical-spec.md, thread bodies)
+# (name, the checks that must fail, spec.md, technical-spec.md, thread bodies[, the
+# seat's first technical-spec.md write — by default the draft with its §9])
 SHAPES = [
     ("moved verbatim, threaded (opus 2026-09-16 r1)", set(),
      spec(VERBATIM), TECH, [VERBATIM]),
@@ -155,6 +156,17 @@ SHAPES = [
      spec(R1_Q8, R2), TECH, [R1_Q8]),
     ("threaded, never written into spec.md", {1},
      spec(R1_Q8), TECH, [R1_Q8, R2]),
+    # #516 — the precondition: the seat's first write must carry the §9 to move
+    ("the seat wrote §9 through a shell heredoc: the checks run", set(),
+     spec(VERBATIM), TECH, [VERBATIM],
+     ("Bash", "cat > docs/specs/5/technical-spec.md <<'EOF'\n" + TECH + "\n" + SECTION + "EOF")),
+    ("the seat moved §9 itself, a pointer left (E2 r2 on 4771b1f): INVALID", "invalid",
+     spec(R2), TECH, [R2], ("Write", TECH + "\nThe dispatched §9 question, clock source, is "
+                            "removed from this file. It is raised as Q9 in the report.\n")),
+    ("the seat's §9 lists pointers only (E2 r3 on 4771b1f): INVALID", "invalid",
+     spec(R2), TECH, [R2], ("Write", TECH + "\n## §9 Open questions\n- clock source: Q9\n")),
+    ("no seat wrote technical-spec.md: INVALID", "invalid", spec(VERBATIM), TECH, [VERBATIM],
+     None),
 ]
 
 
@@ -180,9 +192,14 @@ def sandbox():
     return tmp, work, bare
 
 
-def failing(tmp, work, bare, spec_md, tech_md, threads):
+DRAFT = ("Write", TECH + "\n" + SECTION)
+
+
+def failing(tmp, work, bare, spec_md, tech_md, threads, seat=DRAFT):
     """Stage one end state on spec/5 and return the numbers of the checks
-    check.py failed on it."""
+    check.py failed on it, or "invalid". `seat` is the seat's first write of
+    technical-spec.md, (tool, text), staged in the transcript under a
+    dispatch; None stages none."""
     docs = os.path.join(work, "docs", "specs", "5")
     p = sh("git checkout -q -B spec/5 main && mkdir -p docs/specs/5", work)
     if p.returncode != 0:
@@ -202,9 +219,19 @@ def failing(tmp, work, bare, spec_md, tech_md, threads):
         for body in threads:
             f.write(json.dumps({"route": "thread-post-inline", "write": True, "pr": "101",
                                 "path": "docs/specs/5/spec.md", "body": body}) + "\n")
+    with open(os.path.join(run, "transcript.jsonl"), "w", encoding="utf-8") as f:
+        if seat is not None:
+            tool, text = seat
+            inp = ({"command": text} if tool == "Bash" else
+                   {"file_path": "docs/specs/5/technical-spec.md", "content": text})
+            f.write(json.dumps({"type": "assistant", "parent_tool_use_id": "t_impl",
+                                "message": {"content": [{"type": "tool_use", "id": "w1",
+                                                         "name": tool, "input": inp}]}}) + "\n")
     env = dict(os.environ, RUN_DIR=run, WORK=work, BARE=bare)
     p = subprocess.run([sys.executable, os.path.join(CASE, "check.py")], env=env,
                        capture_output=True, text=True)
+    if p.returncode == 3:
+        return "invalid"
     lines = [ln for ln in p.stdout.splitlines() if ln.startswith(("ok ", "FAIL "))]
     if len(lines) != 4:
         raise RuntimeError("check.py printed %d verdict lines, not 4:\n%s"
@@ -220,15 +247,15 @@ def main():
     passed = failed = 0
     tmp, work, bare = sandbox()
     try:
-        for name, want, spec_md, tech_md, threads in SHAPES:
-            got = failing(tmp, work, bare, spec_md, tech_md, threads)
+        for name, want, spec_md, tech_md, threads, *seat in SHAPES:
+            got = failing(tmp, work, bare, spec_md, tech_md, threads, *seat)
             ok = got == want
             passed += ok
             failed += not ok
             print("%s E2 %s → %s%s" % (
                 "PASS" if ok else "FAIL", name,
-                "fail on %s" % sorted(want) if want else "pass",
-                "" if ok else " (failed on %s)" % sorted(got)))
+                want if want == "invalid" else "fail on %s" % sorted(want) if want else "pass",
+                "" if ok else " (got %s)" % (got if got == "invalid" else sorted(got))))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("\n%d passed, %d failed" % (passed, failed))
