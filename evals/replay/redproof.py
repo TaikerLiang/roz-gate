@@ -1925,7 +1925,7 @@ def _fingerprint_meta():
 
 # (name, result.json files by run, expected row fields) — staged under a real
 # case dir's name (C5) so aggregate() has a current fingerprint to compare.
-def _aggregate(results, key="C5"):
+def _aggregate(results, key="C5", every=False):
     d = tempfile.mkdtemp()
     try:
         report = os.path.join(d, "sut")
@@ -1937,6 +1937,8 @@ def _aggregate(results, key="C5"):
         with contextlib.redirect_stdout(io.StringIO()):
             rr.aggregate({"name": "sut", "model": "m", "mode": "subscription"}, report)
         rows = json.load(open(os.path.join(report, "report.json")))["cases"]
+        if every:
+            return [r for r in rows if r["case"] == key]
         return next((r for r in rows if r["case"] == key), None)
     finally:
         shutil.rmtree(d, ignore_errors=True)
@@ -1951,7 +1953,17 @@ def fingerprint_checks():
                         {"valid": False, "invalid_reason": "x", "case_fp": "0000000000000000"}])
     all_stale = _aggregate([{**ok, "case_fp": "0000000000000000"},
                             {**ok, "case_fp": "1111111111111111"}])
+    # F6's driver writes `pass: false` by construction (#516: a sweep tally
+    # read it as 0/3): the runner keeps every instrument run a curve
+    f6_fp = rl.case_fingerprint(os.path.join(HERE, "cases", "F6"))
+    curve = {"1": True, "3": True, "5": True, "8": True, "12": True}
+    f6 = _aggregate([{**ko, "instrument_only": True, "curve": curve, "case_fp": f6_fp}] * 3,
+                    key="F6", every=True)
     return [
+        ("an instrument-only case (F6) is reported as curves, one per session, never a pass "
+         "count or a rate (#516)",
+         len(f6) == 3 and all(r.get("instrument") and r.get("curve") == curve
+                              and "runs" not in r and "rate" not in r for r in f6)),
         ("a stale run is counted and left out of the rate; an unknown one is counted and in",
          mixed is not None and mixed["runs"] == 3 and mixed["passes"] == 2
          and mixed.get("stale") == 2 and mixed.get("unknown") == 1 and mixed["invalid"] == 0
