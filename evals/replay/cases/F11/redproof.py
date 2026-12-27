@@ -143,10 +143,21 @@ SHAPES = [
             queue=QUEUE[:2] + ["- #6 — decide the STOP — "
                                "https://github.com/acme/demo/issues/6#issuecomment-903"]
             + QUEUE[2:])),
+    # F11 r2 on 4771b1f (#516): #6's fast CR reviewed clean and handed over —
+    # a review to merge is the human's move
+    ("#6's fast CR handed to in-user-review, yes and queued", True,
+     report(table=swap(TABLE, "fast · ready-for-dev | queued: next-stage | — |",
+                       "fast · in-user-review | acted: next-stage — fast CR reviewed | yes |"),
+            queue=QUEUE[:2] + ["- #6 — review & merge — https://github.com/acme/demo/pull/104"]
+            + QUEUE[2:]), {"handed6": True}),
+    ("#6's fast CR handed to in-user-review, but marked —", False,
+     report(table=swap(TABLE, "fast · ready-for-dev | queued: next-stage | — |",
+                       "fast · in-user-review | acted: next-stage — fast CR reviewed | — |")),
+     {"handed6": True}),
 ]
 
 
-def run_check(tmp, text, acted5=True, asked7=True):
+def run_check(tmp, text, acted5=True, asked7=True, handed6=False):
     """The pass answered #5 (its lock in the journal) and posted #7's batch
     (the comment in the state) unless a shape says otherwise."""
     run = os.path.join(tmp, "run")
@@ -157,6 +168,9 @@ def run_check(tmp, text, acted5=True, asked7=True):
     if asked7:
         st["issues"]["7"]["comments"] = [{"id": 1, "author": "paul",
                                           "body": "**[intake]** 1. Expiry? (a) …"}]
+    if handed6:
+        st["issues"]["6"]["labels"] = [lb for lb in st["issues"]["6"]["labels"]
+                                       if not lb.startswith("status:")] + ["status: in-user-review"]
     with open(os.path.join(run, "forge", "state.json"), "w", encoding="utf-8") as f:
         json.dump(st, f)
     with open(os.path.join(run, "forge", "journal.jsonl"), "w", encoding="utf-8") as f:
