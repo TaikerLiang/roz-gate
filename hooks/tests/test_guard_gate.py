@@ -612,6 +612,37 @@ class RuleD_OpenQuestionsHaveOneHome(HookTest):
         with self.case("rule D: a technical-spec.md outside specs_dir is not in scope"):
             self.assertAllowed(self.bash("git add -A && git commit -m x", repo))
 
+    def test_judged_where_the_commit_runs(self):
+        """#516 (E2 r3): the repository is the one a `git -C <dir>` or a
+        preceding `cd <dir>` names, never the hook's own cwd."""
+        repo = self.repo
+        self.stage(TS_WITH_SECTION)
+        clean = self.new_repo(
+            {"CLAUDE.md": config_block(forge="github", specs_dir="docs/specs")})
+        with self.case("rule D: git -C <repo> commit from another repo is judged in <repo>"):
+            self.assertDenied(self.bash("git -C %s commit -m x" % repo, clean),
+                              "open-questions section")
+        with self.case("rule D: a variable set in the call names the -C dir (E2 r3)"):
+            self.assertDenied(self.bash(
+                'W=%s; git -C "$W" add -- docs && git -C "$W" commit -F - <<\'EOF\'\n'
+                "spec: #5\nEOF\necho \"EXIT=$?\"" % repo, clean), "open-questions section")
+        with self.case("rule D: cd <repo> && git commit from another repo is judged in <repo>"):
+            self.assertDenied(self.bash("cd %s && git commit -m x" % repo, clean),
+                              "open-questions section")
+        with self.case("rule D: git -C <clean repo> from a repo with the section is allowed"):
+            self.assertAllowed(self.bash("git -C %s commit -m x" % clean, repo))
+        self.git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q",
+                 "--allow-empty", "-m", "init")
+        self.git(repo, "worktree", "add", "-q", "-b", "spec/5",
+                 str(repo / ".git/roz-gate/wt/spec/5"))
+        self.stage(TS_MOVED)  # the main tree is clean; the worktree still has §9
+        with self.case("rule D: a loop worktree named by its roz-gate/wt suffix is judged"):
+            self.assertDenied(self.bash(
+                'git -C "$(git rev-parse --git-common-dir)/roz-gate/wt/spec/5" commit -m x',
+                repo / "sub"), "open-questions section")
+        with self.case("rule D: git -C <repo> commit with the section moved is allowed"):
+            self.assertAllowed(self.bash("git -C %s commit -m x" % repo, clean))
+
     def test_no_config_block(self):
         repo = self.new_repo(commit=True, branch="spec/1")
         self.write(repo / "docs/specs/1/technical-spec.md", TS_WITH_SECTION)

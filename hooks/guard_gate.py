@@ -27,7 +27,10 @@ pattern. Ten rules, each the mechanical form of existing protocol text:
      a two-obligation instruction with the second silently dropped. The
      deny lands at the moment the agent can still act on it, and its
      message is the remedy. Working tree AND index are checked: a fixed
-     file that was never re-staged would commit the stale section.
+     file that was never re-staged would commit the stale section. The
+     repository is the one the commit runs in — ``git -C <dir>`` or a
+     preceding ``cd <dir>``, read as rule K reads them (#516: E2 r3's
+     ``git -C "$W" commit`` was judged in the hook's cwd, the main checkout).
   F. A question comment lists its options as bullets (references/next-stage-path-a.md
      A3, references/intake-brief.md: "the options as (a)/(b) bullets").
      Issue #109: a (2a) thread wrote them as prose — and the forge renders
@@ -450,12 +453,26 @@ def load_specs_dir(top):
     return (m.group(1).strip().strip("`") if m else DEFAULT_SPECS_DIR)
 
 
-def check_open_questions_commit(toks):
+ASSIGNMENT = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.S)
+
+
+def expand_names(text, names):
+    """`$NAME` / `${NAME}` replaced by a static value set earlier in the call;
+    a name never set that way stays, so the place reads as unknown."""
+    return re.sub(r"\$\{?([A-Za-z_]\w*)\}?",
+                  lambda m: names.get(m.group(1), m.group(0)), text)
+
+
+def check_open_questions_commit(cmd, toks, cwd):
     """Rule D: judged only when a shell segment IS a git commit (first
     non-assignment token `git`, `commit` among its tokens) — a comment
-    body that mentions committing is not one. Every technical-spec.md
-    under specs_dir is read in the working tree and in the index; either
-    carrying the section denies, naming which."""
+    body that mentions committing is not one. The repository is the one the
+    commit runs in (#516): a `git -C <dir>`, else the last top-level
+    `cd <dir>` before it, read as rule K reads them — a static path, a
+    `…/roz-gate/wt/<branch>` suffix, or a `$NAME` a top-level `NAME=<path>`
+    set earlier in the call; a place it cannot tell is the hook's cwd, as
+    before. Every technical-spec.md under specs_dir is read in the working
+    tree and in the index; either carrying the section denies, naming which."""
     if toks is None:
         return
     def is_commit(seg):
@@ -463,7 +480,45 @@ def check_open_questions_commit(toks):
         return seg[0] == "git" and "commit" in seg
     if not any(is_commit(seg) for seg in shell_segments(toks)):
         return
-    top = (git_out("rev-parse", "--show-toplevel") or "").strip()
+    here, names = ("path", cwd), {}
+    for seg in top_level_segments(cmd):
+        arg = cd_arg(seg)
+        if arg is not None:
+            here = place_after(expand_names(arg, names), here)
+            continue
+        words = tokens(seg)
+        if words and all(ASSIGNMENT.match(w) for w in words):
+            for w in words:
+                name, value = ASSIGNMENT.match(w).groups()
+                if static_path(value):
+                    names[name] = value
+                else:
+                    names.pop(name, None)
+            continue
+        try:
+            lex = shlex.shlex(seg, posix=True, punctuation_chars=True)
+            lex.whitespace_split = True
+            sub = list(lex)
+        except ValueError:
+            continue
+        for part in shell_segments(sub):
+            if not is_commit(part):
+                continue
+            c_arg = git_c_arg(part)
+            where = place_after(expand_names(c_arg, names), here) if c_arg is not None else here
+            if where[0] == "path":
+                judge_open_questions(where[1])
+            elif where[0] == "wt":
+                common = git_out("-C", cwd, "rev-parse", "--path-format=absolute",
+                                 "--git-common-dir")
+                judge_open_questions(os.path.join(common.strip(), "roz-gate", "wt", where[1])
+                                     if common else cwd)
+            else:
+                judge_open_questions(cwd)
+
+
+def judge_open_questions(at):
+    top = (git_out("-C", at, "rev-parse", "--show-toplevel") or "").strip()
     if not top:
         return
     specs_dir = load_specs_dir(top)
@@ -1457,7 +1512,7 @@ def main():
         toks = None
     check_gate_label_add(cmd, toks)
     check_comment_writes(cmd, toks)
-    check_open_questions_commit(toks)
+    check_open_questions_commit(cmd, toks, payload.get("cwd") or os.getcwd())
     check_cr_open(cmd, toks)
     check_intake_reply(cmd, toks)
     check_worktree_add_alone(cmd)
