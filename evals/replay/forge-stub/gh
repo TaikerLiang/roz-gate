@@ -2096,7 +2096,9 @@ def main():
             # holds all. A field the fixture cannot state is UNKNOWN.
             ml = re.search(r"(?:(\w+)\s*:\s*)?\bpullRequests\(([^)]*)\)", q)
             if ml and "reviewThreads" not in q and re.search(r"\brepository\s*\(", q):
-                served = {"number", "title", "state", "isDraft", "headRefName", "baseRefName"}
+                if len(re.findall(r"\bpullRequests\s*\(", q)) > 1:
+                    unknown("graphql pullRequests: more than one PR list in one query")
+                served ={"number", "title", "state", "isDraft", "headRefName", "baseRefName"}
                 conn = gql_selection(q, ml.end()) or []
                 node_fields = []
                 for name, end in conn:

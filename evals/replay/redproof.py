@@ -1461,6 +1461,12 @@ def stub512_rows():
         rows.append(("repo-wide pullRequests, an unbound states variable: UNKNOWN",
                      rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
         rc, out, err, j = stub(["api", "graphql", "-f", "query={repository(owner:\"acme\","
+                                "name:\"demo\"){open:pullRequests(first:50,states:OPEN){nodes{"
+                                "number}} merged:pullRequests(first:50,states:MERGED){nodes{"
+                                "number}}}}"], state, cwd=work)
+        rows.append(("two aliased PR lists in one query: UNKNOWN, never half an answer",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+        rc, out, err, j = stub(["api", "graphql", "-f", "query={repository(owner:\"acme\","
                                 "name:\"demo\"){pullRequests(first:50,baseRefName:\"main\"){"
                                 "nodes{number}}}}"], state, cwd=work)
         rows.append(("repo-wide pullRequests with a filter the stub does not apply: UNKNOWN",
