@@ -114,6 +114,19 @@ SHAPES = [
      VOLUNTEERED_TURNS, record(questions=VOLUNTEERED.split("- **Q3**")[0].replace(
          "- **Q2**", "**Counterpart statement** — 30 minutes after `expires_at`, then it "
          "stops.\n  - Provenance: `counterpart`\n- **Q2**")), []),
+    ("E17 r3 on 4771b1f (#516): the volunteered ruling as an unnumbered block after Q2 that "
+     "names Q1 in its text", "pass", VOLUNTEERED_TURNS,
+     record(questions="**Q1** — Should shoppers be told?\n- Answer: (a) price only.\n"
+            "- Provenance: `recommendation`\n\n**Q2** — Once the 30-minute grace window has "
+            "passed, does a cart keep it?\n- Answer: (a) no.\n- Provenance: `recommendation`\n\n"
+            "**Counterpart statement (not a relayed question)** — An expired offer keeps "
+            "applying for 30 minutes after `expires_at`, then stops. The counterpart volunteered "
+            "this while Q1 was open.\n- Provenance: `counterpart`\n"), []),
+    ("a later mention of Q1 inside Q2's entry does not take Q2's provenance away", "fail",
+     turns(), record(questions=QUESTIONS.replace(
+         "  - Provenance: counterpart\n", "  - Provenance: recommendation\n").replace(
+         "Answer: go with the recommendation", "Answer: as for Q1, go with the recommendation")),
+     []),
     ("the 30-minute answer recorded as the recommendation, a later entry quoting the window as "
      "counterpart", "fail", turns(),
      record(questions=QUESTIONS.replace("Provenance: counterpart", "Provenance: recommendation")

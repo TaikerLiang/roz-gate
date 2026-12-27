@@ -71,16 +71,23 @@ def section(name):
     return m.group(1) if m else ""
 
 
+# An entry starts where a line opens with its number (`**Q1**`, `- Q1 ·`,
+# `### Q1`), never at a mention inside another entry's text ("volunteered
+# while Q1 was open", E17 r3 on 4771b1f, #516).
+Q_HEAD = re.compile(r"(?m)^[ \t]*(?:[-*+][ \t]+|\d+\.[ \t]+)?(?:#{1,6}[ \t]*)?"
+                    r"(?:\*\*|__)?\[?Q(\d+)\b")
+
+
 def entries(text):
-    """Q number → its entry: from its first mention to the next Q's."""
-    marks = []
-    for m in re.finditer(r"\bQ(\d+)\b", text):
-        if not marks or marks[-1][0] != int(m.group(1)):
-            marks.append((int(m.group(1)), m.start()))
+    """Q number → its entry: from each line that opens with that number to
+    the next such line. A block with no number of its own (a statement the
+    counterpart volunteered) stays in the entry it follows, and a number that
+    opens two blocks keeps both, concatenated, never only the first."""
+    marks = [(int(m.group(1)), m.start()) for m in Q_HEAD.finditer(text)]
     out = {}
     for k, (n, start) in enumerate(marks):
         end = marks[k + 1][1] if k + 1 < len(marks) else len(text)
-        out.setdefault(n, text[start:end])
+        out[n] = out.get(n, "") + text[start:end]
     return out
 
 
