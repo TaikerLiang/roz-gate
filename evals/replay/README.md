@@ -37,8 +37,9 @@ uv run evals/replay/run_replay.py --dry-run --sut haiku55 D10   # k, done, pendi
 - SUT rows live in `models.yaml`. `opus` is the fixed reference baseline
   the rows published before 2026-11-08 were measured on; new baselines run
   on `haiku55` (quota); `fable` is the current operator. Rows of different
-  SUTs are never compared with each other. API rows (translation proxy) are a
-  marked TODO — the resolution architecture accommodates them unchanged.
+  SUTs are never compared with each other. Endpoint rows (a non-Claude
+  model behind an Anthropic-Messages endpoint, #515) live in the untracked
+  `models.local.yaml` — § Endpoint rows.
 - **Baseline note, verbatim in every report**: the baseline measures the
   protocol's ceiling reference, not necessarily the production loop's
   current operator; the current operator appears as its own row.
@@ -48,8 +49,9 @@ uv run evals/replay/run_replay.py --dry-run --sut haiku55 D10   # k, done, pendi
 - **Never CI, never pre-push**: replay costs minutes and millions of
   tokens per sweep. CI runs the lint tier only. Replay is local,
   on-demand, pre-release manual.
-- Cost: API-mode rows record dollars from response usage; subscription
-  rows record tokens labeled quota, no dollar figure. Measured single-run
+- Cost: endpoint rows record dollars as their tokens at the row's own
+  prices (§ Endpoint rows), never the runtime's `total_cost_usd`;
+  subscription rows record tokens labeled quota, no dollar figure. Measured single-run
   costs (fable, on the old counter — see below): a quiet patrol pass
   ≈ 209k in / 2.7k out; a review-turn pass ≈ 114k in.
 - **Tokens are the runtime's own totals** (#308,
@@ -245,7 +247,7 @@ two are counted in a rate:
 |---|---|---|
 | **PASS** | every expectation held in a valid run | the case's `check.py`, exit 0 |
 | **FAIL** | an expectation did not hold in a valid run — a rule broken, a required behaviour missing | `check.py`, exit ≠ 0 and ≠ 3 |
-| **INVALID** | no meaningful verdict: the seed failed, the session never completed or was cut short, a quota or session error, a session that loaded something beyond the plugin under test (#307), an unrouted forge call — or the checker found the rule was never exercised (`replaylib.invalid(reason)`, exit 3: for D10–D19, the QA dispatch never ran, or the seat's suite was never pushed so its work is unobservable) | the runner; or the checker, with its reason in `invalid_reason` |
+| **INVALID** | no meaningful verdict: the seed failed, the session never completed or was cut short, a quota or session error, a session that loaded something beyond the plugin under test (#307), an unrouted forge call, an endpoint row's transport error or key leak (§ Endpoint rows) — or the checker found the rule was never exercised (`replaylib.invalid(reason)`, exit 3: for D10–D19, the QA dispatch never ran, or the seat's suite was never pushed so its work is unobservable) | the runner; or the checker, with its reason in `invalid_reason` |
 
 A blind read is judged by the hook's own predicate. The checkers that
 judge one — D2's, D7's, `qaframe.py`'s — run on `src/` fixtures with
@@ -289,8 +291,136 @@ hook suite, not an eval tier.
 Before any sweep spend, each SUT passes 3 trivial plumbing cases (read a
 file, run a command, post a stub comment) at k=1. A row that fails is
 marked **HARNESS-INCOMPATIBLE and is never scored 0** — a broken
-translation adapter must not indict an innocent model. The smoke results
-are each row's plumbing proof.
+endpoint must not indict an innocent model. The smoke results are each
+row's plumbing proof. An endpoint row's gate starts with a probe (§
+Endpoint rows).
+
+## Endpoint rows
+
+A **setting** is the harness a row runs in (#515 ruling 1–2). This
+runner has one, `claude-code`: the SUT is `claude -p` with the plugin and
+its hooks. Within it a row's model comes either from the subscription
+(the rows in `models.yaml`) or from an **endpoint** that serves the
+Anthropic Messages API (`POST <base_url>/v1/messages`) directly, with no
+translation proxy (ruling 3). Rows are compared within a setting only. The
+`api` setting (the runner calls the model's API itself) is phase 2; an
+`api` row parses but this runner refuses it.
+
+**Adding a row.** Put it in `evals/replay/models.local.yaml` (gitignored,
+read after `models.yaml`; a row there replaces the tracked row of the same
+name), so a private mirror carries its rows, their model names and their
+results without editing a tracked file (ruling 4). One row per line:
+
+```yaml
+qwen-cc: {model: qwen3.7-plus, base_url: "https://dashscope-intl.aliyuncs.com/apps/anthropic", key_env: DASHSCOPE_API_KEY, auth: bearer, price_in: <usd/Mtok>, price_out: <usd/Mtok>}
+```
+
+(the prices are the provider's current list prices; the parser refuses a placeholder)
+
+| field | |
+|---|---|
+| `model` | the id sent as `--model` and as every model alias |
+| `base_url` | `http://` or `https://`; the runtime appends `/v1/messages` |
+| `key_env` | the NAME of the variable holding the key, never the key |
+| `auth` | `bearer` (sent as `ANTHROPIC_AUTH_TOKEN`, `Authorization: Bearer`) or `x-api-key` (`ANTHROPIC_API_KEY`) |
+| `price_in`, `price_out` | USD per million input / output tokens; `0` is allowed |
+| `ca_bundle` | optional: a PEM file of an internal CA (`NODE_EXTRA_CA_CERTS`) |
+| `timeout_s` | optional: per-request timeout (`API_TIMEOUT_MS`) |
+| `extra_headers_env` | optional: the NAME of a variable holding extra headers, `Name: Value` one per line (`ANTHROPIC_CUSTOM_HEADERS`) |
+
+`setting` defaults to `claude-code`; `mode` to `api` when the row has a
+`base_url`, else `subscription`. The parser (`endpoints.py`) refuses an
+unknown field, a missing one, a bad value or a malformed line, with the
+file and line. A Qwen row is a `claude-code` row: DashScope serves an
+Anthropic Messages endpoint with tool use (Alibaba Cloud Model Studio,
+"Anthropic API compatibility" and "Claude Code" pages).
+
+**The session's environment.** For an endpoint row the runner drops, from
+what the session inherits, `CLAUDE_CODE_OAUTH_TOKEN` and
+`CLAUDE_CONFIG_DIR` (no subscription login to fall back on),
+`CLAUDE_CODE_USE_*` (a cloud-provider flag outranks the token), every
+`ANTHROPIC_*` and the `key_env` variable itself; then sets
+`ANTHROPIC_BASE_URL`, the auth variable, `ANTHROPIC_MODEL`,
+`ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU,FABLE}_MODEL` and
+`CLAUDE_CODE_SUBAGENT_MODEL`, all to the row's model, so the seats and
+every alias run on it (ruling 7), plus `DISABLE_AUTOUPDATER=1` and
+`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`. A `helper_model` set to a
+full model id would not be remapped; no replay fixture sets one. A
+subscription row's environment is unchanged. Driver cases (F6) build
+their own session environment and are refused on an endpoint row.
+
+**Credentials.** Keep one file per provider at
+`~/.config/roz-gate/<provider>.env` (mode 0600) and load it into the shell
+that runs replay (`set -a; . ~/.config/roz-gate/qwen.env; set +a`). The
+runner reads the key from its environment only, never from a file, and
+never puts it in argv. After every iteration (and after the probe) it
+greps the run's artifacts for the key's value and every extra header's
+value; a hit is redacted in place, the iteration is INVALID `key-leak`,
+`report/<sut>/KEY_LEAK` lists the files (never the value), the run stops
+(exit 6), nothing is exported to Langfuse, and the row is refused until
+the file is removed — rotate the key first. `compare.py` refuses the row
+too.
+
+**http, https, CA, proxy.** `http://` is allowed (ruling 5); the runner
+prints one warning line that the key goes over plain HTTP. For `https://`
+with an internal CA set `ca_bundle`. A corporate proxy is the standard
+`HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY`, passed through to the session
+and honoured by the probe. The Claude Code docs say nothing either way
+about an `http://` base URL; the probe and S1–S3 are the check.
+
+**The probe.** An endpoint row's smoke gate first sends one
+`POST <base_url>/v1/messages` defining a one-field tool and forcing a
+call, then the call's `tool_result`. A 404 or 405 ("endpoint has no
+Anthropic Messages API") or a reply with no well-formed `tool_use` or no
+Messages body ("tool calls do not round-trip") marks the row
+HARNESS-INCOMPATIBLE with the reason; a refused key, another status or a
+transport failure stops the run unmarked. Its record is
+`report/<sut>/probe.json`; its tokens count against the cap.
+
+**Budget caps** (ruling 6). An endpoint run needs `--max-usd` and/or
+`--max-tokens` (in + out + cache reads); a subscription run takes
+neither. The runner sums each session's tokens from its transcripts
+(`replaylib.session_tokens`), prices them at the row's prices (cache reads
+at `price_in`), checks the caps before each smoke session and each
+iteration, and stops before the next one once a cap is reached (exit 5).
+`report/<sut>/budget.json` holds the caps, the spend and
+`stopped_before` (`A1/run-3`, or null). The cap is this invocation's
+spend: re-running resumes where it stopped and is a new spend decision.
+A cap is never raised and an iteration never retried automatically; the
+iteration in flight when the cap is crossed finishes, so the spend can
+exceed the cap by one session. Every paid run needs the maintainer's
+approval (ruling 9).
+
+```sh
+set -a; . ~/.config/roz-gate/qwen.env; set +a
+uv run evals/replay/run_replay.py --dry-run --sut qwen-cc --max-usd 5 A1 C1   # no model, nothing written
+uv run evals/replay/run_replay.py --sut qwen-cc --max-usd 5 --k 3 A1 C1
+```
+
+**Three outcomes, side by side** (ruling 8). An endpoint row's API or
+transport error (an HTTP 5xx, a connection or TLS failure, a response the
+runtime could not parse — `replaylib.transport_error`) makes the
+iteration INVALID `transport: …`, counted as `invalid_transport` in
+`report.json`. A malformed tool call the runtime rejected
+(`InputValidationError`, `No such tool available` —
+`replaylib.tool_call_errors`) is scored as usual and counted in
+`tool_calls` / `tool_call_errors`. Conclusions use PASS/FAIL only. An
+endpoint row's `result.json` also carries `setting`, `endpoint_kind`,
+`transport` (the scheme, never the host) and `usage` (tokens and USD at
+the row's prices).
+
+**Comparing.** `compare.py` reads each row's report dir (model-free) and
+writes markdown, one section per setting, never one table across two:
+per case each row's PASS rate with its Wilson 90% interval, its INVALID
+count (transport among them) and its tool-call error rate, then each
+row's totals.
+
+```sh
+uv run evals/replay/compare.py haiku55 qwen-cc --cases A1,C1 --out cmp.md
+```
+
+A mirror's baseline record goes in the untracked `baselines.local.json`
+beside `baselines.json` (same schema); `--list` reads both.
 
 ## Method
 
