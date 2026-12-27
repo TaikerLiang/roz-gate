@@ -1439,6 +1439,24 @@ def stub512_rows():
                                 "author{login}}}}}"], state, cwd=work)
         rows.append(("repo-wide pullRequests asking a field the fixture cannot state: UNKNOWN",
                      rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+        rc, out, err, j = stub(["api", "graphql", "-f", "query=query($state:PullRequestState!){"
+                                "repository(owner:\"acme\",name:\"demo\"){pullRequests("
+                                "first:50,states:[$state]){nodes{number}}}}", "-F",
+                                "state=OPEN", "--jq",
+                                ".data.repository.pullRequests.nodes[].number"],
+                               state, cwd=work)
+        rows.append(("repo-wide pullRequests, the state in a variable: it is bound "
+                     "(codex review, PR #514)", rc == 0 and out == "101\n103\n"))
+        rc, out, err, j = stub(["api", "graphql", "-f", "query=query($state:PullRequestState!){"
+                                "repository(owner:\"acme\",name:\"demo\"){pullRequests("
+                                "first:50,states:[$state]){nodes{number}}}}"], state, cwd=work)
+        rows.append(("repo-wide pullRequests, an unbound states variable: UNKNOWN",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+        rc, out, err, j = stub(["api", "graphql", "-f", "query={repository(owner:\"acme\","
+                                "name:\"demo\"){pullRequests(first:50,baseRefName:\"main\"){"
+                                "nodes{number}}}}"], state, cwd=work)
+        rows.append(("repo-wide pullRequests with a filter the stub does not apply: UNKNOWN",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
         a, b = (subprocess.check_output(["git", "-C", work, "rev-parse", r], text=True).strip()
                 for r in ("main", "spec/5"))
         rc, out, err, j = stub(["api", "compare/%s...%s" % (a, b), "--jq", ".ahead_by"],

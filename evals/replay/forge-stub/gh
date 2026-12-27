@@ -2107,8 +2107,24 @@ def main():
                 for f in node_fields:
                     if f not in served:
                         unknown("graphql pullRequests: node field %s not served" % f)
-                mst = re.search(r"states:\s*\[([^\]]*)\]", ml.group(2))
-                want = set(re.findall(r"\w+", mst.group(1))) if mst else None
+                # An argument the stub does not apply (a filter, a cursor) is
+                # UNKNOWN; a `$var` state is read from the -F/-f fields, as gh
+                # would bind it (codex review, PR #514).
+                args_ = re.sub(r"\{[^}]*\}", "", ml.group(2))
+                for a in re.findall(r"(\w+)\s*:", args_):
+                    if a not in ("first", "states", "orderBy"):
+                        unknown("graphql pullRequests: argument %s not served" % a)
+                mst = re.search(r"states:\s*(\[[^\]]*\]|\$\w+)", ml.group(2))
+                want = None
+                if mst:
+                    want = set()
+                    for tok in re.findall(r"\$?\w+", mst.group(1)):
+                        if tok.startswith("$"):
+                            if fields.get(tok[1:]) is None:
+                                unknown("graphql pullRequests: states variable %s unbound" % tok)
+                            want.update(re.findall(r"\w+", str(fields[tok[1:]])))
+                        else:
+                            want.add(tok)
                 prs_ = [(n, prd) for n, prd in sorted(st.get("prs", {}).items(),
                                                       key=lambda kv: int(kv[0]))
                         if want is None or prd.get("state", "OPEN") in want]
