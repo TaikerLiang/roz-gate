@@ -734,6 +734,24 @@
      "passed": 5
     }
    ]
+  },
+  {
+   "id": "haiku55-v2.28.0-rerun-2026-12-26",
+   "sut": "haiku55",
+   "plugin": "v2.28.0",
+   "plugin_range": null,
+   "date": "2026-12-26",
+   "date_range": null,
+   "k": 5,
+   "source": "`run_replay.py --sut haiku55 --k 5` over C34 C35 C36 C37 C38 C39 C40 C45 D7 E9 on main daec839 (after PR #509), 2026-12-26; per-cell result.json in the operator's report dir (not committed); the read-only autopsy of every non-PASS is summarised in issue #512",
+   "note": "daec839 is v2.28.0's runtime content: PR #509 changed only evals/. Only E9 is recorded: each of its five result.json case_fp equals E9's fingerprint after the PR that recorded this batch. C40 passed 5/5, but that PR moves its fingerprint (lib/resume-qa.sh is in its `fixture`), so it waits for a re-run with C34–C39 and C45 (#512).",
+   "results": [
+    {
+     "case": "E9",
+     "valid": 5,
+     "passed": 5
+    }
+   ]
   }
  ],
  "judgment": {
