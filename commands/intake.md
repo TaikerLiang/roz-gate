@@ -56,7 +56,11 @@ headings in this order:
   the answer, and its provenance — `counterpart` (the counterpart's answer
   decided it), `recommendation` (the counterpart left it to the
   recommendation) or `assumed` (an assumption the proposal lists, not put
-  to the counterpart; numbered on after the asked ones).
+  to the counterpart; numbered on after the asked ones). A decision the
+  counterpart states without being asked — beside another answer, or
+  unprompted — is theirs: an entry numbered on after the asked ones, its
+  provenance `counterpart`, even when the proposal also lists it as an
+  assumption; `assumed` is for what the counterpart did not say.
 - `## Stories` — one block per confirmed story: title, user story,
   acceptance criteria, proposed track (recorded for information).
 - `## Unresolved` — decisions the proposal leaves open, or `none`.
