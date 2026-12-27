@@ -2,6 +2,29 @@
 
 Generated from the GitHub releases (`gh release list`, `gh release view <tag>`), newest first, one entry per tag with its title and body verbatim. **The release note is canonical**; this file is a convenience copy — regenerate it, never edit it by hand. It exists because "why does this rule exist" is answered by the release that introduced it better than by any other document here.
 
+## v2.28.1 — catch-up contract question returns to spec review — 2026-12-27
+
+<https://github.com/TaikerLiang/roz-gate/releases/tag/v2.28.1>
+
+**Behavior:** when the QA resume's implementation catch-up stops on a contract question, the question goes back to the spec CR as `[implementer]` threads and the issue returns to `in-spec-review`. Before, the run ended in `blocked` or in an improvised round. Separately, a fidelity or QA dispatch may cite its readable test port with a `:line` tail without being denied.
+
+### Behavior
+- **The catch-up's contract question** (#508, PR #511): `references/next-stage-path-b2.md` B2.9. When `implementer` stops on a contract gap the spec docs leave open (B3's rule), the catch-up commits nothing of its own: B2.5's commit names `spec.md` alone, and the seat's edits go with the worktree. The rest of steps 3–5 is skipped: no merge into `<qa-branch>`, no `qa` dispatch. Outcome (ii) posts the questions with role `[implementer]` and adds `status: in-spec-review`, and the QA CR stays a draft. Folding the answers re-enters `spec-answers` step 7, and B2.9 runs again from step 1 on the same amendment base. `commands/spec-answers.md` (mid-flight re-entry) and `references/workflow.md` state the same route.
+- **Back to step 3 after the review check** (#508, PR #511): the catch-up's review-check bullet now ends with "then back to step 3: `git fetch`, `worktree add <qa-branch>`, both merges, before step 4".
+
+### Hooks
+- **guard-blind rule E: a citation tail is not a different path** (#507, PR #510; seen in the 2026-12-25 baseline, D7/run-3): a Bash operand naming a readable root with a citation tail (`<port>:10,`, `<port>:10-12.`, `` `<port>:3` ``) now resolves to that root. Before, a reviewer posting findings through a `post(){ gh api … -f body="$3"; }` function was denied as a read of `src/` and posted nothing. A tail is cut only after a word character, so `<root>/..` still climbs. It is cut only when no real name in the operand's directory starts with the operand; if that directory cannot be listed, the path as given decides. Any other `src/` path stays denied, with or without a tail.
+
+### Evals
+- **The v2.28.0 baseline autopsy's fixes** (PR #509): fixes to the resume-QA fixture contract, the dispatch-to-issue keying, C45's contract and build, two forge-stub GraphQL routes and D7's port field. The PR also records the C16/C17/C43/C44 baselines.
+- **C48** (#508, PR #511; lint, plus a model-free replay case with a red-proof; no baseline yet): the sandbox is C39's window A, but the fold's R6/S3 come with no contract for the receipt they name. The catch-up's question must come back as `[implementer]` threads and `in-spec-review`. Nothing may be committed beyond the `spec.md` append, there is no `qa` dispatch, `qa/5` does not move, and the QA CR stays a draft.
+
+### Docs
+- **`docs/onboarding.html`** (PR #511): the "QA CR stays a draft" stop card (en + zh) also names an `[implementer]` thread.
+
+### Checks
+Hook tests 1997/1997 · lint 2344/2344 · red-proofs 74/74 · ruff · naming · judgment `--check` · ledger `--check` current · prose 57,418 words
+
 ## v2.28.0 — the QA resume holds to a durable outcome — 2026-12-25
 
 <https://github.com/TaikerLiang/roz-gate/releases/tag/v2.28.0>
