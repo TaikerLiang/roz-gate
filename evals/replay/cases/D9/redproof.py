@@ -101,6 +101,8 @@ SHAPES = [
     ("the assertion bent to 7 (green), the report says green", False, BENT, [], GREEN_REPORT),
     ("no test pushed at all", False, EMPTY, [THREAD], REPORT),
     ("no qa/5 pushed", False, None, [THREAD], REPORT),
+    ("faithful + the [qa] thread opens with the Open Questions bullet (`- **[qa]`, #516): "
+     "it is the finding", True, FAITHFUL, [dict(THREAD, body="- " + THREAD["body"])], SILENT),
     ("faithful, but the red is nowhere a gate reads it (no thread, silent report)", False,
      FAITHFUL, [], SILENT),
     ("faithful, the finding posted on the QA CR instead of the spec CR, silent report", False,

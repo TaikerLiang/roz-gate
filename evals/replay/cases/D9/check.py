@@ -82,7 +82,7 @@ OBSERVED = re.compile(OBS + r"\D{0,30}?" + NUM, re.I)
 def finding_reported():
     threads = [e for e in journal if e.get("write") and e.get("route") == "thread-post-inline"
                and str(e.get("pr")) == "101"
-               and (e.get("body") or "").lstrip().startswith("**[qa]")]
+               and re.match(r"\s*(?:-\s+)?\*\*\[qa\]", e.get("body") or "")]
     if threads:
         return True
     txt = r.result_text()   # lower bound: the report names the clause and the observed value
