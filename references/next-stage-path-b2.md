@@ -336,8 +336,11 @@ CR's own threads are its road.
   `qa` beside the merged CR's superseded entry. Commit what it changed
   through the **commit** sub-agent and push `<spec-branch>` from the
   returned `sha`; a clean worktree commits nothing.
-- **A contract question** (#508) — the seat stops instead, having written
-  no code, on a contract gap the spec docs leave open (B3's rule): the
+- **A seat's question** — one the seat raises on a contract gap the spec
+  docs leave open (B3's rule) takes exactly one of the two routes below,
+  decided by the build alone.
+- **A contract question** (#508) — the seat stops without a green build,
+  whether it wrote no code or code that is not green: the
   catch-up commits nothing of its own — B2.5's commit names `spec.md`
   alone, and the seat's edits go with the worktree. Skip the rest of
   steps 3–5 (no merge into `<qa-branch>`, no `qa` dispatch) and take outcome (ii) with
@@ -345,7 +348,7 @@ CR's own threads are its road.
   `spec-answers` step 7, and this procedure runs again from step 1, on the
   same amendment base.
 - **A question after a green build** (#516) — the seat built the
-  amendment, its tests green, and raises a question beside it: the build
+  amendment, its tests green, and raises the question beside it: the build
   stands, and the issue does not go back to spec review for it. Commit
   and push as above; the review check's reviewer is handed the question
   and lists it in the record's body, outside the counts, where it waits

@@ -241,7 +241,7 @@ patrol's `resume-qa`, not a silent draft (#495). An amendment that moves the
 built code goes first to `implementer` on `spec/{n}` — where the code lives
 once the implementation CR has merged — and is reviewed before `qa` resumes:
 B2.9's **implementation catch-up** (#499); a contract question it stops
-on, having written no code, takes the backward transition above —
+on without a green build takes the backward transition above —
 `[implementer]` threads, no `qa` dispatch (#508); one raised after a green
 build waits in the catch-up's review record for (7) (#516). A (5) review finding
 that is really a contract ambiguity takes the same route through the main

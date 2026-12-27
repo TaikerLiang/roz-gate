@@ -228,7 +228,7 @@ depends on where the issue is — decided by CR-FIND for `<feat-branch>` /
   built code reaches `implementer` on `<spec-branch>`, in this run's
   worktree, before `qa` resumes — B2.9's **implementation catch-up** (#499:
   the implementation CR is merged, so nothing else sends it there); a
-  contract question the seat stops on there, having written no code, is
+  contract question the seat stops on there without a green build is
   back to spec review — `[implementer]` threads, no `qa` dispatch (#508);
   one it raises after a green build waits in the catch-up's review record
   for (7) (#516). It ends
