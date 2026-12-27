@@ -151,9 +151,17 @@ The **latest agent `**[intake]` comment** is the newest whose body opens with
 
 ## The table — your whole deliverable
 
-Return exactly one Markdown table — `issue · track · status · holder · cr · unheard · verdict · evidence` — one row per issue the scan saw (open loop
+Return exactly one Markdown table, one row per issue the scan saw (open loop
 issues, close-out candidates, locked, `blocked`, inbox issues in the filter),
-then one line for the filtered-out count. Columns, in this order:
+then one line for the filtered-out count. Its header row, verbatim — eight
+cells, one column each:
+
+```
+| issue | track | status | holder | cr | unheard | verdict | evidence |
+|---|---|---|---|---|---|---|---|
+```
+
+Columns, in this order:
 
 | column | content |
 |---|---|

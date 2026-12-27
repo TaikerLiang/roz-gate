@@ -26,7 +26,8 @@ META = {
               "specs dir and thread answer to the request and story, the counterpart, the "
               "output dir and the next message, refuses a record that is not `confirmed`, and "
               "says `reviewed` is no gate approval (#488: #479's arm C simulated a forge to "
-              "reach stages (1) and (2)).",
+              "reach stages (1) and (2)); `intake.md` records a decision the counterpart states "
+              "unasked with provenance `counterpart`, not `assumed` (#516, E17 r1).",
 }
 
 INTAKE, SPEC = "commands/intake.md", "commands/spec.md"
@@ -93,6 +94,14 @@ c.expect("pattern", "C33: spec.md — a question a fold raises is recorded, not 
 _i = flat(_cmds[INTAKE])
 c.expect("pattern", "C33: intake.md writes `confirmed` only on confirmation",
          "**On confirmation**, write the record" in _i and "`## Status` — `confirmed`" in _i)
+# #516 (E17 r1): a duration the counterpart volunteered was filed `assumed`;
+# the provenance rule covered only a relayed `Q<j>`
+c.expect("pattern", "C33: intake.md — a decision the counterpart states unasked is "
+         "`counterpart` (#516)",
+         "A decision the counterpart states without being asked — beside another answer, or "
+         "unprompted — is theirs: an entry numbered on after the asked ones, its provenance "
+         "`counterpart`, even when the proposal also lists it as an assumption; `assumed` is "
+         "for what the counterpart did not say." in _i)
 c.expect("pattern", "C33: intake.md — nothing written while it waits; an early exit is "
          "`incomplete: <why>`",
          "nothing is written while it waits" in _i and "`incomplete: <why>`" in _i)

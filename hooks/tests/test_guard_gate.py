@@ -612,6 +612,75 @@ class RuleD_OpenQuestionsHaveOneHome(HookTest):
         with self.case("rule D: a technical-spec.md outside specs_dir is not in scope"):
             self.assertAllowed(self.bash("git add -A && git commit -m x", repo))
 
+    def test_judged_where_the_commit_runs(self):
+        """#516 (E2 r3): the repository is the one a `git -C <dir>` or a
+        preceding `cd <dir>` names, never the hook's own cwd."""
+        repo = self.repo
+        self.stage(TS_WITH_SECTION)
+        clean = self.new_repo(
+            {"CLAUDE.md": config_block(forge="github", specs_dir="docs/specs")})
+        with self.case("rule D: git -C <repo> commit from another repo is judged in <repo>"):
+            self.assertDenied(self.bash("git -C %s commit -m x" % repo, clean),
+                              "open-questions section")
+        with self.case("rule D: a variable set in the call names the -C dir (E2 r3)"):
+            self.assertDenied(self.bash(
+                'W=%s; git -C "$W" add -- docs && git -C "$W" commit -F - <<\'EOF\'\n'
+                "spec: #5\nEOF\necho \"EXIT=$?\"" % repo, clean), "open-questions section")
+        with self.case("rule D: cd <repo> && git commit from another repo is judged in <repo>"):
+            self.assertDenied(self.bash("cd %s && git commit -m x" % repo, clean),
+                              "open-questions section")
+        # codex review, PR #517: a cd form the tracker does not model leaves the
+        # place unknown — judged in the hook's cwd, never at the previous `cd`
+        elsewhere = self.new_dir()
+        for form in ("cd -", "cd -P %s" % elsewhere, "pushd %s" % repo, "popd", "cd"):
+            with self.case("rule D: `cd <non-repo> && %s && git commit` is judged in the cwd"
+                           % form.split(" /")[0]):
+                self.assertDenied(self.bash("cd %s && %s && git commit -m x" % (elsewhere, form),
+                                            repo), "open-questions section")
+        # codex review, PR #517: a segment that may change a name the tracker
+        # holds drops every tracked name — `$W` is then unknown, judged in the cwd
+        for change in ("export W=%s" % repo, "unset W", "read W </dev/null",
+                       "for W in %s; do :; done" % repo, "{ W=%s; }" % repo):
+            with self.case("rule D: `W=<clean>; %s; git -C \"$W\" commit` is judged in the cwd"
+                           % change.split(" ")[0]):
+                self.assertDenied(self.bash('W=%s; %s; git -C "$W" commit -m x'
+                                            % (clean, change), repo), "open-questions section")
+        # codex review, PR #517: the cwd is always judged and the tracked places
+        # only add to it, so no tracking slip lets less through than before #516
+        with self.case("rule D: git -C <clean repo> from a repo with the section — the cwd "
+                       "is still judged, denied"):
+            self.assertDenied(self.bash("git -C %s commit -m x" % clean, repo),
+                              "open-questions section")
+        with self.case("rule D: `cd <missing> || git commit` from a guarded cwd denied"):
+            self.assertDenied(self.bash("cd %s/missing || git commit -m x" % clean, repo),
+                              "open-questions section")
+        with self.case("rule D: chained `git -C <clean> -C <guarded> commit` denied"):
+            self.assertDenied(self.bash("git -C %s -C %s commit -m x" % (clean, repo), clean),
+                              "open-questions section")
+        self.git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q",
+                 "--allow-empty", "-m", "init")
+        self.git(repo, "worktree", "add", "-q", "-b", "spec/5",
+                 str(repo / ".git/roz-gate/wt/spec/5"))
+        self.stage(TS_MOVED)  # the main tree is clean; the worktree still has §9
+        with self.case("rule D: a loop worktree named by its roz-gate/wt suffix is judged"):
+            self.assertDenied(self.bash(
+                'git -C "$(git rev-parse --git-common-dir)/roz-gate/wt/spec/5" commit -m x',
+                repo / "sub"), "open-questions section")
+        with self.case("rule D: E2 r3's shape from a clean cwd into a guarded worktree denied, "
+                       "the worktree named"):
+            self.assertDenied(self.bash(
+                'W=%s; git -C "$W" add -- docs && git -C "$W" commit -F - <<\'EOF\'\n'
+                "spec: #5\nEOF" % (repo / ".git/roz-gate/wt/spec/5"), clean),
+                "roz-gate/wt/spec/5/docs/specs/5/technical-spec.md")
+        # codex review, PR #517: a heredoc body is data — a `cd` line in a
+        # commit message names no place
+        with self.case("rule D: a `cd <guarded>` line in a commit-message heredoc is not a cd"):
+            self.assertAllowed(self.bash(
+                "git commit --allow-empty -F - <<'EOF'\nspec: #5\ncd %s\nEOF"
+                % (repo / ".git/roz-gate/wt/spec/5"), clean))
+        with self.case("rule D: git -C <repo> commit with the section moved is allowed"):
+            self.assertAllowed(self.bash("git -C %s commit -m x" % repo, clean))
+
     def test_no_config_block(self):
         repo = self.new_repo(commit=True, branch="spec/1")
         self.write(repo / "docs/specs/1/technical-spec.md", TS_WITH_SECTION)

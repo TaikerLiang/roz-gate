@@ -59,6 +59,13 @@ src("C34: outcome (ii) creates B2.5's spec worktree when the caller holds none",
     "otherwise create it as B2.2 does")
 src("C34: every worktree the procedure created comes off on every exit", _B2,
     "on every exit, `git worktree remove --force` each worktree this\n   procedure created")
+# ---- QA reads the superseded entry as history (#516, C34 r1) ------------------------
+src("C34: qa-brief — a deviation or resolved body the list marks folded is history (#516)",
+    "references/qa-brief.md",
+    "**History is no finding.** A deviation, or a resolved question's body, that\n"
+    "the amendment list marks as folded (`<what> — folded at <ID>`) is the\n"
+    "contract as it stood before that fold: history, not a contradiction. The\n"
+    "folded text is the contract you test.")
 # ---- spec-answers cites it ---------------------------------------------------------
 _SA = read("commands/spec-answers.md")
 _MID = section(_SA, r"^- \*\*Mid-flight re-entry\*\*", r"^- \*\*Pre-QA re-entry\*\*")

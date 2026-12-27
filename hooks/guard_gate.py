@@ -27,7 +27,10 @@ pattern. Ten rules, each the mechanical form of existing protocol text:
      a two-obligation instruction with the second silently dropped. The
      deny lands at the moment the agent can still act on it, and its
      message is the remedy. Working tree AND index are checked: a fixed
-     file that was never re-staged would commit the stale section.
+     file that was never re-staged would commit the stale section. The
+     repository is the one the commit runs in — ``git -C <dir>`` or a
+     preceding ``cd <dir>``, read as rule K reads them (#516: E2 r3's
+     ``git -C "$W" commit`` was judged in the hook's cwd, the main checkout).
   F. A question comment lists its options as bullets (references/next-stage-path-a.md
      A3, references/intake-brief.md: "the options as (a)/(b) bullets").
      Issue #109: a (2a) thread wrote them as prose — and the forge renders
@@ -450,12 +453,33 @@ def load_specs_dir(top):
     return (m.group(1).strip().strip("`") if m else DEFAULT_SPECS_DIR)
 
 
-def check_open_questions_commit(toks):
+ASSIGNMENT = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.S)
+# A heredoc: its body is group 3 (body_from_file reads it; rule D drops it).
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n(.*?)\n\s*\2\s*(?:\n|$)", re.S)
+
+
+def expand_names(text, names):
+    """`$NAME` / `${NAME}` replaced by a static value set earlier in the call;
+    a name never set that way stays, so the place reads as unknown."""
+    return re.sub(r"\$\{?([A-Za-z_]\w*)\}?",
+                  lambda m: names.get(m.group(1), m.group(0)), text)
+
+
+def check_open_questions_commit(cmd, toks, cwd):
     """Rule D: judged only when a shell segment IS a git commit (first
     non-assignment token `git`, `commit` among its tokens) — a comment
-    body that mentions committing is not one. Every technical-spec.md
-    under specs_dir is read in the working tree and in the index; either
-    carrying the section denies, naming which."""
+    body that mentions committing is not one. The hook's cwd is always
+    judged, as before #516; so is every other place the call names (#516:
+    E2 r3 committed through `git -C "$W"` into a worktree the cwd check never
+    read) — each `cd` / `pushd` target, each `git -C` of every git segment
+    (a chained `-C` relative to the one before), each static `NAME=<path>`
+    value — read as rule K reads them: a static path, a
+    `…/roz-gate/wt/<branch>` suffix, a `$NAME` set earlier in the call. A
+    place it cannot tell is skipped, and a heredoc body is never read for
+    one. Any judged repository whose
+    technical-spec.md under specs_dir carries the section — working tree or
+    index — denies, naming it. The places only widen what the cwd check
+    covers (codex review, PR #517), so no tracking slip lets less through."""
     if toks is None:
         return
     def is_commit(seg):
@@ -463,7 +487,55 @@ def check_open_questions_commit(toks):
         return seg[0] == "git" and "commit" in seg
     if not any(is_commit(seg) for seg in shell_segments(toks)):
         return
-    top = (git_out("rev-parse", "--show-toplevel") or "").strip()
+    here, names, places = ("path", cwd), {}, [("path", cwd)]
+    # a heredoc body is data, never a command (codex review, PR #517)
+    cmd = HEREDOC.sub(lambda m: cmd[m.start():m.start(3)] + cmd[m.end(3):m.end()], cmd)
+    for seg in top_level_segments(cmd):
+        words = tokens(seg)
+        arg = cd_arg(seg)
+        if arg is None and len(words) > 1 and words[0] == "pushd" \
+                and not words[1].startswith("-"):
+            arg = words[1]
+        if arg is not None:
+            here = place_after(expand_names(arg, names), here)
+            places.append(here)
+            continue
+        if words and all(ASSIGNMENT.match(w) for w in words):
+            for w in words:
+                name, value = ASSIGNMENT.match(w).groups()
+                if static_path(value):
+                    names[name] = value
+                    places.append(place_after(value, here))
+            continue
+        try:
+            lex = shlex.shlex(seg, posix=True, punctuation_chars=True)
+            lex.whitespace_split = True
+            sub = list(lex)
+        except ValueError:
+            continue
+        for part in shell_segments(sub):
+            at = here
+            for c_arg in git_c_args(part):
+                at = place_after(expand_names(c_arg, names), at)
+                places.append(at)
+            if is_commit(part):
+                places.append(at)
+    common = None
+    cwd_top = (git_out("-C", cwd, "rev-parse", "--show-toplevel") or "").strip()
+    for kind, where in dict.fromkeys(places):
+        if kind == "wt":
+            common = common or git_out("-C", cwd, "rev-parse", "--path-format=absolute",
+                                       "--git-common-dir")
+            if not common:
+                continue
+            where = os.path.join(common.strip(), "roz-gate", "wt", where)
+        elif kind != "path":
+            continue
+        judge_open_questions(where, cwd_top)
+
+
+def judge_open_questions(at, cwd_top):
+    top = (git_out("-C", at, "rev-parse", "--show-toplevel") or "").strip()
     if not top:
         return
     specs_dir = load_specs_dir(top)
@@ -491,7 +563,8 @@ def check_open_questions_commit(toks):
         for where, text in versions:
             m = OPEN_QUESTIONS_SECTION.search(text)
             if m:
-                deny(OPEN_QUESTIONS_MSG % (rel, where, m.group(0).strip()))
+                named = rel if top == cwd_top else os.path.join(top, rel)
+                deny(OPEN_QUESTIONS_MSG % (named, where, m.group(0).strip()))
 
 
 def check_cr_open(cmd, toks):
@@ -823,10 +896,7 @@ def body_from_file(path, cmd, deviations=False):
     condition is the diff, already decided: an unreadable body is an
     unreadable body, and it fails closed."""
     if path == "-":
-        m = re.search(
-            r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n(.*?)\n\s*\2\s*(?:\n|$)",
-            cmd, re.S,
-        )
+        m = HEREDOC.search(cmd)
         if m:
             return m.group(3)
     else:
@@ -1328,15 +1398,21 @@ def cd_arg(seg):
 
 
 def git_c_arg(toks):
+    found = git_c_args(toks)
+    return found[0] if found else None
+
+
+def git_c_args(toks):
+    """Every `-C <dir>` of the first `git` in `toks`, in order."""
     for i, t in enumerate(toks[:-1]):
         if t == "git":
-            j = i + 1
+            out, j = [], i + 1
             while j + 1 < len(toks) and toks[j].startswith("-"):
                 if toks[j] == "-C":
-                    return toks[j + 1]
+                    out.append(toks[j + 1])
                 j += 2 if toks[j] in GIT_VALUE_OPTS else 1
-            return None
-    return None
+            return out
+    return []
 
 
 def tokens(seg):
@@ -1457,7 +1533,7 @@ def main():
         toks = None
     check_gate_label_add(cmd, toks)
     check_comment_writes(cmd, toks)
-    check_open_questions_commit(toks)
+    check_open_questions_commit(cmd, toks, payload.get("cwd") or os.getcwd())
     check_cr_open(cmd, toks)
     check_intake_reply(cmd, toks)
     check_worktree_add_alone(cmd)

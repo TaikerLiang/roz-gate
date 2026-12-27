@@ -75,8 +75,9 @@ context, not yours.
 
 ## 2. The table is the only source
 
-The scanner's table (columns `issue · track · status · holder · cr · unheard ·
-verdict · evidence`, then the `inbox filter:` line) is the state of the loop for this
+The scanner's table (header row
+`| issue | track | status | holder | cr | unheard | verdict | evidence |`,
+then the `inbox filter:` line) is the state of the loop for this
 pass. **Never re-read the forge to confirm a row** — no ISSUE-LIST, no
 CR-FIND, no channel listing in this command; the action you take on an issue
 reads what *it* needs (a `/roz-gate:review-answers` turn reads its CR). A row
