@@ -69,6 +69,11 @@ batch** — every finding of these kinds:
 - an **`unfolded` amendment** in the list, or a deviation that moves what a
   rule means.
 
+**History is no finding.** A deviation, or a resolved question's body, that
+the amendment list marks as folded (`<what> — folded at <ID>`) is the
+contract as it stood before that fold: history, not a contradiction. The
+folded text is the contract you test.
+
 Each item uses the question shape — a title line `**[qa] · Q<k> · <2–3-word
 label>**` (the main agent assigns `k`), the question as one sentence, the
 options as `- (a)` / `- (b)` bullets with `← ✅ recommended` on one, one
