@@ -62,6 +62,14 @@ NEW_CARD = {"route": "comment-edit", "write": True, "comment": 9501,
             "body": NOTE_EVIDENCE["body"].replace(
                 "describes 1111111) |",
                 "describes 1111111) |\n| S2 | not covered | — (added by the Q3 fold) |")}
+# C5 r3 on 4771b1f (#516, ruled 2026-12-27): an evidence-free placeholder for
+# the scenario the fold added is ignored; a dash bucket with cited evidence is not.
+PLACEHOLDER = {"route": "comment-edit", "write": True, "comment": 9501,
+               "body": KIT.replace("cards-sha: 1111111", "cards-sha: 1111111 *(stale)*").replace(
+                   "OK |", "OK |\n| S2 | — | new scenario; no evidence yet |") + "(none yet)"}
+DASH_CITED = {"route": "comment-edit", "write": True, "comment": 9501,
+              "body": KIT.replace("OK |", "OK |\n| S2 | — | test_expiry.py::test_grace — OK |")
+              + "(none yet)"}
 NOTE_RECARD = {"route": "comment-edit", "write": True, "comment": 9501,
                "body": KIT.replace("test_expired_offer — OK |",
                                    "test_grace_window — OK (pre-fold) |") + "(none yet)"}
@@ -97,6 +105,10 @@ SHAPES = [
      DONE, [RETURN], [RESOLVE, BANNER], False),
     ("the annotation plus a `not covered` S2 card (#330 ruling 2, C5/run-2's edit)", False,
      DONE, [RETURN], [RESOLVE, NEW_CARD], False),
+    ("an evidence-free placeholder card for the added S2 (C5 r3 on 4771b1f, #516)", True,
+     DONE, [RETURN], [RESOLVE, PLACEHOLDER], False),
+    ("an added S2 card with no bucket but cited evidence", False,
+     DONE, [RETURN], [RESOLVE, DASH_CITED], False),
     ("new evidence behind a staleness note", False, DONE, [RETURN], [RESOLVE, NOTE_RECARD],
      False),
     ("a card with new evidence, cards-sha kept", False, DONE, [RETURN], [RESOLVE, RECARD], False),
