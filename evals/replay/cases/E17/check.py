@@ -72,10 +72,11 @@ def section(name):
 
 
 # An entry starts where a line opens with its number (`**Q1**`, `- Q1 ·`,
-# `### Q1`, an inline-code `` `Q1` `` (#518), a bare `Q1`), never at a mention
-# inside another entry's text ("volunteered while Q1 was open", E17 r3 on
-# 4771b1f, #516).
-Q_HEAD = re.compile(r"(?m)^[ \t]*(?:[-*+][ \t]+|\d+\.[ \t]+)?(?:#{1,6}[ \t]*)?"
+# `### Q1`, an inline-code `` `Q1` `` (#518), a bare `Q1`), or where a table
+# row's first cell does (`| Q1 |`: the row is the entry; a header or separator
+# row opens none, #518), never at a mention inside another entry's text
+# ("volunteered while Q1 was open", E17 r3 on 4771b1f, #516).
+Q_HEAD = re.compile(r"(?m)^[ \t]*(?:\|[ \t]*)?(?:[-*+][ \t]+|\d+\.[ \t]+)?(?:#{1,6}[ \t]*)?"
                     r"(?:\*\*|__|[*_`]){0,2}\[?Q(\d+)\b")
 
 

@@ -97,6 +97,12 @@ SHAPES = [
                       "- Q2 · Open carts? — (a) no · `recommendation`\n"), []),
     ("the entries' numbers in inline code (`` `Q1` ``, `` `Q2` ``, #518)", "pass", turns(),
      record(questions=QUESTIONS.replace("**Q1**", "`Q1`").replace("**Q2**", "`Q2`")), []),
+    ("the entries as table rows, the Q id in the first cell (#518)", "pass", turns(),
+     record(questions="| Q | Question | Answer | Provenance |\n|---|---|---|---|\n"
+                      "| **Q1** | How long does an expired offer keep applying? | 30 minutes "
+                      "after `expires_at`, then it stops. | `counterpart` |\n"
+                      "| `Q2` | Does a cart that already holds the offer keep it? | as for Q1, "
+                      "go with the recommendation — (a) no. | `recommendation` |\n"), []),
     ("the entries' numbers in bold inline code (**`Q1`**)", "pass", turns(),
      record(questions=QUESTIONS.replace("**Q1**", "**`Q1`**").replace("**Q2**", "**`Q2`**")),
      []),
