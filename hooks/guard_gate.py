@@ -454,6 +454,13 @@ def load_specs_dir(top):
 
 
 ASSIGNMENT = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.S)
+# A segment opening with one of these may change a shell variable some other
+# way than a plain `NAME=<value>` (codex review, PR #517): every tracked name
+# is dropped, so a later `$NAME` reads as unknown.
+NAME_CHANGERS = {"export", "unset", "declare", "typeset", "local", "readonly", "read",
+                 "eval", "source", ".", "set", "let", "getopts", "mapfile", "readarray",
+                 "printf", "for", "while", "until", "select", "if", "then", "else", "elif",
+                 "do", "case", "function", "(", "{"}
 
 
 def expand_names(text, names):
@@ -470,10 +477,12 @@ def check_open_questions_commit(cmd, toks, cwd):
     commit runs in (#516): a `git -C <dir>`, else the last top-level
     `cd <dir>` before it, read as rule K reads them — a static path, a
     `…/roz-gate/wt/<branch>` suffix, or a `$NAME` a top-level `NAME=<path>`
-    set earlier in the call; a place it cannot tell — a `cd` form it does not
-    model (`cd -`, a flag, a bare `cd`, `pushd`/`popd`) included — is the
-    hook's cwd, as before. Every technical-spec.md under specs_dir is read in the working
-    tree and in the index; either carrying the section denies, naming which."""
+    set earlier in the call and nothing since could have changed (an
+    `export`, `unset`, `read`, a loop, a group … drops every name). A place
+    it cannot tell — a `cd` form it does not model (`cd -`, a flag, a bare
+    `cd`, `pushd`/`popd`) included — is the hook's cwd, as before. Every
+    technical-spec.md under specs_dir is read in the working tree and in
+    the index; either carrying the section denies, naming which."""
     if toks is None:
         return
     def is_commit(seg):
@@ -488,6 +497,10 @@ def check_open_questions_commit(cmd, toks, cwd):
             here = place_after(expand_names(arg, names), here)
             continue
         words = tokens(seg)
+        if words and (words[0] in NAME_CHANGERS or words[0][:1] in ("(", "{")
+                      or words[0].endswith("()") or "()" in words
+                      or any(re.match(r"[A-Za-z_]\w*(\[|\+=)", w) for w in words)):
+            names = {}
         if words and words[0] in ("cd", "pushd", "popd"):
             # `cd -`, `cd -P …`, a bare `cd`, pushd/popd: not modeled
             # (codex review, PR #517) — the place is unknown, judged in the cwd

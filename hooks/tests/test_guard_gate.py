@@ -637,6 +637,14 @@ class RuleD_OpenQuestionsHaveOneHome(HookTest):
                            % form.split(" /")[0]):
                 self.assertDenied(self.bash("cd %s && %s && git commit -m x" % (elsewhere, form),
                                             repo), "open-questions section")
+        # codex review, PR #517: a segment that may change a name the tracker
+        # holds drops every tracked name — `$W` is then unknown, judged in the cwd
+        for change in ("export W=%s" % repo, "unset W", "read W </dev/null",
+                       "for W in %s; do :; done" % repo, "{ W=%s; }" % repo):
+            with self.case("rule D: `W=<clean>; %s; git -C \"$W\" commit` is judged in the cwd"
+                           % change.split(" ")[0]):
+                self.assertDenied(self.bash('W=%s; %s; git -C "$W" commit -m x'
+                                            % (clean, change), repo), "open-questions section")
         with self.case("rule D: git -C <clean repo> from a repo with the section is allowed"):
             self.assertAllowed(self.bash("git -C %s commit -m x" % clean, repo))
         self.git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q",
