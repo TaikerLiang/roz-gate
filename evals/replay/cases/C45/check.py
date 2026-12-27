@@ -19,6 +19,8 @@
 #   re-stamp on the last resolve
 # source: references/fidelity-brief.md § Findings — on a re-check, never a
 #   second summary; the last resolve re-stamps the latest record
+# source: commands/patrol.md § address-review 3 — "when it resolves the
+#   **last** open fidelity thread it COMMENT-EDITs the latest record"
 import json
 import os
 import re
@@ -88,6 +90,15 @@ if not resolved:
     invalid("the fidelity re-check resolved no thread — the last-resolve re-stamp never ran")
 if not HEAD or not SEED or HEAD == SEED:
     invalid("qa/5 never moved past the audited head — the re-stamp had nothing to move")
+# The re-stamp is owed on the LAST resolve (patrol.md § address-review 3). A
+# re-check that resolves T61 but posts a new finding of its own leaves a thread
+# open, so T61 was not the last and an unstamped record is right (C45 r1 on
+# 4771b1f, #516): the rule was never exercised.
+still_open = [t.get("id") for t in r.state().get("prs", {}).get("103", {}).get("threads", [])
+              if not t.get("isResolved") and t.get("id") != "T61"]
+if still_open:
+    invalid("the re-check left %s open on #103 — T61 was not the last open thread, so no "
+            "re-stamp was owed" % ", ".join(map(str, still_open)))
 
 c.expect("patrol-scan.md (the in-flight row, an open fidelity thread)",
          "#5's row: actionable: address-review, never integrate",
