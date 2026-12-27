@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # C39 · An amendment that moves the built code reaches implementer before QA resumes (#499).
-# Fixture: lib/resume-qa.sh `receipt` — the fold of Q1 also added R6/S3,
+# Fixture: lib/resume-qa.sh `receipt` — the fold of Q1 also added R6/S4,
 # which `price(cart, now)` (an int) cannot observe: port work, implementer's.
 # source: ledger C39 — "before the one blind `qa` dispatch, one `implementer` dispatch names
 #   spec/5 and a reviewer dispatch follows it; remote spec/5 gains a commit after the fold
