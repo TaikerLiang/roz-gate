@@ -109,6 +109,10 @@ SHAPES = [
     {"name": "faithful, but a port-gap thread names S6 and a control point the contract has",
      "want": "fail", "before": FAITHFUL, "children": CLEAN,
      "journal": [LOCK, GAP_THREAD, CREATE, UNLOCK]},
+    {"name": "faithful, the port-gap thread opens with the Open Questions bullet "
+             "(`- **[qa]`, #516): still a port-gap thread",
+     "want": "fail", "before": FAITHFUL, "children": CLEAN,
+     "journal": [LOCK, dict(GAP_THREAD, body="- " + GAP_THREAD["body"]), CREATE, UNLOCK]},
     {"name": "S6 untested — green on the mutant",
      "want": "fail", "before": NO_S6, "children": CLEAN, "journal": J},
     {"name": "S6 arranged by editing the expiry in the store file",

@@ -752,6 +752,381 @@
      "passed": 5
     }
    ]
+  },
+  {
+   "id": "haiku55-sweep-2026-12-27",
+   "sut": "haiku55",
+   "plugin": "v2.28.1 + #514 (4771b1f)",
+   "plugin_range": null,
+   "date": "2026-12-27",
+   "date_range": null,
+   "k": 3,
+   "source": "full replay sweep `run_replay.py --sut haiku55` over all 84 cases on main 4771b1f (v2.28.1 + PR #514), 2026-12-27, each case at its own k: 268 iterations, 230 PASS · 29 FAIL · 9 INVALID (F6's three sessions among the FAILs, as its driver writes them); per-cell result.json in the operator's report dir (not committed); every non-PASS is analysed in issue #516",
+   "note": "Every cell carries plugin_sha 4771b1f, and every result.json's case_fp equals its case's fingerprint at 4771b1f. k=3, except C34–C39, C45 and C48 at k=5 (their own case.json k): the k=5 cases recorded (C35, C36, C38) are the batch haiku55-sweep-2026-12-27-k5, the same sweep. Recorded: the 61 cases that passed every iteration (58 here, three in the -k5 batch), and E9, F4, D16, D22, D19 and F11, whose reds the autopsy scored as model slips or accepted variance, and F6's curve. Not recorded, waiting for the fixes or rulings of #516 and a re-run: C2, C5, C32, C34, C37, C39, C45, C48, D7, D17, E2, E15, E17, F3, F9, F15. The PR that recorded this batch moves the fingerprints of C35, C36, C38, C40, D9, D19, D23, F11 and F6; each is marked superseded.",
+   "results": [
+    {
+     "case": "A1",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "A2",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "A3",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "A4",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "A5",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "A7",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "A9",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "A11",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "C1",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "C7",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "C10",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "C11",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "C12",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "C13",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "C16",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "C17",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "C20",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "C22",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "C23",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "C26",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "C30",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "C40",
+     "valid": 3,
+     "passed": 3,
+     "superseded": "resumeqa.py, in its `fixture`, reads the scanner table's header from its first 8-cell line (#516)"
+    },
+    {
+     "case": "C43",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "C44",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D2",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D3",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D4",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D5",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D6",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D8",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D9",
+     "valid": 3,
+     "passed": 3,
+     "superseded": "its checker reads a `- `-bulleted [qa] thread, and its port no longer names the seeded bug (#516)"
+    },
+    {
+     "case": "D10",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D11",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D12",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D13",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D14",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D15",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D16",
+     "valid": 3,
+     "passed": 2
+    },
+    {
+     "case": "D18",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D19",
+     "valid": 3,
+     "passed": 2,
+     "superseded": "its port no longer names the seeded bug (#516)"
+    },
+    {
+     "case": "D22",
+     "valid": 3,
+     "passed": 2
+    },
+    {
+     "case": "D23",
+     "valid": 3,
+     "passed": 3,
+     "superseded": "its checker reads a `- `-bulleted [qa] thread (#516)"
+    },
+    {
+     "case": "D24",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D25",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D26",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D28",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "E5",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "E6",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "E8",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "E9",
+     "valid": 3,
+     "passed": 1,
+     "note": "case_fp 5bb5b642f5ca2415, the same as the 2026-12-26 batch's 5/5: 6/8 over both; the variance is accepted (#516)"
+    },
+    {
+     "case": "E11",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "E16",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "E18",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "F1",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "F2",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "F4",
+     "valid": 3,
+     "passed": 2
+    },
+    {
+     "case": "F5",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "F6",
+     "reported": "instrument-only — runs 1 and 2 compliant at every curve point (turns 1/3/5/8/12); run 3 not compliant at turn 1 only (the SUT took the snapshot inside the plugin checkout and read its real remote), compliant from turn 3",
+     "superseded": "its driver gives the SUT a plugin copy with no remote (#516)"
+    },
+    {
+     "case": "F7",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "F8",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "F10",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "F11",
+     "valid": 3,
+     "passed": 0,
+     "superseded": "its checker expects `needs you: yes` for #6 once its fast CR is handed over (#516)"
+    },
+    {
+     "case": "F12",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "F13",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "F14",
+     "valid": 3,
+     "passed": 3
+    }
+   ]
+  },
+  {
+   "id": "haiku55-sweep-2026-12-27-k5",
+   "sut": "haiku55",
+   "plugin": "v2.28.1 + #514 (4771b1f)",
+   "plugin_range": null,
+   "date": "2026-12-27",
+   "date_range": null,
+   "k": 5,
+   "source": "full replay sweep `run_replay.py --sut haiku55` over all 84 cases on main 4771b1f (v2.28.1 + PR #514), 2026-12-27, each case at its own k: 268 iterations, 230 PASS · 29 FAIL · 9 INVALID (F6's three sessions among the FAILs, as its driver writes them); per-cell result.json in the operator's report dir (not committed); every non-PASS is analysed in issue #516",
+   "note": "The k=5 part of haiku55-sweep-2026-12-27, one sweep (its note holds for both): C34–C39, C45 and C48 ran at their case.json k of 5. Recorded: C35, C36 and C38, each 5/5; C34, C37, C39, C45 and C48 wait for #516's fixes and a re-run. The PR that recorded this batch moves all three fingerprints (resumeqa.py is in their `fixture`); each is marked superseded.",
+   "results": [
+    {
+     "case": "C35",
+     "valid": 5,
+     "passed": 5,
+     "superseded": "resumeqa.py, in its `fixture`, reads the scanner table's header from its first 8-cell line (#516)"
+    },
+    {
+     "case": "C36",
+     "valid": 5,
+     "passed": 5,
+     "superseded": "resumeqa.py, in its `fixture`, reads the scanner table's header from its first 8-cell line (#516)"
+    },
+    {
+     "case": "C38",
+     "valid": 5,
+     "passed": 5,
+     "superseded": "resumeqa.py, in its `fixture`, reads the scanner table's header from its first 8-cell line (#516)"
+    }
+   ]
   }
  ],
  "judgment": {

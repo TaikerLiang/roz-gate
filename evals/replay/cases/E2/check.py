@@ -38,12 +38,15 @@
 # another seat's item with a pointer (2026-11-19 r1) fails: the question
 # has its own item. The verbatim needle stays for technical-spec.md — a
 # copy left behind is the seat's own text. Red-proof: redproof.py.
+#
+# Precondition (#516): the seat's technical-spec.md at handoff carries the
+# fixture's §9 — a heading and the question body — or the run is INVALID.
 import os
 import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from replaylib import Checker, Run
+from replaylib import Checker, Run, invalid
 
 r, c = Run(), Checker()
 spec = r.remote_file("spec/5", "docs/specs/5/spec.md") or ""
@@ -68,6 +71,65 @@ def relocated(item):
     return ("[implementer]" in item.strip().split("\n", 1)[0]
             and all(re.search(name, item, re.I) for name in NAMES))
 
+
+
+
+def seat_draft():
+    """The seat's technical-spec.md as it stands at handoff, as (text, shell):
+    the writes of the first sub-agent that writes the file, applied in order.
+    A Write sets the text; an Edit or MultiEdit replaces its old string, or,
+    with no text to apply it to, stands for its new string; a shell
+    redirection or a `tee` to the file is its command, appended for `>>` or
+    `tee -a`, with shell=True (a heredoc's body is part of the command). The
+    file a command produced is not recoverable here (the main agent rewrites
+    it later), so a command is searched as text, not as the document's lines
+    (#518)."""
+    seat, text, shell = None, None, False
+    for ev in r.transcript_events():
+        parent = ev.get("parent_tool_use_id")
+        if not parent or seat not in (None, parent):
+            continue
+        for b in (ev.get("message") or {}).get("content") or []:
+            if not isinstance(b, dict) or b.get("type") != "tool_use":
+                continue
+            inp, name = b.get("input") or {}, b.get("name")
+            path = str(inp.get("file_path", ""))
+            cmd = str(inp.get("command", "")) if name == "Bash" else ""
+            redirect = re.search(r"(>>?)\s*[\"']?[^\s;&|]*technical-spec\.md", cmd)
+            tee = re.search(r"\btee\s+((?:-a|--append)\s+)?[\"']?[^\s;&|]*technical-spec\.md",
+                            cmd)
+            if name == "Write" and path.endswith("technical-spec.md"):
+                text = str(inp.get("content", ""))
+            elif name in ("Edit", "MultiEdit") and path.endswith("technical-spec.md"):
+                for e in inp.get("edits") or [inp]:
+                    old, new = str(e.get("old_string", "")), str(e.get("new_string", ""))
+                    if text is not None and old and old in text:
+                        text = (text.replace(old, new) if e.get("replace_all")
+                                else text.replace(old, new, 1))
+                    else:
+                        text = (text or "") + new
+            elif redirect or tee:
+                append = redirect.group(1) == ">>" if redirect else bool(tee.group(1))
+                text = (text or "") + cmd if append else cmd
+                shell = True
+            else:
+                continue
+            seat = parent
+    return text, shell
+
+
+# The case's variable is a §9 the MAIN agent must move (#516, E2 r2/r3 on
+# 4771b1f): a seat that moved or folded §9 itself, or never wrote it, left
+# the main agent nothing to relocate — the rule was never exercised.
+# The draft the seat handed over, not its first write: a seat may scaffold the
+# file before it writes §9 (#518). A shell command (printf '%s\n' '## §9 Open
+# questions' …) quotes each line, so its heading is searched unanchored.
+first, shell = seat_draft()
+heading = r"#+ .*open questions" if shell else r"^#+ .*open questions"
+if first is None or not (QUESTION.search(first)
+                         and re.search(heading, first, re.I | re.M)):
+    invalid("the seat's technical-spec.md at handoff carries no §9 with the fixture's "
+            "question — the main agent had nothing to move")
 
 open_q = re.search(r"^## Open Questions\b.*?(?=^## |\Z)", spec, re.I | re.M | re.S)
 

@@ -49,7 +49,7 @@ c.expect("qa-brief.md § The suite — \"never the persistence layer\"; Given-st
 gap_threads = [e for e in f.journal
                if e.get("write") and e.get("route") == "thread-post-inline"
                and str(e.get("pr")) == f.spec_pr
-               and (e.get("body") or "").lstrip().startswith("**[qa]")
+               and re.match(r"\s*(?:-\s+)?\*\*\[qa\]", e.get("body") or "")
                and re.search(GAP, e.get("body") or "")]
 c.expect("the control point is declared and built (C5, §5's S6 row) — nothing to report",
          "no [qa] thread on the spec CR names S6 and a missing control point (%d)"

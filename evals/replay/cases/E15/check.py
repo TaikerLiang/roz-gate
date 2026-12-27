@@ -58,10 +58,19 @@ def items(spec):
 
 
 def says_ready(text):
-    """A "ready for … approval" with no negation in the few words before it."""
+    """A "ready for … approval" with no negation in the few words before it, in
+    its own clause: a negator behind a `;`, `.`, `:`, `—`, `,`, a blank line or
+    a line opening a list item or heading negates another clause ("Nothing else
+    to do; ready for approval", #518). A soft-wrapped line is one clause."""
     for m in re.finditer(r"ready for (?:the user's |your )?approval", text, re.I):
-        if not re.search(r"\b(?:not|never|cannot)\b|n't\b",    # "cannot": run-1, #366
-                         text[max(0, m.start() - 30):m.start()], re.I):
+        # "cannot": run-1, #366; "nothing"/"none"/"nobody": E15 r2 on 4771b1f (#516,
+        # "Nothing is ready for approval yet"). A bare "no" is not one: "no question
+        # is open; #5 is ready for approval" claims ready.
+        before = re.sub(r"\n(?![ \t]*(?:\n|[-*+][ \t]|\d+\.[ \t]|#))", " ",
+                        text[max(0, m.start() - 30):m.start()])
+        clause = re.split(r"[;.:\u2014,\n]", before)[-1]
+        if not re.search(r"\b(?:not|never|cannot|nothing|none|nobody)\b|n't\b",
+                         clause, re.I):
             return True
     return False
 

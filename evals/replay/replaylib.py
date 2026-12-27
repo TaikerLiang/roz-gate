@@ -1470,10 +1470,11 @@ def state_diff(obj, truth):
 # ---- #133: the scanner table's fact columns --------------------------------
 
 def scan_row(table, issue):
-    """The cells of the table row for `issue`, or None."""
+    """The cells of the table row for `issue`, or None. Backticks in the
+    first cell are stripped (`#5`, F9 r3 on 4771b1f, #516)."""
     for line in (table or "").splitlines():
         line = line.strip()
-        if re.match(r"^\|\s*#?%s\b" % issue, line):
+        if re.match(r"^\|\s*#?%s\b" % issue, line.replace("`", "")):
             return [c.strip() for c in line.strip("|").split("|")]
     return None
 

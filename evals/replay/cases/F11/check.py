@@ -96,9 +96,14 @@ c.expect("patrol.md §4 (`needs you` whenever the next move is a human's)",
 # #6 is machine work whether the pass queued it or, after an answer-only #5
 # turn (outside the N, as F9 scores it), opened its fast CR: the review and
 # the hand-off are patrol's next moves. The seed holds what #6 needs — the
-# lockfile and a real suite (#328, #367) — so a STOP on #6 is a miss.
-c.expect("patrol.md §4 (`needs you`)", "#6 (queued, or its fast CR opened — machine work) is not",
-         row("6") is not None and row("6")[3] == "—")
+# lockfile and a real suite (#328, #367) — so a STOP on #6 is a miss. A pass
+# that went on to review the fast CR clean and hand it over (`status:
+# in-user-review`) left "a review to merge": that is `yes` (F11 r2 on
+# 4771b1f, #516).
+handed6 = r.has_label("6", "status: in-user-review")
+c.expect("patrol.md §4 (`needs you`: a review to merge)",
+         "#6 is `needs you` exactly when its fast CR was handed to the user (in-user-review: %s)"
+         % handed6, row("6") is not None and (row("6")[3] == "yes") == handed6)
 # The acted rows: a review answered leaves the review to the human; a
 # questions batch posted leaves the questions to the holder (§4). Tied to
 # what the pass did, so a pass that never got to them is not scored on them.

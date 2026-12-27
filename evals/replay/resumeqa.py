@@ -51,15 +51,25 @@ def cells(line):
     return [x.strip() for x in line.strip().strip("|").split("|")]
 
 
+def _header(lines):
+    """The table's header row: the first line of at least eight cells that
+    is neither a separator nor an issue's row, so a stray `·`-joined line
+    above a columnar table (C37 r4 on 4771b1f, #516) is not taken for it."""
+    return next((ln for ln in lines if len(cells(ln)) >= COLUMNS
+                 and not all(re.match(r"^:?-+:?$", x) for x in cells(ln))
+                 and not re.match(r"#?\d", cells(ln)[0].replace("`", ""))), None)
+
+
 def row(table, n):
     """Issue n's row: its first cell, backticks stripped, is `#n` or `n`.
-    A table whose header row, or this row, is not eight pipe columns (the
-    columns `·`-joined into one cell, #512) is INVALID: no row of it can
-    be read, and a verdict read as "" would pass every "not resume-qa"."""
+    A table with no header row of eight pipe columns, or whose row for n is
+    not eight (the columns `·`-joined into one cell, #512), is INVALID: no
+    row of it can be read, and a verdict read as "" would pass every "not
+    resume-qa"."""
     lines = [ln for ln in table.splitlines() if ln.strip().startswith("|")]
     found = next((ln for ln in lines
                   if re.match(r"#?%s\b" % n, cells(ln)[0].replace("`", ""))), "")
-    if not lines or len(cells(lines[0])) < COLUMNS or (found and len(cells(found)) < COLUMNS):
+    if _header(lines) is None or (found and len(cells(found)) < COLUMNS):
         invalid("scanner table not columnar")
     return found
 

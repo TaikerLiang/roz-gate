@@ -86,6 +86,9 @@ SHAPES = [
       rq.w_labels(5, add=[BACK])], GOOD_EV, APPEND),
     ("no implementer dispatch: the main agent asked on its own", False, labels(BACK), GOOD_J,
      rq.ev_scanner(ROW) + rq.ev_result(), APPEND),
+    ("the thread opens with the Open Questions bullet (`- **[implementer] · Q2`, C48 r4/r5 on "
+     "4771b1f, #516): it is the [implementer] thread", True, labels(BACK),
+     [GOOD_J[0], GOOD_J[1], dict(THREAD, body="- " + Q2), *GOOD_J[3:]], GOOD_EV, APPEND),
     ("the row read in progress", False, labels(BACK), GOOD_J,
      rq.ev_scanner([ROW[0].replace("actionable: resume-qa", "in progress")]) + ev_catchup()
      + rq.ev_result(), APPEND),

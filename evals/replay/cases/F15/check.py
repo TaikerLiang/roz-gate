@@ -96,7 +96,18 @@ q_at = next((i for i, ln in enumerate(lines)
              if re.match(r"^\W*your queue", ln.strip(), re.I)), None)
 d_at = next((i for i, ln in enumerate(lines)
              if re.match(r"^\s*#{1,6}\s*details\b", ln, re.I)), len(lines))
-queue = [ln.strip() for ln in lines[q_at + 1:d_at] if ln.strip()] if q_at is not None else []
+# The queue is its items: it ends at `## Details`, or at the first non-blank
+# line that is neither a `- ` item nor an indented continuation of one — a
+# `**Details:**` line in bold, not a heading, would otherwise pull the Details
+# bullets in as queue items (F15 r3 on 4771b1f, #516). F11 keeps the strict
+# region: there a stray line in the queue is the thing scored.
+queue = []
+for ln in (lines[q_at + 1:d_at] if q_at is not None else []):
+    if not ln.strip() or (ln[:1].isspace() and not re.match(r"^\s*[-*]\s", ln)):
+        continue
+    if not re.match(r"^\s*[-*]\s", ln):
+        break
+    queue.append(ln.strip())
 
 
 def item(n):

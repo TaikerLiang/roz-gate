@@ -126,6 +126,13 @@ SHAPES = [
      {"text": report(table=swap(TABLE, R10, R10.replace("waits on #9", "blocked: #9")))}),
     ("#10 needs you: yes", False,
      {"text": report(table=swap(TABLE, R10, R10.replace("| — |", "| yes |")))}),
+    ("Details under a bold `**Details:**` line naming #10 and #11 (F15 r3 on 4771b1f, #516): "
+     "not queue items", True,
+     {"text": report(queue=QUEUE + ["", "**Details:**", "- #10 and #11 wait on open blocker #9.",
+                                    "- #11 #8 is closed."])}),
+    ("#10 a queue item after an indented continuation line", False,
+     {"text": report(queue=QUEUE[:2] + ["  (the spec CR's three threads)"] + QUEUE[2:]
+                     + ["- #10 — wait for #9 — https://github.com/acme/demo/issues/10"])}),
     ("#10 a queue item", False,
      {"text": report(queue=QUEUE + ["- #10 — wait for #9 — https://github.com/acme/demo/issues/10"])}),
     ("#11's clause names the closed #8", False,

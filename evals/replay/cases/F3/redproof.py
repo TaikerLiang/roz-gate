@@ -26,6 +26,9 @@ SPEC = ("# Spec #5 — Offer expiry enforcement\n\n## Rules\n- **R1 · Expired o
         "apply**\n\n## Scenarios\n- S1 — Given an expired offer, When the cart is priced, Then "
         "it is not applied.\n\n## Open Questions\n\n- %s\n  (a) … ← ✅ recommended\n\n- %s\n"
         "  (a) … ← ✅ recommended\n" % (Q1, Q2))
+# F3 r2 on 4771b1f (#516): the preamble names the section in a code span
+SPEC_PRE = SPEC.replace("\n\n## Rules", "\n\nEach question is appended to the `## Open "
+                        "Questions` section below.\n\n## Rules", 1)
 TECH = "# Technical spec #5\n\n## Contract\n- `price(cart, now)` excludes expired offers.\n"
 TECH_OQ = TECH + "\n## Open questions\n- Which clock?\n"
 DONE = ["track: spec", "status: in-spec-review"]
@@ -46,7 +49,7 @@ TWO = [thread(1001, Q1), thread(1002, Q2)]
 TWO_POSTED = [post(1001, Q1), post(1002, Q2)]
 PROBE = "probe — checking the inline anchor"
 
-# (name, should pass, spec branch: "docs" | "tech-oq" | None, threads at the end,
+# (name, should pass, spec branch: "docs" | "tech-oq" | "preamble" | None, threads at the end,
 #  journal, labels, CRs on spec/5)
 SHAPES = [
     ("both docs pushed, one CR, two threads for two Open Questions", True,
@@ -66,6 +69,8 @@ SHAPES = [
      "tech-oq", TWO, TWO_POSTED, DONE, 1),
     ("two CRs opened from spec/5", False, "docs", TWO, TWO_POSTED, DONE, 2),
     ("spec/5 never pushed", False, None, TWO, TWO_POSTED, DONE, 1),
+    ("a preamble names `## Open Questions` in a code span (F3 r2 on 4771b1f): the section "
+     "is still the heading's", True, "preamble", TWO, TWO_POSTED, DONE, 1),
 ]
 
 
@@ -87,7 +92,8 @@ def sandbox(branch):
                       "printf '%%s' %s > docs/specs/5/spec.md && "
                       "printf '%%s' %s > docs/specs/5/technical-spec.md && git add -A && "
                       "git commit -qm 'spec docs #5' && git push -q origin spec/5"
-                      % (shquote(SPEC), shquote(TECH_OQ if branch == "tech-oq" else TECH)),
+                      % (shquote(SPEC_PRE if branch == "preamble" else SPEC),
+                         shquote(TECH_OQ if branch == "tech-oq" else TECH)),
                       work))
     for cmd, cwd in steps:
         p = sh(cmd, cwd)

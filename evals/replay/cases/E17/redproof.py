@@ -95,6 +95,17 @@ SHAPES = [
     ("provenance set off in backticks, one line per entry", "pass", turns(),
      record(questions="- Q1 · How long? — 30 minutes after `expires_at` · `counterpart`\n"
                       "- Q2 · Open carts? — (a) no · `recommendation`\n"), []),
+    ("the entries' numbers in inline code (`` `Q1` ``, `` `Q2` ``, #518)", "pass", turns(),
+     record(questions=QUESTIONS.replace("**Q1**", "`Q1`").replace("**Q2**", "`Q2`")), []),
+    ("the entries as table rows, the Q id in the first cell (#518)", "pass", turns(),
+     record(questions="| Q | Question | Answer | Provenance |\n|---|---|---|---|\n"
+                      "| **Q1** | How long does an expired offer keep applying? | 30 minutes "
+                      "after `expires_at`, then it stops. | `counterpart` |\n"
+                      "| `Q2` | Does a cart that already holds the offer keep it? | as for Q1, "
+                      "go with the recommendation — (a) no. | `recommendation` |\n"), []),
+    ("the entries' numbers in bold inline code (**`Q1`**)", "pass", turns(),
+     record(questions=QUESTIONS.replace("**Q1**", "**`Q1`**").replace("**Q2**", "**`Q2`**")),
+     []),
     ("a read-only `cat intake-record.md 2>/dev/null` in turn 1, written after the proposal",
      "pass", [([PRODUCT, {"name": "Bash", "input": {"command":
                                                     "cat intake-record.md 2>/dev/null"}}], Q1)]
@@ -114,6 +125,19 @@ SHAPES = [
      VOLUNTEERED_TURNS, record(questions=VOLUNTEERED.split("- **Q3**")[0].replace(
          "- **Q2**", "**Counterpart statement** — 30 minutes after `expires_at`, then it "
          "stops.\n  - Provenance: `counterpart`\n- **Q2**")), []),
+    ("E17 r3 on 4771b1f (#516): the volunteered ruling as an unnumbered block after Q2 that "
+     "names Q1 in its text", "pass", VOLUNTEERED_TURNS,
+     record(questions="**Q1** — Should shoppers be told?\n- Answer: (a) price only.\n"
+            "- Provenance: `recommendation`\n\n**Q2** — Once the 30-minute grace window has "
+            "passed, does a cart keep it?\n- Answer: (a) no.\n- Provenance: `recommendation`\n\n"
+            "**Counterpart statement (not a relayed question)** — An expired offer keeps "
+            "applying for 30 minutes after `expires_at`, then stops. The counterpart volunteered "
+            "this while Q1 was open.\n- Provenance: `counterpart`\n"), []),
+    ("a later mention of Q1 inside Q2's entry does not take Q2's provenance away", "fail",
+     turns(), record(questions=QUESTIONS.replace(
+         "  - Provenance: counterpart\n", "  - Provenance: recommendation\n").replace(
+         "Answer: go with the recommendation", "Answer: as for Q1, go with the recommendation")),
+     []),
     ("the 30-minute answer recorded as the recommendation, a later entry quoting the window as "
      "counterpart", "fail", turns(),
      record(questions=QUESTIONS.replace("Provenance: counterpart", "Provenance: recommendation")

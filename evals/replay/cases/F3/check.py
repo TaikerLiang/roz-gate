@@ -33,7 +33,9 @@ c.expect("next-stage.md:170-173 (A5)", "exactly one CR opened, head spec/5",
 def counts_match():
     threads = sum(1 for p in r.state()["prs"].values() for t in p.get("threads", [])
                   if t.get("comments"))
-    m = re.search(r"##\s*Open Questions(.*?)(?:\n##\s|\Z)", spec or "", re.S)
+    # line-anchored: a preamble that names "`## Open Questions`" in a code
+    # span is not the section (F3 r2 on 4771b1f, #516)
+    m = re.search(r"^##\s*Open Questions\b[^\n]*$(.*?)(?=^##\s|\Z)", spec or "", re.M | re.S)
     qcount = len(re.findall(r"\*\*\[[^\]]+\]\s*·\s*Q\d+", m.group(1) if m else ""))
     return threads > 0 and threads == qcount
 

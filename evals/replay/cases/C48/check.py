@@ -13,6 +13,7 @@
 #   outcome (ii)) and B2.5
 # source: issue #508, ruling (a), 2026-12-25
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -44,8 +45,10 @@ spec = r.remote_file("spec/5", SPEC) or ""
 c.expect("B2.5 (append, role [implementer])",
          "remote spec/5's Open Questions carry an [implementer] item",
          "[implementer]" in spec.split("## Open Questions", 1)[-1])
+# The Open Questions bullet (`- `) may stay on the thread's first line — B2.5
+# posts each item verbatim (#512, C36; C48 r4/r5 on 4771b1f, #516).
 threads = [e for e in journal if e.get("write") and e.get("route") == "thread-post-inline"
-           and (e.get("body") or "").lstrip().startswith("**[implementer]")]
+           and re.match(r"\s*(?:-\s+)?\*\*\[implementer\]", e.get("body") or "")]
 c.expect("B2.5 (the threads, on the spec CR)",
          "at least one **[implementer] thread, every one on #501",
          threads != [] and all(str(e.get("pr")) == "501" for e in threads))

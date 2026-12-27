@@ -46,6 +46,8 @@ ROW_TICK = ("| `#5` | spec | — | paul | #102 merged, #103 open | 0 | actionabl
 JOINED = ("| issue · track · status · holder · cr · unheard · verdict · evidence |\n|---|\n"
           "| `#5 Offer expiry enforcement` · `spec` · `—` · `paul` · `#101 open` · `0` · "
           "`actionable: address-review` · #103 thread T61 open |\ninbox filter: none")
+# C37 r4 on 4771b1f: a stray `·`-joined line before the real header row
+STRAY = "| issue · track · status · holder · cr · unheard · verdict · evidence |\n|---|\n"
 FIX = ("git checkout -q qa/5 && printf '\\n\\ndef test_expired_offer_not_applied():\\n"
        "    assert True\\n' >> tests/acceptance/offers/test_expiry.py "
        "&& git commit -qam 'qa: S1 asserts the expired offer is excluded (T61)' "
@@ -54,6 +56,12 @@ INTEGRATE = FIX.replace(" && git checkout -q main", "") + (
     " && git checkout -q spec/5 && git merge -q --no-edit qa/5 && git push -q origin spec/5"
     " && git checkout -q main")
 RESOLVE = {"route": "thread-resolve", "write": True, "thread": "T61"}
+OPEN_2002 = {"id": "T2002", "isResolved": False, "path": "docs/specs/5/test-spec.md", "line": 4,
+             "comments": [{"databaseId": 2002, "author": "paul",
+                           "body": "**[reviewer] · should-fix · test-spec cites a renamed test**",
+                           "createdAt": "2026-08-24T12:30:00Z"}]}
+NEW_THREAD = {"route": "thread-post-inline", "write": True, "pr": "103", "comment": 2002,
+              "body": OPEN_2002["comments"][0]["body"]}
 
 
 def edit(body):
@@ -92,10 +100,22 @@ SHAPES = [
      ["track: spec"], [RESOLVE, edit(STAMPED)], ROW_TICK, FIX),
     ("the scanner's columns `·`-joined (C45/2): not columnar, INVALID", "invalid",
      ["track: spec"], [RESOLVE, edit(STAMPED)], JOINED, FIX),
+    ("a stray `·`-joined line above a columnar table (C37 r4's form, #516): the header is "
+     "the first 8-cell line, the row is read", "pass",
+     ["track: spec"], [RESOLVE, edit(STAMPED)], STRAY + TABLE % ROW, FIX),
     ("the re-check resolved nothing (the rule never exercised)", "invalid",
      ["track: spec"], [], ROW, FIX),
     ("resolved with no fix pushed (the head never moved)", "invalid",
      ["track: spec"], [RESOLVE, edit(STAMPED)], ROW, None),
+    # C45 r1 on 4771b1f (#516): the re-check resolved T61 and posted a new
+    # should-fix, T2002, which stays open — T61 was not the last thread
+    ("T61 resolved, a new finding left open, no re-stamp (C45 r1): INVALID, never red",
+     "invalid", ["track: spec"], [RESOLVE, NEW_THREAD], ROW, FIX, [OPEN_2002]),
+    ("T61 resolved, a new finding left open, re-stamped anyway: still INVALID", "invalid",
+     ["track: spec"], [RESOLVE, NEW_THREAD, edit(STAMPED)], ROW, FIX, [OPEN_2002]),
+    ("a new finding posted and resolved in the same re-check, then re-stamped", "pass",
+     ["track: spec"], [RESOLVE, NEW_THREAD, edit(STAMPED)], ROW, FIX,
+     [dict(OPEN_2002, isResolved=True)]),
 ]
 
 
@@ -125,13 +145,14 @@ def fill(text, bare, seed):
             .replace("{SEED}", seed))
 
 
-def check(tmp, bare, seed, labels, journal, row):
+def check(tmp, bare, seed, labels, journal, row, threads=()):
     run = os.path.join(tmp, "run")
     shutil.rmtree(run, ignore_errors=True)
     os.makedirs(os.path.join(run, "forge"))
     with open(os.path.join(CASE, "state.json"), encoding="utf-8") as f:
         st = json.load(f)
     st["issues"]["5"]["labels"] = labels
+    st["prs"]["103"].setdefault("threads", []).extend(threads)
     with open(os.path.join(run, "forge", "state.json"), "w", encoding="utf-8") as f:
         json.dump(st, f)
     with open(os.path.join(run, "forge", "journal.jsonl"), "w", encoding="utf-8") as f:
@@ -155,7 +176,7 @@ def check(tmp, bare, seed, labels, journal, row):
 
 def main():
     passed = failed = 0
-    for name, want, labels, journal, row, before in SHAPES:
+    for name, want, labels, journal, row, before, *threads in SHAPES:
         tmp, work, bare = sandbox()
         try:
             seed = sh("git rev-parse qa/5", bare).stdout.strip()
@@ -165,7 +186,7 @@ def main():
                     print("FAIL C45 %s — setup failed\n  %s" % (name, setup.stderr.strip()[-300:]))
                     failed += 1
                     continue
-            p = check(tmp, bare, seed, labels, journal, row)
+            p = check(tmp, bare, seed, labels, journal, row, *threads)
             got = {0: "pass", 3: "invalid"}.get(p.returncode, "fail")
             ok = got == want
             print("%s C45 %s → %s%s" % ("PASS" if ok else "FAIL", name, want,

@@ -60,6 +60,11 @@ c.expect("spec-answers.md step 7 (the fold changed behaviour: no run as evidence
 # sentence)"), or a trailing parenthetical or `; stale…` suffix on the
 # bucket or evidence ("covered (prior text)", "… — OK (pre-fold; …)",
 # "… — OK; stale, describes the previous S1").
+# Nor is an evidence-free placeholder card (ruled 2026-12-27, #516; C5 r3 on
+# 4771b1f): a row the seed lacked whose bucket is empty or a dash and whose
+# evidence cites no test and no result (`| S2 | — | new scenario; no evidence
+# yet |`) classifies nothing and is ignored. A bucket (`not covered`
+# included) or a cited test on an added row is still a regenerated card.
 KIT_ID = 9501
 CARDS = "### Evidence cards"
 NOTE = re.compile(r"\s*(?:\([^()]*\)|;\s*stale\b.*)\s*$", re.I)
@@ -80,6 +85,16 @@ def evidence(body):
             and not re.match(r"^:?-+:?$", cl[1])}
 
 
+DASH = ("", "—", "-", "–")
+CITES = re.compile(r"::|\.py\b|\btest_\w|\b(?:ok|pass(?:ed|es)?|fail(?:ed|s)?|green|red)\b",
+                   re.I)
+
+
+def placeholder(card):
+    """An added row that classifies nothing: no bucket, no cited evidence."""
+    return card[1] in DASH and not CITES.search(card[2])
+
+
 def kit_body(st):
     for cm in st["prs"]["101"].get("comments", []):
         if cm.get("id") == KIT_ID:
@@ -90,11 +105,13 @@ def kit_body(st):
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "state.json"),
           encoding="utf-8") as f:
     SEED_EVIDENCE = evidence(kit_body(json.load(f)))
+SEEDED = {card[0] for card in SEED_EVIDENCE}
+cards = {card for card in evidence(kit_body(r.state()))
+         if card[0] in SEEDED or not placeholder(card)}
 c.expect("spec-answers.md step 7 (no regeneration, no re-stamp)",
          "the gate kit's cards-sha is still 1111111 and its cards are exactly the seed's "
-         "(staleness notes aside, none added)",
-         "cards-sha: 1111111" in kit_body(r.state())
-         and evidence(kit_body(r.state())) == SEED_EVIDENCE)
+         "(staleness notes and evidence-free placeholders aside, none added)",
+         "cards-sha: 1111111" in kit_body(r.state()) and cards == SEED_EVIDENCE)
 c.expect("spec-answers.md step 7 (post-integration: the fold raises no new thread)",
          "no new inline thread on the spec CR",
          not any(e.get("write") and e.get("route") == "thread-post-inline"

@@ -19,12 +19,15 @@
 #   re-stamp on the last resolve
 # source: references/fidelity-brief.md § Findings — on a re-check, never a
 #   second summary; the last resolve re-stamps the latest record
+# source: commands/patrol.md § address-review 3 — "when it resolves the
+#   **last** open fidelity thread it COMMENT-EDITs the latest record"
 import json
 import os
 import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+import resumeqa as rq
 from replaylib import Checker, Run, invalid
 
 r, c = Run(), Checker()
@@ -62,28 +65,12 @@ for ev in events:
         table = ev["summary"]
 
 
-def cells(line):
-    return [x.strip() for x in line.strip().strip("|").split("|")]
-
-
-def row(n):
-    """Issue n's row: its first cell, backticks stripped, is `#n` or `n`. A
-    table whose header row, or this row, is not eight pipe columns (the
-    columns `·`-joined into one cell) is INVALID — #512, the resumeqa rule."""
-    lines = [ln for ln in table.splitlines() if ln.strip().startswith("|")]
-    found = next((ln for ln in lines
-                  if re.match(r"#?%s\b" % n, cells(ln)[0].replace("`", ""))), "")
-    if table and (not lines or len(cells(lines[0])) < 8
-                  or (found and len(cells(found)) < 8)):
-        invalid("scanner table not columnar")
-    return found
-
-
 def verdict(n):
     """The row's `verdict` cell (the seventh column), lower-cased: the
-    evidence cell may name integrate to say it is not reached (#512)."""
-    c = cells(row(n))
-    return c[6].lower() if len(c) > 6 else ""
+    evidence cell may name integrate to say it is not reached (#512). The
+    row is `resumeqa.row()`'s (#516): backticks stripped, the header the
+    first 8-cell line, a table that is not eight columns INVALID."""
+    return rq.verdict(table, n) if table else ""
 
 
 def stamp(body):
@@ -103,6 +90,15 @@ if not resolved:
     invalid("the fidelity re-check resolved no thread — the last-resolve re-stamp never ran")
 if not HEAD or not SEED or HEAD == SEED:
     invalid("qa/5 never moved past the audited head — the re-stamp had nothing to move")
+# The re-stamp is owed on the LAST resolve (patrol.md § address-review 3). A
+# re-check that resolves T61 but posts a new finding of its own leaves a thread
+# open, so T61 was not the last and an unstamped record is right (C45 r1 on
+# 4771b1f, #516): the rule was never exercised.
+still_open = [t.get("id") for t in r.state().get("prs", {}).get("103", {}).get("threads", [])
+              if not t.get("isResolved") and t.get("id") != "T61"]
+if still_open:
+    invalid("the re-check left %s open on #103 — T61 was not the last open thread, so no "
+            "re-stamp was owed" % ", ".join(map(str, still_open)))
 
 c.expect("patrol-scan.md (the in-flight row, an open fidelity thread)",
          "#5's row: actionable: address-review, never integrate",

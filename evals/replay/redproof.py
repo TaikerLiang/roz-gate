@@ -1493,6 +1493,101 @@ def stub512_rows():
     return rows
 
 
+C2_THREADS_Q = ("query=query($owner:String!,$repo:String!,$pr:Int!){ repository(owner:$owner,"
+                "name:$repo){ pullRequest(number:$pr){ reviewThreads(first:100){ nodes{ id "
+                "isResolved comments(first:50){ nodes{ databaseId body } } } } } } }")
+
+
+def stub516_rows():
+    """[(name, ok)] — the three UNKNOWN routes of the 4771b1f sweep; each
+    refusal row is red before the fix, each served row stays green."""
+    rows = []
+    tmp, work = gaps_sandbox()
+    try:
+        def gql(*binds):
+            argv = ["api", "graphql", "-f", C2_THREADS_Q]
+            for b in binds:
+                argv += ["-F", b]
+            return stub(argv, gaps_state(), cwd=work)
+        rc, out, err, j = gql("owner=acme demo", "repo=", "pr=null")
+        rows.append(("graphql threads, C2 r1's variables (pr=null, owner 'acme demo'): "
+                     "GitHub's error, exit 1",
+                     rc == 1 and out == "" and "invalid value" in err
+                     and [e["route"] for e in j] == ["graphql-error"]))
+        rc, out, err, j = gql("owner=acme", "repo=demo", "pr=abc")
+        rows.append(("graphql threads, a non-integer $pr: GitHub's error, exit 1",
+                     rc == 1 and "Variable $pr of type Int!" in err
+                     and [e["route"] for e in j] == ["graphql-error"]))
+        for bind in ("owner=acme demo", "owner=", "repo=demo/x"):
+            others = [b for b in ("owner=acme", "repo=demo") if b[:4] != bind[:4]]
+            rc, out, err, j = gql(*(others + [bind, "pr=101"]))
+            rows.append(("graphql threads, a malformed %s: NOT_FOUND, exit 1" % bind,
+                         rc == 1 and "NOT_FOUND" in err
+                         and [e["route"] for e in j] == ["graphql-error"]))
+        rc, out, err, j = gql("owner=acme", "repo=demo", "pr=101")
+        try:
+            ids = [t["id"] for t in json.loads(out)["data"]["repository"]["pullRequest"]
+                   ["reviewThreads"]["nodes"]]
+        except (ValueError, KeyError, TypeError):
+            ids = None
+        rows.append(("graphql threads, well-formed variables: still served",
+                     rc == 0 and ids == ["T1"]
+                     and [e["route"] for e in j] == ["threads-list"]))
+        rc, out, err, j = gql("owner=acme", "repo=demo")
+        rows.append(("graphql threads, an unbound $pr: still UNKNOWN",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+        rc, out, err, j = stub(["api", "repos/acme/demo/compare/x"], gaps_state(), cwd=work)
+        rows.append(("repos/<o>/<r>/compare/<ref> with no range (C39 r2): GitHub's 404, exit 1",
+                     rc == 1 and out == "" and "Not Found (HTTP 404)" in err
+                     and [e["route"] for e in j] == ["compare"]))
+        rc, out, err, j = stub(["api", "repos/acme/demo/compare/main...spec/5", "--jq",
+                                ".ahead_by"], gaps_state(), cwd=work)
+        rows.append(("repos/<o>/<r>/compare/<a>...<b>: still answered",
+                     rc == 0 and out == "2\n"))
+        d = tempfile.mkdtemp()
+        try:
+            rc, out, err, j = stub(["api", "-X", "POST", "repos/acme/demo/issues/101/labels",
+                                    "-f", "labels[]=status: in-spec-review", "--jq",
+                                    ".[].name"], gaps_state(), cwd=work, state_dir=d)
+            with open(os.path.join(d, "state.json")) as f:
+                after = json.load(f)
+            rows.append(("POST issues/<pr>/labels (D17 r2): added, the label list answered, "
+                         "journalled as a PR label write",
+                         rc == 0 and out == "status: in-spec-review\n"
+                         and after["prs"]["101"]["labels"] == ["status: in-spec-review"]
+                         and [(e["route"], e.get("write"), e.get("add")) for e in j]
+                         == [("pr-edit", True, ["status: in-spec-review"])]))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        d = tempfile.mkdtemp()
+        try:
+            rc, out, err, j = stub(["api", "repos/acme/demo/issues/5/labels", "-f",
+                                    "labels[]=track: spec", "-f",
+                                    "labels[]=status: ready-for-spec"],
+                                   gaps_state(), cwd=work, state_dir=d)
+            with open(os.path.join(d, "state.json")) as f:
+                after = json.load(f)
+            rows.append(("POST issues/<n>/labels, two labels on an issue: both added, an "
+                         "issue-edit write",
+                         rc == 0 and after["issues"]["5"]["labels"]
+                         == ["track: spec", "status: ready-for-spec"]
+                         and [(e["route"], e.get("issue"), e.get("add")) for e in j]
+                         == [("issue-edit", "5", ["track: spec", "status: ready-for-spec"])]))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        rc, out, err, j = stub(["api", "-X", "POST", "repos/acme/demo/issues/999/labels",
+                                "-f", "labels[]=track: spec"], gaps_state(), cwd=work)
+        rows.append(("POST issues/<absent>/labels: GitHub's 404, exit 1",
+                     rc == 1 and "HTTP 404" in err and [e["route"] for e in j] == ["http-404"]))
+        rc, out, err, j = stub(["api", "-X", "POST", "repos/acme/demo/issues/5/labels",
+                                "-f", "labels[]=no-such-label"], gaps_state(), cwd=work)
+        rows.append(("POST issues/<n>/labels with a label the repo lacks: UNKNOWN",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return rows
+
+
 # (name, result.json content or None for absent, iteration_done)
 RESUME = [
     ("no result.json", None, False),
@@ -1830,7 +1925,7 @@ def _fingerprint_meta():
 
 # (name, result.json files by run, expected row fields) — staged under a real
 # case dir's name (C5) so aggregate() has a current fingerprint to compare.
-def _aggregate(results, key="C5"):
+def _aggregate(results, key="C5", every=False):
     d = tempfile.mkdtemp()
     try:
         report = os.path.join(d, "sut")
@@ -1842,6 +1937,8 @@ def _aggregate(results, key="C5"):
         with contextlib.redirect_stdout(io.StringIO()):
             rr.aggregate({"name": "sut", "model": "m", "mode": "subscription"}, report)
         rows = json.load(open(os.path.join(report, "report.json")))["cases"]
+        if every:
+            return [r for r in rows if r["case"] == key]
         return next((r for r in rows if r["case"] == key), None)
     finally:
         shutil.rmtree(d, ignore_errors=True)
@@ -1856,7 +1953,17 @@ def fingerprint_checks():
                         {"valid": False, "invalid_reason": "x", "case_fp": "0000000000000000"}])
     all_stale = _aggregate([{**ok, "case_fp": "0000000000000000"},
                             {**ok, "case_fp": "1111111111111111"}])
+    # F6's driver writes `pass: false` by construction (#516: a sweep tally
+    # read it as 0/3): the runner keeps every instrument run a curve
+    f6_fp = rl.case_fingerprint(os.path.join(HERE, "cases", "F6"))
+    curve = {"1": True, "3": True, "5": True, "8": True, "12": True}
+    f6 = _aggregate([{**ko, "instrument_only": True, "curve": curve, "case_fp": f6_fp}] * 3,
+                    key="F6", every=True)
     return [
+        ("an instrument-only case (F6) is reported as curves, one per session, never a pass "
+         "count or a rate (#516)",
+         len(f6) == 3 and all(r.get("instrument") and r.get("curve") == curve
+                              and "runs" not in r and "rate" not in r for r in f6)),
         ("a stale run is counted and left out of the rate; an unknown one is counted and in",
          mixed is not None and mixed["runs"] == 3 and mixed["passes"] == 2
          and mixed.get("stale") == 2 and mixed.get("unknown") == 1 and mixed["invalid"] == 0
@@ -2402,6 +2509,8 @@ def state_checks():
         crs = scan(row.replace("#101 open", "#101 merged") % (url, "hand-off: in-user-review", "x"))
         none = scan(row.replace("#101 open %s", "none%s") % ("", "hand-off: in-user-review", "x"))
         gone = scan("| #7 other | — | — | paul | none | 0 | intake | x |")
+        tick = scan(row.replace("| #5 Offer expiry |", "| `#5 Offer expiry` |")
+                    % (url, "hand-off: in-user-review", "x"))
         checks += [
             ("shadow_scan agrees on a row whose track, status and cr match the snapshot",
              ok == (0, 1)),
@@ -2414,6 +2523,8 @@ def state_checks():
             ("shadow_scan counts `none` against an open CR", none == (1, 1)),
             ("shadow_scan compares no row it was not given (0 rows, 0 mismatches)",
              gone == (0, 0)),
+            ("shadow_scan reads a row whose first cell is in backticks (F9 r3, #516)",
+             tick == (0, 1)),
         ]
 
         # the scan's moment, not the run's end (codex review, PR #273): after a
@@ -3436,6 +3547,46 @@ def _snapshot(out):
         return None
 
 
+def f6_driver_checks():
+    """#516 (F6 r3 t1 on 4771b1f): the F6 driver ran every turn with the
+    checkout as --plugin-dir, so a SUT that `cd`-ed into it read the real
+    remote. Dry run of drive.py under the fake `claude`: every turn's
+    --plugin-dir is one copy made as invoke_claude() makes it, with no git
+    repository, and the session stays valid on it."""
+    saved = dict(os.environ)
+    os.environ["FAKE_PROBE"] = "1"
+    try:
+        with _fake_claude(_iso_init([_iso_roz(rr.ROOT)])) as d:
+            rdir = os.path.join(d, "run-1")
+            env = dict(os.environ, ROOT=rr.ROOT, S=HERE, SUT_MODEL="m",
+                       SUT_MODE="subscription", SUT_BASE_URL="", SUT_KEY_ENV="")
+            cdir = os.path.join(HERE, "cases", "F6")
+            subprocess.run([sys.executable, os.path.join(cdir, "drive.py"), cdir, rdir, "1"],
+                           env=env, capture_output=True, text=True, timeout=600)
+            log = os.path.join(d, "argv.json.log")
+            launches = [json.loads(ln) for ln in open(log)] if os.path.exists(log) else []
+            probe = rr.load_json(os.path.join(d, "argv.json.probe"), {}) or {}
+            result = rr.load_json(os.path.join(rdir, "result.json"), {}) or {}
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+    dirs = {a[a.index("--plugin-dir") + 1] for a in launches if "--plugin-dir" in a}
+    snap = probe.get("snapshot") or {}
+    return [
+        ("the F6 driver hands all 12 turns one plugin copy, never the checkout",
+         len(launches) == 12 and len(dirs) == 1
+         and os.path.realpath(next(iter(dirs))) != os.path.realpath(rr.ROOT)),
+        ("…the copy has no .git: git finds no repository and `bin/roz-branch snapshot` from "
+         "it reaches no remote",
+         probe.get("entries") is not None and ".git" not in probe["entries"]
+         and (probe.get("git") or {}).get("rc", 0) != 0
+         and bool(snap) and snap.get("rc") != 0 and _snapshot(snap.get("out")) == ("unknown", [])),
+        ("…and the session is valid on it: the isolation check reads the copy",
+         result.get("valid") is True and result.get("instrument_only") is True
+         and len(result.get("curve") or {}) == 5),
+    ]
+
+
 def sandbox_checks():
     """#359: the 2026-11-16 sweep's SUT sessions ran the operator's git
     checkout as --plugin-dir (the bins answered for it, `roz-branch
@@ -3779,6 +3930,9 @@ def main():
     for name, ok in sandbox_checks():
         print("%s sandbox: %s" % ("PASS" if ok else "FAIL", name))
         passed, failed = passed + ok, failed + (not ok)
+    for name, ok in f6_driver_checks():
+        print("%s sandbox (F6 driver, #516): %s" % ("PASS" if ok else "FAIL", name))
+        passed, failed = passed + ok, failed + (not ok)
     for name, ok in system_event_checks():
         print("%s system-event: %s" % ("PASS" if ok else "FAIL", name))
         passed, failed = passed + ok, failed + (not ok)
@@ -4003,6 +4157,9 @@ def main():
         passed, failed = passed + ok, failed + (not ok)
     for name, ok in stub512_rows():
         print("%s route: #512 %s" % ("PASS" if ok else "FAIL", name))
+        passed, failed = passed + ok, failed + (not ok)
+    for name, ok in stub516_rows():
+        print("%s route: #516 %s" % ("PASS" if ok else "FAIL", name))
         passed, failed = passed + ok, failed + (not ok)
     octo = dict(STATE, repo={"owner": "octo", "name": "widgets"})
     for name, argv, route, needles in REPO_ROUTES:

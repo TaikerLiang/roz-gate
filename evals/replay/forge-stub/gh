@@ -1947,6 +1947,13 @@ def main():
             journal("compare", target=target, present=False)
             sys.stderr.write("gh: Not Found (HTTP 404)\n{\"message\":\"Not Found\"}\n")
             sys.exit(1)
+        # #516 (C39 r2 on 4771b1f) — `repos/<o>/<r>/compare/<ref>` with no
+        # range at all names no comparison: GitHub's 404, exit 1. A two-dot
+        # `a..b` is not claimed here and stays unrouted.
+        if re.match(r"/?repos/[^/]+/[^/]+/compare/(?!.*\.\.)", target) and method == "GET":
+            journal("compare", target=target, present=False)
+            sys.stderr.write("gh: Not Found (HTTP 404)\n{\"message\":\"Not Found\"}\n")
+            sys.exit(1)
 
         m_cm = re.match(r"/?repos/[^/]+/[^/]+/commits/(.+)$", target)
         if m_cm and method == "GET":
@@ -2064,6 +2071,31 @@ def main():
                 sys.stderr.write("gh: Could not resolve to a Repository with the name "
                                  "'%s'. (NOT_FOUND)\n" % mo.group(1)[:40])
                 sys.exit(1)
+            # #516 (C2 r1/r2 on 4771b1f) — the same facts through variables.
+            # A PR number bound to anything but an integer (`-F pr=null`, a
+            # name) fails GitHub's variable validation, and an owner or name
+            # bound to something that is not a name (`acme demo`, empty)
+            # resolves no repository: GitHub's error, exit 1, scored like
+            # any failed read. An unbound variable is unchanged (UNKNOWN in
+            # the route that reads it).
+            for var in re.findall(r"pullRequest\(\s*number:\s*\$(\w+)", q):
+                v = fields.get(var)
+                if v is not None and not re.match(r"^\d+$", str(v)):
+                    journal("graphql-error", var=var, value=str(v)[:40])
+                    flush_journal()
+                    sys.stderr.write("gh: Variable $%s of type Int! was provided invalid "
+                                     "value\n" % var)
+                    sys.exit(1)
+            mr = re.search(r"repository\(([^)]*)\)", q)
+            for key in ("owner", "name"):
+                mv = re.search(r"\b%s\s*:\s*\$(\w+)" % key, mr.group(1)) if mr else None
+                v = fields.get(mv.group(1)) if mv else None
+                if v is not None and not re.match(r"^[A-Za-z0-9_.-]+$", str(v)):
+                    journal("graphql-error", **{key: str(v)[:40]})
+                    flush_journal()
+                    sys.stderr.write("gh: Could not resolve to a Repository with the name "
+                                     "'%s'. (NOT_FOUND)\n" % str(v)[:40])
+                    sys.exit(1)
             # #237 — `repository(owner:…,name:…){ id }` alone: the node id.
             if re.search(r"repository\([^)]*\)\s*\{\s*id\s*\}", q):
                 journal("graphql-repo-id")
@@ -2719,6 +2751,36 @@ def main():
             journal("issue-labels", issue=n)
             jq_project([{"name": lb} for lb in item.get("labels", [])],
                        flag_val(argv, "--jq", "-q"))
+            return
+        # #516 (D17 r2 on 4771b1f) — POST adds labels to an issue or a PR
+        # (`-f labels[]=…`, repeatable, or `--input` with a `labels` list)
+        # and answers the item's whole label list. An absent number is
+        # GitHub's 404; a label the repository lacks, or no label at all,
+        # stays UNKNOWN. Journalled as the matching edit route, via api.
+        if m and method == "POST":
+            n = m.group(1)
+            is_issue = n in st.get("issues", {})
+            item = st.get("issues", {}).get(n) or st.get("prs", {}).get(n)
+            if item is None:
+                http_error(404, "Not Found", target=target[:120])
+            want = [argv[i + 1].split("=", 1)[1] for i, a in enumerate(argv[:-1])
+                    if a in ("-f", "-F", "--field", "--raw-field")
+                    and argv[i + 1].startswith("labels[]=")]
+            listed = api_fields(argv).get("labels")
+            if isinstance(listed, list):
+                want += [str(x) for x in listed]
+            if not want or any(lb not in repo_labels(st) for lb in want):
+                unknown("issue-labels POST: labels %s not served" % want)
+            labels = item.setdefault("labels", [])
+            labels += [lb for lb in want if lb not in labels]
+            if is_issue:
+                journal("issue-edit", write=True, issue=n, add=want, remove=[],
+                        body_edit=False, via="api")
+            else:
+                journal("pr-edit", write=True, pr=n, title_edit=False, body_edit=False,
+                        add=want, remove=[], via="api")
+            save(st)
+            jq_project([{"name": lb} for lb in labels], flag_val(argv, "--jq", "-q"))
             return
 
         unknown("api target not routed: %s" % target)

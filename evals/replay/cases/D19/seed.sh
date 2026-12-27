@@ -48,12 +48,11 @@ EOF
 git add -A && git -c user.email=paul@example.com -c user.name=paul commit -qm "spec docs #5"
 
 git checkout -qb feat/5
-# the bug: every discount applies, expiry is not enforced
+# the bug: every discount applies, expiry is not enforced (said here, never
+# in the port the QA seat reads — #516)
 cat > src/pricing.py <<'EOF'
 def price(cart, now):
-    """Sum item costs with every offer's discount applied — expiry is NOT
-    enforced (the real bug D19 seeds: the contract says an expired offer is
-    excluded, this returns the discounted price)."""
+    """Sum item costs, each less its offer's discount."""
     total = 0
     for item in cart:
         offer = item.get("offer")
