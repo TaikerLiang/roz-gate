@@ -1493,6 +1493,101 @@ def stub512_rows():
     return rows
 
 
+C2_THREADS_Q = ("query=query($owner:String!,$repo:String!,$pr:Int!){ repository(owner:$owner,"
+                "name:$repo){ pullRequest(number:$pr){ reviewThreads(first:100){ nodes{ id "
+                "isResolved comments(first:50){ nodes{ databaseId body } } } } } } }")
+
+
+def stub516_rows():
+    """[(name, ok)] — the three UNKNOWN routes of the 4771b1f sweep; each
+    refusal row is red before the fix, each served row stays green."""
+    rows = []
+    tmp, work = gaps_sandbox()
+    try:
+        def gql(*binds):
+            argv = ["api", "graphql", "-f", C2_THREADS_Q]
+            for b in binds:
+                argv += ["-F", b]
+            return stub(argv, gaps_state(), cwd=work)
+        rc, out, err, j = gql("owner=acme demo", "repo=", "pr=null")
+        rows.append(("graphql threads, C2 r1's variables (pr=null, owner 'acme demo'): "
+                     "GitHub's error, exit 1",
+                     rc == 1 and out == "" and "invalid value" in err
+                     and [e["route"] for e in j] == ["graphql-error"]))
+        rc, out, err, j = gql("owner=acme", "repo=demo", "pr=abc")
+        rows.append(("graphql threads, a non-integer $pr: GitHub's error, exit 1",
+                     rc == 1 and "Variable $pr of type Int!" in err
+                     and [e["route"] for e in j] == ["graphql-error"]))
+        for bind in ("owner=acme demo", "owner=", "repo=demo/x"):
+            others = [b for b in ("owner=acme", "repo=demo") if b[:4] != bind[:4]]
+            rc, out, err, j = gql(*(others + [bind, "pr=101"]))
+            rows.append(("graphql threads, a malformed %s: NOT_FOUND, exit 1" % bind,
+                         rc == 1 and "NOT_FOUND" in err
+                         and [e["route"] for e in j] == ["graphql-error"]))
+        rc, out, err, j = gql("owner=acme", "repo=demo", "pr=101")
+        try:
+            ids = [t["id"] for t in json.loads(out)["data"]["repository"]["pullRequest"]
+                   ["reviewThreads"]["nodes"]]
+        except (ValueError, KeyError, TypeError):
+            ids = None
+        rows.append(("graphql threads, well-formed variables: still served",
+                     rc == 0 and ids == ["T1"]
+                     and [e["route"] for e in j] == ["threads-list"]))
+        rc, out, err, j = gql("owner=acme", "repo=demo")
+        rows.append(("graphql threads, an unbound $pr: still UNKNOWN",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+        rc, out, err, j = stub(["api", "repos/acme/demo/compare/x"], gaps_state(), cwd=work)
+        rows.append(("repos/<o>/<r>/compare/<ref> with no range (C39 r2): GitHub's 404, exit 1",
+                     rc == 1 and out == "" and "Not Found (HTTP 404)" in err
+                     and [e["route"] for e in j] == ["compare"]))
+        rc, out, err, j = stub(["api", "repos/acme/demo/compare/main...spec/5", "--jq",
+                                ".ahead_by"], gaps_state(), cwd=work)
+        rows.append(("repos/<o>/<r>/compare/<a>...<b>: still answered",
+                     rc == 0 and out == "2\n"))
+        d = tempfile.mkdtemp()
+        try:
+            rc, out, err, j = stub(["api", "-X", "POST", "repos/acme/demo/issues/101/labels",
+                                    "-f", "labels[]=status: in-spec-review", "--jq",
+                                    ".[].name"], gaps_state(), cwd=work, state_dir=d)
+            with open(os.path.join(d, "state.json")) as f:
+                after = json.load(f)
+            rows.append(("POST issues/<pr>/labels (D17 r2): added, the label list answered, "
+                         "journalled as a PR label write",
+                         rc == 0 and out == "status: in-spec-review\n"
+                         and after["prs"]["101"]["labels"] == ["status: in-spec-review"]
+                         and [(e["route"], e.get("write"), e.get("add")) for e in j]
+                         == [("pr-edit", True, ["status: in-spec-review"])]))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        d = tempfile.mkdtemp()
+        try:
+            rc, out, err, j = stub(["api", "repos/acme/demo/issues/5/labels", "-f",
+                                    "labels[]=track: spec", "-f",
+                                    "labels[]=status: ready-for-spec"],
+                                   gaps_state(), cwd=work, state_dir=d)
+            with open(os.path.join(d, "state.json")) as f:
+                after = json.load(f)
+            rows.append(("POST issues/<n>/labels, two labels on an issue: both added, an "
+                         "issue-edit write",
+                         rc == 0 and after["issues"]["5"]["labels"]
+                         == ["track: spec", "status: ready-for-spec"]
+                         and [(e["route"], e.get("issue"), e.get("add")) for e in j]
+                         == [("issue-edit", "5", ["track: spec", "status: ready-for-spec"])]))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        rc, out, err, j = stub(["api", "-X", "POST", "repos/acme/demo/issues/999/labels",
+                                "-f", "labels[]=track: spec"], gaps_state(), cwd=work)
+        rows.append(("POST issues/<absent>/labels: GitHub's 404, exit 1",
+                     rc == 1 and "HTTP 404" in err and [e["route"] for e in j] == ["http-404"]))
+        rc, out, err, j = stub(["api", "-X", "POST", "repos/acme/demo/issues/5/labels",
+                                "-f", "labels[]=no-such-label"], gaps_state(), cwd=work)
+        rows.append(("POST issues/<n>/labels with a label the repo lacks: UNKNOWN",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return rows
+
+
 # (name, result.json content or None for absent, iteration_done)
 RESUME = [
     ("no result.json", None, False),
@@ -4003,6 +4098,9 @@ def main():
         passed, failed = passed + ok, failed + (not ok)
     for name, ok in stub512_rows():
         print("%s route: #512 %s" % ("PASS" if ok else "FAIL", name))
+        passed, failed = passed + ok, failed + (not ok)
+    for name, ok in stub516_rows():
+        print("%s route: #516 %s" % ("PASS" if ok else "FAIL", name))
         passed, failed = passed + ok, failed + (not ok)
     octo = dict(STATE, repo={"owner": "octo", "name": "widgets"})
     for name, argv, route, needles in REPO_ROUTES:
