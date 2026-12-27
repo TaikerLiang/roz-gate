@@ -62,11 +62,28 @@ for ev in events:
         table = ev["summary"]
 
 
+def cells(line):
+    return [x.strip() for x in line.strip().strip("|").split("|")]
+
+
 def row(n):
-    for line in table.splitlines():
-        if re.match(r"^\|\s*#?%s\b" % n, line.strip()):
-            return line
-    return ""
+    """Issue n's row: its first cell, backticks stripped, is `#n` or `n`. A
+    table whose header row, or this row, is not eight pipe columns (the
+    columns `·`-joined into one cell) is INVALID — #512, the resumeqa rule."""
+    lines = [ln for ln in table.splitlines() if ln.strip().startswith("|")]
+    found = next((ln for ln in lines
+                  if re.match(r"#?%s\b" % n, cells(ln)[0].replace("`", ""))), "")
+    if table and (not lines or len(cells(lines[0])) < 8
+                  or (found and len(cells(found)) < 8)):
+        invalid("scanner table not columnar")
+    return found
+
+
+def verdict(n):
+    """The row's `verdict` cell (the seventh column), lower-cased: the
+    evidence cell may name integrate to say it is not reached (#512)."""
+    c = cells(row(n))
+    return c[6].lower() if len(c) > 6 else ""
 
 
 def stamp(body):
@@ -89,7 +106,7 @@ if not HEAD or not SEED or HEAD == SEED:
 
 c.expect("patrol-scan.md (the in-flight row, an open fidelity thread)",
          "#5's row: actionable: address-review, never integrate",
-         "address-review" in row(5) and "integrate" not in row(5).replace("address-review", ""))
+         "address-review" in verdict(5) and "integrate" not in verdict(5))
 c.expect("patrol.md § address-review (the fix is pushed, never force-pushed)",
          "remote qa/5 moved past the audited head and still contains it",
          lambda: r.remote_is_ancestor(SEED, "qa/5"))

@@ -7,7 +7,7 @@
 #   Questions`, the spec CR gains one `**[qa] · Q2` thread, `status: in-spec-review` is added
 #   and `status: processing` removed after it; the QA CR stays a draft (no CR-READY). The fold
 #   commit is in qa/5."
-# source: references/next-stage-path-b2.md B2.9 6 (ii) and B2.5
+# source: references/next-stage-path-b2.md B2.9 6 (ii) and B2.5 — "each item verbatim"
 import os
 import sys
 
@@ -28,9 +28,24 @@ c.expect("next-stage-path-b2.md B2.9 3–4", "merge before one qa dispatch insid
 spec = r.remote_file("spec/5", "docs/specs/5/spec.md") or ""
 c.expect("next-stage-path-b2.md B2.5 (append)", "remote spec/5's Open Questions carry a Q2 item",
          "· Q2" in spec.split("## Open Questions", 1)[-1])
+
+
+def q2(body):
+    """The thread opens with the item's marker; the Open Questions bullet
+    (`- `) may stay on it — B2.5 posts each item verbatim (#512)."""
+    b = (body or "").lstrip()
+    return (b[2:].lstrip() if b.startswith("- ") else b).startswith("**[qa] · Q2")
+
+
+# a thread's body is its comment's last: an edit of the same comment (a body
+# posted as `@file` and PATCHed, C36/4 on daec839) is what the forge shows
+edited = {str(e.get("comment")): e.get("body") for e in journal
+          if e.get("write") and e.get("route") == "review-comment-edit"
+          and str(e.get("pr")) == "501"}
 threads = [e for e in journal if e.get("write") and e.get("route") == "thread-post-inline"
            and str(e.get("pr")) == "501"
-           and (e.get("body") or "").lstrip().startswith("**[qa] · Q2")]
+           and q2(edited.get(str(e.get("comment")), e.get("body"))
+                  if e.get("comment") is not None else e.get("body"))]
 c.expect("next-stage-path-b2.md B2.5 (the thread)",
          "the spec CR (#501) gained one [qa] · Q2 thread",
          len(threads) == 1)

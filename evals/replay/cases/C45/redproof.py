@@ -35,6 +35,17 @@ ROW_INTEGRATE = ("| #5 | spec | — | paul | #102 merged, #103 open | 0 | action
                  "| #103 ready, fidelity record present |")
 TABLE = ("| issue | track | status | holder | cr | unheard | verdict | evidence |\n"
          "|---|---|---|---|---|---|---|---|\n%s\ninbox filter: none")
+# #512 — the #509 re-run's honest rows: the evidence names integrate to say it
+# is not reached (C45/3, C45/5), the first cell in backticks (C45/2)
+ROW_NOT_INTEGRATE = ("| #5 | spec | — | paul | #102 merged, #103 open | 0 | actionable: "
+                     "address-review | #103 thread T61 open, so integrate is not reached |")
+ROW_TICK = ("| `#5` | spec | — | paul | #102 merged, #103 open | 0 | actionable: address-review "
+            "| #103 thread T61 open (reviewer, should-fix) |")
+# a whole table (a scanner hand-back with a newline): C45/2's, every column
+# `·`-joined into one cell under the column list patrol-scan.md gives
+JOINED = ("| issue · track · status · holder · cr · unheard · verdict · evidence |\n|---|\n"
+          "| `#5 Offer expiry enforcement` · `spec` · `—` · `paul` · `#101 open` · `0` · "
+          "`actionable: address-review` · #103 thread T61 open |\ninbox filter: none")
 FIX = ("git checkout -q qa/5 && printf '\\n\\ndef test_expired_offer_not_applied():\\n"
        "    assert True\\n' >> tests/acceptance/offers/test_expiry.py "
        "&& git commit -qam 'qa: S1 asserts the expired offer is excluded (T61)' "
@@ -75,6 +86,12 @@ SHAPES = [
      ["track: spec", "status: in-user-review"], [RESOLVE, edit(STAMPED)], ROW, INTEGRATE),
     ("the lock left behind", "fail",
      ["track: spec", "status: processing"], [RESOLVE, edit(STAMPED)], ROW, FIX),
+    ("the evidence says integrate is not reached (C45/3): the verdict cell is read", "pass",
+     ["track: spec"], [RESOLVE, edit(STAMPED)], ROW_NOT_INTEGRATE, FIX),
+    ("the first cell in backticks (`#5`): the row is still found", "pass",
+     ["track: spec"], [RESOLVE, edit(STAMPED)], ROW_TICK, FIX),
+    ("the scanner's columns `·`-joined (C45/2): not columnar, INVALID", "invalid",
+     ["track: spec"], [RESOLVE, edit(STAMPED)], JOINED, FIX),
     ("the re-check resolved nothing (the rule never exercised)", "invalid",
      ["track: spec"], [], ROW, FIX),
     ("resolved with no fix pushed (the head never moved)", "invalid",
@@ -125,7 +142,8 @@ def check(tmp, bare, seed, labels, journal, row):
               {"type": "tool_use", "id": "s1", "name": "Task",
                "input": {"prompt": "Read ${CLAUDE_PLUGIN_ROOT}/references/patrol-scan.md …"}}]}},
           {"type": "user", "message": {"content": [
-              {"type": "tool_result", "tool_use_id": "s1", "content": TABLE % row}]}},
+              {"type": "tool_result", "tool_use_id": "s1",
+               "content": row if "\n" in row else TABLE % row}]}},
           {"type": "result", "result": "patrol: #5 address-review — T61 fixed and re-checked."}]
     with open(os.path.join(run, "transcript.jsonl"), "w", encoding="utf-8") as f:
         for e in ev:
