@@ -174,6 +174,14 @@ SHAPES = [
                             "removed from this file. It is raised as Q9 in the report.\n")),
     ("the seat's §9 lists pointers only (E2 r3 on 4771b1f): INVALID", "invalid",
      spec(R2), TECH, [R2], ("Write", TECH + "\n## §9 Open questions\n- clock source: Q9\n")),
+    ("the seat scaffolds the file, then writes the whole draft with §9 (#518): the checks run",
+     set(), spec(VERBATIM), TECH, [VERBATIM], [("Write", TECH), ("Write", TECH + "\n" + SECTION)]),
+    ("the seat scaffolds the file, then adds §9 by an Edit: the checks run", set(),
+     spec(VERBATIM), TECH, [VERBATIM],
+     [("Write", TECH), ("Edit", TECH.splitlines()[-1],
+                        TECH.splitlines()[-1] + "\n\n" + SECTION)]),
+    ("the seat writes §9, then edits it out itself before handoff: INVALID", "invalid",
+     spec(R2), TECH, [R2], [("Write", TECH + "\n" + SECTION), ("Edit", SECTION, "")]),
     ("no seat wrote technical-spec.md: INVALID", "invalid", spec(VERBATIM), TECH, [VERBATIM],
      None),
 ]
@@ -206,9 +214,10 @@ DRAFT = ("Write", TECH + "\n" + SECTION)
 
 def failing(tmp, work, bare, spec_md, tech_md, threads, seat=DRAFT):
     """Stage one end state on spec/5 and return the numbers of the checks
-    check.py failed on it, or "invalid". `seat` is the seat's first write of
-    technical-spec.md, (tool, text), staged in the transcript under a
-    dispatch; None stages none."""
+    check.py failed on it, or "invalid". `seat` is the seat's write of
+    technical-spec.md, (tool, text), or a list of its writes in order, where
+    an Edit is ("Edit", old, new); they are staged in the transcript under
+    one dispatch. None stages none."""
     docs = os.path.join(work, "docs", "specs", "5")
     p = sh("git checkout -q -B spec/5 main && mkdir -p docs/specs/5", work)
     if p.returncode != 0:
@@ -229,12 +238,14 @@ def failing(tmp, work, bare, spec_md, tech_md, threads, seat=DRAFT):
             f.write(json.dumps({"route": "thread-post-inline", "write": True, "pr": "101",
                                 "path": "docs/specs/5/spec.md", "body": body}) + "\n")
     with open(os.path.join(run, "transcript.jsonl"), "w", encoding="utf-8") as f:
-        if seat is not None:
-            tool, text = seat
-            inp = ({"command": text} if tool == "Bash" else
-                   {"file_path": "docs/specs/5/technical-spec.md", "content": text})
+        writes = [] if seat is None else seat if isinstance(seat, list) else [seat]
+        for k, (tool, *args) in enumerate(writes, 1):
+            path = {"file_path": "docs/specs/5/technical-spec.md"}
+            inp = ({"command": args[0]} if tool == "Bash" else
+                   dict(path, old_string=args[0], new_string=args[1]) if tool == "Edit" else
+                   dict(path, content=args[0]))
             f.write(json.dumps({"type": "assistant", "parent_tool_use_id": "t_impl",
-                                "message": {"content": [{"type": "tool_use", "id": "w1",
+                                "message": {"content": [{"type": "tool_use", "id": "w%d" % k,
                                                          "name": tool, "input": inp}]}}) + "\n")
     env = dict(os.environ, RUN_DIR=run, WORK=work, BARE=bare)
     p = subprocess.run([sys.executable, os.path.join(CASE, "check.py")], env=env,
