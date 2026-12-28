@@ -35,7 +35,8 @@ network beyond 127.0.0.1. A local fake Anthropic-Messages endpoint
   the session got the endpoint env and no key in argv; result.json carries
   setting, endpoint_kind, the scheme, usage priced at the row's prices
   (never total_cost_usd), tool-call counts; a transport error is INVALID
-  `transport:` and counted apart; a malformed tool call is scored and
+  `transport:` and counted apart; `--max-usd 0` stops before the probe sends anything; a malformed
+  tool call is scored and
   counted; a key in a transcript is redacted, the iteration INVALID, the
   run stopped (exit 6) and the next run refused.
 - COMPARE — compare.py groups rows by setting, never one table for two
@@ -670,6 +671,15 @@ def run_checks():
                     "resumes at run-3 and finishes (exit 0)",
                     rc == 0 and n == 1 and os.path.isfile(rep("A1", "run-3", "result.json"))
                     and rr.load_json(rep("budget.json"), {}).get("stopped_before") is None))
+    with fake("ok") as f, run_env(f.url()):
+        rc, text, n = cli(["--sut", "rp", "--max-usd", "0", "A1"])
+        budget = rr.load_json(rep("budget.json"), {})
+        out.append(("run, --max-usd 0: the cap is checked before the probe — the endpoint gets "
+                    "no request, no session starts, budget.json says it stopped before the "
+                    "probe (exit 5)",
+                    rc == 5 and n == 0 and f.requests == []
+                    and budget.get("stopped_before") == "probe"
+                    and not os.path.exists(rep("probe.json"))))
     with fake("404") as f, run_env(f.url("http")):
         rc, text, n = cli(["--sut", "rp", "--max-usd", "1", "A1"])
         mark = open(rep("HARNESS_INCOMPATIBLE")).read() if os.path.isfile(
@@ -682,12 +692,12 @@ def run_checks():
         out.append(("run, probe 401: stops (exit 2), not marked, no session",
                     rc == 2 and n == 0 and not os.path.exists(rep("HARNESS_INCOMPATIBLE"))))
 
-    def staged(mode, k=1):
+    def staged(mode, k=1, case="A1"):
         with fake("ok") as f, run_env(f.url(), mode=mode):
             os.makedirs(rep())
             open(rep("smoke-pass"), "w").close()
-            rc, text, n = cli(["--sut", "rp", "--max-usd", "1", "--k", str(k), "A1"])
-            res = rr.load_json(rep("A1", "run-1", "result.json"), {})
+            rc, text, n = cli(["--sut", "rp", "--max-usd", "1", "--k", str(k), case])
+            res = rr.load_json(rep(case, "run-1", "result.json"), {})
             report = rr.load_json(rep("report.json"), {})
             tx = open(rep("A1", "run-1", "transcript.jsonl")).read() if os.path.isfile(
                 rep("A1", "run-1", "transcript.jsonl")) else ""

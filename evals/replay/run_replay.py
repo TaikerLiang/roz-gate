@@ -652,6 +652,8 @@ def smoke_gate(sut, report, budget=None):
     print("== smoke gate for SUT '%s' (%s, %s) =="
           % (sut["name"], sut["model"], sut["mode"]))
     if is_endpoint(sut):
+        if budget_stop(budget, report, "probe"):   # the probe's requests are spend too
+            sys.exit(5)
         endpoint_probe(sut, report, budget)
     failed = False
     for sc in SMOKE:
