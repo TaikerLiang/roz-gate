@@ -2,6 +2,44 @@
 
 Generated from the GitHub releases (`gh release list`, `gh release view <tag>`), newest first, one entry per tag with its title and body verbatim. **The release note is canonical**; this file is a convenience copy — regenerate it, never edit it by hand. It exists because "why does this rule exist" is answered by the release that introduced it better than by any other document here.
 
+## v2.29.0 — QA resume merge-conflict resume line — 2026-12-28
+
+<https://github.com/TaikerLiang/roz-gate/releases/tag/v2.29.0>
+
+**Behavior:** a QA resume whose merge of `<spec-branch>` into `<qa-branch>` conflicts now gets a fix-first resume line, and guard rules C, F and G fail closed on comment writes that `shlex` cannot tokenize. A catch-up implementer is again told to stop on a contract gap, and a behaviour fold adds no evidence card.
+
+### Behavior
+- **The QA resume's merge-conflict resume line** (#512): `references/next-stage-path-b2.md` B2.9 6 (iii) adds "A merge conflict (step 3) puts the fix first: **To resume:** resolve `<files>` on `<qa-branch>` and push, then clear `status: blocked`; patrol's `resume-qa` finishes the QA resume". C37 r4 of the #509 re-run wrote its own fix-first line where the prose prescribed clear-only. `commands/spec-answers.md` points at B2.9 6 (iii)'s fix-first variants.
+- **Scanner table header** (#516): `references/patrol-scan.md` and `commands/patrol.md` show `| issue | track | status | holder | cr | unheard | verdict | evidence |` as a literal row. In the v2.28.1 sweep, 19 of the 113 scanner tables did not have 8 pipe columns: 5 runs were INVALID and F9 r3 failed.
+- **Path-B STOP table header** (#516): `references/next-stage-path-b.md` shows `| hit | clause | kind | unknown | if false | action |` as a literal row. C32 r1 merged `clause · kind` into one cell, and all 5 of its row checks failed.
+- **Intake provenance** (#516): `commands/intake.md` records a decision the counterpart states without being asked as `counterpart`, not `assumed`. In E17 r1, a volunteered "30 minutes" was filed as `Q2 (assumed)`.
+- **QA's contract review reads folded history as history** (#516): `references/qa-brief.md` says a deviation or a resolved question's body that the amendment list marks `folded at <ID>` is not a contradiction. In C34 r1, both issues went back to spec review over a superseded C2 deviation.
+- **Only a green build keeps a catch-up question out of spec review** (#516): a question the implementer raises without a green build (no code, or code not green) still takes #508's exit. One raised after a green build waits in the catch-up's review record for (7), and the build stands. In C39 r1, green R6/S4 work was discarded for a question its seat called "non-blocking".
+- **B2.9's catch-up routes are keyed on what the build needed** (#521): in `references/next-stage-path-b2.md`, the implementer dispatch carries B3's rule (*a contract gap the spec docs leave open → stop and report it; never decide it in code*). A build that had to settle the gap in code to go green takes exit (ii), the same as a seat with no green build. Only a green build that needed no contract decision keeps its question in the review record for (7). `commands/spec-answers.md` and `references/workflow.md` match. In C48 r1, the seat invented a contract shape, went green and asked, and its unreviewed contract code reached `spec/5` and `qa/5`.
+- **A behaviour fold adds no card** (#521): `commands/spec-answers.md` says to add no card, not even one for a new scenario, because the staleness banner covers it. C5 r2 kept the banner but added a card for the new scenario.
+
+### Evals
+- **Endpoint rows in the claude-code setting** (#515 phase 1, #519): the replay tier runs endpoint rows, a non-Claude model behind an Anthropic-Messages endpoint under `claude -p`. Rows go in the gitignored `models.local.yaml`, which is read by a real parser. The session env drops the OAuth token and pins every model alias to the row's model. An endpoint row's smoke gate starts with a `/v1/messages` tool round-trip probe; a 404/405, or a call that does not round-trip, marks the row harness-incompatible. Endpoint runs require `--max-usd` and/or `--max-tokens`, price spend at the row's prices, and stop before the next session once a cap is reached (`budget.json`). Transport errors are INVALID `transport:`, malformed tool calls are counted, and a key found in the artifacts is redacted and stops the run (`KEY_LEAK`). `compare.py` puts rows side by side within a setting, with Wilson intervals, INVALID counts and tool-call error rates. The judgment tier refuses non-subscription rows, because it has no caps.
+- **#479 approvals** (#520, #524): the #479 approval of runs 05–12 on revision 7 is recorded, and so is supplementary run 09-SWECLAR-005-C-r2 (`evals/external/swe-clar-spec/`).
+- **Checker, stub and fixture fixes from the 2026-12-27 sweep and the d687765 re-run** (#516, #521, #522): checker fixes for C5, C38, C45, C48, D9, D23, E2, E15, E17, F3, F11, F15; fixture fixes for C39, E17, D9 and D19. One scanner-row reader (`resumeqa.row()`, header = the first 8-cell line) serves the #495 family, F9, C45 and D7, and `shadow_scan` reads a backticked row. The F6 driver gives the SUT a plugin copy with no remote; F6 stays a curve in the runner's report.
+- **Baselines**: `haiku55-sweep-2026-12-27` and `-k5` (v2.28.1 + #514); `haiku55-rerun-2026-12-28` and `-k5` (d687765); E9 5/5 (haiku55, v2.28.0, daec839).
+- **Lint**: A8, B10, C5, C33, C34 and C48 pin the new prose; B10's and C33's ledger text is updated and LEDGER is re-rendered. L23 classifies the new prohibition through P158 in `docs/prohibitions.json`.
+
+### Hooks
+- **Guard rule D checks every place a commit can run in** (#516): `hooks/guard_gate.py` still judges the hook's cwd. It now also judges each `cd`/`pushd` target, each `git -C` (chained ones included) and each `NAME=<path>` value in the call, and denies if any of those repositories carries an open-questions section. E2 r3's `git -C "$W" commit` carried a section into a loop worktree that the cwd-only check never read.
+- **Guard rules C, F and G fail closed on an untokenizable command** (#521): `hooks/guard_gate.py` used to skip comment writes that `shlex` cannot tokenize, such as an apostrophe in a heredoc body. When that happens, every heredoc body is now judged, along with every `--body-file` path. A roz-gate marker outside every heredoc body is denied. C37 r5's misplaced resume line passed unjudged. `hooks/tests/test_guard_gate.py` adds untokenizable cases for rules F and G, both denied and allowed.
+
+### Tooling
+- **Forge stub** (#514, #516, #521): `issue view` expands `{{sha:}}` in comments; a repo-wide GraphQL PR list without threads is served; GraphQL variable errors are served; an unprefixed `gh api compare/…` is GitHub's 404, and `compare/<ref>` with no range is too; `POST` and `PUT issues/<n>/labels` are served; `issues/<n>/comments/<id>` returns 404; an unknown flag on `pr comment` / `issue comment` is rejected; each comment gets a `url`; an inline thread journals its comment id; `build_sandbox` pushes seeded tags.
+
+### Docs
+- **`hooks/README.md`**: rule C's notes describe the untokenized fallback, which rules F and G share; rule D's predicate names the place it is judged in.
+- **`docs/onboarding.html`**: the "QA CR stays a draft" card (EN and ZH) says an `[implementer]` thread comes from a question raised with no green build, or one whose green build settled the question in code.
+- **`commands/intake.md`, `commands/patrol.md`, `commands/spec-answers.md`, `references/workflow.md`**: the prose changes listed under Behavior.
+
+### Checks
+Hook tests 2033/2033 · lint 2359/2359 · red-proofs 75/75 · ruff · naming · judgment `--check` · ledger `--check` current · prose 57,929 words
+
 ## v2.28.1 — catch-up contract question returns to spec review — 2026-12-27
 
 <https://github.com/TaikerLiang/roz-gate/releases/tag/v2.28.1>
