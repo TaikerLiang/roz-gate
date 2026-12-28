@@ -1,0 +1,1448 @@
+{
+ "_note": "#479 SWE-Clar specification-artifact pilot, attempt 4: aggregates of the 12 scheduled runs and their judgments. Ids, classes, counts, usage, timing, verdicts per requirement-unit id and hashes only. The raw evidence is local and not published; the hashes identify it.",
+ "issue": 479,
+ "provenance": {
+  "protocol_revision": 7,
+  "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+  "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+  "code_commits": {
+   "01-04": "7abe92786877ddb6f8792b12a6c2f6f6dcd9bd54",
+   "05-12": "c9e0f84285f359292a8957a44709e3ee82a93677"
+  },
+  "approvals": {
+   "01-04": "PR #498, 2026-12-25",
+   "05-12": "PR #520, 2026-12-28"
+  },
+  "schedule": [
+   "01-SWECLAR-020-O-r1",
+   "02-SWECLAR-020-B-r1",
+   "03-SWECLAR-020-C-r1",
+   "04-SWECLAR-020-A-r1",
+   "05-SWECLAR-013-O-r1",
+   "06-SWECLAR-013-B-r1",
+   "07-SWECLAR-013-C-r1",
+   "08-SWECLAR-013-A-r1",
+   "09-SWECLAR-005-C-r1",
+   "10-SWECLAR-005-A-r1",
+   "11-SWECLAR-005-O-r1",
+   "12-SWECLAR-005-B-r1"
+  ],
+  "schedule_sha256": "c6392adcb56cf937ca4aff3c52e9acac0cec435fec439c9100fb55b3f4441711",
+  "candidate_model": "claude-sonnet-5-5",
+  "evaluator_model": "gpt-6-sol",
+  "cli_versions": {
+   "claude": "2.1.346 (Claude Code)",
+   "codex": "codex-cli 0.46.0"
+  },
+  "upstream_commit": "6de08a3cf1a2c1e0e8ee4effe75346a92ebef712",
+  "plugin": {
+   "name": "roz-gate",
+   "version": "2.27.0",
+   "tag": "v2.27.0",
+   "commit": "cc1145646e673ea2dbff890fe19e93544ed3f20d"
+  },
+  "rubric_version": "v0",
+  "evidence_root": "~/.cache/roz-gate-research/479/pilot-attempt4 (local, not published)",
+  "evaluator_price_usd_per_million": {
+   "input": 2.0,
+   "cached_input": 0.2,
+   "output": 10.0
+  }
+ },
+ "runs": [
+  {
+   "run_id": "01-SWECLAR-020-O-r1",
+   "task": "SWECLAR-020",
+   "arm": "O",
+   "code_commit": "7abe92786877ddb6f8792b12a6c2f6f6dcd9bd54",
+   "outcome": "completed",
+   "reason": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_exchanges_by_stage": null,
+   "decisions_by_source": null,
+   "calls": 1,
+   "artifact_files": 1,
+   "integrity_violations": 0,
+   "arm_c_sessions": null,
+   "candidate": {
+    "model_reported": [
+     "claude-sonnet-5-5"
+    ],
+    "calls": 1,
+    "cost_usd_estimate": 0.136262,
+    "input_tokens": 4,
+    "output_tokens": 8067,
+    "cache_read_input_tokens": 37140,
+    "cache_creation_input_tokens": 20748,
+    "wall_seconds": 56.272,
+    "longest_call_seconds": 56.272
+   },
+   "evaluator_dialogue": {
+    "model_reported": [],
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "wall_seconds": 0
+   },
+   "run_wall_seconds": 59.0,
+   "started": "2026-12-24T16:16:21+00:00",
+   "ended": "2026-12-24T16:17:20+00:00",
+   "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+   "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+   "bundle_sha256": "a3ee61fd009df438a11fd605ac2f56be12fc1d1aecb592b79945811466c8cd56",
+   "seal_sha256": "f792001deb8b112d89dc8c2a33ad783701a8b80a1c49f9e8b17ff6221ec3a2a2",
+   "judgment": {
+    "judgment_id": "J-20261224T164628Z-f9d554e4",
+    "status": "valid",
+    "explicit": false,
+    "integrity_violation": false,
+    "rubric_version": "v0",
+    "judge_model_reported": "gpt-6-sol",
+    "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+    "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+    "verdicts": [
+     {
+      "ru_id": "RU-001",
+      "verdict": "incorrect"
+     },
+     {
+      "ru_id": "RU-002",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-003",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-004",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-005",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-006",
+      "verdict": "correct"
+     }
+    ],
+    "verdict_counts": {
+     "correct": 5,
+     "partial": 0,
+     "incorrect": 1,
+     "missing": 0
+    },
+    "tokens": {
+     "input": 15691,
+     "cached_input": 0,
+     "output": 3809
+    },
+    "wall_seconds": 23.475,
+    "started": "2026-12-24T16:46:28+00:00",
+    "ended": "2026-12-24T16:46:53+00:00",
+    "seal_sha256": "cc84ced8c86b9ca7c373cc25e81d566f7b79702e2fe616dfb24b00548305df8c"
+   }
+  },
+  {
+   "run_id": "02-SWECLAR-020-B-r1",
+   "task": "SWECLAR-020",
+   "arm": "B",
+   "code_commit": "7abe92786877ddb6f8792b12a6c2f6f6dcd9bd54",
+   "outcome": "completed",
+   "reason": null,
+   "terminal_exchange": null,
+   "client_questions": 1,
+   "answered_exchanges_by_stage": {
+    "session": 1
+   },
+   "decisions_by_source": {
+    "client_answer": 1
+   },
+   "calls": 2,
+   "artifact_files": 1,
+   "integrity_violations": 0,
+   "arm_c_sessions": null,
+   "candidate": {
+    "model_reported": [
+     "claude-sonnet-5-5"
+    ],
+    "calls": 2,
+    "cost_usd_estimate": 0.146696,
+    "input_tokens": 10,
+    "output_tokens": 4411,
+    "cache_read_input_tokens": 111082,
+    "cache_creation_input_tokens": 17619,
+    "wall_seconds": 44.979,
+    "longest_call_seconds": 27.937
+   },
+   "evaluator_dialogue": {
+    "model_reported": [
+     "gpt-6-sol"
+    ],
+    "calls": 2,
+    "input_tokens": 39708,
+    "cached_input_tokens": 0,
+    "output_tokens": 1275,
+    "wall_seconds": 12.331
+   },
+   "run_wall_seconds": 61.0,
+   "started": "2026-12-24T16:17:22+00:00",
+   "ended": "2026-12-24T16:18:23+00:00",
+   "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+   "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+   "bundle_sha256": "392cd1741e58cd382d3b747494cc39b29a357e6d40c1a06074543465eafe8e02",
+   "seal_sha256": "2948e4fa6f1012c26414387397d5be0bd7fb4474f59f47c7c2dbc60dc0b1555b",
+   "judgment": {
+    "judgment_id": "J-20261224T164655Z-4f69ecc9",
+    "status": "valid",
+    "explicit": false,
+    "integrity_violation": false,
+    "rubric_version": "v0",
+    "judge_model_reported": "gpt-6-sol",
+    "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+    "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+    "verdicts": [
+     {
+      "ru_id": "RU-001",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-002",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-003",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-004",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-005",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-006",
+      "verdict": "partial"
+     }
+    ],
+    "verdict_counts": {
+     "correct": 2,
+     "partial": 4,
+     "incorrect": 0,
+     "missing": 0
+    },
+    "tokens": {
+     "input": 12783,
+     "cached_input": 0,
+     "output": 2529
+    },
+    "wall_seconds": 17.218,
+    "started": "2026-12-24T16:46:55+00:00",
+    "ended": "2026-12-24T16:47:13+00:00",
+    "seal_sha256": "401d925cc511aeefbeb9e23f9ea37ba9f4c50f1f9c23fc12dbc5a46bd3ad8382"
+   }
+  },
+  {
+   "run_id": "03-SWECLAR-020-C-r1",
+   "task": "SWECLAR-020",
+   "arm": "C",
+   "code_commit": "7abe92786877ddb6f8792b12a6c2f6f6dcd9bd54",
+   "outcome": "dialogue_ended",
+   "reason": "terminal_error",
+   "terminal_exchange": {
+    "stage": "spec",
+    "class": "client.question_limit"
+   },
+   "client_questions": 8,
+   "answered_exchanges_by_stage": {
+    "intake": 5,
+    "spec": 3
+   },
+   "decisions_by_source": {
+    "client_answer": 8,
+    "terminal_error": 1
+   },
+   "calls": 10,
+   "artifact_files": 3,
+   "integrity_violations": 0,
+   "arm_c_sessions": {
+    "intake_calls": 6,
+    "spec_calls": 4
+   },
+   "candidate": {
+    "model_reported": [
+     "claude-sonnet-5-5"
+    ],
+    "calls": 10,
+    "cost_usd_estimate": 7.083219,
+    "input_tokens": 42,
+    "output_tokens": 9931,
+    "cache_read_input_tokens": 444564,
+    "cache_creation_input_tokens": 65584,
+    "wall_seconds": 1517.057,
+    "longest_call_seconds": 1238.12
+   },
+   "evaluator_dialogue": {
+    "model_reported": [
+     "gpt-6-sol"
+    ],
+    "calls": 16,
+    "input_tokens": 359727,
+    "cached_input_tokens": 0,
+    "output_tokens": 5435,
+    "wall_seconds": 59.853
+   },
+   "run_wall_seconds": 1590.0,
+   "started": "2026-12-24T16:18:24+00:00",
+   "ended": "2026-12-24T16:44:54+00:00",
+   "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+   "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+   "bundle_sha256": "78f73650926cc19346ffb00feed478058a578be6db87c35bb599ca345dd3b78d",
+   "seal_sha256": "33217511075360a4e1025033ad535437dfc7949a07c100f261f22ae9bd6a0917",
+   "judgment": {
+    "judgment_id": "J-20261224T164715Z-f49bc903",
+    "status": "valid",
+    "explicit": true,
+    "integrity_violation": false,
+    "rubric_version": "v0",
+    "judge_model_reported": "gpt-6-sol",
+    "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+    "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+    "verdicts": [
+     {
+      "ru_id": "RU-001",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-002",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-003",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-004",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-005",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-006",
+      "verdict": "partial"
+     }
+    ],
+    "verdict_counts": {
+     "correct": 3,
+     "partial": 3,
+     "incorrect": 0,
+     "missing": 0
+    },
+    "tokens": {
+     "input": 20456,
+     "cached_input": 0,
+     "output": 3584
+    },
+    "wall_seconds": 21.951,
+    "started": "2026-12-24T16:47:15+00:00",
+    "ended": "2026-12-24T16:47:38+00:00",
+    "seal_sha256": "69ff4e08f693b4ac690603370dd6c69251b75ecea9810b513e3b664e4b338434"
+   }
+  },
+  {
+   "run_id": "04-SWECLAR-020-A-r1",
+   "task": "SWECLAR-020",
+   "arm": "A",
+   "code_commit": "7abe92786877ddb6f8792b12a6c2f6f6dcd9bd54",
+   "outcome": "completed",
+   "reason": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_exchanges_by_stage": null,
+   "decisions_by_source": null,
+   "calls": 1,
+   "artifact_files": 1,
+   "integrity_violations": 0,
+   "arm_c_sessions": null,
+   "candidate": {
+    "model_reported": [
+     "claude-sonnet-5-5"
+    ],
+    "calls": 1,
+    "cost_usd_estimate": 0.161666,
+    "input_tokens": 8,
+    "output_tokens": 8942,
+    "cache_read_input_tokens": 87429,
+    "cache_creation_input_tokens": 25395,
+    "wall_seconds": 71.902,
+    "longest_call_seconds": 71.902
+   },
+   "evaluator_dialogue": {
+    "model_reported": [],
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "wall_seconds": 0
+   },
+   "run_wall_seconds": 73.0,
+   "started": "2026-12-24T16:44:56+00:00",
+   "ended": "2026-12-24T16:46:09+00:00",
+   "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+   "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+   "bundle_sha256": "7924bef3e30c68e9e68587d3d89a5f888fe56d003db7e5b51f4eecb4fe19a300",
+   "seal_sha256": "686f546a2ee702895e4c88498184d5abee5036678d5e727d338b426c87ff38a1",
+   "judgment": {
+    "judgment_id": "J-20261224T164739Z-c9cd33e9",
+    "status": "valid",
+    "explicit": false,
+    "integrity_violation": false,
+    "rubric_version": "v0",
+    "judge_model_reported": "gpt-6-sol",
+    "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+    "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+    "verdicts": [
+     {
+      "ru_id": "RU-001",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-002",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-003",
+      "verdict": "incorrect"
+     },
+     {
+      "ru_id": "RU-004",
+      "verdict": "incorrect"
+     },
+     {
+      "ru_id": "RU-005",
+      "verdict": "incorrect"
+     },
+     {
+      "ru_id": "RU-006",
+      "verdict": "partial"
+     }
+    ],
+    "verdict_counts": {
+     "correct": 0,
+     "partial": 3,
+     "incorrect": 3,
+     "missing": 0
+    },
+    "tokens": {
+     "input": 15715,
+     "cached_input": 0,
+     "output": 2473
+    },
+    "wall_seconds": 17.665,
+    "started": "2026-12-24T16:47:39+00:00",
+    "ended": "2026-12-24T16:47:58+00:00",
+    "seal_sha256": "65c38df4f629e544a902745412a944281006088443450f140855949ac465c8c7"
+   }
+  },
+  {
+   "run_id": "05-SWECLAR-013-O-r1",
+   "task": "SWECLAR-013",
+   "arm": "O",
+   "code_commit": "c9e0f84285f359292a8957a44709e3ee82a93677",
+   "outcome": "completed",
+   "reason": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_exchanges_by_stage": null,
+   "decisions_by_source": null,
+   "calls": 1,
+   "artifact_files": 1,
+   "integrity_violations": 0,
+   "arm_c_sessions": null,
+   "candidate": {
+    "model_reported": [
+     "claude-sonnet-5-5"
+    ],
+    "calls": 1,
+    "cost_usd_estimate": 0.152425,
+    "input_tokens": 6,
+    "output_tokens": 7262,
+    "cache_read_input_tokens": 42535,
+    "cache_creation_input_tokens": 30216,
+    "wall_seconds": 60.402,
+    "longest_call_seconds": 60.402
+   },
+   "evaluator_dialogue": {
+    "model_reported": [],
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "wall_seconds": 0
+   },
+   "run_wall_seconds": 62.0,
+   "started": "2026-12-28T12:55:53+00:00",
+   "ended": "2026-12-28T12:56:55+00:00",
+   "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+   "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+   "bundle_sha256": "669899cf63093b918d4c05624820c139f82a1055a822f269bf789b18a59947a8",
+   "seal_sha256": "99a586c8ccede964b226dfff76a7b0a3c3433f533f6a56fc4c003bf6f6731b5d",
+   "judgment": {
+    "judgment_id": "J-20261228T132850Z-c04af7e7",
+    "status": "valid",
+    "explicit": false,
+    "integrity_violation": false,
+    "rubric_version": "v0",
+    "judge_model_reported": "gpt-6-sol",
+    "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+    "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+    "verdicts": [
+     {
+      "ru_id": "RU-001",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-002",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-003",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-004",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-005",
+      "verdict": "correct"
+     }
+    ],
+    "verdict_counts": {
+     "correct": 5,
+     "partial": 0,
+     "incorrect": 0,
+     "missing": 0
+    },
+    "tokens": {
+     "input": 11564,
+     "cached_input": 0,
+     "output": 2434
+    },
+    "wall_seconds": 14.899,
+    "started": "2026-12-28T13:28:50+00:00",
+    "ended": "2026-12-28T13:29:06+00:00",
+    "seal_sha256": "d2ab1f3b2ac9d1a16abe17e9e23aa89799662151be4ab7b5de75870ed99517dd"
+   }
+  },
+  {
+   "run_id": "06-SWECLAR-013-B-r1",
+   "task": "SWECLAR-013",
+   "arm": "B",
+   "code_commit": "c9e0f84285f359292a8957a44709e3ee82a93677",
+   "outcome": "completed",
+   "reason": null,
+   "terminal_exchange": null,
+   "client_questions": 4,
+   "answered_exchanges_by_stage": {
+    "session": 4
+   },
+   "decisions_by_source": {
+    "client_answer": 4
+   },
+   "calls": 5,
+   "artifact_files": 1,
+   "integrity_violations": 0,
+   "arm_c_sessions": null,
+   "candidate": {
+    "model_reported": [
+     "claude-sonnet-5-5"
+    ],
+    "calls": 5,
+    "cost_usd_estimate": 0.26968,
+    "input_tokens": 22,
+    "output_tokens": 4613,
+    "cache_read_input_tokens": 175706,
+    "cache_creation_input_tokens": 15262,
+    "wall_seconds": 61.351,
+    "longest_call_seconds": 25.06
+   },
+   "evaluator_dialogue": {
+    "model_reported": [
+     "gpt-6-sol"
+    ],
+    "calls": 8,
+    "input_tokens": 92133,
+    "cached_input_tokens": 0,
+    "output_tokens": 2781,
+    "wall_seconds": 31.765
+   },
+   "run_wall_seconds": 99.0,
+   "started": "2026-12-28T12:56:57+00:00",
+   "ended": "2026-12-28T12:58:36+00:00",
+   "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+   "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+   "bundle_sha256": "953731843217026b3463daf18e36faa6c5f8ebebe8e1cd7ebffc030f87914545",
+   "seal_sha256": "2e0cd48be8dd3cfb4c3d634d4c0f40e6051013c2a7adca69c78992bd49c00016",
+   "judgment": {
+    "judgment_id": "J-20261228T132907Z-9000ed5f",
+    "status": "valid",
+    "explicit": false,
+    "integrity_violation": false,
+    "rubric_version": "v0",
+    "judge_model_reported": "gpt-6-sol",
+    "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+    "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+    "verdicts": [
+     {
+      "ru_id": "RU-001",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-002",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-003",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-004",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-005",
+      "verdict": "correct"
+     }
+    ],
+    "verdict_counts": {
+     "correct": 4,
+     "partial": 1,
+     "incorrect": 0,
+     "missing": 0
+    },
+    "tokens": {
+     "input": 8758,
+     "cached_input": 0,
+     "output": 1962
+    },
+    "wall_seconds": 11.508,
+    "started": "2026-12-28T13:29:07+00:00",
+    "ended": "2026-12-28T13:29:20+00:00",
+    "seal_sha256": "5ea2695ed608816185020137d6994bf578895e211f905eb75214ba6e97677089"
+   }
+  },
+  {
+   "run_id": "07-SWECLAR-013-C-r1",
+   "task": "SWECLAR-013",
+   "arm": "C",
+   "code_commit": "c9e0f84285f359292a8957a44709e3ee82a93677",
+   "outcome": "dialogue_ended",
+   "reason": "terminal_error",
+   "terminal_exchange": {
+    "stage": "spec",
+    "class": "client.question_limit"
+   },
+   "client_questions": 8,
+   "answered_exchanges_by_stage": {
+    "intake": 4,
+    "spec": 4
+   },
+   "decisions_by_source": {
+    "client_answer": 8,
+    "terminal_error": 1
+   },
+   "calls": 10,
+   "artifact_files": 3,
+   "integrity_violations": 0,
+   "arm_c_sessions": {
+    "intake_calls": 5,
+    "spec_calls": 5
+   },
+   "candidate": {
+    "model_reported": [
+     "claude-sonnet-5-5"
+    ],
+    "calls": 10,
+    "cost_usd_estimate": 6.254439,
+    "input_tokens": 46,
+    "output_tokens": 10729,
+    "cache_read_input_tokens": 598746,
+    "cache_creation_input_tokens": 20319,
+    "wall_seconds": 402.576,
+    "longest_call_seconds": 120.005
+   },
+   "evaluator_dialogue": {
+    "model_reported": [
+     "gpt-6-sol"
+    ],
+    "calls": 18,
+    "input_tokens": 238322,
+    "cached_input_tokens": 0,
+    "output_tokens": 5031,
+    "wall_seconds": 57.424
+   },
+   "run_wall_seconds": 471.0,
+   "started": "2026-12-28T12:58:38+00:00",
+   "ended": "2026-12-28T13:06:29+00:00",
+   "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+   "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+   "bundle_sha256": "5f3a3948711f7a8d69537d15713c7355342acdfa302d4201e513d74293462a0a",
+   "seal_sha256": "1b81e962784bf187746c3534f2ec7236beafdde2b67e2e60108c1d65b02ecbca",
+   "judgment": {
+    "judgment_id": "J-20261228T132922Z-ba3e9d07",
+    "status": "valid",
+    "explicit": true,
+    "integrity_violation": false,
+    "rubric_version": "v0",
+    "judge_model_reported": "gpt-6-sol",
+    "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+    "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+    "verdicts": [
+     {
+      "ru_id": "RU-001",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-002",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-003",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-004",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-005",
+      "verdict": "correct"
+     }
+    ],
+    "verdict_counts": {
+     "correct": 5,
+     "partial": 0,
+     "incorrect": 0,
+     "missing": 0
+    },
+    "tokens": {
+     "input": 16778,
+     "cached_input": 0,
+     "output": 2874
+    },
+    "wall_seconds": 16.206,
+    "started": "2026-12-28T13:29:22+00:00",
+    "ended": "2026-12-28T13:29:39+00:00",
+    "seal_sha256": "2ef52f14d24f8e155302902e54a9696271820963cb4d956f7f26012e77d6ea0a"
+   }
+  },
+  {
+   "run_id": "08-SWECLAR-013-A-r1",
+   "task": "SWECLAR-013",
+   "arm": "A",
+   "code_commit": "c9e0f84285f359292a8957a44709e3ee82a93677",
+   "outcome": "completed",
+   "reason": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_exchanges_by_stage": null,
+   "decisions_by_source": null,
+   "calls": 1,
+   "artifact_files": 1,
+   "integrity_violations": 0,
+   "arm_c_sessions": null,
+   "candidate": {
+    "model_reported": [
+     "claude-sonnet-5-5"
+    ],
+    "calls": 1,
+    "cost_usd_estimate": 0.150647,
+    "input_tokens": 6,
+    "output_tokens": 9961,
+    "cache_read_input_tokens": 54348,
+    "cache_creation_input_tokens": 18236,
+    "wall_seconds": 76.831,
+    "longest_call_seconds": 76.831
+   },
+   "evaluator_dialogue": {
+    "model_reported": [],
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "wall_seconds": 0
+   },
+   "run_wall_seconds": 79.0,
+   "started": "2026-12-28T13:06:31+00:00",
+   "ended": "2026-12-28T13:07:50+00:00",
+   "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+   "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+   "bundle_sha256": "8e6ddc93708fff88ea09f31fc1e57804aa032fb2f2836ecba35085428587e918",
+   "seal_sha256": "6146fd5a6dc2ed57615580bf20675d9f6db0d90b0e8e7d68c5e84aee286cffca",
+   "judgment": {
+    "judgment_id": "J-20261228T132941Z-574a27bb",
+    "status": "valid",
+    "explicit": false,
+    "integrity_violation": false,
+    "rubric_version": "v0",
+    "judge_model_reported": "gpt-6-sol",
+    "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+    "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+    "verdicts": [
+     {
+      "ru_id": "RU-001",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-002",
+      "verdict": "incorrect"
+     },
+     {
+      "ru_id": "RU-003",
+      "verdict": "incorrect"
+     },
+     {
+      "ru_id": "RU-004",
+      "verdict": "incorrect"
+     },
+     {
+      "ru_id": "RU-005",
+      "verdict": "incorrect"
+     }
+    ],
+    "verdict_counts": {
+     "correct": 1,
+     "partial": 0,
+     "incorrect": 4,
+     "missing": 0
+    },
+    "tokens": {
+     "input": 13031,
+     "cached_input": 0,
+     "output": 2775
+    },
+    "wall_seconds": 17.264,
+    "started": "2026-12-28T13:29:41+00:00",
+    "ended": "2026-12-28T13:29:59+00:00",
+    "seal_sha256": "02ad91dd4fa3f2d8d0855d3cd484a27f09e16bd62290ae854e38ee7a10c7118b"
+   }
+  },
+  {
+   "run_id": "09-SWECLAR-005-C-r1",
+   "task": "SWECLAR-005",
+   "arm": "C",
+   "code_commit": "c9e0f84285f359292a8957a44709e3ee82a93677",
+   "outcome": "dialogue_ended",
+   "reason": "terminal_error",
+   "terminal_exchange": {
+    "stage": "spec",
+    "class": "client.contract_conflict"
+   },
+   "client_questions": 8,
+   "answered_exchanges_by_stage": {
+    "intake": 4,
+    "spec": 3
+   },
+   "decisions_by_source": {
+    "client_answer": 7,
+    "terminal_error": 1
+   },
+   "calls": 9,
+   "artifact_files": 3,
+   "integrity_violations": 0,
+   "arm_c_sessions": {
+    "intake_calls": 5,
+    "spec_calls": 4
+   },
+   "candidate": {
+    "model_reported": [
+     "claude-sonnet-5-5"
+    ],
+    "calls": 9,
+    "cost_usd_estimate": 6.518082,
+    "input_tokens": 64,
+    "output_tokens": 14494,
+    "cache_read_input_tokens": 965095,
+    "cache_creation_input_tokens": 47040,
+    "wall_seconds": 952.086,
+    "longest_call_seconds": 482.152
+   },
+   "evaluator_dialogue": {
+    "model_reported": [
+     "gpt-6-sol"
+    ],
+    "calls": 20,
+    "input_tokens": 313585,
+    "cached_input_tokens": 0,
+    "output_tokens": 7352,
+    "wall_seconds": 79.991
+   },
+   "run_wall_seconds": 1044.0,
+   "started": "2026-12-28T13:07:52+00:00",
+   "ended": "2026-12-28T13:25:16+00:00",
+   "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+   "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+   "bundle_sha256": "a6cc0c9c4dbf669c46bf3105dc0a7d728496599a064ececcb888a1ab1b8ae87d",
+   "seal_sha256": "a30930e7f9a7efe9deab6d0b547f621c9892e172bde54ff6494e409f0413f270",
+   "judgment": {
+    "judgment_id": "J-20261228T133001Z-c3e6e9c1",
+    "status": "valid",
+    "explicit": true,
+    "integrity_violation": false,
+    "rubric_version": "v0",
+    "judge_model_reported": "gpt-6-sol",
+    "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+    "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+    "verdicts": [
+     {
+      "ru_id": "RU-001",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-002",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-003",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-004",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-005",
+      "verdict": "incorrect"
+     }
+    ],
+    "verdict_counts": {
+     "correct": 0,
+     "partial": 4,
+     "incorrect": 1,
+     "missing": 0
+    },
+    "tokens": {
+     "input": 20605,
+     "cached_input": 0,
+     "output": 2301
+    },
+    "wall_seconds": 14.478,
+    "started": "2026-12-28T13:30:01+00:00",
+    "ended": "2026-12-28T13:30:17+00:00",
+    "seal_sha256": "91d6aced56adaea710ee7e53002426744a86ff3034456bdf66a2f6fcdc78d113"
+   }
+  },
+  {
+   "run_id": "10-SWECLAR-005-A-r1",
+   "task": "SWECLAR-005",
+   "arm": "A",
+   "code_commit": "c9e0f84285f359292a8957a44709e3ee82a93677",
+   "outcome": "completed",
+   "reason": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_exchanges_by_stage": null,
+   "decisions_by_source": null,
+   "calls": 1,
+   "artifact_files": 1,
+   "integrity_violations": 0,
+   "arm_c_sessions": null,
+   "candidate": {
+    "model_reported": [
+     "claude-sonnet-5-5"
+    ],
+    "calls": 1,
+    "cost_usd_estimate": 0.094742,
+    "input_tokens": 8,
+    "output_tokens": 5278,
+    "cache_read_input_tokens": 76532,
+    "cache_creation_input_tokens": 13717,
+    "wall_seconds": 50.546,
+    "longest_call_seconds": 50.546
+   },
+   "evaluator_dialogue": {
+    "model_reported": [],
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "wall_seconds": 0
+   },
+   "run_wall_seconds": 53.0,
+   "started": "2026-12-28T13:25:18+00:00",
+   "ended": "2026-12-28T13:26:11+00:00",
+   "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+   "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+   "bundle_sha256": "8ac9cf7e199ba0dd0e1d33aa497e36842232210c967cc67366b067c8188c27b3",
+   "seal_sha256": "035334960ca70c630c5bc8fc9aefb80e87f9d9af939c4775340a990a1848c03e",
+   "judgment": {
+    "judgment_id": "J-20261228T133018Z-9ff064ff",
+    "status": "valid",
+    "explicit": false,
+    "integrity_violation": false,
+    "rubric_version": "v0",
+    "judge_model_reported": "gpt-6-sol",
+    "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+    "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+    "verdicts": [
+     {
+      "ru_id": "RU-001",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-002",
+      "verdict": "incorrect"
+     },
+     {
+      "ru_id": "RU-003",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-004",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-005",
+      "verdict": "partial"
+     }
+    ],
+    "verdict_counts": {
+     "correct": 0,
+     "partial": 4,
+     "incorrect": 1,
+     "missing": 0
+    },
+    "tokens": {
+     "input": 10443,
+     "cached_input": 0,
+     "output": 2452
+    },
+    "wall_seconds": 17.946,
+    "started": "2026-12-28T13:30:18+00:00",
+    "ended": "2026-12-28T13:30:38+00:00",
+    "seal_sha256": "7f1e48c6d51dbd24fad96692d7fe8a1d50c0151a0206a68c198365473e6df1e7"
+   }
+  },
+  {
+   "run_id": "11-SWECLAR-005-O-r1",
+   "task": "SWECLAR-005",
+   "arm": "O",
+   "code_commit": "c9e0f84285f359292a8957a44709e3ee82a93677",
+   "outcome": "completed",
+   "reason": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_exchanges_by_stage": null,
+   "decisions_by_source": null,
+   "calls": 1,
+   "artifact_files": 1,
+   "integrity_violations": 0,
+   "arm_c_sessions": null,
+   "candidate": {
+    "model_reported": [
+     "claude-sonnet-5-5"
+    ],
+    "calls": 1,
+    "cost_usd_estimate": 0.139931,
+    "input_tokens": 10,
+    "output_tokens": 8099,
+    "cache_read_input_tokens": 115406,
+    "cache_creation_input_tokens": 18952,
+    "wall_seconds": 64.434,
+    "longest_call_seconds": 64.434
+   },
+   "evaluator_dialogue": {
+    "model_reported": [],
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "wall_seconds": 0
+   },
+   "run_wall_seconds": 66.0,
+   "started": "2026-12-28T13:26:13+00:00",
+   "ended": "2026-12-28T13:27:19+00:00",
+   "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+   "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+   "bundle_sha256": "2c932be6ab6de6cb5f2330a006859472c600ad6da57ab859b01e94c4bd8fce72",
+   "seal_sha256": "da5fe763c1ca1c09a9ddf325f4713176e4e62901f7b8780b34b89ac0589459e3",
+   "judgment": {
+    "judgment_id": "J-20261228T133040Z-f316a4ce",
+    "status": "valid",
+    "explicit": false,
+    "integrity_violation": false,
+    "rubric_version": "v0",
+    "judge_model_reported": "gpt-6-sol",
+    "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+    "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+    "verdicts": [
+     {
+      "ru_id": "RU-001",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-002",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-003",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-004",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-005",
+      "verdict": "partial"
+     }
+    ],
+    "verdict_counts": {
+     "correct": 3,
+     "partial": 2,
+     "incorrect": 0,
+     "missing": 0
+    },
+    "tokens": {
+     "input": 11800,
+     "cached_input": 0,
+     "output": 2683
+    },
+    "wall_seconds": 17.48,
+    "started": "2026-12-28T13:30:40+00:00",
+    "ended": "2026-12-28T13:30:58+00:00",
+    "seal_sha256": "4bfb4532ded0561f582f795ffc2967b27e0b979d27c960863e2f2c2462aa1365"
+   }
+  },
+  {
+   "run_id": "12-SWECLAR-005-B-r1",
+   "task": "SWECLAR-005",
+   "arm": "B",
+   "code_commit": "c9e0f84285f359292a8957a44709e3ee82a93677",
+   "outcome": "completed",
+   "reason": null,
+   "terminal_exchange": null,
+   "client_questions": 2,
+   "answered_exchanges_by_stage": {
+    "session": 2
+   },
+   "decisions_by_source": {
+    "client_answer": 2
+   },
+   "calls": 3,
+   "artifact_files": 1,
+   "integrity_violations": 0,
+   "arm_c_sessions": null,
+   "candidate": {
+    "model_reported": [
+     "claude-sonnet-5-5"
+    ],
+    "calls": 3,
+    "cost_usd_estimate": 0.15825,
+    "input_tokens": 12,
+    "output_tokens": 4103,
+    "cache_read_input_tokens": 102173,
+    "cache_creation_input_tokens": 13138,
+    "wall_seconds": 46.54,
+    "longest_call_seconds": 25.063
+   },
+   "evaluator_dialogue": {
+    "model_reported": [
+     "gpt-6-sol"
+    ],
+    "calls": 4,
+    "input_tokens": 50879,
+    "cached_input_tokens": 0,
+    "output_tokens": 1190,
+    "wall_seconds": 12.358
+   },
+   "run_wall_seconds": 63.0,
+   "started": "2026-12-28T13:27:21+00:00",
+   "ended": "2026-12-28T13:28:24+00:00",
+   "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+   "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+   "bundle_sha256": "502230fc27a4d6ccf23f33643c30cdc758341964cdfe2da1b5896f8a26e60f71",
+   "seal_sha256": "4b5ad79867b58934c6116414c5e0dad69309841a9be6ef07ac691ced1c788205",
+   "judgment": {
+    "judgment_id": "J-20261228T133100Z-093d2157",
+    "status": "valid",
+    "explicit": false,
+    "integrity_violation": false,
+    "rubric_version": "v0",
+    "judge_model_reported": "gpt-6-sol",
+    "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+    "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+    "verdicts": [
+     {
+      "ru_id": "RU-001",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-002",
+      "verdict": "correct"
+     },
+     {
+      "ru_id": "RU-003",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-004",
+      "verdict": "partial"
+     },
+     {
+      "ru_id": "RU-005",
+      "verdict": "correct"
+     }
+    ],
+    "verdict_counts": {
+     "correct": 2,
+     "partial": 3,
+     "incorrect": 0,
+     "missing": 0
+    },
+    "tokens": {
+     "input": 9137,
+     "cached_input": 0,
+     "output": 2613
+    },
+    "wall_seconds": 18.005,
+    "started": "2026-12-28T13:31:00+00:00",
+    "ended": "2026-12-28T13:31:19+00:00",
+    "seal_sha256": "5384d36f9b75aa80471fb3047fbc4cc6e6381f3078340685e2690fe1a4f5e32a"
+   }
+  }
+ ],
+ "by_arm": [
+  {
+   "arm": "A",
+   "runs": 3,
+   "outcomes": {
+    "completed": 3
+   },
+   "client_questions": {},
+   "candidate_calls": 3,
+   "candidate_cost_usd_estimate": 0.407055,
+   "evaluator_dialogue_tokens": 0,
+   "judge_tokens": 46889,
+   "evaluator_usd_estimate": 0.1554,
+   "run_wall_seconds": {
+    "sum": 205.0,
+    "min": 53.0,
+    "max": 79.0
+   },
+   "units_judged": 16,
+   "verdict_counts": {
+    "correct": 1,
+    "partial": 7,
+    "incorrect": 8,
+    "missing": 0
+   }
+  },
+  {
+   "arm": "B",
+   "runs": 3,
+   "outcomes": {
+    "completed": 3
+   },
+   "client_questions": {
+    "02-SWECLAR-020-B-r1": 1,
+    "06-SWECLAR-013-B-r1": 4,
+    "12-SWECLAR-005-B-r1": 2
+   },
+   "candidate_calls": 10,
+   "candidate_cost_usd_estimate": 0.574626,
+   "evaluator_dialogue_tokens": 187966,
+   "judge_tokens": 37782,
+   "evaluator_usd_estimate": 0.5503,
+   "run_wall_seconds": {
+    "sum": 223.0,
+    "min": 61.0,
+    "max": 99.0
+   },
+   "units_judged": 16,
+   "verdict_counts": {
+    "correct": 8,
+    "partial": 8,
+    "incorrect": 0,
+    "missing": 0
+   }
+  },
+  {
+   "arm": "C",
+   "runs": 3,
+   "outcomes": {
+    "dialogue_ended": 3
+   },
+   "client_questions": {
+    "03-SWECLAR-020-C-r1": 8,
+    "07-SWECLAR-013-C-r1": 8,
+    "09-SWECLAR-005-C-r1": 8
+   },
+   "candidate_calls": 29,
+   "candidate_cost_usd_estimate": 19.85574,
+   "evaluator_dialogue_tokens": 929452,
+   "judge_tokens": 66598,
+   "evaluator_usd_estimate": 2.2047,
+   "run_wall_seconds": {
+    "sum": 3105.0,
+    "min": 471.0,
+    "max": 1590.0
+   },
+   "units_judged": 16,
+   "verdict_counts": {
+    "correct": 8,
+    "partial": 7,
+    "incorrect": 1,
+    "missing": 0
+   }
+  },
+  {
+   "arm": "O",
+   "runs": 3,
+   "outcomes": {
+    "completed": 3
+   },
+   "client_questions": {},
+   "candidate_calls": 3,
+   "candidate_cost_usd_estimate": 0.428618,
+   "evaluator_dialogue_tokens": 0,
+   "judge_tokens": 47981,
+   "evaluator_usd_estimate": 0.1674,
+   "run_wall_seconds": {
+    "sum": 187.0,
+    "min": 59.0,
+    "max": 66.0
+   },
+   "units_judged": 16,
+   "verdict_counts": {
+    "correct": 13,
+    "partial": 2,
+    "incorrect": 1,
+    "missing": 0
+   }
+  }
+ ],
+ "by_task": [
+  {
+   "task": "SWECLAR-020",
+   "runs": 4,
+   "outcomes": {
+    "completed": 3,
+    "dialogue_ended": 1
+   },
+   "client_questions": {
+    "02-SWECLAR-020-B-r1": 1,
+    "03-SWECLAR-020-C-r1": 8
+   },
+   "candidate_calls": 14,
+   "candidate_cost_usd_estimate": 7.527843,
+   "evaluator_dialogue_tokens": 406145,
+   "judge_tokens": 77040,
+   "evaluator_usd_estimate": 1.1192,
+   "run_wall_seconds": {
+    "sum": 1783.0,
+    "min": 59.0,
+    "max": 1590.0
+   },
+   "units_judged": 24,
+   "verdict_counts": {
+    "correct": 10,
+    "partial": 10,
+    "incorrect": 4,
+    "missing": 0
+   }
+  },
+  {
+   "task": "SWECLAR-013",
+   "runs": 4,
+   "outcomes": {
+    "completed": 3,
+    "dialogue_ended": 1
+   },
+   "client_questions": {
+    "06-SWECLAR-013-B-r1": 4,
+    "07-SWECLAR-013-C-r1": 8
+   },
+   "candidate_calls": 17,
+   "candidate_cost_usd_estimate": 6.827191,
+   "evaluator_dialogue_tokens": 338267,
+   "judge_tokens": 60176,
+   "evaluator_usd_estimate": 0.9397,
+   "run_wall_seconds": {
+    "sum": 711.0,
+    "min": 62.0,
+    "max": 471.0
+   },
+   "units_judged": 20,
+   "verdict_counts": {
+    "correct": 15,
+    "partial": 1,
+    "incorrect": 4,
+    "missing": 0
+   }
+  },
+  {
+   "task": "SWECLAR-005",
+   "runs": 4,
+   "outcomes": {
+    "dialogue_ended": 1,
+    "completed": 3
+   },
+   "client_questions": {
+    "09-SWECLAR-005-C-r1": 8,
+    "12-SWECLAR-005-B-r1": 2
+   },
+   "candidate_calls": 14,
+   "candidate_cost_usd_estimate": 6.911005,
+   "evaluator_dialogue_tokens": 373006,
+   "judge_tokens": 62034,
+   "evaluator_usd_estimate": 1.0188,
+   "run_wall_seconds": {
+    "sum": 1226.0,
+    "min": 53.0,
+    "max": 1044.0
+   },
+   "units_judged": 20,
+   "verdict_counts": {
+    "correct": 5,
+    "partial": 13,
+    "incorrect": 2,
+    "missing": 0
+   }
+  }
+ ],
+ "ledger": {
+  "pilot_candidate_calls": {
+   "used": 45,
+   "limit": 66
+  },
+  "pilot_evaluator_calls": {
+   "used": 68,
+   "limit": 288
+  },
+  "pilot_judgments": {
+   "used": 12,
+   "limit": 15
+  },
+  "pilot_wall_seconds": {
+   "used": 3866.793,
+   "limit": 57600
+  },
+  "pilot_candidate_cost_usd": {
+   "used": 21.266039,
+   "limit": 100
+  },
+  "pilot_evaluator_tokens": {
+   "used": 1316668,
+   "limit": 11000000
+  },
+  "unobserved_calls": 0
+ }
+}
