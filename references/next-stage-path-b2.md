@@ -239,8 +239,8 @@ a state that looks clean.
 2. LABEL-REMOVE `status: in-spec-review` if worn — the spec round is over.
    The lock stays.
 3. **The implementation catch-up, then the amended tip into QA.** First
-   the catch-up (below, #499), so `qa` resumes on code the amendment
-   reached. Then `git fetch`, then
+   the catch-up **and its review check** (below, #499), so `qa` resumes
+   on code the amendment reached. Then `git fetch`, then
    `git worktree add $(git rev-parse --git-common-dir)/roz-gate/wt/<qa-branch> <qa-branch>`
    (a refusal — the branch is checked out elsewhere, a killed resume's
    worktree at that path included — is the STOP exit, removing nothing: the
@@ -336,7 +336,8 @@ CR's own threads are its road.
   remote at every resume, so a killed run's pushed correction still reaches
   `qa` beside the merged CR's superseded entry. Commit what it changed
   through the **commit** sub-agent and push `<spec-branch>` from the
-  returned `sha`; a clean worktree commits nothing.
+  returned `sha`; a clean worktree commits nothing. Then the review
+  check, question or none.
 - **A seat's question** — one the seat raises on a contract gap the spec
   docs leave open (B3's rule) takes exactly one of the two routes below,
   decided by what the build needed: a build that had to settle the gap in
