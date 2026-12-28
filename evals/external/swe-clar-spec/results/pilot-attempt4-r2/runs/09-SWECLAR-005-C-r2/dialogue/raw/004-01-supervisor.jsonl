@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2bd1a-5de2-79a2-818a-a285fe910e94"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft confirms the corrected proposal and authorizes the intake record without adding conflicting or unrelated requirements.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":16511,"cached_input_tokens":0,"output_tokens":71}}

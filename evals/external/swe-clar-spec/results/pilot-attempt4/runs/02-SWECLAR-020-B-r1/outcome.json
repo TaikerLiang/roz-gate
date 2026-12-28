@@ -1,0 +1,21 @@
+{
+  "run_id": "02-SWECLAR-020-B-r1",
+  "task": "SWECLAR-020",
+  "arm": "B",
+  "outcome": "completed",
+  "reason": null,
+  "calls": 2,
+  "artifact_files": 1,
+  "bundle_sha256": "392cd1741e58cd382d3b747494cc39b29a357e6d40c1a06074543465eafe8e02",
+  "dialogue": {
+    "exchanges": 1,
+    "partial_exchanges": 0,
+    "client_questions": 1,
+    "decisions_by_source": {
+      "client_answer": 1
+    },
+    "open_requests": [],
+    "unresolved": []
+  },
+  "integrity_violations": []
+}

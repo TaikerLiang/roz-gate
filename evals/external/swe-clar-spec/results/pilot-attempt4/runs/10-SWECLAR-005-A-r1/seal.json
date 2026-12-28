@@ -1,0 +1,13 @@
+{
+  "files": {
+    "artifact-manifest.json": "b0ba7aed07a971b44de4b9d7f97659ff7b8b7526403ac291f6dda814a0c7acb4",
+    "artifacts/cycle-journal.md": "b0934033289af7ea267161c39484bc414b58e4c8ce60afaa751d7a152ddfc35f",
+    "calls.json": "4cfb0db0f6f2a3dce45d6e857a885aecad2c9dbb2721af50d9ecdc28a6bad4b6",
+    "manifest.json": "59fc96b519641383c5334ded321e65aef8a1ad07b2b0f91063717de908a3b707",
+    "outcome.json": "9013f3402e25d67f91ed484467726b949ac95d023527b3d5e147ce8ba5b155fc",
+    "raw/claude/001.jsonl": "e24ee5b2c9a4de63214bc57bc69930483a96be934b331047e3243e3f6340ddc0",
+    "raw/claude/001.prompt.txt": "93ea0b66c0ebbc90b4cb8189fb2450efccf2c0b054870c69e03112d3ad12ea04",
+    "raw/claude/001.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "usage.json": "04091f46d13911bc2e1b44b08885e378063334838c60f92a41b21acb40c08fb6"
+  }
+}

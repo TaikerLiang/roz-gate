@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2a8f0-6155-7a52-896d-f69f7dfababf"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft resolves the focused precedence question consistently with staff authorization before scan lookup. It gives the correct parent, staff, and unauthenticated outcomes without adding unrelated requirements.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":24997,"cached_input_tokens":0,"output_tokens":194}}

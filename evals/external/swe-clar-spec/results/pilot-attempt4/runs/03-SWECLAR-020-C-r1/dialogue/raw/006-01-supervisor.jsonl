@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2a8ef-5cbe-7353-a07d-ff445e403b2d"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft directly answers Q3 with the correct staff response and error shape. Its parent and unauthenticated cases are accurate, relevant context.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":24369,"cached_input_tokens":0,"output_tokens":105}}

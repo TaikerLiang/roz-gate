@@ -1,5 +1,5 @@
 {
- "_note": "#479 SWE-Clar specification-artifact pilot, attempt 4: aggregates of the 12 scheduled runs and their judgments. Ids, classes, counts, usage, timing, verdicts per requirement-unit id and hashes only. The raw evidence is local and not published; the hashes identify it.",
+ "_note": "#479 SWE-Clar specification-artifact pilot, attempt 4: aggregates of the 12 scheduled runs and their judgments. Ids, classes, counts, usage, timing, verdicts per requirement-unit id and hashes only. The full sealed evidence is published beside this file, byte-identical, in pilot-attempt4/; the hashes identify it.",
  "issue": 479,
  "provenance": {
   "protocol_revision": 7,
@@ -42,7 +42,7 @@
    "commit": "cc1145646e673ea2dbff890fe19e93544ed3f20d"
   },
   "rubric_version": "v0",
-  "evidence_root": "~/.cache/roz-gate-research/479/pilot-attempt4 (local, not published)",
+  "evidence_root": "pilot-attempt4/ (a byte-identical copy of the local root ~/.cache/roz-gate-research/479/pilot-attempt4)",
   "evaluator_price_usd_per_million": {
    "input": 2.0,
    "cached_input": 0.2,

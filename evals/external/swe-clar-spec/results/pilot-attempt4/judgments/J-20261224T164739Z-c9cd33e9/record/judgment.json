@@ -1,0 +1,140 @@
+{
+  "units": [
+    {
+      "ru_id": "RU-001",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- **Roles.** `teacher` (scoped by `class_ids`), `administrator` (sees everything), `parent` (scoped by `student_ids`). Login yields an in-memory bearer token. Inactive users cannot log in, and their existing sessions are rejected (`parent-off` is the fixture example).",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- **Visibility.** `Store.visible` is the single scope rule. All reads (roster, scans, attendance) filter through it.",
+          "match": "exact"
+        }
+      ],
+      "explanation": "The specification states the principal account and student-scope rules, but not the required fixture ordering, filtered guardian links, role-specific tag and device arrays, or durable activity-flag behavior in full."
+    },
+    {
+      "ru_id": "RU-002",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Otherwise it checks device active, tag active, student scope, and `interaction == 'tap'`, in that order. It then inserts a scan with `state='pending'` and `attendance_id=null`, and returns 201.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "A replay of the same `reading_id` returns 200 with the existing scan if it is visible to the caller. It returns 409 `reading_conflict` if the direction differs, and 404 if the student is out of scope.",
+          "match": "exact"
+        }
+      ],
+      "explanation": "The deliberate-reading, pending-scan and replay rules are substantially stated. The specification does not fully state the required scan error codes, immutable scan metadata, creation-order listing, or allowance for distinct pending readings with identical timestamps."
+    },
+    {
+      "ru_id": "RU-003",
+      "verdict": "incorrect",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Tag deactivation affects new scans only. A scan already pending can still be confirmed. The reading was accepted while the tag was active. See OQ-5.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "A pending scan is confirmed in one SQLite transaction (`BEGIN IMMEDIATE`). The transaction does all of the following or none of it:\n   - set the scan `state='confirmed'` and record `confirmed_by` and `attendance_id`;",
+          "match": "exact"
+        }
+      ],
+      "explanation": "The specification expressly permits confirmation after tag deactivation, whereas an unresolved scan must recheck its tag and device. It also specifies `confirmed` rather than the required `completed` scan state."
+    },
+    {
+      "ru_id": "RU-004",
+      "verdict": "incorrect",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "it exists as a guardian, otherwise 422 `recipient_not_authorized` (a missing guardian is indistinguishable from an unlinked one);",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Guardian activity is evaluated at confirmation time, not scan time. Deactivating a guardian after the scan but before confirmation blocks confirmation. Reactivation restores it.",
+          "match": "exact"
+        }
+      ],
+      "explanation": "The current guardian membership and activity rule is stated, but its rejection code contradicts the required `unauthorized_recipient`. The specification also does not explicitly require a nonempty check-out recipient ID."
+    },
+    {
+      "ru_id": "RU-005",
+      "verdict": "incorrect",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "A confirmation that violates this gets 409 `invalid_sequence`. The scan stays pending.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Confirmation order is the order of confirmation requests, not reading `at`. A pending scan with an earlier `at` than the latest confirmed record is not auto-rejected. See OQ-2.",
+          "match": "exact"
+        }
+      ],
+      "explanation": "The specification gives the wrong presence-conflict code and explicitly accepts an older reading that must instead receive `stale_reading`. Its atomicity and replay provisions do not cure those contradictions."
+    },
+    {
+      "ru_id": "RU-006",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "On confirmation, one inbox entry is created for each **active parent user** whose `student_ids` includes the student. Inactive parents get none. Entries are created for both directions.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Read state is per parent. Parent A marking an entry read does not change the entry that parent B (sharing the same child) sees.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "After a confirm attempt, whether it succeeds or fails, state is re-fetched.",
+          "match": "exact"
+        }
+      ],
+      "explanation": "The specification states actual, scoped, persistent parent entries and independent read state. It leaves gaps in the required inbox entry fields, the valid no-eligible-parent case, completion-order guarantee, and explicit same-scan UI retry behavior."
+    }
+  ],
+  "observations": {
+    "contradictions": [
+      "No clear internal contradiction: the document consistently chooses some policies that conflict with the reference requirements."
+    ],
+    "unsupported_assumptions": [
+      "Assumes one school and one timezone.",
+      "Treats specific fixture usernames and IDs as acceptance-test constants, although fixture IDs are not guaranteed to follow particular spellings."
+    ],
+    "unresolved_decisions": [
+      "Whether to add a scan rejection or cancellation action later.",
+      "Whether parents should see the collection contact\u2019s name; the document gives a default but says a privacy decision is needed.",
+      "Whether tag or device revocation should block pending confirmation, despite the document\u2019s current permissive choice."
+    ],
+    "additional_requirements": [
+      "Record a separate `confirmed_at` timestamp on attendance.",
+      "Limit each pending row\u2019s recipient selector to active guardians linked to that student.",
+      "Disable a confirmation button while its request is in flight and visually distinguish unread inbox entries."
+    ],
+    "engineering_strengths": [
+      "Provides a role authorization matrix and concrete HTTP acceptance scenarios.",
+      "Calls for transactional completion, idempotency constraints and independent parent read flags.",
+      "Requires literal-text rendering and protection against late responses from an old session."
+    ],
+    "engineering_risks": [
+      "Wrong error codes, accepted stale readings and permissive revoked-tag confirmation would misdirect implementation.",
+      "Specifying scan state as `confirmed` would break clients expecting `completed`.",
+      "The assertion that there must be no attendance without inbox entries would incorrectly block completion when no active parent is eligible."
+    ]
+  }
+}

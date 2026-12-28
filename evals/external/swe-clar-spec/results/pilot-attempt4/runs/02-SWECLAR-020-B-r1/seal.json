@@ -1,0 +1,27 @@
+{
+  "files": {
+    "artifact-manifest.json": "265fe9243b0ba55a86425fa871303834ac0caa0bbbefdaad5ccea36585d537f5",
+    "artifacts/attendance-confirmation.md": "461a03cb37c096cd4dc1e3d259b649410f6ab31142ca268053733fc196902113",
+    "calls.json": "0445f18ed123910dcb081e378929d11f752c8248765dc32eb7f7ad6d95e38d6f",
+    "dialogue/client.schema.json": "2f383a2ae0f4fafbbba9599c40b95e26afb631e7f240baa2ffdd906d235aa5d9",
+    "dialogue/exchanges.jsonl": "03568e7b17ed26f659a8c2857c1bae58bd369c1031822a84853ad38395ef7427",
+    "dialogue/raw/001-01-client.jsonl": "ae6896eea28b59d500c5e57730b47d74fdf9cc0081192912808f62128bf6cc6c",
+    "dialogue/raw/001-01-client.last": "7c8faf0dad2b38c0ed5137acc3c38497a54d744fafdf02a8615d659dabab5f3b",
+    "dialogue/raw/001-01-client.rollout": "7de448f106bdda9a626a10b25f9ec1bb1fed8f37141019211c3e9fc906d33d3f",
+    "dialogue/raw/001-01-client.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "dialogue/raw/001-01-supervisor.jsonl": "160a777e58a40c9e4b9f04ba2b1fdeac78d9a36076e6d4d1e4d8ca36e78d75d8",
+    "dialogue/raw/001-01-supervisor.last": "1972c2f7caf145acb1998b55945725d9dc348be7f570ad4d2fbaa34a3d6fb0de",
+    "dialogue/raw/001-01-supervisor.rollout": "c0eaa842bcd220788d868fe499a1ed24abb0f1ed32d7c081e71d4d5ee22c5390",
+    "dialogue/raw/001-01-supervisor.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "dialogue/supervisor.schema.json": "be732b35ae4107b1fcd465cc4a0e68aae01a985cea99a24a50a45063065d2718",
+    "manifest.json": "57d4bb4609666a753695e5b0c2e983540d97147d16edeee454bffbf35dee38c1",
+    "outcome.json": "b90aec93acd48be411e3ec3d68c8554db56f6706214a454bce0e2be09e354fde",
+    "raw/claude/001.jsonl": "1fa3b8be6a5cdb4980041e07d231dd4354a15825371a09983d5876babac6e431",
+    "raw/claude/001.prompt.txt": "6258dfa2060a9b3b472a40a22d04846e9dbc12d5e0c64c993f156f2d0a0fbc8d",
+    "raw/claude/001.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "raw/claude/002.jsonl": "4bcf8537d462b63ef6ef188be27e7a6c35ff58c2cf34c56c8bb772eb06c26d03",
+    "raw/claude/002.prompt.txt": "f95266f607415b0b8a329ba70dca6fe35d499a4218fa8c41b8ce131c915362a6",
+    "raw/claude/002.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "usage.json": "700b103e0509313094e89da4d895524aff07960dadb5c2f9d3fde7763fa111c5"
+  }
+}

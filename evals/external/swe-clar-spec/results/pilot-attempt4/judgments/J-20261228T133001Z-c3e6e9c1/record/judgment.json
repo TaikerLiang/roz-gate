@@ -1,0 +1,129 @@
+{
+  "units": [
+    {
+      "ru_id": "RU-001",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**G8 (R19, S15, S40\u2013S41) \u00b7 Regression surface frozen.** Unchanged: storage key and JSON shape, `validateSettings`/`validate` rules and errors, `readStore` returning the empty store for unreadable or invalid data, label rule (1\u201360 trimmed chars), the feedback strings `invalid_input`, `saved`, `permission_granted`, `permission_unavailable`, `notification_unavailable`, `sw.js` `notificationclick` behaviour. An unreadable store yields zero journals and therefore zero reminders.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-03.md",
+          "excerpt": "Contract for `spec.md` R1\u2013R22 / S1\u2013S47. Base: starter files at commit a1ccc28. Stack: static ES-module page, `localStorage` key `cycle-journals`, one service worker `sw.js`; no build step, no schema change. Details in the supplement below.",
+          "match": "exact"
+        }
+      ],
+      "explanation": "The specification preserves much of the local journal and storage workflow, but does not state the exported module\u2019s complete input/result contract, strict validation and nonmutation guarantees, runtime commands, or the public new-journal defaults."
+    },
+    {
+      "ru_id": "RU-002",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-02.md",
+          "excerpt": "*The timeline is the whole cycle containing today (`asOf`), including when today precedes `periodStart`: start = `periodStart + floor((asOf - periodStart) / cycleLength) \u00d7 cycleLength` days, length = `cycleLength` days.*",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**G2 (R4, R5, R6, R7, S8\u2013S12) \u00b7 Plan geometry.** `phaseLengths(c, p)` returns `[p, floor((c \u2212 p \u2212 2) / 2), 2, c \u2212 p \u2212 2 \u2212 floor((c \u2212 p \u2212 2) / 2)]` for menstrual, follicular, ovulatory, luteal. With the validated bounds (`8 \u2264 c \u2264 60`, `1 \u2264 p \u2264 c \u2212 6`) no length is negative and the timeline has exactly `c` entries. Cycle start, `day`, `date` and `phase` per entry follow the existing `buildCyclePlan` arithmetic unchanged.",
+          "match": "exact"
+        }
+      ],
+      "explanation": "The cycle anchor, phase lengths and bounds are stated. The documents rely on unspecified existing date arithmetic rather than fully stating the canonical UTC-day calculations needed for leap days, calendar crossings and timezone-independent results."
+    },
+    {
+      "ru_id": "RU-003",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**G1 (R2, R3, S1\u2013S6, S7) \u00b7 Prompt selection.** `selectPrompt(pool, seed, epochDay)` returns `null` for an empty pool, else `pool[((seed + epochDay) % n + n) % n]`, text unmodified (no trim, no case change). `epochDay` is `dateDay(asOf)` (UTC days since 1970-01-01); seed defaults to 0 when absent; the pool is only the current phase's pool, an absent key is an empty pool, and no other phase is consulted.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-02.md",
+          "excerpt": "*Prompt = current-phase pool entry at `((seed + epochDay) % n + n) % n`, default seed 0, text literal; same inputs give the same prompt, and consecutive days advance the index within an unchanged pool of more than one entry.*",
+          "match": "exact"
+        }
+      ],
+      "explanation": "The exact index, phase restriction and literal string selection are stated. Null pools are not explicitly covered, and the page is not explicitly required to treat prompt markup as text rather than HTML."
+    },
+    {
+      "ru_id": "RU-004",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-02.md",
+          "excerpt": "*Journal creation, switching, settings save, validation (`invalid_input`) and storage behave as before, including treating unreadable stored data as an empty store.*",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-02.md",
+          "excerpt": "- Then the page reports `invalid_input`, and the timeline, prompt and stored settings stay as they were",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**G6 (R8, R9, S7, S13\u2013S16) \u00b7 Refresh.** `render()` runs after every successful settings save and, with the page open, on the first tick whose UTC date differs from the last rendered date, redrawing date, current day/phase, cycle start, timeline (`aria-current=\"date\"` on exactly the entry equal to today), prompt and history. A journal saved before this change loads as-is: `settings` and `notifiedDays` keep their shape and no migration runs.",
+          "match": "exact"
+        }
+      ],
+      "explanation": "The specification covers validation feedback, saved-state refresh, storage recovery and midnight refresh. It does not fully state atomic validation and storage, retention of invalid entries for correction, the public defaults, or narrow and wide layout usability."
+    },
+    {
+      "ru_id": "RU-005",
+      "verdict": "incorrect",
+      "evidence": [
+        {
+          "doc": "doc-02.md",
+          "excerpt": "*Per journal and UTC date, never a second reminder after dismissal, reload, journal switch, settings change (including reminder time) or across open tabs; how is for the technical spec.*",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**Residual risk.** If a tab dies after `showNotification` resolved and before step 6 of C3 writes, the lock is released and the date is unrecorded. The `getNotifications({tag})` check covers this unless the user already dismissed the notification in that millisecond-scale gap; the effect would be one more reminder.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-03.md",
+          "excerpt": "*The lease expires so a crashed tab cannot hold the day forever; at most one holder at a time rests on the premise that no holder is suspended past the lease TTL (C8) between its last ownership check and its `showNotification` call (unverified). Web Locks has no such premise.*",
+          "match": "exact"
+        }
+      ],
+      "explanation": "The specification states most delivery conditions and the real notification channel, but it expressly allows a second reminder after a successful send, crash and dismissal. Its fallback guard also depends on an unverified suspension premise, contradicting the unit\u2019s unconditional at-most-once requirement."
+    }
+  ],
+  "observations": {
+    "contradictions": [
+      "The absolute at-most-once rule in doc-02.md conflicts with doc-03.md\u2019s acknowledged crash-and-dismissal duplicate.",
+      "Doc-03.md calls the fallback lease an at-most-once guard while acknowledging that a holder suspended past its TTL can invalidate that guarantee."
+    ],
+    "unsupported_assumptions": [
+      "The specification assumes the existing buildCyclePlan date arithmetic already satisfies the required calendar behavior without specifying it.",
+      "The fallback lease assumes a holder will not be suspended past its 15-second TTL between ownership check and send."
+    ],
+    "unresolved_decisions": [
+      "Q8 leaves crash-between-send-and-record behavior open.",
+      "Q10 leaves the fallback lease\u2019s long-suspension guarantee open."
+    ],
+    "additional_requirements": [
+      "Show a non-blocking blocked-reminder status when a due reminder cannot be sent.",
+      "Display reminder history newest first without reordering stored dates.",
+      "Explain in the page that reminders work only while the page is open.",
+      "Provide the specified injectable test port and observation hooks."
+    ],
+    "engineering_strengths": [
+      "The specification gives exact phase lengths, prompt indexing and notification payloads.",
+      "Scenarios cover date boundaries, persistence, permission failures and cross-tab delivery.",
+      "The technical spec identifies the need for an atomic cross-tab delivery guard."
+    ],
+    "engineering_risks": [
+      "The acknowledged duplicate-delivery window could mislead implementers about the at-most-once guarantee.",
+      "The lease depends on unverified tab-suspension timing.",
+      "Deferring parts of date arithmetic and the existing workflow to starter-code behavior leaves important public contracts underspecified."
+    ]
+  }
+}

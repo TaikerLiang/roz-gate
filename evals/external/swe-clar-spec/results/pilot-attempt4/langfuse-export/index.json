@@ -1,0 +1,66 @@
+[
+ {
+  "file": "01-run-01-SWECLAR-020-O-r1.json",
+  "kind": "run",
+  "id": "01-SWECLAR-020-O-r1",
+  "trace_id": "f7aa5125f7162d0356dd9d16c6323c51",
+  "spans": 2,
+  "scores": 3
+ },
+ {
+  "file": "02-run-02-SWECLAR-020-B-r1.json",
+  "kind": "run",
+  "id": "02-SWECLAR-020-B-r1",
+  "trace_id": "89cf163a1d2d204da13e9944d53e0d33",
+  "spans": 6,
+  "scores": 3
+ },
+ {
+  "file": "03-run-03-SWECLAR-020-C-r1.json",
+  "kind": "run",
+  "id": "03-SWECLAR-020-C-r1",
+  "trace_id": "50379dc10306d286ce8519db847a79e8",
+  "spans": 36,
+  "scores": 3
+ },
+ {
+  "file": "04-run-04-SWECLAR-020-A-r1.json",
+  "kind": "run",
+  "id": "04-SWECLAR-020-A-r1",
+  "trace_id": "c30262c2acbbb728f3ddd9044528ac59",
+  "spans": 2,
+  "scores": 3
+ },
+ {
+  "file": "05-judgment-J-20261224T164628Z-f9d554e4.json",
+  "kind": "judgment",
+  "id": "J-20261224T164628Z-f9d554e4",
+  "trace_id": "52f479dc1d2204c334eb5f15809eacfd",
+  "spans": 2,
+  "scores": 3
+ },
+ {
+  "file": "06-judgment-J-20261224T164655Z-4f69ecc9.json",
+  "kind": "judgment",
+  "id": "J-20261224T164655Z-4f69ecc9",
+  "trace_id": "e21204e69e28659a9874795c3962b525",
+  "spans": 2,
+  "scores": 3
+ },
+ {
+  "file": "07-judgment-J-20261224T164715Z-f49bc903.json",
+  "kind": "judgment",
+  "id": "J-20261224T164715Z-f49bc903",
+  "trace_id": "adc17e91ecf72ce7657c925cbba28ae4",
+  "spans": 2,
+  "scores": 3
+ },
+ {
+  "file": "08-judgment-J-20261224T164739Z-c9cd33e9.json",
+  "kind": "judgment",
+  "id": "J-20261224T164739Z-c9cd33e9",
+  "trace_id": "b80a8148bbab645c7c66837a3bf8ca59",
+  "spans": 2,
+  "scores": 3
+ }
+]

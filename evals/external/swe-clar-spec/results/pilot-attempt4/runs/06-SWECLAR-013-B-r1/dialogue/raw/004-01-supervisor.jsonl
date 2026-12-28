@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2bcba-ccab-7e32-9dfe-9c4ac2bf7dcf"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft corrects the formula-safe note handling and confirms the relevant export behavior without contradicting the agreed queue policy or adding unrelated requirements.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":12889,"cached_input_tokens":0,"output_tokens":128}}

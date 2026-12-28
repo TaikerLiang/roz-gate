@@ -1,0 +1,11 @@
+{
+  "files": [
+    {
+      "path": "receivables-follow-up.md",
+      "sha256": "9e820ea8b1f1fc7e0e178fdc00cac19981686ac01280c6a676c26780fcaba50e",
+      "bytes": 5719
+    }
+  ],
+  "skipped": [],
+  "bundle_sha256": "953731843217026b3463daf18e36faa6c5f8ebebe8e1cd7ebffc030f87914545"
+}

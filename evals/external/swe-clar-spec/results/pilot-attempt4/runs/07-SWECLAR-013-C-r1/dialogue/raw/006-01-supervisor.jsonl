@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2bcc0-caf2-7553-8497-12a50ec42c15"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft answers the focused save-message question and accurately preserves the agreed success, zero-change, failure, and browser-control behavior.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":14960,"cached_input_tokens":0,"output_tokens":91}}

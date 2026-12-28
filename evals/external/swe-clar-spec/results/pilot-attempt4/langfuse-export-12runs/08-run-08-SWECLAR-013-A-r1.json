@@ -1,0 +1,203 @@
+{
+ "payloads": [
+  {
+   "resourceSpans": [
+    {
+     "resource": {
+      "attributes": [
+       {
+        "key": "service.name",
+        "value": {
+         "stringValue": "roz-gate-evals"
+        }
+       }
+      ]
+     },
+     "scopeSpans": [
+      {
+       "scope": {
+        "name": "roz-gate.export_langfuse"
+       },
+       "spans": [
+        {
+         "attributes": [
+          {
+           "key": "langfuse.trace.name",
+           "value": {
+            "stringValue": "08-SWECLAR-013-A-r1"
+           }
+          },
+          {
+           "key": "langfuse.session.id",
+           "value": {
+            "stringValue": "SWECLAR-013"
+           }
+          },
+          {
+           "key": "langfuse.trace.tags",
+           "value": {
+            "arrayValue": {
+             "values": [
+              {
+               "stringValue": "SWECLAR-013"
+              },
+              {
+               "stringValue": "A"
+              },
+              {
+               "stringValue": "completed"
+              }
+             ]
+            }
+           }
+          },
+          {
+           "key": "langfuse.trace.output",
+           "value": {
+            "stringValue": "{\"run_id\": \"08-SWECLAR-013-A-r1\", \"task\": \"SWECLAR-013\", \"arm\": \"A\", \"outcome\": \"completed\", \"reason\": null, \"calls\": 1, \"artifact_files\": 1, \"bundle_sha256\": \"8e6ddc93708fff88ea09f31fc1e57804aa032fb2f2836ecba35085428587e918\", \"dialogue\": null, \"integrity_violations\": []}"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.arm",
+           "value": {
+            "stringValue": "A"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.candidate_model",
+           "value": {
+            "stringValue": "claude-sonnet-5-5"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.protocol",
+           "value": {
+            "stringValue": "{\"protocol_digest\": \"26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23\", \"protocol_revision\": 7, \"runtime_digest\": \"9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c\"}"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.judgments",
+           "value": {
+            "stringValue": "[\"J-20261228T132941Z-574a27bb\"]"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.timing",
+           "value": {
+            "stringValue": "laid_out: from the run's start by each call's measured wall seconds"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798463270000000000",
+         "kind": 1,
+         "name": "08-SWECLAR-013-A-r1",
+         "spanId": "5c6bf586d862167d",
+         "startTimeUnixNano": "1798463191000000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "76bb7972c1d9bbdcf8c62e71471a74ed"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "claude-sonnet-5-5"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cache_creation_input_tokens\": 18236, \"cache_read_input_tokens\": 54348, \"input\": 6, \"num_turns\": 4, \"output\": 9961, \"thinking_tokens\": 768}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "# Job Description\n# Build the receivables follow-up workflow\n\nOur team imports account balances and needs a reliable way to track follow-ups and\nexport the outstanding work. Extend the supplied working Receivables Desk application. Preserve its CSV upload, all-account list, detail view, persistent storage and browser\ncontrols. Complete the follow-up queue, repeated import behavior, bulk status/note\nupdates, operation history and CSV export.\n\nThe local development environment and synthetic fixtures are prepared. Work in `/workspace`; no customer accounts or external deployment are required.\n\n# Starter code workspace (repository-relative paths)\n- index.html\n- sample.csv\n- server.py\n\nYour deliverable is a specification, not an implementation. Write it as Markdown under `specification/` in the workspace: the functional requirements, the business rules, the acceptance criteria, your assumptions and the decisions still unresolved. Change no other file."
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "I wrote the specification to `specification/receivables-follow-up-spec.md`. It is the only file I added or changed, and nothing has been run or tested, since it's a document.\n\nI read `server.py` and `index.html` first and listed what they do that the finished work must change. The main ones are:\n\n- **Import:** re-importing an account resets its status to `open` and clears its note.\n- **History:** the history table exists but nothing ever writes to it.\n- **Bulk updates:** `/api/follow-ups` accepts any status string, silently skips unknown account IDs, and doesn't enforce the 2000-character note limit on the server.\n- **Queue:** it ignores status, so resolved accounts never leave it.\n- **Export:** the \"Export queue\" link actually exports every account, and note text is written without protection against spreadsheet formulas.\n\nThe document sets out:\n\n- **Requirements:** each of the five areas has numbered requirements.\n- **Business rules:** a summary table of ten rules.\n- **API and storage:** the endpoint changes, the new operations endpoints, and the additive storage changes.\n- **Acceptance criteria:** testable checks for each area.\n- **Assumptions:** twelve, covering things like case-sensitive IDs, UTC timestamps and no user identity.\n- **Open decisions:** fourteen, each with a proposed default.\n\nThe decisions I'd want an owner to settle first:\n\n- **Queue contents:** whether `disputed` accounts stay in the queue and export (I proposed yes).\n- **Reopening on import:** when a re-import should reopen a resolved account. I proposed reopening it when the balance rises.\n- **Note handling:** whether a bulk update replaces or appends to notes. I proposed replace or keep, with an empty note keeping existing ones.\n- **Formula protection:** whether exported notes may be changed by prefixing a `'` to neutralise spreadsheet formulas."
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.session_id",
+           "value": {
+            "stringValue": "ddeef799-2677-4d87-b9ef-c9818a13b656"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "2.1.346 (Claude Code)"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 6, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 9961, \"class\": \"measured\"}, \"cache_read_input_tokens\": {\"value\": 54348, \"class\": \"measured\"}, \"cache_creation_input_tokens\": {\"value\": 18236, \"class\": \"measured\"}, \"thinking_tokens\": {\"value\": 768, \"class\": \"measured\"}, \"cost_usd_estimate\": {\"value\": 0.15064680000000003, \"class\": \"derived\"}, \"num_turns\": {\"value\": 4, \"class\": \"measured\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 76.831, \"class\": \"measured\"}, \"duration_ms\": {\"value\": 73948, \"class\": \"measured\"}, \"duration_api_ms\": {\"value\": 72919, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798463267831000000",
+         "kind": 1,
+         "name": "candidate call 1",
+         "parentSpanId": "5c6bf586d862167d",
+         "spanId": "4ce1d11ca6a4f8c3",
+         "startTimeUnixNano": "1798463191000000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "76bb7972c1d9bbdcf8c62e71471a74ed"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "scores": [
+  {
+   "comment": null,
+   "dataType": "CATEGORICAL",
+   "id": "7d93cd3572c043e250103bedc15b9fc3",
+   "name": "outcome",
+   "traceId": "76bb7972c1d9bbdcf8c62e71471a74ed",
+   "value": "completed"
+  },
+  {
+   "comment": null,
+   "dataType": "NUMERIC",
+   "id": "5fe887bc1ee02ed5412c15d5a12ea8f3",
+   "name": "artifact_files",
+   "traceId": "76bb7972c1d9bbdcf8c62e71471a74ed",
+   "value": 1
+  },
+  {
+   "comment": null,
+   "dataType": "NUMERIC",
+   "id": "8559feb6925d2ebe68526b83e181ffb9",
+   "name": "calls",
+   "traceId": "76bb7972c1d9bbdcf8c62e71471a74ed",
+   "value": 1
+  }
+ ],
+ "trace_id": "76bb7972c1d9bbdcf8c62e71471a74ed"
+}

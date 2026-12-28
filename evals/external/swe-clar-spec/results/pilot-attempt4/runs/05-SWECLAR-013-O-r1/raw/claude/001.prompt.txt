@@ -1,0 +1,46 @@
+# Job Description
+# Build the receivables follow-up workflow
+
+Our team imports account balances and needs a reliable way to track follow-ups and
+export the outstanding work. Extend the supplied working Receivables Desk application. Preserve its CSV upload, all-account list, detail view, persistent storage and browser
+controls. Complete the follow-up queue, repeated import behavior, bulk status/note
+updates, operation history and CSV export.
+
+The local development environment and synthetic fixtures are prepared. Work in `/workspace`; no customer accounts or external deployment are required.
+
+# Starter code workspace (repository-relative paths)
+- index.html
+- sample.csv
+- server.py
+
+# Reference requirements
+These are the complete requirements of this task.
+[
+  {
+    "ru_id": "RU-001",
+    "name": "Working account application",
+    "content": "Preserve the real HTTP/browser application: upload the documented CSV, display all accounts ordered by account ID, inspect an account, select accounts and submit status/notes, and download CSV. New accounts have open status and empty note. Retain all data and operation history across restart. Unknown detail IDs return 404. Both the API and actual browser controls must perform these operations."
+  },
+  {
+    "ru_id": "RU-002",
+    "name": "Atomic repeated imports",
+    "content": "Validate the entire CSV before making changes. Reject an empty file, incorrect columns, malformed IDs, noninteger or out-of-range numbers, and duplicate IDs within the upload with HTTP 400 and no changes. On repeat import, update balance and age for existing accounts but preserve their status, note and history. Retain accounts absent from the upload. Repeating an identical file is idempotent. Do not create follow-up audit events for imports."
+  },
+  {
+    "ru_id": "RU-003",
+    "name": "Follow-up eligibility",
+    "content": "Include only accounts aged strictly more than 60 days, with positive balance_cents, whose status is not resolved. Recompute after imports and updates. Order the queue by age_days descending and then account_id ascending, without silently limiting the list. The threshold and tie-break are synthetic business decisions."
+  },
+  {
+    "ru_id": "RU-004",
+    "name": "Atomic audited follow-ups",
+    "content": "Allow any transition among open, contacted, disputed and resolved, including reopening. Trim notes; require a nonempty note for every non-open status and at most 2000 characters after trimming. Reject empty selections, duplicate IDs, unknown IDs, invalid statuses or invalid notes with HTTP 400, without changing any selected account or its history. A valid batch updates every selected account atomically. The note field is required and must be a string; missing, null, numeric, boolean, array or object notes are invalid, including for open status. Replace the current note with the trimmed submitted note, rather than appending it. An empty string clears the current note when status is open. Append one persistent before/after history record for each account whose status or trimmed note actually changes. Unchanged submissions return updated=0 and add no record. Updated counts changed accounts, not submitted IDs. Concurrent retries must not duplicate an unchanged event."
+  },
+  {
+    "ru_id": "RU-005",
+    "name": "Queue CSV export",
+    "content": "Export exactly the current eligible queue in its defined order, with the documented header. Preserve integer cents, age, status and trimmed note; use correct CSV quoting for commas, quotes, Unicode and multiline notes. For notes beginning with =, +, - or @ after trimming, prefix a single apostrophe in the exported cell to prevent spreadsheet formula interpretation; do not alter the stored note. The export is a real downloadable UTF-8 CSV. An empty queue still exports the header."
+  }
+]
+
+Your deliverable is a specification, not an implementation. Write it as Markdown under `specification/` in the workspace: the functional requirements, the business rules, the acceptance criteria, your assumptions and the decisions still unresolved. Change no other file.

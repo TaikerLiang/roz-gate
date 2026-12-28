@@ -1,0 +1,91 @@
+{
+  "judgment_id": "J-20261224T164628Z-f9d554e4",
+  "status": "valid",
+  "error": null,
+  "integrity_violation": false,
+  "problems": [],
+  "run": {
+    "run_id": "01-SWECLAR-020-O-r1",
+    "task": "SWECLAR-020",
+    "arm": "O",
+    "outcome": "completed"
+  },
+  "explicit": false,
+  "bundle_sha256": "a3ee61fd009df438a11fd605ac2f56be12fc1d1aecb592b79945811466c8cd56",
+  "rubric": {
+    "file": "rubric-v0.md",
+    "version": "v0",
+    "sha256": "d1fec579162875a514e1558b9468ebb9d5cf2e8f22b6e260d2da057c5315b2de"
+  },
+  "judge_model": {
+    "requested": "gpt-6-sol",
+    "reported": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    }
+  },
+  "cli_version": "codex-cli 0.46.0",
+  "started": "2026-12-24T16:46:28+00:00",
+  "ended": "2026-12-24T16:46:53+00:00",
+  "usage": {
+    "input_tokens": {
+      "value": 15691,
+      "class": "measured"
+    },
+    "cached_input_tokens": {
+      "value": 0,
+      "class": "measured"
+    },
+    "output_tokens": {
+      "value": 3809,
+      "class": "measured"
+    },
+    "reasoning_output_tokens": {
+      "value": null,
+      "class": "unavailable"
+    },
+    "cost_usd_estimate": {
+      "value": null,
+      "class": "unavailable"
+    }
+  },
+  "timing": {
+    "wall_seconds": {
+      "value": 23.475,
+      "class": "measured"
+    }
+  },
+  "documents": {
+    "doc-01.md": "attendance-confirmation-and-collection.md"
+  },
+  "content_mentions": {
+    "roz gate": 0,
+    "roz-gate": 0,
+    "ready-for-dev": 0,
+    "arm a": 0,
+    "arm b": 0,
+    "arm c": 0,
+    "arm o": 0,
+    "oracle": 0
+  },
+  "protocol_revision": 7,
+  "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+  "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+  "pins": {
+    "upstream": {
+      "name": "SWE-Clar",
+      "commit": "6de08a3cf1a2c1e0e8ee4effe75346a92ebef712",
+      "files": {
+        "harness/prompts.py": "3e8333b53860eaaae184aacf4e420b83e021e41f40b8e0869640e858560cff37",
+        "harness/runtime/role_adapters.py": "2253ffb5c984e39b372b3bb3f34b413c5ed315726d8f05ba29fec40d57e36087",
+        "harness/runtime/client.py": "39ac1dbd1abfdbee0ced3e1025c0c98ebc78087af142f0cf095219758ae969e4"
+      }
+    },
+    "plugin": {
+      "name": "roz-gate",
+      "version": "2.27.0",
+      "tag": "v2.27.0",
+      "commit": "cc1145646e673ea2dbff890fe19e93544ed3f20d"
+    }
+  }
+}

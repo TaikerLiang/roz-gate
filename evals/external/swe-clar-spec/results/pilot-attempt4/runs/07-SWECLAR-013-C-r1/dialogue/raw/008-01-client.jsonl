@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2bcc1-f7b3-7be0-b953-d0bb6ec7a24e"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"message\":\"Choose (a): neutralize only the `note` column. `GET /api/export` should leave a valid ID such as `-A` unchanged in the CSV cell. Keep the agreed CSV quoting and header `account_id,balance_cents,age_days,status,note`; if a trimmed note starts with `=`, `+`, `-`, or `@`, prefix one apostrophe in the exported cell without changing the stored note. The export remains a downloadable UTF-8 CSV of the eligible queue in queue order, with the header even when the queue is empty.\",\"interface_names\": [] ,\"contract_conflict\": null}"}}
+{"type":"turn.completed","usage":{"input_tokens":15041,"cached_input_tokens":0,"output_tokens":203}}

@@ -1,0 +1,197 @@
+{
+ "payloads": [
+  {
+   "resourceSpans": [
+    {
+     "resource": {
+      "attributes": [
+       {
+        "key": "service.name",
+        "value": {
+         "stringValue": "roz-gate-evals"
+        }
+       }
+      ]
+     },
+     "scopeSpans": [
+      {
+       "scope": {
+        "name": "roz-gate.export_langfuse"
+       },
+       "spans": [
+        {
+         "attributes": [
+          {
+           "key": "langfuse.trace.name",
+           "value": {
+            "stringValue": "judgment J-20261228T133018Z-9ff064ff"
+           }
+          },
+          {
+           "key": "langfuse.session.id",
+           "value": {
+            "stringValue": "SWECLAR-005"
+           }
+          },
+          {
+           "key": "langfuse.trace.tags",
+           "value": {
+            "arrayValue": {
+             "values": [
+              {
+               "stringValue": "SWECLAR-005"
+              },
+              {
+               "stringValue": "judgment"
+              },
+              {
+               "stringValue": "valid"
+              }
+             ]
+            }
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.run_id",
+           "value": {
+            "stringValue": "10-SWECLAR-005-A-r1"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.run_trace_id",
+           "value": {
+            "stringValue": "5a63a1e77eb623977b5f60eecda3a263"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.explicit",
+           "value": {
+            "boolValue": false
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.problems",
+           "value": {
+            "stringValue": "[]"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.integrity_violation",
+           "value": {
+            "stringValue": "False"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.timing",
+           "value": {
+            "stringValue": "laid_out: from the run's start by each call's measured wall seconds"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798464638000000000",
+         "kind": 1,
+         "name": "judgment J-20261228T133018Z-9ff064ff",
+         "spanId": "7317edb7f75e5a94",
+         "startTimeUnixNano": "1798464618000000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ff7275b7ced604d632b8f30b53945bca"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "gpt-6-sol"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cached_input_tokens\": 0, \"input\": 10443, \"output\": 2452}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "{\"prompt\": {\"sha256\": \"7c502e80a4b500dc9d28eed552aba5c3515e48a39ce847f4a42e9a0f34783a20\", \"length\": 21171}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "{\"output\": {\"sha256\": \"863c7b5c19a76e466b876613fc91e572cea13fead03c72911087c7718e0e42c1\", \"length\": 6635}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "codex-cli 0.46.0"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 10443, \"class\": \"measured\"}, \"cached_input_tokens\": {\"value\": 0, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 2452, \"class\": \"measured\"}, \"reasoning_output_tokens\": {\"value\": null, \"class\": \"unavailable\"}, \"cost_usd_estimate\": {\"value\": null, \"class\": \"unavailable\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 17.946, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798464635946000000",
+         "kind": 1,
+         "name": "judge",
+         "parentSpanId": "7317edb7f75e5a94",
+         "spanId": "ff2efeb578948848",
+         "startTimeUnixNano": "1798464618000000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ff7275b7ced604d632b8f30b53945bca"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "scores": [
+  {
+   "comment": null,
+   "dataType": "CATEGORICAL",
+   "id": "6880dc374122606674aac46044214a9e",
+   "name": "status",
+   "traceId": "ff7275b7ced604d632b8f30b53945bca",
+   "value": "valid"
+  },
+  {
+   "comment": null,
+   "dataType": "NUMERIC",
+   "id": "6bd5074e4e96934a2f63a8ea7417aa94",
+   "name": "verdict:incorrect",
+   "traceId": "ff7275b7ced604d632b8f30b53945bca",
+   "value": 1
+  },
+  {
+   "comment": null,
+   "dataType": "NUMERIC",
+   "id": "b830a024d3c810708122fdccf4903b49",
+   "name": "verdict:partial",
+   "traceId": "ff7275b7ced604d632b8f30b53945bca",
+   "value": 4
+  }
+ ],
+ "trace_id": "ff7275b7ced604d632b8f30b53945bca"
+}

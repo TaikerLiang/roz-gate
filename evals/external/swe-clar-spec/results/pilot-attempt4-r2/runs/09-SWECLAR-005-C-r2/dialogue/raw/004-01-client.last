@@ -1,0 +1,1 @@
+{"message":"Yes, this reflects the agreed story. Keep the timeline, prompt rotation, reminders, and invalid-input behavior together under `track: spec`. The reminder wording now correctly limits delivery to an open page, and “at or after” covers the due-time boundary. Please write `intake-record.md` from this proposal.","interface_names": [] , "contract_conflict": null}

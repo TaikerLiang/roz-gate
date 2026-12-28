@@ -1,0 +1,13 @@
+{
+  "files": {
+    "record/judgment.json": "e88a57d52243a0f16cbf3ae3a75bee9d093c0bf182fdd72178a89ba1abf519b7",
+    "record/manifest.json": "c3796c9700c6406f5d4caa60535cd1f34fc07b5a636465d5c70358b654b700f3",
+    "record/output.txt": "da9a3c71842db6d3758ade9503665e7e6812114d3fe765eb457f18b58cf48004",
+    "record/prompt.txt": "77c85bf9f3379f1ccc02b57395ac5cd40cde410fc8c4a4b6af1639fe79cf180c",
+    "work/judge.jsonl": "1d98abd7692c13d5dee9343a5001a9a2669b1d213c14843e2cf48fad640d8a2b",
+    "work/judge.last": "da9a3c71842db6d3758ade9503665e7e6812114d3fe765eb457f18b58cf48004",
+    "work/judge.rollout": "96109419a6a0405130208528583ecba950ed5a8bc0e9d8ed93431ef7a6882425",
+    "work/judge.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "work/judgment.schema.json": "4ea2843e0af11eee6a49877ba34e7f2df67388ef6f77bef8f59133db036be1f8"
+  }
+}

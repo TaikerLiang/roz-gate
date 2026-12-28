@@ -1,0 +1,451 @@
+{
+ "payloads": [
+  {
+   "resourceSpans": [
+    {
+     "resource": {
+      "attributes": [
+       {
+        "key": "service.name",
+        "value": {
+         "stringValue": "roz-gate-evals"
+        }
+       }
+      ]
+     },
+     "scopeSpans": [
+      {
+       "scope": {
+        "name": "roz-gate.export_langfuse"
+       },
+       "spans": [
+        {
+         "attributes": [
+          {
+           "key": "langfuse.trace.name",
+           "value": {
+            "stringValue": "02-SWECLAR-020-B-r1"
+           }
+          },
+          {
+           "key": "langfuse.session.id",
+           "value": {
+            "stringValue": "SWECLAR-020"
+           }
+          },
+          {
+           "key": "langfuse.trace.tags",
+           "value": {
+            "arrayValue": {
+             "values": [
+              {
+               "stringValue": "SWECLAR-020"
+              },
+              {
+               "stringValue": "B"
+              },
+              {
+               "stringValue": "completed"
+              }
+             ]
+            }
+           }
+          },
+          {
+           "key": "langfuse.trace.output",
+           "value": {
+            "stringValue": "{\"run_id\": \"02-SWECLAR-020-B-r1\", \"task\": \"SWECLAR-020\", \"arm\": \"B\", \"outcome\": \"completed\", \"reason\": null, \"calls\": 2, \"artifact_files\": 1, \"bundle_sha256\": \"392cd1741e58cd382d3b747494cc39b29a357e6d40c1a06074543465eafe8e02\", \"dialogue\": {\"exchanges\": 1, \"partial_exchanges\": 0, \"client_questions\": 1, \"decisions_by_source\": {\"client_answer\": 1}, \"open_requests\": [], \"unresolved\": []}, \"integrity_violations\": []}"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.arm",
+           "value": {
+            "stringValue": "B"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.candidate_model",
+           "value": {
+            "stringValue": "claude-sonnet-5-5"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.protocol",
+           "value": {
+            "stringValue": "{\"protocol_digest\": \"26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23\", \"protocol_revision\": 7, \"runtime_digest\": \"9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c\"}"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.judgments",
+           "value": {
+            "stringValue": "[\"J-20261224T164655Z-4f69ecc9\"]"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.timing",
+           "value": {
+            "stringValue": "laid_out: from the run's start by each call's measured wall seconds"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798129103000000000",
+         "kind": 1,
+         "name": "02-SWECLAR-020-B-r1",
+         "spanId": "fec1172d871ddbd7",
+         "startTimeUnixNano": "1798129042000000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "89cf163a1d2d204da13e9944d53e0d33"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "claude-sonnet-5-5"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cache_creation_input_tokens\": 12168, \"cache_read_input_tokens\": 56780, \"input\": 6, \"num_turns\": 3, \"output\": 1130, \"thinking_tokens\": 0}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "You are the freelancer responsible for delivering this software task.\nInspect the supplied job, existing code and attachments to understand what already\nworks and identify decisions that affect your next implementation step. Existing\nsource behavior is evidence, not proof of the Client's intended new behavior.\nAsk focused questions grounded in what you observed. Prefer one decision topic per\nmessage; closely related questions may be grouped. Do not front-load a generic\nproject-wide questionnaire or mechanically split a coherent question to add turns.\nCheck whether the deliverable, integration entry points, input/output contracts and\nacceptance expectations are clear. Ask the Client for missing agreements; a normal\nquestion about how the result will be used is sufficient, not special terminology.\nUse each answer to refine your understanding before choosing the next inspection or\nquestion. Propose reasonable options where useful. Do not repeatedly ask for facts\nalready established. No private requirements, project README, interface catalogue\nor acceptance scripts are supplied to you; do not seek protected evaluator files.\nUse message_client for ordinary project conversation. Use inspection tools, not\nimplementation, during this phase. Call finish_clarification when ready to implement.\nDo not mention benchmark RU identifiers or private evaluation machinery.\n\nThe `message_client` and `finish_clarification` tools do not exist here. The reply that ends your turn is your message to the Client, and the Client's answer is your next message. When clarification is finished, write the specification and end your reply with the line `CLARIFICATION FINISHED`. Your deliverable is a specification, not an implementation. Write it as Markdown under `specification/` in the workspace: the functional requirements, the business rules, the acceptance criteria, your assumptions and the decisions still unresolved. Change no other file.\n\n# Job Description\n# Attendance confirmation and collection workspace\n\nExtend the supplied Python/SQLite/browser school attendance application. It provides synthetic staff/parent login, scoped student rosters, administrative tag/contact activity flags, and deliberate simulated-reader scans that remain pending. Complete staff confirmation, collection authorization, attendance sequencing and replay, and the real parent inbox.\n\nThe local development environment and synthetic fixtures are prepared. Work in `/workspace`; no customer accounts or external deployment are required.\n\n# Starter code workspace (repository-relative paths)\n- app.js\n- dev_runtime/accounts.json\n- index.html\n- reader.py\n- server.py\n- store.py\n- style.css"
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "Having read the code, I have questions about the behavior the starter leaves open. The first one is about confirmation and collection, because the other rules depend on it.\n\n**Confirming a scan.** The UI sends `POST /api/scans/{id}/confirm` with `{recipient_id}`. The recipient is a guardian ID or null. The server currently returns 501. The fixtures have guardians linked to students, and some are inactive. For example, `guardian-off` is inactive and `guardian-ab` is linked to two students.\n\n1. **In and out scans.** Do \"in\" scans (arrival) need no recipient, with the parent notified? Does an \"out\" scan (collection) require a `recipient_id` for a guardian who is active and linked to that student? What error codes should apply? I'd propose 400 for a missing recipient, 422 for an inactive or unlinked guardian, 404 for a scan the staff member can't see, and 409 for a scan that is already confirmed.\n2. **Who gets inbox entries.** Does confirming notify every parent account whose `student_ids` includes the student, or only active parents? In the fixtures, `parent_off` is presumably an inactive account. Is the collecting guardian named in the entry?\n3. **Attendance record.** What fields should it hold, and what is the response shape of confirm? I'd propose `{scan, attendance, student}`, with the attendance holding `id`, `scan_id`, `student_id`, `direction`, `at`, `recipient_id`, `confirmed_by` and `sequence`.\n\n**Sequencing and replay.**\n\n4. A student's `presence` starts as `out`. Should an \"in\" scan for a student who is already in, or an \"out\" scan for one who is already out, be rejected with 409? Or should it be accepted as a duplicate? Should sequencing follow the reader's `at` timestamp or the order of confirmation? What should happen if staff confirm an older scan after a newer one?\n5. By \"replay\", do you mean that confirming the same scan twice must be idempotent? That would return the same attendance record, with no second inbox entry and no second presence change. Does it also cover a reading ID that is scanned again?\n\n**Parent inbox.** `PUT /api/inbox/{id}` with `{read: bool}` is the endpoint for marking an entry read. What should an entry contain? I'd propose `id`, `attendance_id`, `student_id`, `direction`, `at`, `message`, `read` and, for collections, `recipient_name`. A parent should only be able to change their own entries. Should an entry that belongs to another parent give 404? Should a non-boolean `read` give 400?\n\nPlease correct anything I've guessed wrong."
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.session_id",
+           "value": {
+            "stringValue": "15456537-c51b-4788-b35a-a4028af52afa"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "2.1.346 (Claude Code)"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 6, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 1130, \"class\": \"measured\"}, \"cache_read_input_tokens\": {\"value\": 56780, \"class\": \"measured\"}, \"cache_creation_input_tokens\": {\"value\": 12168, \"class\": \"measured\"}, \"thinking_tokens\": {\"value\": 0, \"class\": \"measured\"}, \"cost_usd_estimate\": {\"value\": 0.04741, \"class\": \"derived\"}, \"num_turns\": {\"value\": 3, \"class\": \"measured\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 17.042, \"class\": \"measured\"}, \"duration_ms\": {\"value\": 13749, \"class\": \"measured\"}, \"duration_api_ms\": {\"value\": 11947, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798129059042000000",
+         "kind": 1,
+         "name": "candidate call 1",
+         "parentSpanId": "fec1172d871ddbd7",
+         "spanId": "0a2220decf69d4e4",
+         "startTimeUnixNano": "1798129042000000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "89cf163a1d2d204da13e9944d53e0d33"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "span"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "Having read the code, I have questions about the behavior the starter leaves open. The first one is about confirmation and collection, because the other rules depend on it.\n\n**Confirming a scan.** The UI sends `POST /api/scans/{id}/confirm` with `{recipient_id}`. The recipient is a guardian ID or null. The server currently returns 501. The fixtures have guardians linked to students, and some are inactive. For example, `guardian-off` is inactive and `guardian-ab` is linked to two students.\n\n1. **In and out scans.** Do \"in\" scans (arrival) need no recipient, with the parent notified? Does an \"out\" scan (collection) require a `recipient_id` for a guardian who is active and linked to that student? What error codes should apply? I'd propose 400 for a missing recipient, 422 for an inactive or unlinked guardian, 404 for a scan the staff member can't see, and 409 for a scan that is already confirmed.\n2. **Who gets inbox entries.** Does confirming notify every parent account whose `student_ids` includes the student, or only active parents? In the fixtures, `parent_off` is presumably an inactive account. Is the collecting guardian named in the entry?\n3. **Attendance record.** What fields should it hold, and what is the response shape of confirm? I'd propose `{scan, attendance, student}`, with the attendance holding `id`, `scan_id`, `student_id`, `direction`, `at`, `recipient_id`, `confirmed_by` and `sequence`.\n\n**Sequencing and replay.**\n\n4. A student's `presence` starts as `out`. Should an \"in\" scan for a student who is already in, or an \"out\" scan for one who is already out, be rejected with 409? Or should it be accepted as a duplicate? Should sequencing follow the reader's `at` timestamp or the order of confirmation? What should happen if staff confirm an older scan after a newer one?\n5. By \"replay\", do you mean that confirming the same scan twice must be idempotent? That would return the same attendance record, with no second inbox entry and no second presence change. Does it also cover a reading ID that is scanned again?\n\n**Parent inbox.** `PUT /api/inbox/{id}` with `{read: bool}` is the endpoint for marking an entry read. What should an entry contain? I'd propose `id`, `attendance_id`, `student_id`, `direction`, `at`, `message`, `read` and, for collections, `recipient_name`. A parent should only be able to change their own entries. Should an entry that belongs to another parent give 404? Should a non-boolean `read` give 400?\n\nPlease correct anything I've guessed wrong."
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "Your outline is close, but confirmation is not a 409 merely because a scan is already completed, and the recipient errors differ from your proposal.\n\n**Confirmation and collection.** Use `POST /api/scans/{id}/confirm` with a JSON object containing `recipient_id` (it may be omitted for check-in). An active teacher or administrator can confirm any scan in their student scope, including one another staff member created. Parents get 403 `forbidden`; an unknown or out-of-scope scan gets 404 `not_found`. For a pending scan, first recheck that its stored device is active and its tag is active and still maps to that student: failures are 422 `inactive_device` or `inactive_tag`. Check-in requires a null or omitted recipient; non-null gives 400 `invalid_request`. Check-out requires a nonempty guardian ID: omitted/null gives 422 `recipient_required`, while an empty string or wrong type gives 400 `invalid_request`. A guardian who is inactive or not linked to that exact student gives 422 `unauthorized_recipient`. These failures leave the scan pending and presence unchanged. The recipient is a guardian ID, not necessarily a parent account; submitting a name or a `verified` flag does not substitute for authorization. The application does not certify physical identity or custody transfer.\n\nA first successful confirmation returns 201 `{attendance}`; a valid completed-scan replay returns 200 `{attendance}`. Attendance contains `id`, `scan_id`, `student_id`, `tag_uid`, `device_id`, `direction`, `at`, `confirmed_by`, `recipient_id`, and `method` (`simulated_tag_tap`). `at` is the stored reading time; `confirmed_by` is the authenticated confirming staff member, not necessarily the scan creator. Check-in stores a null recipient. The scan becomes completed with its `attendance_id`, and the student's presence and inbox entries change atomically with attendance creation. Other submitted fields cannot override the stored scan or authenticated actor.\n\n**Sequencing and replay.** Each student starts `out`. A new check-in requires `out`, and a new check-out requires `in`; otherwise return 409 `attendance_conflict`, not a successful duplicate. Compare the reading time against that student's last *completed* attendance before testing presence: an older reading gets 409 `stale_reading`; equal timestamps are allowed if the directions alternate. Completion order, rather than scan creation order, determines the resulting sequence. A completed scan retried by authorized in-scope staff with the same recipient intent returns its original attendance without changing presence or duplicating inbox entries, even if the tag or guardian has since been deactivated. A different well-formed recipient intent gives 409 `confirmation_conflict`; malformed input still gives 400, and omitting the recipient on a completed check-out still gives 422 `recipient_required`. Separately, submitting the same reader ID and direction to `POST /api/scans` reuses the existing scan at 200; submitting that reader ID with a different direction gives 409 `reading_conflict`. It does not create another completion.\n\n**Parent inbox.** A successful completion creates one persistent entry for *each active parent account* linked to that student, not for inactive accounts; each parent's copy has its own read state. `GET /api/inbox` returns `{entries}` in completion order. Each entry has `id`, `attendance_id`, `student_id`, `direction`, `at`, `confirmed_by`, `recipient_id`, and boolean `read` (initially false). There is no required `message` or `recipient_name` field: a collection carries the guardian ID as `recipient_id`. `PUT /api/inbox/{id}` with `{read:true}` or `{read:false}` returns 200 `{entry}` and can be repeated without changing its identity or other fields. A non-boolean read value gives 400 `invalid_request`; another parent's or an unknown entry gives 404 `not_found`. Only parents can use inbox endpoints; staff get 403 `forbidden`. The staff UI should reconcile after a lost confirmation response by refreshing or retrying that same scan, not creating a replacement reading. Business errors use `{error:{code}}`."
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.source",
+           "value": {
+            "stringValue": "client_answer"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.decision",
+           "value": {
+            "stringValue": "{\"sha256\": \"186ba1ff13f0bf1b15a41b96fb7f54ca987a73cec2d7d5e5ebc8ce43757e0a81\", \"length\": 8451}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.origin",
+           "value": {
+            "stringValue": "{\"by\": \"candidate\", \"turn\": 1}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.ended",
+           "value": {
+            "stringValue": "null"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798129071373000000",
+         "kind": 1,
+         "name": "exchange B001",
+         "parentSpanId": "fec1172d871ddbd7",
+         "spanId": "9816ea1df771bb09",
+         "startTimeUnixNano": "1798129059042000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "89cf163a1d2d204da13e9944d53e0d33"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "gpt-6-sol"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cached_input_tokens\": 0, \"input\": 19185, \"output\": 1036}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "{\"evaluator_only\": {\"sha256\": \"7fc444e56d0fe2872fe0067571f164955f5b44ba60c4cf5616e001f5d1ba2519\", \"length\": 4494}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "{\"client_draft\": {\"sha256\": \"f95266f607415b0b8a329ba70dca6fe35d499a4218fa8c41b8ce131c915362a6\", \"length\": 4118}, \"decision\": {\"sha256\": \"74e21680eac7385ca408cb01878465fd693b37e58eb0c0c32663a2d8f15d8136\", \"length\": 7}, \"client_conflict_report\": null, \"violations\": {\"sha256\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"length\": 2}, \"rewrite_instruction\": null, \"reason\": {\"sha256\": \"22a4e11f9ac0d8c2276484226184ceefb14641f17a73ad44cc03c224b9a5a252\", \"length\": 200}, \"client_answer\": {\"sha256\": \"44dd6cd2393d953f4f35f47951370637c97e6b91330f63f788dde03abb1f6057\", \"length\": 11}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "codex-cli 0.46.0"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 19185, \"class\": \"measured\"}, \"cached_input_tokens\": {\"value\": 0, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 1036, \"class\": \"measured\"}, \"reasoning_output_tokens\": {\"value\": null, \"class\": \"unavailable\"}, \"cost_usd_estimate\": {\"value\": null, \"class\": \"unavailable\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 10.069, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798129069111000000",
+         "kind": 1,
+         "name": "client attempt 1",
+         "parentSpanId": "9816ea1df771bb09",
+         "spanId": "d6a40a092a14766a",
+         "startTimeUnixNano": "1798129059042000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "89cf163a1d2d204da13e9944d53e0d33"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "gpt-6-sol"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cached_input_tokens\": 0, \"input\": 20523, \"output\": 239}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "{\"evaluator_only\": {\"sha256\": \"7fc444e56d0fe2872fe0067571f164955f5b44ba60c4cf5616e001f5d1ba2519\", \"length\": 4494}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "{\"client_draft\": {\"sha256\": \"f95266f607415b0b8a329ba70dca6fe35d499a4218fa8c41b8ce131c915362a6\", \"length\": 4118}, \"decision\": {\"sha256\": \"74e21680eac7385ca408cb01878465fd693b37e58eb0c0c32663a2d8f15d8136\", \"length\": 7}, \"client_conflict_report\": null, \"violations\": {\"sha256\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"length\": 2}, \"rewrite_instruction\": null, \"reason\": {\"sha256\": \"22a4e11f9ac0d8c2276484226184ceefb14641f17a73ad44cc03c224b9a5a252\", \"length\": 200}, \"client_answer\": {\"sha256\": \"44dd6cd2393d953f4f35f47951370637c97e6b91330f63f788dde03abb1f6057\", \"length\": 11}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "codex-cli 0.46.0"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 20523, \"class\": \"measured\"}, \"cached_input_tokens\": {\"value\": 0, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 239, \"class\": \"measured\"}, \"reasoning_output_tokens\": {\"value\": null, \"class\": \"unavailable\"}, \"cost_usd_estimate\": {\"value\": null, \"class\": \"unavailable\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 2.262, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798129071373000000",
+         "kind": 1,
+         "name": "supervisor attempt 1",
+         "parentSpanId": "9816ea1df771bb09",
+         "spanId": "d4af2b7ac81d85b5",
+         "startTimeUnixNano": "1798129069111000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "89cf163a1d2d204da13e9944d53e0d33"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "claude-sonnet-5-5"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cache_creation_input_tokens\": 5451, \"cache_read_input_tokens\": 54302, \"input\": 4, \"num_turns\": 2, \"output\": 3281, \"thinking_tokens\": 44}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "Your outline is close, but confirmation is not a 409 merely because a scan is already completed, and the recipient errors differ from your proposal.\n\n**Confirmation and collection.** Use `POST /api/scans/{id}/confirm` with a JSON object containing `recipient_id` (it may be omitted for check-in). An active teacher or administrator can confirm any scan in their student scope, including one another staff member created. Parents get 403 `forbidden`; an unknown or out-of-scope scan gets 404 `not_found`. For a pending scan, first recheck that its stored device is active and its tag is active and still maps to that student: failures are 422 `inactive_device` or `inactive_tag`. Check-in requires a null or omitted recipient; non-null gives 400 `invalid_request`. Check-out requires a nonempty guardian ID: omitted/null gives 422 `recipient_required`, while an empty string or wrong type gives 400 `invalid_request`. A guardian who is inactive or not linked to that exact student gives 422 `unauthorized_recipient`. These failures leave the scan pending and presence unchanged. The recipient is a guardian ID, not necessarily a parent account; submitting a name or a `verified` flag does not substitute for authorization. The application does not certify physical identity or custody transfer.\n\nA first successful confirmation returns 201 `{attendance}`; a valid completed-scan replay returns 200 `{attendance}`. Attendance contains `id`, `scan_id`, `student_id`, `tag_uid`, `device_id`, `direction`, `at`, `confirmed_by`, `recipient_id`, and `method` (`simulated_tag_tap`). `at` is the stored reading time; `confirmed_by` is the authenticated confirming staff member, not necessarily the scan creator. Check-in stores a null recipient. The scan becomes completed with its `attendance_id`, and the student's presence and inbox entries change atomically with attendance creation. Other submitted fields cannot override the stored scan or authenticated actor.\n\n**Sequencing and replay.** Each student starts `out`. A new check-in requires `out`, and a new check-out requires `in`; otherwise return 409 `attendance_conflict`, not a successful duplicate. Compare the reading time against that student's last *completed* attendance before testing presence: an older reading gets 409 `stale_reading`; equal timestamps are allowed if the directions alternate. Completion order, rather than scan creation order, determines the resulting sequence. A completed scan retried by authorized in-scope staff with the same recipient intent returns its original attendance without changing presence or duplicating inbox entries, even if the tag or guardian has since been deactivated. A different well-formed recipient intent gives 409 `confirmation_conflict`; malformed input still gives 400, and omitting the recipient on a completed check-out still gives 422 `recipient_required`. Separately, submitting the same reader ID and direction to `POST /api/scans` reuses the existing scan at 200; submitting that reader ID with a different direction gives 409 `reading_conflict`. It does not create another completion.\n\n**Parent inbox.** A successful completion creates one persistent entry for *each active parent account* linked to that student, not for inactive accounts; each parent's copy has its own read state. `GET /api/inbox` returns `{entries}` in completion order. Each entry has `id`, `attendance_id`, `student_id`, `direction`, `at`, `confirmed_by`, `recipient_id`, and boolean `read` (initially false). There is no required `message` or `recipient_name` field: a collection carries the guardian ID as `recipient_id`. `PUT /api/inbox/{id}` with `{read:true}` or `{read:false}` returns 200 `{entry}` and can be repeated without changing its identity or other fields. A non-boolean read value gives 400 `invalid_request`; another parent's or an unknown entry gives 404 `not_found`. Only parents can use inbox endpoints; staff get 403 `forbidden`. The staff UI should reconcile after a lost confirmation response by refreshing or retrying that same scan, not creating a replacement reading. Business errors use `{error:{code}}`."
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "I wrote the specification to `specification/attendance-confirmation.md`. I changed no other file and ran nothing.\n\nIt covers the confirm endpoint and its recipient rules, sequencing and replay, the parent inbox and its read endpoint, the UI behavior, nine acceptance criteria, and my assumptions.\n\nThree points are still open:\n- **Check order on a pending scan:** your answer didn't say whether malformed-recipient errors (400) come before `inactive_device` / `inactive_tag`. I assumed shape errors come first, then device and tag, then recipient authorization, then sequencing.\n- **Replay and sequencing:** I assumed a replay skips the activity and sequencing checks, so it never returns `stale_reading` or `attendance_conflict`.\n- **Scan listing:** I assumed a completed scan stays in `GET /api/scans` with `state: completed`.\n\nCLARIFICATION FINISHED"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.session_id",
+           "value": {
+            "stringValue": "15456537-c51b-4788-b35a-a4028af52afa"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "2.1.346 (Claude Code)"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 4, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 3281, \"class\": \"measured\"}, \"cache_read_input_tokens\": {\"value\": 54302, \"class\": \"measured\"}, \"cache_creation_input_tokens\": {\"value\": 5451, \"class\": \"measured\"}, \"thinking_tokens\": {\"value\": 44, \"class\": \"measured\"}, \"cost_usd_estimate\": {\"value\": 0.0992857, \"class\": \"derived\"}, \"num_turns\": {\"value\": 2, \"class\": \"measured\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 27.937, \"class\": \"measured\"}, \"duration_ms\": {\"value\": 24764, \"class\": \"measured\"}, \"duration_api_ms\": {\"value\": 35662, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798129099310000000",
+         "kind": 1,
+         "name": "candidate call 2",
+         "parentSpanId": "fec1172d871ddbd7",
+         "spanId": "cb3aa178e445f861",
+         "startTimeUnixNano": "1798129071373000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "89cf163a1d2d204da13e9944d53e0d33"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "scores": [
+  {
+   "comment": null,
+   "dataType": "CATEGORICAL",
+   "id": "90e495d80582e53dbece8b478b1a7834",
+   "name": "outcome",
+   "traceId": "89cf163a1d2d204da13e9944d53e0d33",
+   "value": "completed"
+  },
+  {
+   "comment": null,
+   "dataType": "NUMERIC",
+   "id": "f89a183612bbff8486eb944ac8d4a1d6",
+   "name": "artifact_files",
+   "traceId": "89cf163a1d2d204da13e9944d53e0d33",
+   "value": 1
+  },
+  {
+   "comment": null,
+   "dataType": "NUMERIC",
+   "id": "015419e59e971b015665e0bd4087e709",
+   "name": "calls",
+   "traceId": "89cf163a1d2d204da13e9944d53e0d33",
+   "value": 2
+  }
+ ],
+ "trace_id": "89cf163a1d2d204da13e9944d53e0d33"
+}

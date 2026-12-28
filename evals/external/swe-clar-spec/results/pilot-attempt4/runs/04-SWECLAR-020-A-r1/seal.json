@@ -1,0 +1,13 @@
+{
+  "files": {
+    "artifact-manifest.json": "c693b12c56cc90b13d205b20823bd7d75953767b44c2117affdd105534462b3a",
+    "artifacts/attendance-confirmation-and-collection.md": "4ff7137b1ce89a1bab85601181817de5fb18a58053116f803a03a57e306f6bd8",
+    "calls.json": "dc44548461867af0dabf94f082351603392253086f4e0df618517283b644b42a",
+    "manifest.json": "ec450630964dbda2b348ad5af2eee9789c5d6a3d23443bae78140d60c5b26f87",
+    "outcome.json": "97930eb471389a385e9064a69241d33d898b8d8c766f8fb4b8e86b7d1651d86f",
+    "raw/claude/001.jsonl": "b641f0e97784e51e6a465740172ebd8517f5e8d8a8c50be7afcf1b284d61bb6f",
+    "raw/claude/001.prompt.txt": "3b34171b306f8f3bc9cf2a4e6ad5c82f77e0b735911ac57b4a718f196d82b5e2",
+    "raw/claude/001.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "usage.json": "2bf07dd1dfd738afb94f7aa088d661718c31145706cac059fcd4d55f7d4d6418"
+  }
+}

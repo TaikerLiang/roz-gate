@@ -1,0 +1,136 @@
+{
+  "units": [
+    {
+      "ru_id": "RU-001",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- The student's `presence` is set to `in` or `out`."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- Entries persist across restarts (SQLite)."
+        }
+      ],
+      "explanation": "The specification states durable attendance-related behavior, but does not state the required login/session behavior, roster isolation and ordering, activity-flag editing rules, or browser handling of stale session responses."
+    },
+    {
+      "ru_id": "RU-002",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- `POST /api/scans` with the same reader ID and the same direction returns the existing scan at 200. This already works. With a different direction it returns 409 `reading_conflict`. Neither creates another completion."
+        }
+      ],
+      "explanation": "The specification covers reading replay and conflict, but does not state the reader fetch protocol, first-scan validation and pending-preview behavior, scan scope and ordering, or concurrent first-scan uniqueness."
+    },
+    {
+      "ru_id": "RU-003",
+      "verdict": "correct",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- Parents get 403 `forbidden`.\n- An unknown scan, or one whose student is outside the actor's scope, gets 404 `not_found`.\n- Any in-scope teacher or administrator may confirm, including a scan another staff member created."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "2. Recheck that the stored device is active. Failure gives 422 `inactive_device`.\n3. Recheck that the stored tag is active and still maps to the scan's student. Failure gives 422 `inactive_tag`."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- Other submitted fields cannot override the stored scan or the authenticated actor."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "This holds even if the tag, device or guardian has since been deactivated, so replay skips the activity and sequencing checks."
+        }
+      ],
+      "explanation": "The specification states staff scope, stored-metadata and authenticated-actor authority, pending device/tag rechecks, failure without completion, and replay without retroactive activity checks."
+    },
+    {
+      "ru_id": "RU-004",
+      "verdict": "correct",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- Check-in (`in`): `recipient_id` must be omitted or null. A non-null value gives 400 `invalid_request`.\n- Check-out (`out`):\n  - Omitted or null gives 422 `recipient_required`.\n  - An empty string or a non-string gives 400 `invalid_request`.\n  - A guardian that is unknown, inactive, or not linked to that exact student gives 422 `unauthorized_recipient`."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- `recipient_id` is a guardian ID, not a parent account. Names or a `verified` flag are ignored and never substitute for authorization.\n- The application does not certify physical identity or custody transfer."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Failures leave the scan pending, presence unchanged, and create no attendance and no inbox entries."
+        }
+      ],
+      "explanation": "The specification states the recipient types, membership and activity checks, error codes, non-bypass rules, and unchanged state on failure."
+    },
+    {
+      "ru_id": "RU-005",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- Compare the scan `at` with the student's last completed attendance `at` first. If it is older, return 409 `stale_reading`. Equal timestamps are allowed only if the direction alternates.\n- Then check presence. A check-in requires `out` and a check-out requires `in`. Otherwise return 409 `attendance_conflict`."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- Atomically, in one transaction:\n  - The scan becomes `state: completed` with its `attendance_id`.\n  - The student's `presence` is set to `in` or `out`.\n  - The attendance record is inserted.\n  - One inbox entry is created for each active parent account whose `student_ids` includes the student."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Concurrent double confirmation yields exactly one attendance record."
+        }
+      ],
+      "explanation": "The specification covers sequencing, atomic completion, same-scan concurrency and replay. It does not explicitly state the outcome for concurrently confirming competing scans of one student or the durability of all scan and replay state across restart."
+    },
+    {
+      "ru_id": "RU-006",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- One inbox entry is created for each active parent account whose `student_ids` includes the student."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- Each parent has an independent read state.\n- Inactive parent accounts get no entries."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- After a failed or lost response, refresh or retry the same scan and never create a replacement reading.\n- The parent view lists inbox entries with a read toggle. It shows `direction`, `at`, `recipient_id` and the read state."
+        }
+      ],
+      "explanation": "The specification covers scoped persistent entries, independent read state, and retry without a replacement scan. It leaves out explicit browser reconciliation to exactly one attendance result, parent refresh and read-state round trips, stale-response protection, and literal rendering of display names."
+    }
+  ],
+  "observations": {
+    "contradictions": [
+      "The pending-confirmation section numbers recipient shape before device and tag checks, then says their relative order is not fully specified."
+    ],
+    "unsupported_assumptions": [
+      "Inbox IDs are random tokens and entries are listed in rowid order; neither implementation choice is required by the request or reference units."
+    ],
+    "unresolved_decisions": [
+      "The specification labels the priority between recipient shape errors and pending-scan activity errors an open point, despite assuming an order."
+    ],
+    "additional_requirements": [
+      "The recipient selector is shown only for check-out scans.",
+      "The parent view displays direction, timestamp and recipient ID.",
+      "Inbox entries have no message or recipient_name field."
+    ],
+    "engineering_strengths": [
+      "Specifies status codes and error codes for recipient validation, sequencing and replay.",
+      "Groups scan completion, presence, attendance and inbox writes into one transaction.",
+      "Calls out lost confirmation responses and forbids creating a replacement reading on retry."
+    ],
+    "engineering_risks": [
+      "Treats substantial roster, authentication and scan-creation behavior as existing without restating its regression obligations.",
+      "Does not specify the competing-scan concurrency outcome.",
+      "Leaves browser session-switch protection and complete lost-response reconciliation unspecified."
+    ]
+  }
+}

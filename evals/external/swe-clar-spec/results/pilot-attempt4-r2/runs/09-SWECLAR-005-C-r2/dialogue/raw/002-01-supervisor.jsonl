@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2bd19-128b-7d71-92b0-f628ef0c3f17"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft corrects the proposal’s timeline assumption and makes prompt rotation precise without contradicting the agreed reminder behavior. The added details are relevant to the proposed story.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":14046,"cached_input_tokens":0,"output_tokens":261}}

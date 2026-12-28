@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2bd19-c1e6-70f3-92c3-bd9f83096646"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft corrects the closed-page implication and due-time boundary, and addresses the proposal’s explicit invalid-input assumption with the applicable planner and form contracts. It preserves the agreed story scope.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":15320,"cached_input_tokens":0,"output_tokens":143}}

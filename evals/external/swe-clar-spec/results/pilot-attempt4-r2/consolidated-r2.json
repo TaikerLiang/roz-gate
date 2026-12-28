@@ -1,0 +1,50 @@
+[
+ {
+  "run": "09-SWECLAR-005-C-r2",
+  "task": "SWECLAR-005",
+  "arm": "C",
+  "outcome": "completed",
+  "reason": null,
+  "calls": 9,
+  "files": 3,
+  "questions": 7,
+  "decisions": {
+   "client_answer": 7
+  },
+  "exchanges_by_thread": {
+   "intake": 4,
+   "spec": 3
+  },
+  "terminal_client_error": null,
+  "integrity": 0,
+  "cand_calls": 9,
+  "cand_cost": 6.469044,
+  "cand_in": 44,
+  "cand_out": 9695,
+  "cand_cache_read": 535824,
+  "cand_cache_write": 63695,
+  "ev_calls": 14,
+  "ev_in": 215739,
+  "ev_cached": 0,
+  "ev_out": 3506,
+  "wall_run": 1627.0,
+  "wall_calls": 1616.7,
+  "judgment": {
+   "id": "J-20261228T150717Z-567630eb",
+   "status": "valid",
+   "explicit": true,
+   "integrity": false,
+   "error": null,
+   "units": 5,
+   "verdicts": {
+    "partial": 2,
+    "correct": 2,
+    "incorrect": 1
+   },
+   "tokens_in": 18228,
+   "tokens_cached": 0,
+   "tokens_out": 3739,
+   "wall": 24.058
+  }
+ }
+]

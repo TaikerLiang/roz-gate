@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "message",
+    "interface_names",
+    "contract_conflict"
+  ],
+  "properties": {
+    "message": {
+      "type": "string"
+    },
+    "interface_names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "contract_conflict": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

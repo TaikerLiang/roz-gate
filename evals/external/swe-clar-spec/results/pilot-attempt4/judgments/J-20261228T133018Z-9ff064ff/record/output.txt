@@ -1,0 +1,124 @@
+{
+  "units": [
+    {
+      "ru_id": "RU-001",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "FR-1.1 Creating a journal (label 1–60 chars after trim) makes it active and persists it. Invalid label → feedback `invalid_input`, no state change."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Multiple local journals (profiles) can be created, selected, and have settings saved (period start, cycle length, period length, seed, prompt pools, reminder time, reminders-enabled flag). Store shape: `{activeId, profiles:[{id,label,settings,notifiedDays[]}]}`. This must keep working."
+        }
+      ],
+      "explanation": "The specification preserves local journals, settings, and trimmed label length, but does not fully state the required planner input/result contract, deterministic nonmutating behavior, runtime commands, or unique-ID and existing-journal preservation rules."
+    },
+    {
+      "ru_id": "RU-002",
+      "verdict": "incorrect",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "BR-2 | Phase sizes: menstrual = period length; rest R = cycle − period; follicular = ovulatory = floor(R/3); luteal = R − 2·floor(R/3). Sizes sum to cycle length."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "BR-3 | Day number = (today − cycleStart) + 1; cycleStart = anchor + floor((today − anchor)/cycle)·cycle."
+        }
+      ],
+      "explanation": "The cycle-anchor formula agrees with the unit, but the specified phase allocation contradicts its fixed two-day ovulatory phase and half-of-the-remainder follicular phase."
+    },
+    {
+      "ru_id": "RU-003",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "FR-3.2 Selection is deterministic: `index = ((seed + epochDay) mod n + n) mod n`, `pool[index]`. Same seed + date + pool → same prompt on every reload; consecutive days advance by one position, wrapping."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "FR-3.3 Empty or missing pool → \"No prompt for this phase\" (existing); no error."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "BR-8 | All user-supplied text is rendered with `textContent` (no HTML injection)."
+        }
+      ],
+      "explanation": "The index rule and text rendering are stated. The specification does not explicitly require the planner to return null for absent or empty current-phase pools, preserve the selected string's whitespace, or default an omitted seed to zero."
+    },
+    {
+      "ru_id": "RU-004",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "FR-1.2 Saving settings validates via `validateSettings` and persists atomically; on failure show `invalid_input` and leave stored settings unchanged."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "FR-1.3 Switching the active journal persists `activeId` and re-renders everything for that journal."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "FR-2.6 The page updates itself when the date rolls over without a reload (existing 500 ms check; may be relaxed)."
+        }
+      ],
+      "explanation": "The specification covers atomic settings storage, journal switching, and date-rollover refresh. It does not fully specify preserving displayed results and entered values after invalid input, refreshing results after seed or pool changes, or all required per-day observation attributes."
+    },
+    {
+      "ru_id": "RU-005",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "FR-4.2 When reminders are enabled, permission is `granted`, and the service worker is ready, the app shows at most one reminder per journal per calendar day, at or after the configured reminder time while the app/tab is open (see D2 for closed-tab behaviour)."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "FR-4.4 After a successful show, append the date to that journal's `notifiedDays` and persist **before** any further reminder check, so re-renders, reloads and multiple tabs do not double-notify. Failure to show must NOT record the day (so it can retry)."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "FR-4.6 If the app is opened after the reminder time on a day not yet notified, send once (catch-up); never send for past days."
+        }
+      ],
+      "explanation": "The specification covers open-page delivery, successful-send recording, retry eligibility, and same-day catch-up. It leaves UTC versus local reminder time and polling frequency unresolved, and does not fully state the required notification data interface or the behavior of every settings change before and after delivery."
+    }
+  ],
+  "observations": {
+    "contradictions": [],
+    "unsupported_assumptions": [
+      "The proposed local-time behavior rests on an expectation about users that the request and reference requirements do not support.",
+      "The specification assumes the service worker is served from the site root."
+    ],
+    "unresolved_decisions": [
+      "UTC versus local dates and reminder times remain open.",
+      "The active-only reminder rule is described as initial, pending a decision.",
+      "History retention, retry interval, and cross-tab deduplication mechanism remain open.",
+      "The next-cycle projection and prompt-editing interface remain open."
+    ],
+    "additional_requirements": [
+      "Show a projected next-cycle start date.",
+      "Bound and display notification history.",
+      "Provide keyboard-only operation and feedback for unsupported notification or service-worker capabilities.",
+      "Show an open-tab reminder limitation and a schedule disclaimer in the UI."
+    ],
+    "engineering_strengths": [
+      "Names the persistence shape and separates planner, store, and browser acceptance criteria.",
+      "Specifies deterministic prompt indexing and recording only after successful notification delivery.",
+      "Includes negative-date and cycle-boundary examples."
+    ],
+    "engineering_risks": [
+      "The phase-size formula conflicts with the required synthetic schedule.",
+      "An unresolved time-zone choice could change displayed days and reminder eligibility.",
+      "Unresolved polling and deduplication details could prevent reliable once-per-day delivery."
+    ]
+}                                                  
+           
+
+             
+
+     }

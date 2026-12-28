@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "decision",
+    "violations",
+    "rewrite_instruction",
+    "reason",
+    "client_answer"
+  ],
+  "properties": {
+    "decision": {
+      "enum": [
+        "approve",
+        "revise"
+      ]
+    },
+    "violations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "rewrite_instruction": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reason": {
+      "type": "string"
+    },
+    "client_answer": {
+      "enum": [
+        "substantive",
+        "not_defined"
+      ],
+      "description": "not_defined: the draft tells the freelancer that the authoritative requirements do not decide the point asked and leaves the choice open. substantive: every other draft, including an answer, a correction, a contradiction and a partial answer."
+    }
+  }
+}

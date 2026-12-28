@@ -1,0 +1,1 @@
+{"decision":"approve","violations":[],"rewrite_instruction":null,"reason":"The draft accurately answers the focused sequence and replay proposal, including conflict behavior, validation order, response shapes, and retry safety. Its related qualifications stay within scope.","client_answer":"substantive"}

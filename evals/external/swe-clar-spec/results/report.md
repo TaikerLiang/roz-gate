@@ -1,6 +1,6 @@
 # #479 SWE-Clar specification-artifact pilot: attempt 4 results (12 scheduled runs)
 
-Aggregates only. Every figure below is read from `results.json`, which was built from the sealed local evidence. The raw evidence is local and not published: the run and judgment directories (specifications, dialogues, prompts, transcripts, judgment texts) stay at `~/.cache/roz-gate-research/479/pilot-attempt4`. The seal hashes in `results.json` identify each directory.
+Every figure below is read from `results.json`, which was built from the sealed evidence. The full evidence (specifications, dialogues, prompts, transcripts, judgment texts) is published beside this file, byte-identical: `pilot-attempt4/` holds the 12 scheduled runs and their judgments, `pilot-attempt4-r2/` the supplementary run 09-SWECLAR-005-C-r2. The seal hashes in `results.json` identify each directory.
 
 A development pilot: three tasks, four arms, **n = 1 run per arm and task**. It reports no aggregate score and supports no claim that one arm is better than another.
 

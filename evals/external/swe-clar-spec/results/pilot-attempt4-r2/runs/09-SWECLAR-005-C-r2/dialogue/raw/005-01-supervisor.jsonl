@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2bd2e-3973-7033-aa2f-9c2f29bc0d5a"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The five-second retry cooldown answers Q6 without conflicting with the agreed eligibility checks, immediate first attempt, or once-per-day delivery rule.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":16821,"cached_input_tokens":0,"output_tokens":129}}
