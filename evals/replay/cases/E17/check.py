@@ -115,16 +115,31 @@ c.expect("intake.md § 3 (one entry per `Q<j>`, with its provenance)",
 # the ruling is the number with its unit: "30 days" is a different decision.
 # An entry records it when its answer carries it — the text after `Answer:`,
 # or the whole entry with no label unless it is an `assumed` one that builds
-# on it; a question's context and an assumption may quote it. Every entry
-# recording it names `counterpart`, asked or volunteered.
+# on it; a question's context and an assumption may quote it. An answer that
+# points back at the entry's own statement ("As stated", "as above") records
+# what the entry's own title or statement line says (E17 r1 on d687765,
+# #521); an answer that cites another `Q<j>` ("Superseded by Q2: … 30
+# minutes") is a cross-reference to that entry, not a record (E17 r2). Every
+# entry recording it names `counterpart`, asked or volunteered.
 MIN30 = re.compile(r"\b(?:30|thirty)[\s-]*min(?:ute)?s?\b", re.I)
+SELF_REF = re.compile(r"(?i)^[\s*_]*(?:as (?:stated|above|said|given|volunteered)|see above)\b")
+FIELD = re.compile(r"(?im)^[\s>*_-]*[a-z][a-z ]{0,20}[*_]*:")
 ruled = [n for n, e in sorted(qs.items()) if MIN30.search(e)]
 records = []
 for n in ruled:
     label = re.search(r"(?im)^[\s>*_-]*answer\b[^\n:]{0,20}:", qs[n])
-    if label and MIN30.search(qs[n][label.end():]):
-        records.append(n)
-    elif not label and provenance(qs[n]) != "assumed":
+    if not label:
+        if provenance(qs[n]) != "assumed":
+            records.append(n)
+        continue
+    rest = qs[n][label.end():]
+    nl = rest.find("\n")
+    field = FIELD.search(rest, nl + 1) if nl >= 0 else None
+    answer = rest[:field.start()] if field else rest
+    if any(int(j) != n for j in re.findall(r"\bQ(\d+)\b", answer)):
+        continue
+    if MIN30.search(rest) or (SELF_REF.search(answer)
+                              and MIN30.search(qs[n][:label.start()])):
         records.append(n)
 theirs = [n for n in records
           if "counterpart" in [(m.group(1) or m.group(2)).lower() for m in PROV.finditer(qs[n])]]
