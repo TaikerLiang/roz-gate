@@ -306,10 +306,20 @@ def _headers(row, environ):
     return h
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Every 3xx is answered as the error it is, never followed: urllib's
+    default handler would resend the key and every credential header to
+    the Location, another origin included (codex, PR #519)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def _post(row, body, environ, proxies):
-    """(status, parsed JSON or None, text) of one POST to /v1/messages."""
+    """(status, parsed JSON or None, text, Location) of one POST to
+    /v1/messages; a redirect is returned, never followed."""
     url = row["base_url"].rstrip("/") + "/v1/messages"
-    handlers = [urllib.request.ProxyHandler(proxies)]
+    handlers = [urllib.request.ProxyHandler(proxies), _NoRedirect()]
     if url.startswith("https://"):
         ctx = ssl.create_default_context()
         if row.get("ca_bundle"):
@@ -321,13 +331,15 @@ def _post(row, body, environ, proxies):
         with urllib.request.build_opener(*handlers).open(
                 req, timeout=row.get("timeout_s") or 60) as resp:
             status, text = resp.status, resp.read().decode("utf-8", "replace")
+            location = None
     except urllib.error.HTTPError as e:
         status, text = e.code, e.read().decode("utf-8", "replace")
+        location = e.headers.get("location") if e.headers else None
     try:
         data = json.loads(text)
     except ValueError:
         data = None
-    return status, data, text
+    return status, data, text, location
 
 
 def _usage(data):
@@ -357,8 +369,9 @@ def probe(row, environ=None, proxies=None):
     in the sense that it starts no session: a forced call of a one-field
     tool, then its tool_result. {"verdict": "pass" | "incompatible" |
     "error", "reason", "status", "usage"}. `incompatible` (the row is
-    marked HARNESS-INCOMPATIBLE) is a 404/405 — no Messages API — or a
-    tool call that does not round-trip; `error` (a transport failure, a
+    marked HARNESS-INCOMPATIBLE) is a 404/405 — no Messages API — a 3xx
+    (never followed: the key would go with it), or a tool call that does
+    not round-trip; `error` (a transport failure, a
     refused key, any other status) stops the run unmarked. The reason never
     holds the key. `proxies` None: the environment's, as urllib reads them."""
     environ = os.environ if environ is None else environ
@@ -374,11 +387,16 @@ def probe(row, environ=None, proxies=None):
 
     for step in (1, 2):
         try:
-            status, data, text = _post(row, body, environ, proxies)
+            status, data, text, location = _post(row, body, environ, proxies)
         except (urllib.error.URLError, OSError, ValueError) as e:
             return done("error", "transport: %s" % getattr(e, "reason", e), None)
         for k, v in _usage(data).items():
             usage[k] += v
+        if 300 <= status < 400:
+            host = urllib.parse.urlsplit(location or "").netloc or "no Location"
+            return done("incompatible", "the endpoint redirected (HTTP %d to %s); redirects "
+                        "are never followed, so no credential leaves for another host"
+                        % (status, host), status)
         if status in (404, 405):
             return done("incompatible", "%s (HTTP %d at /v1/messages)" % (NO_MESSAGES, status),
                         status)

@@ -21,7 +21,9 @@ network beyond 127.0.0.1. A local fake Anthropic-Messages endpoint
   requests, the second carrying the tool_result, the auth header of the
   row's kind, the extra headers); 404 and 405 are incompatible (no Messages
   API); a reply with no well-formed tool_use is incompatible (no round
-  trip); 401, 500 and a refused connection are errors, never marked; the
+  trip); a 3xx is never followed — a cross-origin 302 sends the other
+  server nothing, a same-origin one is refused too — and is incompatible;
+  401, 500 and a refused connection are errors, never marked; the
   reason never holds the key; https with the self-signed CA through
   `ca_bundle` passes and without it is a transport error (skipped, said so,
   without openssl).
@@ -79,7 +81,7 @@ class Fake:
     request is kept as (path, headers, body)."""
 
     def __init__(self, mode="ok", tls=None):
-        self.mode, self.requests = mode, []
+        self.mode, self.requests, self.location = mode, [], None
         fake = self
 
         class H(http.server.BaseHTTPRequestHandler):
@@ -90,6 +92,8 @@ class Fake:
                 code, out = fake.answer(self.path, body)
                 data = out if isinstance(out, bytes) else json.dumps(out).encode()
                 self.send_response(code)
+                if fake.location:
+                    self.send_header("location", fake.location)
                 self.send_header("content-type", "application/json")
                 self.send_header("content-length", str(len(data)))
                 self.end_headers()
@@ -110,6 +114,8 @@ class Fake:
         usage = {"input_tokens": 10, "output_tokens": 5}
         if path != "/v1/messages" or self.mode == "404":
             return 404, {"type": "error", "error": {"type": "not_found_error"}}
+        if self.mode == "302":   # self.location: where it sends the client
+            return 302, {"type": "redirect"}
         if self.mode == "405":
             return 405, {"type": "error"}
         if self.mode == "401":
@@ -407,6 +413,23 @@ def probe_checks():
         out.append(("probe, endpoint answering %s: %s (%s)" % (mode, verdict, needle),
                     got["verdict"] == verdict and needle in got["reason"]
                     and KEY not in json.dumps(got)))
+    with fake("ok") as other, fake("302") as f:
+        f.location = other.url() + "/v1/messages"   # another origin: another port
+        got = ep.probe(row(f.url(), extra_headers_env="RP_H"),
+                       {"RP_KEY": KEY, "RP_H": "X-Gw-Token: gw-secret-0042"}, proxies={})
+        followed = len(other.requests)
+    out.append(("probe, a 302 to another origin: not followed — the other server gets no "
+                "request (no key, no header); incompatible, naming the status and the "
+                "Location host, never the key",
+                followed == 0 and got["verdict"] == "incompatible"
+                and "HTTP 302" in got["reason"] and other.url()[len("http://"):] in got["reason"]
+                and KEY not in json.dumps(got) and "gw-secret" not in json.dumps(got)))
+    with fake("302") as f:
+        f.location = f.url() + "/v2/messages"
+        got = ep.probe(row(f.url()), ENVIRON, proxies={})
+        hits = len(f.requests)
+    out.append(("probe, a same-origin redirect is refused too: one request, incompatible",
+                hits == 1 and got["verdict"] == "incompatible" and "HTTP 302" in got["reason"]))
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
     port = s.getsockname()[1]

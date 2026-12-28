@@ -373,7 +373,9 @@ about an `http://` base URL; the probe and S1–S3 are the check.
 call, then the call's `tool_result`. A 404 or 405 ("endpoint has no
 Anthropic Messages API") or a reply with no well-formed `tool_use` or no
 Messages body ("tool calls do not round-trip") marks the row
-HARNESS-INCOMPATIBLE with the reason; a refused key, another status or a
+HARNESS-INCOMPATIBLE with the reason, and so does any 3xx: the probe never
+follows a redirect, which would carry the key and every credential header
+to the Location; a refused key, another status or a
 transport failure stops the run unmarked. Its record is
 `report/<sut>/probe.json`; its tokens count against the cap.
 
