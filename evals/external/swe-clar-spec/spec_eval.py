@@ -110,7 +110,9 @@ def limits_sha256(limits):
 def schedule(seed, tasks, arms, reps):
     """Task x repetition blocks in an order fixed by sha256 of the seed; inside
     a block, the arms in an order that also comes from the seed. No PRNG, only
-    sha256, so any implementation reproduces it."""
+    sha256, so any implementation reproduces it. `arms` is one list for every
+    task, or each task's own list by its id (revision 8: a task the selection
+    gives its own arms runs those only)."""
 
     def h(*parts):
         return hashlib.sha256(":".join([seed, *map(str, parts)]).encode()).hexdigest()
@@ -120,7 +122,8 @@ def schedule(seed, tasks, arms, reps):
     )
     out = []
     for n, (task, rep) in enumerate(blocks, 1):
-        for arm in sorted(arms, key=lambda a: h("arm", task, rep, a)):
+        own = arms[task] if isinstance(arms, dict) else arms
+        for arm in sorted(own, key=lambda a: h("arm", task, rep, a)):
             pos = len(out) + 1
             out.append(
                 {
@@ -138,7 +141,8 @@ def schedule(seed, tasks, arms, reps):
 def planned(manifest, selection):
     d = manifest["design"]
     tasks = [t["id"] for t in selection["tasks"]]
-    return schedule(d["seed"], tasks, d["arms"], d["repetitions"])
+    arms = {t["id"]: t.get("arms", d["arms"]) for t in selection["tasks"]}
+    return schedule(d["seed"], tasks, arms, d["repetitions"])
 
 
 def protocol_digest(manifest, base):
@@ -232,6 +236,10 @@ def selection_problems(manifest, base):
     ids = [t["id"] for t in selection["tasks"]]
     if len(ids) != d["tasks_count"] or len(set(ids)) != len(ids):
         problems.append(f"{name} does not name {d['tasks_count']} distinct tasks")
+    for t in selection["tasks"]:
+        own = t.get("arms", d["arms"])
+        if not own or len(set(own)) != len(own) or not set(own) <= set(d["arms"]):
+            problems.append(f"{name} gives {t['id']} arms that are not the design's")
     if selection.get("upstream_commit") != manifest["pins"]["upstream"]["commit"]:
         problems.append(f"{name} is not at the pinned upstream commit")
     problems += scope_problems(selection, name)

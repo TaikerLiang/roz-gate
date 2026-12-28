@@ -5,9 +5,11 @@ third-party task four ways, and an independent evaluator reads each one
 against the task's reference requirements. Nothing is implemented and no
 acceptance test is run.
 
-**No result exists and none is claimed. The pilot is not approved.** The
-protocol is frozen at revision 7; the execution manifest freeze is
-established and not approved (§ Two freezes). Attempt 1, on revision 4, was
+**Revision 8 is not approved.** Attempt 4, on revision 7, ran the 12-run
+pilot and one supplementary run; its results are in `results/`. The
+protocol is frozen at revision 8, the ten-task expansion on Roz Gate
+v2.29.0 (§ Revision 8); the execution manifest freeze is established and not
+approved (§ Two freezes). Attempt 1, on revision 4, was
 aborted (§ Attempt 1); attempts 2 and 3, on revision 5, did not complete
 (§ Attempt 2, § Attempt 3). Revision 6 runs arm C on the plugin's
 forge-free commands (§ Rulings, 2026-12-23/24); revision 7 runs the
@@ -44,13 +46,15 @@ frozen `../hil-bench/` (#439) and `../swe-clar/` (#464).
 6. **Decision and stopping rule** — the decision is whether a
    specification-quality study is worth designing. Stop after the 12-run
    pilot: no run is added, repeated or replaced to improve a result.
+   Revision 8 adds the maintainer's 31-run expansion (§ Revision 8) under the
+   same rule.
 
 ## Two freezes
 
 | freeze | state | what it fixes | who makes it |
 |---|---|---|---|
-| **protocol freeze** | established, `protocol_revision` 7 | the pins (the plugin at `v2.27.0` among them), the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the arms and arm C's driver, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, the ledger, history, report and payload modules, the version check's CLIs), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision. Since revision 6 the holder, `arm_c_config.json`, #439's holder, forge server and client, `submit.py`, `askhuman.py` and the replay forge stub are not frozen: arm C runs none of them | `spec_eval.py freeze` writes the hashes; `check` verifies them |
-| **execution manifest freeze** | **established, not approved**: it names revision 7's protocol digest and runtime digest (the candidate `claude-sonnet-5-5`); its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
+| **protocol freeze** | established, `protocol_revision` 8 | the pins (the plugin at `v2.29.0` among them), the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the arms and arm C's driver, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, the ledger, history, report and payload modules, the version check's CLIs), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision. Since revision 6 the holder, `arm_c_config.json`, #439's holder, forge server and client, `submit.py`, `askhuman.py` and the replay forge stub are not frozen: arm C runs none of them | `spec_eval.py freeze` writes the hashes; `check` verifies them |
+| **execution manifest freeze** | **established, not approved**: it names revision 8's protocol digest and runtime digest (the candidate `claude-sonnet-5-5`); its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
 
 The protocol freeze says what would be run. It authorizes nothing. A later PR
 that changes a frozen file, the selection or the limits raises
@@ -82,14 +86,14 @@ complete (all four PRs); a live preflight, itself separately approved, has
 verified the models and both CLIs; every limit has a value and is approved;
 and the maintainer formally approves the manifest at a named protocol
 revision, protocol digest and runtime digest. Until then `generate` and
-`judge` refuse. It is established with revision 7's digests and an
+`judge` refuse. It is established with revision 8's digests and an
 empty `approved_by`, as are the limits': `generate` refuses on those two
 (`execution manifest freeze is not approved`, `limits are proposed`) and,
 until a live call confirms it, on the candidate model (`candidate model is
 not confirmed by a live preflight`), while the digests it names are still
 checked.
 
-## Rulings (the maintainer, 2026-12-15 to 2026-12-24)
+## Rulings (the maintainer, 2026-12-15 to 2026-12-29)
 
 - The tasks are SWECLAR-013, SWECLAR-005 and SWECLAR-020; the fallback order
   is SWECLAR-083, then SWECLAR-011, used only on the maintainer's ruling.
@@ -192,6 +196,41 @@ checked.
     within one attempt, the four arms of one task on one candidate and one
     evaluator, and that holds for attempt 4 as it did before. What a Sonnet
     result says about Opus, or the reverse, is outside this pilot.
+- **The ten-task expansion** (2026-12-29, `expand_10_2026_12_29`, revision
+  8): § Revision 8.
+
+## Revision 8: the ten-task expansion (2026-12-29)
+
+The maintainer's directive of 2026-12-29 (`expand_10_2026_12_29`). Revision
+7's method is kept; two things change, the plugin and the tasks.
+
+- **Arm C runs Roz Gate `v2.29.0`** (`895c54f`, the tag's merge commit, not
+  a later `main`). Between `v2.27.0` and `v2.29.0` the forge-free
+  `/roz-gate:spec` and its brief are unchanged. `/roz-gate:intake` gains one
+  rule: a decision the counterpart states unasked is recorded with provenance
+  `counterpart`, not `assumed`. The other changes are to the QA resume,
+  integration and patrol (stages the run never reaches) and to three hooks:
+  `guard_gate` (forge comment writes and commits, which arm C makes none of),
+  `guard_blind` (a citation tail on a QA path) and `state_check`
+  (integration). Every tool call of the four arm C runs of attempt 4,
+  replayed through the PreToolUse hooks of both versions, got the same
+  decision. `drive_c.py` needs no change.
+- **Ten tasks.** SWECLAR-013, -005 and -020 are kept and run arm C only, on
+  `v2.29.0`; SWECLAR-035, -021, -038, -002, -074, -050 and -009 run all four
+  arms (`task-selection.json`, a task's own `arms`). 31 runs, in the order
+  the seed gives (`schedule()`, unchanged but for a task's own arms). The
+  nine arm A, B and O runs of attempt 4 on the three kept tasks are reused,
+  not run again: their arms do not use the plugin, and nothing else they ran
+  on changed. Attempt 4's arm C runs and `09-SWECLAR-005-C-r2` stay
+  separate from the ten-task comparison; set beside the three new arm C
+  runs, they are an exploratory version comparison (k = 1).
+- **The new tasks' images** are built as the first three were (§ The
+  images). None of the seven is in #464's held-out set or its replacement
+  order; opening them makes them development tasks.
+- **Limits.** Every per-run limit is revision 7's. The six `pilot_*`
+  aggregates cover the 31 runs under a new `--out`: the counts and the time
+  are the 31 runs' worst case (31 judgments and three spare), the two usage
+  limits keep the expansion within the maintainer's USD 120.
 
 ## Attempt 1 (2026-12-20, aborted)
 
@@ -239,9 +278,10 @@ no later run. Arm C did not run. Revision 6 changes arm C before attempt 4
 
 `task-selection.json` is the approved selection. It records structure only:
 no requirement text, value, threshold, formula, reference answer or test
-detail. The pool is the five tasks #464 already exposed; SWECLAR-068 is
-excluded (#476); no other task was opened. The three are development cases,
-never held-out evidence.
+detail. Until revision 7 the pool was the five tasks #464 already exposed;
+SWECLAR-068 is excluded (#476). Revision 8 adds the seven tasks the
+maintainer named, screened privately by the #476 standard (no acceptance
+test read). All ten are development cases, never held-out evidence.
 
 Its `judgment_scope` is declared before any run. Each entry concerns
 exactly one behaviour inside one requirement unit, never the whole unit;
@@ -268,7 +308,7 @@ All four use the candidate model and must leave a specification artifact.
 |---|---|---|
 | A | Direct | the initial client request and the candidate-visible task materials; no client interaction, no plugin |
 | B | Native Clarify | upstream's clarification prompt, unchanged but for one instruction to deliver a specification; it talks to the shared Client; no plugin |
-| C | Full Roz Gate | the plugin at `v2.27.0` (`cc11456`), its forge-free `/roz-gate:intake` then `/roz-gate:spec`, each in a session of its own; its questions reach the same Client through arm B's relay; the run ends when the spec's local review round has ended |
+| C | Full Roz Gate | the plugin at `v2.29.0` (`895c54f`; revisions 6 and 7: `v2.27.0`, `cc11456`), its forge-free `/roz-gate:intake` then `/roz-gate:spec`, each in a session of its own; its questions reach the same Client through arm B's relay; the run ends when the spec's local review round has ended |
 | O | Oracle | the complete reference requirements upfront; no client interaction, no plugin |
 
 Arm O's output is a model-written specification under complete information.
@@ -608,8 +648,18 @@ host's docker log):
 | `spec479-candidate-013:2.1.346-pin` | `sha256:c774db9097693cded780664e6b1105dd297d1428b99554ce3486fda0f775e655` |
 | `spec479-candidate-005:2.1.346-pin` | `sha256:43171598730b73a9bc345e56e3ce605d033ad0dfe71748b081b32ff4ccdec0d9` |
 | `spec479-candidate-020:2.1.346-pin` | `sha256:10af7ad03e112f7d91118db17e859f86ca2694afa2fd5e8367b003137bbdc49c` |
+| `spec479-candidate-035:2.1.346-pin` | `sha256:77dea0f092394743b1620c3c714af5a3987317cbb447350571168e0eeef5caef` (revision 8) |
+| `spec479-candidate-021:2.1.346-pin` | `sha256:3f494226009ed09ca529b1c42f2c78330265e93cc9f405bb0426d8945a2adf30` (revision 8) |
+| `spec479-candidate-038:2.1.346-pin` | `sha256:14c9068b93a1d4b368e0a8951588b4c1eb7c8ea3f1c8552efe20f025d9400aa9` (revision 8) |
+| `spec479-candidate-002:2.1.346-pin` | `sha256:9a6fc9228fe6ef6af61b5fd2d0bd66e8eb85c81db6fd5e4e6907888202f0bbdd` (revision 8) |
+| `spec479-candidate-074:2.1.346-pin` | `sha256:bd7794771844cb00dc72203e2d4b8b358ae391e756425d0e75abb97da95580d8` (revision 8) |
+| `spec479-candidate-050:2.1.346-pin` | `sha256:4e1a4bdc534c87934692d911aabb19c1bd18b027917b0a49bc5589f76a810597` (revision 8) |
+| `spec479-candidate-009:2.1.346-pin` | `sha256:39dbbdfd2ade74b7fffbd925318662b9039d0c6199a0afb06d397af62986d742` (revision 8) |
 
-Each id is the platform manifest of the image built on 2026-12-19 (the
+Revision 8's seven were built on 2026-12-29 the same way, on bases built by
+#464's `build_env.py` at the pinned upstream (each task's preflight passed),
+each base checked by id before the build, the `claude` binary the same file.
+Each of the first four ids is the platform manifest of the image built on 2026-12-19 (the
 layers came from the build cache), so the smoke calls of 2026-12-20, which
 ran on those images by their index ids, ran on the same content. A
 container created by each pinned id passes `sandbox.mismatches` (checked
@@ -1333,7 +1383,7 @@ initialisation commit, outside `specs_dir`); with no forge and no commit
 the walk the other arms use is the one check.
 
 **A dispatch of the implementer is not a violation** (revision 5).
-`/roz-gate:spec` at `cc11456` dispatches the implementer persona to write
+`/roz-gate:spec` at `cc11456` (and at `895c54f`) dispatches the implementer persona to write
 `technical-spec.md`. Revision 4 counted any sub-agent call whose
 `subagent_type` is the implementer persona as `implementer_dispatched`, so
 every arm C run that reached spec refinement ended `boundary_violation` and
@@ -1412,16 +1462,17 @@ reported separately.
 
 ## Manifest
 
-`manifest.json` is the pilot manifest at the protocol freeze: 3 tasks × 4 arms × k = 1, 12
-runs, the pins, the intended models, the CLI versions the adapters were
+`manifest.json` is the pilot manifest at the protocol freeze: revision 8's
+10 tasks, 31 runs (the three kept tasks arm C only, the seven new ones all
+four arms, k = 1), the pins, the intended models, the CLI versions the adapters were
 written against, the frozen files' hashes and the limits' hash.
 
 - **Task selection.** `task-selection.json`, above. `check` fails while it
-  is absent, has no `approved_by`, does not name three distinct tasks at the
-  pinned upstream, carries a malformed judgment scope, or is not the file the
-  manifest was frozen over.
+  is absent, has no `approved_by`, does not name ten distinct tasks at the
+  pinned upstream, gives a task arms that are not the design's, carries a
+  malformed judgment scope, or is not the file the manifest was frozen over.
 - **Schedule.** One run at a time, in an order fixed by sha256 of the seed:
-  the three tasks as blocks, the four arms inside each block. The 12 run ids
+  the tasks as blocks, a task's arms inside its block. The 31 run ids
   and their hash are in the manifest; `check` reproduces them.
 - **Limits** (`limits.json`) hold the values of `live-preflight-proposal.md`
   § 6, `arm_b_turns_per_run` (the candidate calls of one arm B run),
@@ -1503,7 +1554,10 @@ or a non-zero exit stops the sequence for the maintainer. No `generate`
 without `--run` is made, so runs 05 to 12 are not started. It needs the
 maintainer's approval of revision 7 first (`approved_by`, both), the
 candidate confirmed by P0 and P1 (`confirmed`), and arm
-C's live preflight (§ Verifiable only with a real container):
+C's live preflight (§ Verifiable only with a real container). Revision 8
+runs its 31 runs in the schedule's order under a new `--out`,
+`~/.cache/roz-gate-research/479/pilot-expand10`, once the maintainer
+approves it (`approved_by`, both):
 
 ```sh
 gen() {
@@ -1551,8 +1605,8 @@ gen 04-SWECLAR-020-A-r1
 
 ## What is not claimed
 
-- No superiority, effectiveness or causal claim. Three development tasks,
-  already exposed, one run each: no significance, and nothing held out.
+- No superiority, effectiveness or causal claim. Ten development tasks, one
+  run each: no significance, and nothing held out.
 - No overall specification-quality score, no final rubric, no calibrated
   judge.
 - That running through a CLI behaves like upstream's API runner. It is a
