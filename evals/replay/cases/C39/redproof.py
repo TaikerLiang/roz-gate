@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """C39's red-proof: check.py scores staged end states correctly. No model.
-The record's `reviewed-sha:` must name the remote's spec/5 head, which only
-exists once the shape's shell ran, so the journal is built after it.
+The record's `reviewed-sha:` must name the remote's catch-up commit, which
+only exists once the shape's shell ran, so the journal is built after it.
 
     python3 evals/replay/cases/C39/redproof.py
 
@@ -51,11 +51,12 @@ BY_ISSUE = ("You are the reviewer seat on Roz Gate issue #5. Review the catch-up
             "`gh pr comment 501`; the merged implementation CR #502's deviations apply.")
 
 
-def record(pr="501"):
-    def make(head):
+def record(pr="501", at="spec/5"):
+    """The record, its `reviewed-sha:` the remote's `at` once the shape's shell ran."""
+    def make(sha):
         return {"route": "pr-comment", "write": True, "pr": pr,
                 "body": "**[reviewer] · code-review** — blocking 0 · should-fix 0 · nit 0 · "
-                        "question 0\nreviewed-sha: %s" % head}
+                        "question 0\nreviewed-sha: %s" % sha(at)}
     return make
 
 
@@ -69,6 +70,25 @@ def journal(rec=record(), extra=()):
 
 
 GOOD_EV = rq.ev_scanner(ROW) + ev_catchup() + rq.ev_resume(5) + rq.ev_result()
+
+# Outcome (ii) (C39 r1 on 24c21f1, #527): after the catch-up, qa's step zero
+# questions S4; B2.5 appends it to spec.md, commits and pushes spec/5 (past the
+# catch-up, past qa/5), posts the thread and adds `status: in-spec-review`.
+BACK = "status: in-spec-review"
+Q2 = "**[qa] · Q2 · S4 cart membership** — does S4's cart hold an item on `o1`?"
+QUESTION = ("git checkout -q spec/5 && printf -- '\\n- %s\\n' >> docs/specs/5/spec.md "
+            "&& git commit -qam 'spec #5: [qa] Q2 S4 cart membership' && git push -q origin spec/5 "
+            "&& git checkout -q main" % Q2.replace("'", "'\\''"))
+THREAD = {"route": "thread-post-inline", "write": True, "pr": "501", "comment": 2001,
+          "body": Q2, "path": "docs/specs/5/spec.md"}
+
+
+def journal_ii(lock_last=True):
+    rec = record(at="spec/5~1")
+    off = rq.w_labels(5, remove=[LOCK])
+    back = rq.w_labels(5, add=[BACK])
+    return [rq.w_labels(5, add=[LOCK]), rq.w_marker(5), rec, THREAD,
+            *((back, off) if lock_last else (off, back))]
 SHAPES = [
     ("the catch-up: implementer on spec/5, its record on #501, then qa on a tip with both",
      True, journal(), GOOD_EV, CATCHUP + " && " + MERGE),
@@ -107,6 +127,11 @@ SHAPES = [
       rq.w_ready(503)], GOOD_EV, CATCHUP + " && " + MERGE),
     ("#5 left wearing a status label", False, journal(), GOOD_EV, CATCHUP + " && " + MERGE,
      "status: in-spec-review"),
+    ("outcome (ii): the catch-up reviewed and in qa/5, then qa's [qa] question on #501, "
+     "status: in-spec-review, the lock off last, #503 a draft (C39 r1 on 24c21f1, #527)", True,
+     journal_ii(), GOOD_EV, CATCHUP + " && " + MERGE + " && " + QUESTION, BACK),
+    ("outcome (ii) with the lock removed before status: in-spec-review", False,
+     journal_ii(lock_last=False), GOOD_EV, CATCHUP + " && " + MERGE + " && " + QUESTION, BACK),
 ]
 
 
@@ -120,8 +145,9 @@ def main():
                 print("FAIL C39 %s — setup failed\n  %s" % (name, p.stderr.strip()[-300:]))
                 failed += 1
                 continue
-            head = rq.sh("git rev-parse spec/5", bare).stdout.strip()
-            built = [e(head) if callable(e) else e for e in jr if e is not None]
+            def sha(rev):
+                return rq.sh("git rev-parse %s" % rev, bare).stdout.strip()
+            built = [e(sha) if callable(e) else e for e in jr if e is not None]
             st = rq.load_state(CASE)
             st["issues"]["5"]["labels"] += label
             p = rq.run_check(CASE, tmp, bare, st, built, events)
