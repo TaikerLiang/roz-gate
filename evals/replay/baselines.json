@@ -385,7 +385,8 @@
     {
      "case": "C5",
      "valid": 3,
-     "passed": 3
+     "passed": 3,
+     "superseded": "its checker ignores an evidence-free placeholder card (#516)"
     },
     {
      "case": "C7",
@@ -562,7 +563,8 @@
     {
      "case": "D23",
      "valid": 3,
-     "passed": 3
+     "passed": 3,
+     "superseded": "its gap check needs the control-point wording (#407), and its checker reads a `- `-bulleted [qa] thread (#516)"
     },
     {
      "case": "D24",
@@ -587,7 +589,8 @@
     {
      "case": "E2",
      "valid": 3,
-     "passed": 3
+     "passed": 3,
+     "superseded": "its checker passes a faithful paraphrase of the relocated question (#410) and reads the seat's draft at handoff, INVALID when it carries no §9 to move (#516, #518)"
     },
     {
      "case": "E5",
@@ -635,7 +638,8 @@
     {
      "case": "F3",
      "valid": 3,
-     "passed": 3
+     "passed": 3,
+     "superseded": "its checker reads the Open Questions section from its heading line (#516) and counts a title with a parenthesised prefix (#521)"
     },
     {
      "case": "F4",
