@@ -1,0 +1,48 @@
+{
+  "run_id": "09-SWECLAR-005-C-r1",
+  "task": "SWECLAR-005",
+  "arm": "C",
+  "protocol_revision": 7,
+  "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+  "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+  "pins": {
+    "upstream": {
+      "name": "SWE-Clar",
+      "commit": "6de08a3cf1a2c1e0e8ee4effe75346a92ebef712",
+      "files": {
+        "harness/prompts.py": "3e8333b53860eaaae184aacf4e420b83e021e41f40b8e0869640e858560cff37",
+        "harness/runtime/role_adapters.py": "2253ffb5c984e39b372b3bb3f34b413c5ed315726d8f05ba29fec40d57e36087",
+        "harness/runtime/client.py": "39ac1dbd1abfdbee0ced3e1025c0c98ebc78087af142f0cf095219758ae969e4"
+      }
+    },
+    "plugin": {
+      "name": "roz-gate",
+      "version": "2.27.0",
+      "tag": "v2.27.0",
+      "commit": "cc1145646e673ea2dbff890fe19e93544ed3f20d"
+    }
+  },
+  "image": "sha256:43171598730b73a9bc345e56e3ce605d033ad0dfe71748b081b32ff4ccdec0d9",
+  "candidate_model": "claude-sonnet-5-5",
+  "limits": {
+    "_note": "#479 pilot limits, PROPOSED, not approved. One file for all four arms and all 12 runs. Rulings (maintainer, 2026-12-15): a resource limit that has not been confirmed stays null; one recommendation follow-up per question; no infrastructure retry. The values are those of live-preflight-proposal.md \u00a7 6, accepted by the maintainer on 2026-12-20 subject to the evaluator's usage and cost; pilot_evaluator_tokens is proposed in \u00a7 6 from the worst case and is confirmed with its cost (codex reports no cost: the evaluator's cost is its tokens times the maintainer's price). generate refuses while any is null or approved_by is empty. approved_by is the only field that may change after the protocol freeze (manifest.json hashes the rest). The six pilot_* values are the aggregate limits over all runs and judgments (ledger.py): the first four are counts and time the driver measures itself, enforced with the next run's worst case reserved; the last two are usage, compared after the fact, and each may be set to the string not_enforced by the maintainer. No CLI here exposes a reliable hard token or money cap: every limit below is enforced from outside the model process (time, counts), and none is a spend guarantee. Revision 5 (maintainer's ruling, 2026-12-20): process_timeout_seconds 900 -> 1800, run_wall_seconds 3600 -> 7200, arm_c_rounds_per_run 10 -> 14, nothing else changed. In attempt 1 arm C's spec-refinement pass took 798 s of the 900 s call limit, and six passes took 23 min of the 60 min run limit before the remaining spec-review and gate passes. The pilot_* values are unchanged: they no longer cover the 12-run worst case (live-preflight-proposal.md \u00a7 6), and do cover the SWECLAR-020 block the rerun is limited to.",
+    "approved_by": "Paul Liang, 2026-12-28 (#479): revision 7 unchanged (protocol digest 26c17b17..., runtime digest 9657b516...) for runs 05-12 of the frozen schedule, the SWECLAR-013 and SWECLAR-005 blocks (arms A, B, C, O in the frozen order), continuing attempt 4 under the same --out, candidate claude-sonnet-5-5, evaluator gpt-6-sol, under the frozen protocol and the existing limits; entered by Claude on the maintainer's written instruction. Earlier: Paul Liang, 2026-12-25 (#479): revision 7 (protocol digest 26c17b17..., runtime digest 9657b516...) for attempt 4, the SWECLAR-020 block only (runs 01-04, O, B, C, A in the frozen order), candidate claude-sonnet-5-5, evaluator gpt-6-sol, under the frozen protocol and the existing limits; entered by Claude on the maintainer's written instruction",
+    "process_timeout_seconds": 1800,
+    "run_wall_seconds": 7200,
+    "client_questions_per_run": 8,
+    "supervisor_revisions_per_reply": 2,
+    "recommendation_requests_per_question": 1,
+    "arm_b_turns_per_run": 10,
+    "arm_c_rounds_per_run": 14,
+    "judgment_timeout_seconds": 900,
+    "infrastructure_retries_per_run": 0,
+    "pilot_candidate_calls": 66,
+    "pilot_evaluator_calls": 288,
+    "pilot_judgments": 15,
+    "pilot_wall_seconds": 57600,
+    "pilot_candidate_cost_usd": 100,
+    "pilot_evaluator_tokens": 11000000
+  },
+  "started": "2026-12-28T13:07:52+00:00",
+  "ended": "2026-12-28T13:25:16+00:00"
+}

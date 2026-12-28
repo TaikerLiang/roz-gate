@@ -1,0 +1,1 @@
+Choose (b): show the newest delivered date first in `reminder-history`. That’s a display choice; keep each journal’s `notifiedDays` history intact, and show a date only after its notification succeeds. Q6 is settled.

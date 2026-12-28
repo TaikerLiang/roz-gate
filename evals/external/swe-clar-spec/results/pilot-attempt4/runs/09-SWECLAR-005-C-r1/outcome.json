@@ -1,0 +1,48 @@
+{
+  "run_id": "09-SWECLAR-005-C-r1",
+  "task": "SWECLAR-005",
+  "arm": "C",
+  "outcome": "dialogue_ended",
+  "reason": "terminal_error",
+  "calls": 9,
+  "artifact_files": 3,
+  "bundle_sha256": "a6cc0c9c4dbf669c46bf3105dc0a7d728496599a064ececcb888a1ab1b8ae87d",
+  "dialogue": {
+    "exchanges": 8,
+    "partial_exchanges": 0,
+    "client_questions": 8,
+    "decisions_by_source": {
+      "client_answer": 7,
+      "terminal_error": 1
+    },
+    "open_requests": [],
+    "unresolved": []
+  },
+  "integrity_violations": [],
+  "intake": {
+    "calls": 5,
+    "status": "confirmed"
+  },
+  "spec": {
+    "calls": 4,
+    "status": "draft: review round not run"
+  },
+  "implementer_dispatches": [
+    {
+      "call": "006",
+      "subagent_type": "implementer"
+    },
+    {
+      "call": "007",
+      "subagent_type": "implementer"
+    },
+    {
+      "call": "008",
+      "subagent_type": "implementer"
+    },
+    {
+      "call": "009",
+      "subagent_type": "implementer"
+    }
+  ]
+}

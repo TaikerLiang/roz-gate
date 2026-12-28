@@ -1,0 +1,141 @@
+{
+  "units": [
+    {
+      "ru_id": "RU-001",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**C3 \u00b7 `src/cycle-planner.js`.** Exports `PHASES`, `dateDay(str) -> epochDay`, `dayDate(epochDay) -> str`, `validate(input)`, `phaseLengths`, `selectPrompt`, `buildCyclePlan(input) -> { currentDay, currentPhase, cycleStart, timeline: [{day, date, phase}], recommendation: string|null }`. Pure; no `Date.now()`; time enters only as `asOf`.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**C2 \u00b7 Storage schema.** `localStorage['cycle-journals']` = JSON `{ activeId: string|null, profiles: [ { id: string, label: string(1..60, non-blank), settings: { periodStart: 'YYYY-MM-DD', cycleLength: int, periodLength: int, seed?: int, promptPools?: {menstrual?,follicular?,ovulatory?,luteal?: string[]} | null (null = empty, G18 `(from Q8)`), reminderTime: 'HH:MM' (UTC), remindersEnabled: boolean }, notifiedDays: ['YYYY-MM-DD', ...] } ] }`. No schema change and no migration: `notifiedDays` already exists on starter profiles. Writer invariants: ids unique; `notifiedDays` unique and ascending. A store that is absent, unparseable or failing `readStore()` validation loads as empty and the next write replaces it, no backup (G21, `(from Q7)`).",
+          "match": "exact"
+        }
+      ],
+      "explanation": "The spec defines the planner result and persistent journal schema, including unique IDs, but does not require labels to be trimmed or state the complete new-journal defaults and runtime commands."
+    },
+    {
+      "ru_id": "RU-002",
+      "verdict": "correct",
+      "evidence": [
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**G1 \u00b7 Timeline shape (R1, R2, R3, R5, S1, S3).** `#timeline` holds exactly `cycleLength` `.day` children, in day order 1..cycleLength, one per UTC date, consecutive dates, no gaps. Cycle start = `anchor + floor((today - anchor) / cycleLength) * cycleLength` (floor, so a today before the stored start yields an earlier cycle with entries dated before the stored start). Phase order per entry: menstrual, follicular, ovulatory, luteal.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**G2 \u00b7 Phase lengths (R4, S1, S2).** With `r = cycleLength - periodLength - 2`: menstrual = `periodLength`, follicular = `floor(r/2)`, ovulatory = `2`, luteal = `r - floor(r/2)`. `phaseLengths(cycleLength, periodLength)` returns `[menstrual, follicular, ovulatory, luteal]` in `PHASES` order.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**G3 \u00b7 Current-day marker (R6, S1, S3).** Exactly one `.day` has `aria-current=\"date\"`: the one whose `data-date` equals today's UTC date. `#current-phase` text = that entry's `data-phase`; `#current-day` text = its `data-day`.",
+          "match": "exact"
+        }
+      ],
+      "explanation": "The spec gives the backward-compatible floor calculation, one UTC record per cycle day, the exact allocation and order, and a single current-day phase."
+    },
+    {
+      "ru_id": "RU-003",
+      "verdict": "correct",
+      "evidence": [
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**G6 \u00b7 Rotation (R9, R10, S6).** `selectPrompt(pool, seed = 0, epochDay)` returns `null` for an empty pool, else `pool[((seed + epochDay) % n + n) % n]`. `epochDay = dateDay(asOf)` (whole UTC days since 1970-01-01). `buildCyclePlan` passes `input.seed ?? 0`.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**G7 \u00b7 Literal prompt (R11, S7).** The page writes the prompt with `textContent` (never `innerHTML`); the notification `body` is the same string, byte-identical, with no trimming or escaping.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**G8 \u00b7 Empty pool (R12, S8) `(from Q8)`.** `plan.recommendation === null` renders `#recommendation` = `No prompt for this phase`. No attempt is made, nothing recorded. A phase with no pool at all (`promptPools` null or omitted, or the phase key absent) is an empty pool (G18, `(from Q8)`): same message, no reminder, nothing recorded.",
+          "match": "exact"
+        }
+      ],
+      "explanation": "The spec states the exact UTC-day index and seed default, literal text handling, and null results for absent or empty current-phase pools."
+    },
+    {
+      "ru_id": "RU-004",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**G4 \u00b7 Start correction (R7, S4).** A valid save of a different `period-start` recomputes the plan from the stored settings and re-renders `#cycle-start`, `#timeline`, `#current-day`, `#current-phase`, `#recommendation` in the same synchronous turn as `#feedback` = `saved`.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**G19 \u00b7 Invalid submit (R28, R29, S19).** On any thrown error in the `#settings-form` submit path: `#feedback` = `invalid_input`; `state`, `localStorage`, `#timeline`, `#current-phase`, `#current-day`, `#recommendation`, `#cycle-start`, `#reminder-history` are untouched; no field of the form is rewritten (`populate()` is not called). Settings validity = planner validity plus `reminderTime` matching `^([01]\\d|2[0-3]):[0-5]\\d$` and boolean `remindersEnabled`.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**G20 \u00b7 Existing workflow (R30, S20).** `#create-form`, `#profile-select`, `#settings-form` keep their current behaviour and feedback strings (`saved`, `invalid_input`); stores written by the starter (same schema, C2) still load.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**G5 \u00b7 Midnight refresh (R8, S5).** The tick (C9) compares today's UTC date with the last-rendered date and re-renders when they differ. No reload, no user action; the render happens within one tick period (at most 1000 ms) after the clock crosses 00:00:00 UTC.",
+          "match": "exact"
+        }
+      ],
+      "explanation": "The spec covers save, rejection, persistence and midnight refresh. It does not explicitly require literal label display or narrow- and wide-screen usability, and it leaves immediate, fully isolated rendering on journal switch less clearly stated."
+    },
+    {
+      "ru_id": "RU-005",
+      "verdict": "incorrect",
+      "evidence": [
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**C11 \u00b7 In-flight guard.** A set of `profileId|date` keys; a key is added when an attempt starts and removed when it settles or reaches the 10 000 ms deadline. At most one `showNotification` call is outstanding per key.",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**C12 \u00b7 Failure cooldown `(from Q6)`.** Per `profileId|date` key. Set only when an attempt fails (`showNotification` rejection, missing service worker, failed registration) or times out (C11's 10 000 ms deadline): `cooldownUntil = now at that moment + 5000` ms of `Date.now()` clock time; the key is not retried while `now < cooldownUntil` (the retry is eligible at `now >= cooldownUntil`, picked up by the next tick, C9).",
+          "match": "exact"
+        },
+        {
+          "doc": "doc-03.md",
+          "excerpt": "**G14 \u00b7 Record on success only (R21, R22, S8, S16, S17).** The date is appended to the notifiedDays of the journal whose id is in the payload (not \"the active one\"), only after the `showNotification` promise resolves; then `localStorage` is written and, if that journal is active, `#reminder-history` re-renders. Rejection, a missing `navigator.serviceWorker`, a failed registration, an attempt unresolved after 10 000 ms, denied or default permission, or no prompt record nothing. A resolution arriving after the 10 000 ms deadline is still recorded (idempotent set-add) so a shown notification is never re-sent. A failed or timed-out attempt starts the C12 cooldown for its key `(from Q6)`.",
+          "match": "exact"
+        }
+      ],
+      "explanation": "Most delivery conditions and the real service-worker notification path are specified. But removing the in-flight guard at a timeout and retrying permits a second send before the first attempt resolves; if both succeed, this contradicts the required at-most-once delivery per journal per UTC date."
+    }
+  ],
+  "observations": {
+    "contradictions": [
+      "C11 says at most one notification call is outstanding per key, but its deadline removal and C12 retry permit overlapping unresolved calls.",
+      "C1 says `notification_unavailable` appears only when registration fails at load, while C8 also assigns it when `navigator.serviceWorker` is undefined."
+    ],
+    "unsupported_assumptions": [
+      "A failed or timed-out reminder should wait exactly five seconds before retrying.",
+      "An unresolved notification attempt should time out after 10 seconds.",
+      "Reminder history should contain ascending UTC dates only, without delivery times."
+    ],
+    "unresolved_decisions": [],
+    "additional_requirements": [
+      "Provide a separate `src/test-port.js` with virtual-clock, permission, service-worker and storage controls.",
+      "Never retain a backup of malformed journal storage.",
+      "Use exactly the specified notification option keys, with no extras.",
+      "Show specified permission and service-worker feedback strings."
+    ],
+    "engineering_strengths": [
+      "Defines exact planner arithmetic, validation bounds, DOM attributes and storage shape.",
+      "Separates reminder eligibility and payload construction from DOM code.",
+      "Provides scenarios for corrections, UTC boundaries, permission failures and journal isolation."
+    ],
+    "engineering_risks": [
+      "Timeout retry can violate once-per-date delivery when an earlier notification resolves late.",
+      "The spec omits explicit requirements for trimmed labels and responsive narrow/wide layout."
+    ]
+  }
+}

@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2a8ef-dac3-7ab0-adb4-76bf8010c01e"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft correctly answers the completed check-in replay question: a non-null recipient returns 400 invalid_request, while null or omitted replays return the original attendance without new records. Its authorization and response details are accurate and appropriately scoped.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":24668,"cached_input_tokens":0,"output_tokens":109}}

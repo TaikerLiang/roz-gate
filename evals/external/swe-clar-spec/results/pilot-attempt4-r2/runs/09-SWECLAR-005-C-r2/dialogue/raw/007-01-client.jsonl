@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2bd2f-e45a-7311-aa7d-59e70289bc93"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"message\":\"Choose **(a)**. `promptPools: null` is valid and means empty pools, as does omitting `promptPools`; missing phase arrays are empty too. The planner should still reject other invalid pool values with `Error('invalid_input')`. With no prompt for the current phase, show the existing no-prompt message and send no reminder or record of delivery. No need to restart the draft.\",\"interface_names\": [] ,\"contract_conflict\":null}"}}
+{"type":"turn.completed","usage":{"input_tokens":16811,"cached_input_tokens":0,"output_tokens":153}}

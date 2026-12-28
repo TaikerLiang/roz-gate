@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2bccd-ff71-7fd3-9cb2-156d1b3e8b3b"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"message\":\"Choose (a). Show a short, non-blocking status in the reminder area when reminders are enabled and due but permission is not granted or a send fails. The exact wording is a design choice. Clear or update the status when the condition changes. Don’t add the date to `notifiedDays` or `reminder-history` unless `showNotification` succeeds; today must remain eligible for a later grant or successful retry.\",\"interface_names\": [] ,\"contract_conflict\": null}"}}
+{"type":"turn.completed","usage":{"input_tokens":16156,"cached_input_tokens":0,"output_tokens":236}}

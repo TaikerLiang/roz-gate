@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2bcce-0df4-7510-8c48-51ecf5768a8c"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft answers the focused notice question, adds a compatible UI choice, and preserves the agreed delivery and history behavior.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":16692,"cached_input_tokens":0,"output_tokens":106}}

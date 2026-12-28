@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2bcb9-ffc8-7022-8ff7-0cc5fa082b28"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft accurately answers the focused queue and export-inclusion questions, gives the relevant queue interface, and leaves unrelated export formatting for later.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":10869,"cached_input_tokens":0,"output_tokens":111}}

@@ -1,0 +1,13 @@
+{
+  "files": {
+    "artifact-manifest.json": "7b9cf03b0b2d4d4bef6c6e62f02eb48fba66af12baa0a976c2d097f5572595fb",
+    "artifacts/attendance-confirmation-and-collection.md": "f817021099f1a42498fb4af0694cb95a32d594473f3d389d8c932d8020dae68b",
+    "calls.json": "1041a092420ca34a6b224c3790e074801e6e8c90909a7f16f4042fad17ebcffa",
+    "manifest.json": "786e9f22a36408770e6c5fca9a31d44eefb16636fbcbe5395fc5417108954d8c",
+    "outcome.json": "6dfba3d981d4603522a51587ab7ebd9b804c4baa0f4fa3e4898a2ce3b88f84fe",
+    "raw/claude/001.jsonl": "1893cdf793dc5120e63f2aaa50f14c89853994155eab3b8aa88c868c8d87a4f1",
+    "raw/claude/001.prompt.txt": "3515e3f866c1f053e77d94e9d95d974563b4c6f7fb2ef50e8c1ce893c5103a81",
+    "raw/claude/001.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "usage.json": "250bf017af9847b9ace3c5b2b98191c159a5990f774b8f30fde536b315fb1ba8"
+  }
+}

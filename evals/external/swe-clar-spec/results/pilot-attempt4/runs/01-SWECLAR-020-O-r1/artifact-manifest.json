@@ -1,0 +1,11 @@
+{
+  "files": [
+    {
+      "path": "attendance-confirmation-and-collection.md",
+      "sha256": "f817021099f1a42498fb4af0694cb95a32d594473f3d389d8c932d8020dae68b",
+      "bytes": 19845
+    }
+  ],
+  "skipped": [],
+  "bundle_sha256": "a3ee61fd009df438a11fd605ac2f56be12fc1d1aecb592b79945811466c8cd56"
+}

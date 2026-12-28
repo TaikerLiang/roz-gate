@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2a8d9-67db-7992-a933-fcf2b8edc430"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft accurately answers the focused sequence and replay proposal, including conflict behavior, validation order, response shapes, and retry safety. Its related qualifications stay within scope.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":19692,"cached_input_tokens":0,"output_tokens":521}}

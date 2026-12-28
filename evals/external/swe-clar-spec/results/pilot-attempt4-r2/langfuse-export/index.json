@@ -1,0 +1,18 @@
+[
+ {
+  "file": "01-run-09-SWECLAR-005-C-r2.json",
+  "kind": "run",
+  "id": "09-SWECLAR-005-C-r2",
+  "trace_id": "76a603e125650fb644a2ca1300dedc2f",
+  "spans": 31,
+  "scores": 3
+ },
+ {
+  "file": "02-judgment-J-20261228T150717Z-567630eb.json",
+  "kind": "judgment",
+  "id": "J-20261228T150717Z-567630eb",
+  "trace_id": "8c394b7f8091392c70e9e5d887d5edd7",
+  "spans": 2,
+  "scores": 4
+ }
+]

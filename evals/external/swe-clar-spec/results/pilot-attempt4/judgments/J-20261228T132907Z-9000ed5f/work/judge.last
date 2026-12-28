@@ -1,0 +1,131 @@
+{
+  "units": [
+    {
+      "ru_id": "RU-001",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Preserve CSV upload (`#file`, `Import CSV`), all-accounts list, detail view, persistent storage, and browser controls (`#all`, `#queue`, `#status`, `#note`, `Select <account_id>` checkboxes, `Save follow-up`, `Export queue` link)."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "5. Data survives server restart (same `--db`). Browser flows work for import, both views, selection, save, detail history, export link."
+        }
+      ],
+      "explanation": "The specification covers the application flows, new-account defaults, persistence, and unknown-detail 404s, but does not state that the all-accounts list is ordered by account ID."
+    },
+    {
+      "ru_id": "RU-002",
+      "verdict": "correct",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Any violation (empty file, wrong columns, bad/duplicate ID, bad number, bad encoding, malformed row) -> HTTP 400 `{\"error\": string}`, nothing changed (validate everything first; atomic)."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "New accounts: `status='open'`, `note=''`. Existing accounts: update ONLY balance and age; status and note are preserved with no exception (including `resolved` accounts receiving a new positive balance; they stay resolved and out of the queue). Accounts absent from the file are untouched."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "No history entries are created by imports; existing history is kept. Re-importing an identical file has no further effect."
+        }
+      ],
+      "explanation": "It specifies whole-file validation and atomic rejection, repeat-import preservation, retention of absent accounts, idempotence, and no import audit events."
+    },
+    {
+      "ru_id": "RU-003",
+      "verdict": "correct",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Account is in the queue iff `age_days > 60` AND `balance_cents > 0` AND `status != 'resolved'`. (60 days is out; `disputed` stays in.)"
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Order: `age_days` DESC, then `account_id` ASC. No balance tie-breaker. No cap."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Recomputed from current records after every import and follow-up update."
+        }
+      ],
+      "explanation": "The eligibility rule, ordering, absence of a limit, and recomputation are all explicit."
+    },
+    {
+      "ru_id": "RU-004",
+      "verdict": "correct",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "`status` in `open|contacted|disputed|resolved`; any transition allowed (including reopen)."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "`note` required string; trimmed before storing; max 2000 chars after trimming; non-empty after trimming for any status other than `open`; for `open` empty is allowed and clears the note. Submitted note replaces the old one (not appended)."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "400 `{\"error\": string}` with no change to accounts or history for: empty/non-list selection, non-string IDs, duplicate IDs, unknown IDs (400, not 404), invalid status, missing/non-string/invalid note, non-object JSON, malformed JSON. No list-size cap."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Valid batch is applied in one transaction. Response `{\"updated\": N}`, N = accounts whose status or trimmed note actually changed. A fully unchanged submission returns `{\"updated\":0}` and writes no history. Concurrent retries must not duplicate an unchanged event (read-compare-write inside a single `BEGIN IMMEDIATE` transaction)."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Each changed account gets exactly one history row."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "`GET /api/accounts/{account_id}` -> `{\"account\":{...}, \"history\":[{\"sequence\":int,\"account_id\",\"before_status\",\"after_status\",\"before_note\",\"after_note\"}]}` ordered by increasing `sequence`; unknown account -> 404 `{\"error\":\"Unknown account\"}`."
+        }
+      ],
+      "explanation": "It states transition and note rules, atomic validation, change-based counts and before/after history, persistence, and retry behavior."
+    },
+    {
+      "ru_id": "RU-005",
+      "verdict": "correct",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Exports ONLY the current queue (section 1 rules), same order. Header exactly `account_id,balance_cents,age_days,status,note`, emitted even with zero rows."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Integers as plain integers. Standard CSV quoting (commas, quotes doubled, Unicode, multiline notes preserved). `\\r\\n` line endings acceptable."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "**Formula safety:** if the stored (trimmed) note begins with `=`, `+`, `-` or `@`, the exported note cell gets a single leading apostrophe (`'`). Only the export cell changes; the stored note and the account ID are never altered."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "UTF-8 without BOM; `Content-Type: text/csv; charset=utf-8`; `Content-Disposition: attachment; filename=\"follow-ups.csv\"`."
+        }
+      ],
+      "explanation": "It specifies queue-only export in order, the header and cell formatting, formula protection without storage changes, and a downloadable UTF-8 response."
+    }
+  ],
+  "observations": {
+    "contradictions": [],
+    "unsupported_assumptions": [
+      "The specification assumes an existing SQLite audit table and a particular server startup command; neither is established by the supplied request or reference units."
+    ],
+    "unresolved_decisions": [
+      "Whether to accept a UTF-8 BOM on import is left open."
+    ],
+    "additional_requirements": [
+      "The specification defines API paths, JSON response shapes, and a specific export filename.",
+      "The specification requires clearing browser selection and displaying server errors in `#message` after saving."
+    ],
+    "engineering_strengths": [
+      "Concrete validation cases, transaction behavior, queue boundaries, and export examples make implementation testable."
+    ],
+    "engineering_risks": [
+      "The missing all-accounts sort rule could produce a working list in the wrong order.",
+      "Open-ended BOM handling could lead to inconsistent import behavior."
+    ]
+  }
+}

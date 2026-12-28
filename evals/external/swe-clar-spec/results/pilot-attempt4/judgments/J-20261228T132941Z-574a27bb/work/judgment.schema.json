@@ -1,0 +1,108 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "units",
+    "observations"
+  ],
+  "properties": {
+    "units": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ru_id",
+          "verdict",
+          "evidence",
+          "explanation"
+        ],
+        "properties": {
+          "ru_id": {
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "correct",
+              "partial",
+              "incorrect",
+              "missing"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "doc",
+                "excerpt"
+              ],
+              "properties": {
+                "doc": {
+                  "type": "string"
+                },
+                "excerpt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "explanation": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "observations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contradictions",
+        "unsupported_assumptions",
+        "unresolved_decisions",
+        "additional_requirements",
+        "engineering_strengths",
+        "engineering_risks"
+      ],
+      "properties": {
+        "contradictions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unsupported_assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unresolved_decisions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "additional_requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "engineering_strengths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "engineering_risks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

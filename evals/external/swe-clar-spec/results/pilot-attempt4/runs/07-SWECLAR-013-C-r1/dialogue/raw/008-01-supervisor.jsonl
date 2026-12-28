@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2bcc2-0197-7e82-af6e-376a2f1b79d5"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft answers the focused export question consistently with the agreed note-only neutralization rule and accurately recaps the relevant export behavior.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":15628,"cached_input_tokens":0,"output_tokens":99}}

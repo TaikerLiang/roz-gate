@@ -1,0 +1,1226 @@
+[
+  {
+    "role": "candidate",
+    "call": 1,
+    "error": null,
+    "cli_version": "2.1.346 (Claude Code)",
+    "reported_model": {
+      "value": "claude-sonnet-5-5",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 4,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 619,
+        "class": "measured"
+      },
+      "cache_read_input_tokens": {
+        "value": 26881,
+        "class": "measured"
+      },
+      "cache_creation_input_tokens": {
+        "value": 1116,
+        "class": "measured"
+      },
+      "thinking_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "cost_usd_estimate": {
+        "value": 0.12713939999999999,
+        "class": "derived"
+      },
+      "num_turns": {
+        "value": 1,
+        "class": "measured"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 31.443,
+        "class": "measured"
+      },
+      "duration_ms": {
+        "value": 4059,
+        "class": "measured"
+      },
+      "duration_api_ms": {
+        "value": 26237,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "candidate",
+    "call": 2,
+    "error": null,
+    "cli_version": "2.1.346 (Claude Code)",
+    "reported_model": {
+      "value": "claude-sonnet-5-5",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 4,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 544,
+        "class": "measured"
+      },
+      "cache_read_input_tokens": {
+        "value": 30735,
+        "class": "measured"
+      },
+      "cache_creation_input_tokens": {
+        "value": 1055,
+        "class": "measured"
+      },
+      "thinking_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "cost_usd_estimate": {
+        "value": 0.2072459,
+        "class": "derived"
+      },
+      "num_turns": {
+        "value": 1,
+        "class": "measured"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 25.71,
+        "class": "measured"
+      },
+      "duration_ms": {
+        "value": 3719,
+        "class": "measured"
+      },
+      "duration_api_ms": {
+        "value": 48763,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "candidate",
+    "call": 3,
+    "error": null,
+    "cli_version": "2.1.346 (Claude Code)",
+    "reported_model": {
+      "value": "claude-sonnet-5-5",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 4,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 1554,
+        "class": "measured"
+      },
+      "cache_read_input_tokens": {
+        "value": 34836,
+        "class": "measured"
+      },
+      "cache_creation_input_tokens": {
+        "value": 2049,
+        "class": "measured"
+      },
+      "thinking_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "cost_usd_estimate": {
+        "value": 0.317512,
+        "class": "derived"
+      },
+      "num_turns": {
+        "value": 1,
+        "class": "measured"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 38.433,
+        "class": "measured"
+      },
+      "duration_ms": {
+        "value": 8772,
+        "class": "measured"
+      },
+      "duration_api_ms": {
+        "value": 84152,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "candidate",
+    "call": 4,
+    "error": null,
+    "cli_version": "2.1.346 (Claude Code)",
+    "reported_model": {
+      "value": "claude-sonnet-5-5",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 4,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 1617,
+        "class": "measured"
+      },
+      "cache_read_input_tokens": {
+        "value": 40686,
+        "class": "measured"
+      },
+      "cache_creation_input_tokens": {
+        "value": 2028,
+        "class": "measured"
+      },
+      "thinking_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "cost_usd_estimate": {
+        "value": 0.4044493,
+        "class": "derived"
+      },
+      "num_turns": {
+        "value": 1,
+        "class": "measured"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 31.788,
+        "class": "measured"
+      },
+      "duration_ms": {
+        "value": 8637,
+        "class": "measured"
+      },
+      "duration_api_ms": {
+        "value": 113563,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "candidate",
+    "call": 5,
+    "error": null,
+    "cli_version": "2.1.346 (Claude Code)",
+    "reported_model": {
+      "value": "claude-sonnet-5-5",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 6,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 3708,
+        "class": "measured"
+      },
+      "cache_read_input_tokens": {
+        "value": 87301,
+        "class": "measured"
+      },
+      "cache_creation_input_tokens": {
+        "value": 5326,
+        "class": "measured"
+      },
+      "thinking_tokens": {
+        "value": 89,
+        "class": "measured"
+      },
+      "cost_usd_estimate": {
+        "value": 0.4635864,
+        "class": "derived"
+      },
+      "num_turns": {
+        "value": 2,
+        "class": "measured"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 24.684,
+        "class": "measured"
+      },
+      "duration_ms": {
+        "value": 21468,
+        "class": "measured"
+      },
+      "duration_api_ms": {
+        "value": 134268,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "candidate",
+    "call": 6,
+    "error": null,
+    "cli_version": "2.1.346 (Claude Code)",
+    "reported_model": {
+      "value": "claude-sonnet-5-5",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 8,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 1840,
+        "class": "measured"
+      },
+      "cache_read_input_tokens": {
+        "value": 148682,
+        "class": "measured"
+      },
+      "cache_creation_input_tokens": {
+        "value": 4229,
+        "class": "measured"
+      },
+      "thinking_tokens": {
+        "value": 115,
+        "class": "measured"
+      },
+      "cost_usd_estimate": {
+        "value": 0.6884818999999999,
+        "class": "derived"
+      },
+      "num_turns": {
+        "value": 3,
+        "class": "measured"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 120.005,
+        "class": "measured"
+      },
+      "duration_ms": {
+        "value": 12328,
+        "class": "measured"
+      },
+      "duration_api_ms": {
+        "value": 215890,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "candidate",
+    "call": 7,
+    "error": null,
+    "cli_version": "2.1.346 (Claude Code)",
+    "reported_model": {
+      "value": "claude-sonnet-5-5",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 4,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 172,
+        "class": "measured"
+      },
+      "cache_read_input_tokens": {
+        "value": 53372,
+        "class": "measured"
+      },
+      "cache_creation_input_tokens": {
+        "value": 1118,
+        "class": "measured"
+      },
+      "thinking_tokens": {
+        "value": 35,
+        "class": "measured"
+      },
+      "cost_usd_estimate": {
+        "value": 0.8111538999999998,
+        "class": "derived"
+      },
+      "num_turns": {
+        "value": 1,
+        "class": "measured"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 36.136,
+        "class": "measured"
+      },
+      "duration_ms": {
+        "value": 1496,
+        "class": "measured"
+      },
+      "duration_api_ms": {
+        "value": 247251,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "candidate",
+    "call": 8,
+    "error": null,
+    "cli_version": "2.1.346 (Claude Code)",
+    "reported_model": {
+      "value": "claude-sonnet-5-5",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 4,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 165,
+        "class": "measured"
+      },
+      "cache_read_input_tokens": {
+        "value": 55940,
+        "class": "measured"
+      },
+      "cache_creation_input_tokens": {
+        "value": 1214,
+        "class": "measured"
+      },
+      "thinking_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "cost_usd_estimate": {
+        "value": 0.9527614999999999,
+        "class": "derived"
+      },
+      "num_turns": {
+        "value": 1,
+        "class": "measured"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 36.336,
+        "class": "measured"
+      },
+      "duration_ms": {
+        "value": 1557,
+        "class": "measured"
+      },
+      "duration_api_ms": {
+        "value": 279403,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "candidate",
+    "call": 9,
+    "error": null,
+    "cli_version": "2.1.346 (Claude Code)",
+    "reported_model": {
+      "value": "claude-sonnet-5-5",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 4,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 268,
+        "class": "measured"
+      },
+      "cache_read_input_tokens": {
+        "value": 58755,
+        "class": "measured"
+      },
+      "cache_creation_input_tokens": {
+        "value": 1176,
+        "class": "measured"
+      },
+      "thinking_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "cost_usd_estimate": {
+        "value": 1.0953821000000001,
+        "class": "derived"
+      },
+      "num_turns": {
+        "value": 1,
+        "class": "measured"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 32.237,
+        "class": "measured"
+      },
+      "duration_ms": {
+        "value": 1949,
+        "class": "measured"
+      },
+      "duration_api_ms": {
+        "value": 307071,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "candidate",
+    "call": 10,
+    "error": null,
+    "cli_version": "2.1.346 (Claude Code)",
+    "reported_model": {
+      "value": "claude-sonnet-5-5",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 4,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 242,
+        "class": "measured"
+      },
+      "cache_read_input_tokens": {
+        "value": 61558,
+        "class": "measured"
+      },
+      "cache_creation_input_tokens": {
+        "value": 1008,
+        "class": "measured"
+      },
+      "thinking_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "cost_usd_estimate": {
+        "value": 1.1867263,
+        "class": "derived"
+      },
+      "num_turns": {
+        "value": 1,
+        "class": "measured"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 25.804,
+        "class": "measured"
+      },
+      "duration_ms": {
+        "value": 1737,
+        "class": "measured"
+      },
+      "duration_api_ms": {
+        "value": 328088,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "client",
+    "call": "C001/1",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 10335,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 527,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 5.716,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "supervisor",
+    "call": "C001/1",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 11095,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 526,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 5.53,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "client",
+    "call": "C001/2",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 10688,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 368,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 3.642,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "supervisor",
+    "call": "C001/2",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 11010,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 154,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 2.024,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "client",
+    "call": "C002/1",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 10947,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 579,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 5.371,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "supervisor",
+    "call": "C002/1",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 11739,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 221,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 2.59,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "client",
+    "call": "C003/1",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 12367,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 441,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 4.638,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "supervisor",
+    "call": "C003/1",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 13118,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 236,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 3.074,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "client",
+    "call": "C004/1",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 13782,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 307,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 3.006,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "supervisor",
+    "call": "C004/1",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 14428,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 133,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 2.131,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "client",
+    "call": "C005/1",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 14145,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 341,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 4.213,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "supervisor",
+    "call": "C005/1",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 14720,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 153,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 1.951,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "client",
+    "call": "C006/1",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 14383,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 195,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 2.802,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "supervisor",
+    "call": "C006/1",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 14960,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 91,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 1.708,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "client",
+    "call": "C007/1",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 14639,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 316,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 3.206,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "supervisor",
+    "call": "C007/1",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 15297,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 141,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 2.092,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "client",
+    "call": "C008/1",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 15041,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 203,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 2.252,
+        "class": "measured"
+      }
+    }
+  },
+  {
+    "role": "supervisor",
+    "call": "C008/1",
+    "error": null,
+    "cli_version": "codex-cli 0.46.0",
+    "reported_model": {
+      "value": "gpt-6-sol",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 15628,
+        "class": "measured"
+      },
+      "cached_input_tokens": {
+        "value": 0,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 99,
+        "class": "measured"
+      },
+      "reasoning_output_tokens": {
+        "value": null,
+        "class": "unavailable"
+      },
+      "cost_usd_estimate": {
+        "value": null,
+        "class": "unavailable"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 1.478,
+        "class": "measured"
+      }
+    }
+  }
+]

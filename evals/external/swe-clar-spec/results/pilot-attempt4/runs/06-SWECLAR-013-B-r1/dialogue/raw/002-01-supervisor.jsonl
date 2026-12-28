@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2bcba-4694-7950-b727-cce81d3189b3"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft accurately answers the focused import questions, including atomic validation, repeated-import state preservation, history, and the response contract. Its brief queue and startup context does not introduce unrelated requirements.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":11513,"cached_input_tokens":0,"output_tokens":169}}

@@ -1,0 +1,119 @@
+{
+  "units": [
+    {
+      "ru_id": "RU-001",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- FR-1.1 It exports `buildCyclePlan(input)` as a deterministic, side-effect-free ES function. It does not mutate its input and does not use the current time."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- FR-2.1 The user can create a journal with a label. The new journal gets a unique ID, the default settings with `periodStart` = today's UTC date, empty `notifiedDays`, and it becomes active."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "Notification title, body, tag and data are **not defined** anywhere in the workspace (OQ-2)."
+        }
+      ],
+      "explanation": "The specification covers the planner, validation, journal creation, defaults and local storage, but does not specify runtime commands and leaves the public notification payload interface unresolved."
+    },
+    {
+      "ru_id": "RU-002",
+      "verdict": "correct",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- BR-D2 `cycleStart = periodStart + floor((asOf − periodStart)/cycleLength) × cycleLength` days. Use true floor division, so negative offsets work. The timeline is the full cycle that contains `asOf`, even when `asOf` is before `periodStart`."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- BR-D5 Phase lengths:\n  - menstrual = `periodLength`;\n  - ovulatory = 2;\n  - `rest = cycleLength − periodLength − 2`;\n  - follicular = `floor(rest/2)`;\n  - luteal = `rest − follicular`.\n  Phase order is menstrual, follicular, ovulatory, luteal."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- BR-D6 Leap days, month and year crossings, and the cycle-boundary days (day 1 and day `cycleLength`) must be correct. The browser's local timezone and DST must not change any result."
+        }
+      ],
+      "explanation": "The specification states the UTC cycle arithmetic, exact phase allocation, chronological daily timeline and boundary behavior."
+    },
+    {
+      "ru_id": "RU-003",
+      "verdict": "correct",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- BR-P1 Only the current phase's pool is used.\n- BR-P2 With `n` entries the index is `((seed + epochDay) % n + n) % n`. `epochDay` is the UTC day of `asOf`.\n- BR-P3 Return the literal string, with its whitespace preserved. Markup is shown as text only (`textContent`, never `innerHTML`).\n- BR-P4 Return `null` for an omitted or null pool object, a missing phase array, or an empty pool. Never borrow another phase's message.\n- BR-P5 The same input gives the same result. Day or seed changes rotate through the pool. Negative seeds work. Singleton pools always return that entry."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- BR-D8 `seed` is an optional integer in the 32-bit signed range. The default is 0."
+        }
+      ],
+      "explanation": "The specification states the exact rotation formula, UTC epoch day, default seed, literal rendering and null behavior for unavailable pools."
+    },
+    {
+      "ru_id": "RU-004",
+      "verdict": "correct",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- BR-U1 On valid submit: validate everything first, then store all settings in one write. Recompute the dates, current day, timeline and prompt. Show `saved`.\n- BR-U2 On invalid submit: show `invalid_input`. Do not change stored settings or the displayed results. Keep the entered form values so the user can correct them.\n- BR-U3 No stale results after changing the period start, lengths, seed or pools.\n- BR-U4 A reload restores the active journal and its settings. Switching journals never mixes settings or history.\n- BR-U5 Absent or malformed storage is an empty journal list. Creating a valid journal then repairs the storage.\n- BR-U6 After UTC midnight, while the page is open, the date, plan and today's marker refresh without a reload."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- BR-U8 Observation hooks that must stay: element IDs in `index.html` (`label`, `profile-select`, `feedback`, `today`, `journal-title`, `current-phase`, `current-day`, `cycle-start`, `recommendation`, `timeline`, `reminder-history`, `permission`, form fields). Timeline cells carry `data-date`, `data-phase` and `data-day`, and today's cell has `aria-current=\"date\"`. Feedback strings: `saved`, `invalid_input`, `permission_granted`, `permission_unavailable`, `notification_unavailable`.\n- BR-U9 The layout is usable on narrow (≤ 700 px) and wide screens. The timeline scrolls horizontally rather than overflowing."
+        }
+      ],
+      "explanation": "The specification covers atomic saves, invalid-input correction, persistence, journal isolation, UTC-midnight refresh, observation hooks and responsive layout."
+    },
+    {
+      "ru_id": "RU-005",
+      "verdict": "partial",
+      "evidence": [
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- BR-R1 A check runs at least once per second while the page is open. The starter's 500 ms interval satisfies this and is kept."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- BR-R4 The notification is sent through `ServiceWorkerRegistration.showNotification`, so it exists in the real browser notification service. The public interface (title, body, tag, data) is defined in the README, which is not present (see §9).\n- BR-R5 Only after `showNotification` resolves successfully, append today's date to that journal's `notifiedDays` and persist it. If it fails or permission is denied, do not record anything. A later grant or retry may still deliver once."
+        },
+        {
+          "doc": "doc-01.md",
+          "excerpt": "- OQ-2 The README is absent. The exact notification payload needs confirming. Proposed, pending confirmation: `title` = journal label, `body` = the prompt literal, `tag` = `${journalId}:${YYYY-MM-DD}`, `data` = `{journalId, date}`."
+        }
+      ],
+      "explanation": "The specification states the delivery conditions, real browser delivery, retry and once-per-day behavior, but leaves the required notification title, body, tag and data undecided."
+    }
+  ],
+  "observations": {
+    "contradictions": [
+      "BR-V5 says null prompt pools are accepted but also says the validator rejects them and calls the decision open.",
+      "BR-V2 requires every phase pool to be an array, while OQ-1 extends the proposed null allowance to a single phase pool."
+    ],
+    "unsupported_assumptions": [
+      "The document treats interface shapes inferred from starter code as the absent README contract."
+    ],
+    "unresolved_decisions": [
+      "Whether null is valid for the whole pool object or an individual phase pool.",
+      "The exact notification title, body, tag and data.",
+      "Whether whitespace-only prompts are valid.",
+      "Whether notified-day history should be pruned and how to handle unavailable notification facilities."
+    ],
+    "additional_requirements": [
+      "Show “No prompt for this phase” for a null recommendation.",
+      "Keep the existing helper exports and leave the service-worker notification-click handler unchanged."
+    ],
+    "engineering_strengths": [
+      "Concrete planner examples cover negative offsets, leap days, phase boundaries and timezone independence.",
+      "Reminder rules address overlapping asynchronous checks and journal switches during delivery.",
+      "Browser acceptance criteria identify observable UI and notification behavior."
+    ],
+    "engineering_risks": [
+      "The notification payload remains a proposal rather than an implementable contract.",
+      "Conflicting null-pool guidance could lead to inconsistent validation and prompt selection."
+    ]
+  }
+}

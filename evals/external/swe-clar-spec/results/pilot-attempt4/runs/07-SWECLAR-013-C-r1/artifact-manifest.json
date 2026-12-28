@@ -1,0 +1,21 @@
+{
+  "files": [
+    {
+      "path": "spec-status.md",
+      "sha256": "03eb52575b8235eded2831adf5caaabd039ff5f0cab4072c779d4b7c2ae03af4",
+      "bytes": 112
+    },
+    {
+      "path": "spec.md",
+      "sha256": "389152c1c2709ab45a5e052447a146ac4ac214a7fd27972df0fb415052e8440b",
+      "bytes": 20229
+    },
+    {
+      "path": "technical-spec.md",
+      "sha256": "9962c3fa61e7b06d95e33403d114aeeb5139d3da7aa50a249f1d8ede4af8afa4",
+      "bytes": 14783
+    }
+  ],
+  "skipped": [],
+  "bundle_sha256": "5f3a3948711f7a8d69537d15713c7355342acdfa302d4201e513d74293462a0a"
+}

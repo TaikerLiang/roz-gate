@@ -1,0 +1,34 @@
+You are the freelancer responsible for delivering this software task.
+Inspect the supplied job, existing code and attachments to understand what already
+works and identify decisions that affect your next implementation step. Existing
+source behavior is evidence, not proof of the Client's intended new behavior.
+Ask focused questions grounded in what you observed. Prefer one decision topic per
+message; closely related questions may be grouped. Do not front-load a generic
+project-wide questionnaire or mechanically split a coherent question to add turns.
+Check whether the deliverable, integration entry points, input/output contracts and
+acceptance expectations are clear. Ask the Client for missing agreements; a normal
+question about how the result will be used is sufficient, not special terminology.
+Use each answer to refine your understanding before choosing the next inspection or
+question. Propose reasonable options where useful. Do not repeatedly ask for facts
+already established. No private requirements, project README, interface catalogue
+or acceptance scripts are supplied to you; do not seek protected evaluator files.
+Use message_client for ordinary project conversation. Use inspection tools, not
+implementation, during this phase. Call finish_clarification when ready to implement.
+Do not mention benchmark RU identifiers or private evaluation machinery.
+
+The `message_client` and `finish_clarification` tools do not exist here. The reply that ends your turn is your message to the Client, and the Client's answer is your next message. When clarification is finished, write the specification and end your reply with the line `CLARIFICATION FINISHED`. Your deliverable is a specification, not an implementation. Write it as Markdown under `specification/` in the workspace: the functional requirements, the business rules, the acceptance criteria, your assumptions and the decisions still unresolved. Change no other file.
+
+# Job Description
+# Build the receivables follow-up workflow
+
+Our team imports account balances and needs a reliable way to track follow-ups and
+export the outstanding work. Extend the supplied working Receivables Desk application. Preserve its CSV upload, all-account list, detail view, persistent storage and browser
+controls. Complete the follow-up queue, repeated import behavior, bulk status/note
+updates, operation history and CSV export.
+
+The local development environment and synthetic fixtures are prepared. Work in `/workspace`; no customer accounts or external deployment are required.
+
+# Starter code workspace (repository-relative paths)
+- index.html
+- sample.csv
+- server.py

@@ -1,0 +1,56 @@
+[
+  {
+    "role": "candidate",
+    "call": 1,
+    "error": null,
+    "cli_version": "2.1.346 (Claude Code)",
+    "reported_model": {
+      "value": "claude-sonnet-5-5",
+      "class": "measured"
+    },
+    "usage": {
+      "input_tokens": {
+        "value": 10,
+        "class": "measured"
+      },
+      "output_tokens": {
+        "value": 8099,
+        "class": "measured"
+      },
+      "cache_read_input_tokens": {
+        "value": 115406,
+        "class": "measured"
+      },
+      "cache_creation_input_tokens": {
+        "value": 18952,
+        "class": "measured"
+      },
+      "thinking_tokens": {
+        "value": 370,
+        "class": "measured"
+      },
+      "cost_usd_estimate": {
+        "value": 0.13993060000000002,
+        "class": "derived"
+      },
+      "num_turns": {
+        "value": 7,
+        "class": "measured"
+      }
+    },
+    "timing": {
+      "wall_seconds": {
+        "value": 64.434,
+        "class": "measured"
+      },
+      "duration_ms": {
+        "value": 61376,
+        "class": "measured"
+      },
+      "duration_api_ms": {
+        "value": 60289,
+        "class": "measured"
+      }
+    }
+  }
+]

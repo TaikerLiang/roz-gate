@@ -1,0 +1,5 @@
+Yes—one story and the `spec` track are right. The criteria cover the agreed workflow, including validation order, atomic completion, replay, durable inbox state and browser recovery.
+
+Your reading of check-out recipients is correct: omitted or `null` returns 422 `recipient_required`; an empty string or malformed value returns 400 `invalid_request`. For a completed check-out, a different well-formed guardian ID returns 409 `confirmation_conflict` without rechecking whether that guardian is currently authorized.
+
+Two small edits before finalizing: state explicitly that an out-of-scope or unknown scan returns 404 `not_found` and a parent confirmation attempt returns 403 `forbidden`. Also move the three listed “assumptions” into agreed scope: we’ve already confirmed no discard endpoint, an in-app-only inbox, and the existing teacher/admin roster scope. Otherwise, this is right.

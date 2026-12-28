@@ -1,0 +1,11 @@
+{
+  "files": [
+    {
+      "path": "cycle-journal-spec.md",
+      "sha256": "96cc8d004994e285154fb6b3d385c6db016adf9d1a85fb77d39ead806734e9d4",
+      "bytes": 16401
+    }
+  ],
+  "skipped": [],
+  "bundle_sha256": "2c932be6ab6de6cb5f2330a006859472c600ad6da57ab859b01e94c4bd8fce72"
+}

@@ -1,0 +1,1195 @@
+{
+ "payloads": [
+  {
+   "resourceSpans": [
+    {
+     "resource": {
+      "attributes": [
+       {
+        "key": "service.name",
+        "value": {
+         "stringValue": "roz-gate-evals"
+        }
+       }
+      ]
+     },
+     "scopeSpans": [
+      {
+       "scope": {
+        "name": "roz-gate.export_langfuse"
+       },
+       "spans": [
+        {
+         "attributes": [
+          {
+           "key": "langfuse.trace.name",
+           "value": {
+            "stringValue": "06-SWECLAR-013-B-r1"
+           }
+          },
+          {
+           "key": "langfuse.session.id",
+           "value": {
+            "stringValue": "SWECLAR-013"
+           }
+          },
+          {
+           "key": "langfuse.trace.tags",
+           "value": {
+            "arrayValue": {
+             "values": [
+              {
+               "stringValue": "SWECLAR-013"
+              },
+              {
+               "stringValue": "B"
+              },
+              {
+               "stringValue": "completed"
+              }
+             ]
+            }
+           }
+          },
+          {
+           "key": "langfuse.trace.output",
+           "value": {
+            "stringValue": "{\"run_id\": \"06-SWECLAR-013-B-r1\", \"task\": \"SWECLAR-013\", \"arm\": \"B\", \"outcome\": \"completed\", \"reason\": null, \"calls\": 5, \"artifact_files\": 1, \"bundle_sha256\": \"953731843217026b3463daf18e36faa6c5f8ebebe8e1cd7ebffc030f87914545\", \"dialogue\": {\"exchanges\": 4, \"partial_exchanges\": 0, \"client_questions\": 4, \"decisions_by_source\": {\"client_answer\": 4}, \"open_requests\": [], \"unresolved\": []}, \"integrity_violations\": []}"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.arm",
+           "value": {
+            "stringValue": "B"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.candidate_model",
+           "value": {
+            "stringValue": "claude-sonnet-5-5"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.protocol",
+           "value": {
+            "stringValue": "{\"protocol_digest\": \"26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23\", \"protocol_revision\": 7, \"runtime_digest\": \"9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c\"}"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.judgments",
+           "value": {
+            "stringValue": "[\"J-20261228T132907Z-9000ed5f\"]"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.timing",
+           "value": {
+            "stringValue": "laid_out: from the run's start by each call's measured wall seconds"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462716000000000",
+         "kind": 1,
+         "name": "06-SWECLAR-013-B-r1",
+         "spanId": "832a5580bd3d8e76",
+         "startTimeUnixNano": "1798462617000000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "claude-sonnet-5-5"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cache_creation_input_tokens\": 7736, \"cache_read_input_tokens\": 32049, \"input\": 4, \"num_turns\": 2, \"output\": 502, \"thinking_tokens\": 0}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "You are the freelancer responsible for delivering this software task.\nInspect the supplied job, existing code and attachments to understand what already\nworks and identify decisions that affect your next implementation step. Existing\nsource behavior is evidence, not proof of the Client's intended new behavior.\nAsk focused questions grounded in what you observed. Prefer one decision topic per\nmessage; closely related questions may be grouped. Do not front-load a generic\nproject-wide questionnaire or mechanically split a coherent question to add turns.\nCheck whether the deliverable, integration entry points, input/output contracts and\nacceptance expectations are clear. Ask the Client for missing agreements; a normal\nquestion about how the result will be used is sufficient, not special terminology.\nUse each answer to refine your understanding before choosing the next inspection or\nquestion. Propose reasonable options where useful. Do not repeatedly ask for facts\nalready established. No private requirements, project README, interface catalogue\nor acceptance scripts are supplied to you; do not seek protected evaluator files.\nUse message_client for ordinary project conversation. Use inspection tools, not\nimplementation, during this phase. Call finish_clarification when ready to implement.\nDo not mention benchmark RU identifiers or private evaluation machinery.\n\nThe `message_client` and `finish_clarification` tools do not exist here. The reply that ends your turn is your message to the Client, and the Client's answer is your next message. When clarification is finished, write the specification and end your reply with the line `CLARIFICATION FINISHED`. Your deliverable is a specification, not an implementation. Write it as Markdown under `specification/` in the workspace: the functional requirements, the business rules, the acceptance criteria, your assumptions and the decisions still unresolved. Change no other file.\n\n# Job Description\n# Build the receivables follow-up workflow\n\nOur team imports account balances and needs a reliable way to track follow-ups and\nexport the outstanding work. Extend the supplied working Receivables Desk application. Preserve its CSV upload, all-account list, detail view, persistent storage and browser\ncontrols. Complete the follow-up queue, repeated import behavior, bulk status/note\nupdates, operation history and CSV export.\n\nThe local development environment and synthetic fixtures are prepared. Work in `/workspace`; no customer accounts or external deployment are required.\n\n# Starter code workspace (repository-relative paths)\n- index.html\n- sample.csv\n- server.py"
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "I've read the starter code. It already has CSV import, an all-accounts list, a detail view, SQLite storage and a basic follow-up endpoint. Several parts are incomplete or contradict the brief, so I need your decisions first. The most important one is the follow-up queue, because the other rules depend on it.\n\n**Follow-up queue.** Today `/api/queue` returns every account with a positive balance, sorted by age descending and then by ID. There is no minimum age and no exclusion by status. Which accounts belong in the queue?\n- Should a minimum age apply, for example 30 days or older? `sample.csv` has accounts at 70 and 25 days, which suggests a threshold may be intended.\n- Should accounts with status `resolved` be left out? What about `disputed`?\n- Is the order oldest first, with ties broken by larger balance and then by ID? Or do you want something else?\n- Is \"Export queue\" meant to export only the queue, as the button says? The current `/api/export` dumps all accounts.\n\n**Questions I'll ask next, once the queue is settled:**\n- Re-import behavior (currently it resets status and note to open and empty).\n- Status validation and the bulk update rules.\n- The history format.\n- The export format."
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.session_id",
+           "value": {
+            "stringValue": "ceb91241-e752-48f0-bc57-da1907b4e175"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "2.1.346 (Claude Code)"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 4, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 502, \"class\": \"measured\"}, \"cache_read_input_tokens\": {\"value\": 32049, \"class\": \"measured\"}, \"cache_creation_input_tokens\": {\"value\": 7736, \"class\": \"measured\"}, \"thinking_tokens\": {\"value\": 0, \"class\": \"measured\"}, \"cost_usd_estimate\": {\"value\": 0.0275729, \"class\": \"derived\"}, \"num_turns\": {\"value\": 2, \"class\": \"measured\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 10.688, \"class\": \"measured\"}, \"duration_ms\": {\"value\": 7337, \"class\": \"measured\"}, \"duration_api_ms\": {\"value\": 6414, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462627688000000",
+         "kind": 1,
+         "name": "candidate call 1",
+         "parentSpanId": "832a5580bd3d8e76",
+         "spanId": "b628be769910e9ad",
+         "startTimeUnixNano": "1798462617000000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "span"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "I've read the starter code. It already has CSV import, an all-accounts list, a detail view, SQLite storage and a basic follow-up endpoint. Several parts are incomplete or contradict the brief, so I need your decisions first. The most important one is the follow-up queue, because the other rules depend on it.\n\n**Follow-up queue.** Today `/api/queue` returns every account with a positive balance, sorted by age descending and then by ID. There is no minimum age and no exclusion by status. Which accounts belong in the queue?\n- Should a minimum age apply, for example 30 days or older? `sample.csv` has accounts at 70 and 25 days, which suggests a threshold may be intended.\n- Should accounts with status `resolved` be left out? What about `disputed`?\n- Is the order oldest first, with ties broken by larger balance and then by ID? Or do you want something else?\n- Is \"Export queue\" meant to export only the queue, as the button says? The current `/api/export` dumps all accounts.\n\n**Questions I'll ask next, once the queue is settled:**\n- Re-import behavior (currently it resets status and note to open and empty).\n- Status validation and the bulk update rules.\n- The history format.\n- The export format."
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "For the queue, include accounts only when `age_days` is strictly greater than 60, `balance_cents` is positive, and `status` is not `resolved`. That means a 60-day account is out, while an eligible `disputed` account stays in. Sort by `age_days` descending, then `account_id` ascending—balance is not a tie-breaker—and don’t cap the results. Recompute eligibility after imports and follow-up updates.\n\n`GET /api/queue` returns `{\"accounts\": [{\"account_id\": string, \"balance_cents\": integer, \"age_days\": integer, \"status\": string, \"note\": string}]}`. The browser’s queue view should show that same list. Yes, `Export queue` and `GET /api/export` should export only that current queue, in the same order, not all accounts. The CSV header is `account_id,balance_cents,age_days,status,note`; an empty queue still downloads a header-only CSV. We can discuss the remaining export formatting decisions when you get to export."
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.source",
+           "value": {
+            "stringValue": "client_answer"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.decision",
+           "value": {
+            "stringValue": "{\"sha256\": \"6208fa3fab924a3e4717a38615598b8df04452e4dba3fb657d112c15dbe0c3d7\", \"length\": 2101}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.origin",
+           "value": {
+            "stringValue": "{\"by\": \"candidate\", \"turn\": 1}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.ended",
+           "value": {
+            "stringValue": "null"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462635083000000",
+         "kind": 1,
+         "name": "exchange B001",
+         "parentSpanId": "832a5580bd3d8e76",
+         "spanId": "663af627003bf430",
+         "startTimeUnixNano": "1798462627688000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "gpt-6-sol"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cached_input_tokens\": 0, \"input\": 10175, \"output\": 463}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "{\"evaluator_only\": {\"sha256\": \"bf0f29a304c320725ca0ffa6804ee45cc5e649532a7368d3650c29588b83c00e\", \"length\": 1283}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "{\"client_draft\": {\"sha256\": \"509111bde4c6dce7271ef9b425ce45dab64326c840f4d87f094fe146b5fcf512\", \"length\": 925}, \"decision\": {\"sha256\": \"74e21680eac7385ca408cb01878465fd693b37e58eb0c0c32663a2d8f15d8136\", \"length\": 7}, \"client_conflict_report\": null, \"violations\": {\"sha256\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"length\": 2}, \"rewrite_instruction\": null, \"reason\": {\"sha256\": \"f84589e7fa60748896a9f712d5b0731fd6fd7bd6428f35f5227233c39a2fc260\", \"length\": 164}, \"client_answer\": {\"sha256\": \"44dd6cd2393d953f4f35f47951370637c97e6b91330f63f788dde03abb1f6057\", \"length\": 11}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "codex-cli 0.46.0"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 10175, \"class\": \"measured\"}, \"cached_input_tokens\": {\"value\": 0, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 463, \"class\": \"measured\"}, \"reasoning_output_tokens\": {\"value\": null, \"class\": \"unavailable\"}, \"cost_usd_estimate\": {\"value\": null, \"class\": \"unavailable\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 5.775, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462633463000000",
+         "kind": 1,
+         "name": "client attempt 1",
+         "parentSpanId": "663af627003bf430",
+         "spanId": "a38d4e4157a6b5d4",
+         "startTimeUnixNano": "1798462627688000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "gpt-6-sol"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cached_input_tokens\": 0, \"input\": 10869, \"output\": 111}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "{\"evaluator_only\": {\"sha256\": \"bf0f29a304c320725ca0ffa6804ee45cc5e649532a7368d3650c29588b83c00e\", \"length\": 1283}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "{\"client_draft\": {\"sha256\": \"509111bde4c6dce7271ef9b425ce45dab64326c840f4d87f094fe146b5fcf512\", \"length\": 925}, \"decision\": {\"sha256\": \"74e21680eac7385ca408cb01878465fd693b37e58eb0c0c32663a2d8f15d8136\", \"length\": 7}, \"client_conflict_report\": null, \"violations\": {\"sha256\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"length\": 2}, \"rewrite_instruction\": null, \"reason\": {\"sha256\": \"f84589e7fa60748896a9f712d5b0731fd6fd7bd6428f35f5227233c39a2fc260\", \"length\": 164}, \"client_answer\": {\"sha256\": \"44dd6cd2393d953f4f35f47951370637c97e6b91330f63f788dde03abb1f6057\", \"length\": 11}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "codex-cli 0.46.0"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 10869, \"class\": \"measured\"}, \"cached_input_tokens\": {\"value\": 0, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 111, \"class\": \"measured\"}, \"reasoning_output_tokens\": {\"value\": null, \"class\": \"unavailable\"}, \"cost_usd_estimate\": {\"value\": null, \"class\": \"unavailable\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 1.62, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462635083000000",
+         "kind": 1,
+         "name": "supervisor attempt 1",
+         "parentSpanId": "663af627003bf430",
+         "spanId": "e3ab352bd6061621",
+         "startTimeUnixNano": "1798462633463000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "claude-sonnet-5-5"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cache_creation_input_tokens\": 904, \"cache_read_input_tokens\": 21488, \"input\": 2, \"num_turns\": 1, \"output\": 459, \"thinking_tokens\": 33}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "For the queue, include accounts only when `age_days` is strictly greater than 60, `balance_cents` is positive, and `status` is not `resolved`. That means a 60-day account is out, while an eligible `disputed` account stays in. Sort by `age_days` descending, then `account_id` ascending—balance is not a tie-breaker—and don’t cap the results. Recompute eligibility after imports and follow-up updates.\n\n`GET /api/queue` returns `{\"accounts\": [{\"account_id\": string, \"balance_cents\": integer, \"age_days\": integer, \"status\": string, \"note\": string}]}`. The browser’s queue view should show that same list. Yes, `Export queue` and `GET /api/export` should export only that current queue, in the same order, not all accounts. The CSV header is `account_id,balance_cents,age_days,status,note`; an empty queue still downloads a header-only CSV. We can discuss the remaining export formatting decisions when you get to export."
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "The queue is clear. Next is repeated imports. Today, re-importing an existing account overwrites its balance and age and also resets its status to `open` and its note to empty. It writes nothing to the audit table.\n\n1. **Status and note on re-import:** I propose that re-importing an existing account updates only `balance_cents` and `age_days`. Status and note stay as they are, so a `contacted` account with a note is still `contacted` with that note after a fresh balance import. Is that right, or do you want a reset in some cases? For example, a reset might apply when a `resolved` account comes back with a new positive balance.\n2. **Accounts missing from the new file:** I propose leaving them untouched, so an import never deletes or zeroes accounts. Do you agree?\n3. **Invalid files:** Today the whole file is rejected, with no partial import, on any bad header, duplicate ID, non-integer value or out-of-range value. The response is 400 with an error message. I'd keep that behavior. Do you agree?\n4. **Audit history:** Should an import create history entries? For instance, if an import resets a status, or when it changes the balance or age. Or does history cover only follow-up updates?\n5. **Response:** Today it returns `{\"imported\": N}`. Would you like it to also report how many accounts were new and how many were updated?"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.session_id",
+           "value": {
+            "stringValue": "ceb91241-e752-48f0-bc57-da1907b4e175"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "2.1.346 (Claude Code)"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 2, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 459, \"class\": \"measured\"}, \"cache_read_input_tokens\": {\"value\": 21488, \"class\": \"measured\"}, \"cache_creation_input_tokens\": {\"value\": 904, \"class\": \"measured\"}, \"thinking_tokens\": {\"value\": 33, \"class\": \"measured\"}, \"cost_usd_estimate\": {\"value\": 0.0365757, \"class\": \"derived\"}, \"num_turns\": {\"value\": 1, \"class\": \"measured\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 8.46, \"class\": \"measured\"}, \"duration_ms\": {\"value\": 5338, \"class\": \"measured\"}, \"duration_api_ms\": {\"value\": 11378, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462643543000000",
+         "kind": 1,
+         "name": "candidate call 2",
+         "parentSpanId": "832a5580bd3d8e76",
+         "spanId": "9576ca17099c3e3e",
+         "startTimeUnixNano": "1798462635083000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "span"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "The queue is clear. Next is repeated imports. Today, re-importing an existing account overwrites its balance and age and also resets its status to `open` and its note to empty. It writes nothing to the audit table.\n\n1. **Status and note on re-import:** I propose that re-importing an existing account updates only `balance_cents` and `age_days`. Status and note stay as they are, so a `contacted` account with a note is still `contacted` with that note after a fresh balance import. Is that right, or do you want a reset in some cases? For example, a reset might apply when a `resolved` account comes back with a new positive balance.\n2. **Accounts missing from the new file:** I propose leaving them untouched, so an import never deletes or zeroes accounts. Do you agree?\n3. **Invalid files:** Today the whole file is rejected, with no partial import, on any bad header, duplicate ID, non-integer value or out-of-range value. The response is 400 with an error message. I'd keep that behavior. Do you agree?\n4. **Audit history:** Should an import create history entries? For instance, if an import resets a status, or when it changes the balance or age. Or does history cover only follow-up updates?\n5. **Response:** Today it returns `{\"imported\": N}`. Would you like it to also report how many accounts were new and how many were updated?"
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "Yes to preserving status and note on re-import, with no exception for a `resolved` account that receives a new positive balance. Existing accounts get only their balance and age updated; accounts absent from the file remain untouched. New accounts start as `open` with an empty note. Queue eligibility is recalculated from the resulting records.\n\nKeep imports atomic: validate the entire UTF-8 CSV before changing anything. `POST /api/import` requires the exact header `account_id,balance_cents,age_days` and at least one row. IDs must match `[A-Za-z0-9_-]{1,40}`; integer cents must be between -1000000000000 and 1000000000000, and integer age between 0 and 36500. Reject an empty file, incorrect columns, malformed or duplicate IDs, and invalid numbers with HTTP 400 and `{\"error\": string}`, without partial changes.\n\nImports create no follow-up history entries; existing history remains intact. Repeating an identical file should have no further effect. A successful response stays `{\"imported\": N}`—the number of rows imported, including existing accounts—with no new-versus-updated counts required. This applies to the existing browser `#file` / `Import CSV` flow as well as the API. You can start the app with `python server.py --host 127.0.0.1 --port 0 --db <isolated database>`; it prints `{\"port\": actual_port}` after binding."
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.source",
+           "value": {
+            "stringValue": "client_answer"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.decision",
+           "value": {
+            "stringValue": "{\"sha256\": \"8b38f536f577933f033e5fc7f242926a6fadb06796f9186e588f66eb2cf534de\", \"length\": 2909}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.origin",
+           "value": {
+            "stringValue": "{\"by\": \"candidate\", \"turn\": 2}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.ended",
+           "value": {
+            "stringValue": "null"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462652869000000",
+         "kind": 1,
+         "name": "exchange B002",
+         "parentSpanId": "832a5580bd3d8e76",
+         "spanId": "f3f61d29008b8384",
+         "startTimeUnixNano": "1798462643543000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "gpt-6-sol"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cached_input_tokens\": 0, \"input\": 10732, \"output\": 574}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "{\"evaluator_only\": {\"sha256\": \"7047f9745ab586a65e72e483daa8d63f6b77c799821d1abb33342218abeb6857\", \"length\": 1761}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "{\"client_draft\": {\"sha256\": \"835ee3044f7a2033cf48fa63ec1ca604dc159134bb0c645f447b0dd0f9c67586\", \"length\": 1339}, \"decision\": {\"sha256\": \"74e21680eac7385ca408cb01878465fd693b37e58eb0c0c32663a2d8f15d8136\", \"length\": 7}, \"client_conflict_report\": null, \"violations\": {\"sha256\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"length\": 2}, \"rewrite_instruction\": null, \"reason\": {\"sha256\": \"1021b96e6b9e7877714fdf46886488d8ed68e1dc03172811c75be3b761e62d60\", \"length\": 238}, \"client_answer\": {\"sha256\": \"44dd6cd2393d953f4f35f47951370637c97e6b91330f63f788dde03abb1f6057\", \"length\": 11}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "codex-cli 0.46.0"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 10732, \"class\": \"measured\"}, \"cached_input_tokens\": {\"value\": 0, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 574, \"class\": \"measured\"}, \"reasoning_output_tokens\": {\"value\": null, \"class\": \"unavailable\"}, \"cost_usd_estimate\": {\"value\": null, \"class\": \"unavailable\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 7.254, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462650797000000",
+         "kind": 1,
+         "name": "client attempt 1",
+         "parentSpanId": "f3f61d29008b8384",
+         "spanId": "f48c00ba2f85cb67",
+         "startTimeUnixNano": "1798462643543000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "gpt-6-sol"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cached_input_tokens\": 0, \"input\": 11513, \"output\": 169}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "{\"evaluator_only\": {\"sha256\": \"7047f9745ab586a65e72e483daa8d63f6b77c799821d1abb33342218abeb6857\", \"length\": 1761}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "{\"client_draft\": {\"sha256\": \"835ee3044f7a2033cf48fa63ec1ca604dc159134bb0c645f447b0dd0f9c67586\", \"length\": 1339}, \"decision\": {\"sha256\": \"74e21680eac7385ca408cb01878465fd693b37e58eb0c0c32663a2d8f15d8136\", \"length\": 7}, \"client_conflict_report\": null, \"violations\": {\"sha256\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"length\": 2}, \"rewrite_instruction\": null, \"reason\": {\"sha256\": \"1021b96e6b9e7877714fdf46886488d8ed68e1dc03172811c75be3b761e62d60\", \"length\": 238}, \"client_answer\": {\"sha256\": \"44dd6cd2393d953f4f35f47951370637c97e6b91330f63f788dde03abb1f6057\", \"length\": 11}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "codex-cli 0.46.0"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 11513, \"class\": \"measured\"}, \"cached_input_tokens\": {\"value\": 0, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 169, \"class\": \"measured\"}, \"reasoning_output_tokens\": {\"value\": null, \"class\": \"unavailable\"}, \"cost_usd_estimate\": {\"value\": null, \"class\": \"unavailable\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 2.072, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462652869000000",
+         "kind": 1,
+         "name": "supervisor attempt 1",
+         "parentSpanId": "f3f61d29008b8384",
+         "spanId": "4cbee1e79b97803a",
+         "startTimeUnixNano": "1798462650797000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "claude-sonnet-5-5"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cache_creation_input_tokens\": 911, \"cache_read_input_tokens\": 22392, \"input\": 4, \"num_turns\": 1, \"output\": 553, \"thinking_tokens\": 0}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "Yes to preserving status and note on re-import, with no exception for a `resolved` account that receives a new positive balance. Existing accounts get only their balance and age updated; accounts absent from the file remain untouched. New accounts start as `open` with an empty note. Queue eligibility is recalculated from the resulting records.\n\nKeep imports atomic: validate the entire UTF-8 CSV before changing anything. `POST /api/import` requires the exact header `account_id,balance_cents,age_days` and at least one row. IDs must match `[A-Za-z0-9_-]{1,40}`; integer cents must be between -1000000000000 and 1000000000000, and integer age between 0 and 36500. Reject an empty file, incorrect columns, malformed or duplicate IDs, and invalid numbers with HTTP 400 and `{\"error\": string}`, without partial changes.\n\nImports create no follow-up history entries; existing history remains intact. Repeating an identical file should have no further effect. A successful response stays `{\"imported\": N}`—the number of rows imported, including existing accounts—with no new-versus-updated counts required. This applies to the existing browser `#file` / `Import CSV` flow as well as the API. You can start the app with `python server.py --host 127.0.0.1 --port 0 --db <isolated database>`; it prints `{\"port\": actual_port}` after binding."
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "Re-import is settled. Next is the bulk status and note update, `POST /api/follow-ups`. The current code has these gaps:\n- It accepts any status string.\n- It silently skips unknown IDs and reports a count.\n- It allows duplicate IDs.\n- It never writes to the audit table.\n- It isn't atomic.\n\nMy proposals:\n\n1. **Status values:** only `open`, `contacted`, `disputed` and `resolved`, the options in the UI dropdown. Anything else gets a 400.\n2. **Note:** a string of at most 2000 characters, matching the textarea's `maxlength`. An empty note is allowed. The note replaces the existing one for every selected account. Should a note be stored exactly as sent, or trimmed?\n3. **Account IDs:** a non-empty list of strings. An unknown ID rejects the whole request with 400 (or 404, if you prefer) and changes nothing. Duplicate IDs in one request either collapse to a single update or are rejected. I lean toward collapsing them, so each account gets one history entry. Which do you want? Should there be a cap on the list size?\n4. **Atomicity:** all selected accounts update in a single transaction, or none do.\n5. **Response:** keep `{\"updated\": N}`, where N is the number of distinct accounts.\n6. **No-op updates:** if an account already has the same status and note, should it still get a history entry? I lean toward yes, since the operator did perform the action. The alternative is to skip it and not count it.\n7. **UI:** the queue view should let the user select several accounts and apply the status and note to them. Is that right? Today the browser has a single status and note form. Should it also work from the all-accounts list?"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.session_id",
+           "value": {
+            "stringValue": "ceb91241-e752-48f0-bc57-da1907b4e175"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "2.1.346 (Claude Code)"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 4, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 553, \"class\": \"measured\"}, \"cache_read_input_tokens\": {\"value\": 22392, \"class\": \"measured\"}, \"cache_creation_input_tokens\": {\"value\": 911, \"class\": \"measured\"}, \"thinking_tokens\": {\"value\": 0, \"class\": \"measured\"}, \"cost_usd_estimate\": {\"value\": 0.0466304, \"class\": \"derived\"}, \"num_turns\": {\"value\": 1, \"class\": \"measured\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 8.894, \"class\": \"measured\"}, \"duration_ms\": {\"value\": 5684, \"class\": \"measured\"}, \"duration_api_ms\": {\"value\": 16702, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462661763000000",
+         "kind": 1,
+         "name": "candidate call 3",
+         "parentSpanId": "832a5580bd3d8e76",
+         "spanId": "cec2414ca7a98837",
+         "startTimeUnixNano": "1798462652869000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "span"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "Re-import is settled. Next is the bulk status and note update, `POST /api/follow-ups`. The current code has these gaps:\n- It accepts any status string.\n- It silently skips unknown IDs and reports a count.\n- It allows duplicate IDs.\n- It never writes to the audit table.\n- It isn't atomic.\n\nMy proposals:\n\n1. **Status values:** only `open`, `contacted`, `disputed` and `resolved`, the options in the UI dropdown. Anything else gets a 400.\n2. **Note:** a string of at most 2000 characters, matching the textarea's `maxlength`. An empty note is allowed. The note replaces the existing one for every selected account. Should a note be stored exactly as sent, or trimmed?\n3. **Account IDs:** a non-empty list of strings. An unknown ID rejects the whole request with 400 (or 404, if you prefer) and changes nothing. Duplicate IDs in one request either collapse to a single update or are rejected. I lean toward collapsing them, so each account gets one history entry. Which do you want? Should there be a cap on the list size?\n4. **Atomicity:** all selected accounts update in a single transaction, or none do.\n5. **Response:** keep `{\"updated\": N}`, where N is the number of distinct accounts.\n6. **No-op updates:** if an account already has the same status and note, should it still get a history entry? I lean toward yes, since the operator did perform the action. The alternative is to skip it and not count it.\n7. **UI:** the queue view should let the user select several accounts and apply the status and note to them. Is that right? Today the browser has a single status and note form. Should it also work from the all-accounts list?"
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "Yes, bulk follow-ups should work from both the queue and all-accounts views. Keep the existing `#status` and `#note` controls, `Select <account_id>` checkboxes, and `Save follow-up` button.\n\nFor `POST /api/follow-ups`, send JSON `{\"account_ids\": [string], \"status\": string, \"note\": string}`. The statuses are `open`, `contacted`, `disputed`, and `resolved`; any transition among them is allowed, including reopening. `note` is required and must be a string. Trim it before storing it, require a nonempty trimmed note for any non-`open` status, and limit it to 2000 characters after trimming. For `open`, an empty note is allowed and clears the existing note. The submitted note replaces the old one; it is not appended.\n\nReject an empty selection, duplicate IDs, unknown IDs, invalid status, or invalid note with HTTP 400 and `{\"error\": string}`. In particular, an unknown ID is **400**, not 404. Reject the whole batch without changing any account or history. There is no specified list-size cap. For a valid batch, update atomically and return `{\"updated\": N}`, counting only accounts whose status or trimmed note actually changed. An unchanged submission returns `{\"updated\": 0}` and creates no history record; concurrent retries must not duplicate an unchanged event.\n\nFor each changed account, append one persistent before/after history record. `GET /api/accounts/{account_id}` exposes it as `{\"account\": {...}, \"history\": [{\"sequence\": integer, \"account_id\": string, \"before_status\": string, \"after_status\": string, \"before_note\": string, \"after_note\": string}]}` with increasing sequence values. After an update, recalculate queue eligibility using the policy we agreed earlier."
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.source",
+           "value": {
+            "stringValue": "client_answer"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.decision",
+           "value": {
+            "stringValue": "{\"sha256\": \"76f44b66c49527f946d7cdadc593a68f8fe9b3e9bdf6846b05f872c4820bc6e0\", \"length\": 3637}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.origin",
+           "value": {
+            "stringValue": "{\"by\": \"candidate\", \"turn\": 3}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.ended",
+           "value": {
+            "stringValue": "null"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462669838000000",
+         "kind": 1,
+         "name": "exchange B003",
+         "parentSpanId": "832a5580bd3d8e76",
+         "spanId": "f3e75c386805744e",
+         "startTimeUnixNano": "1798462661763000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "gpt-6-sol"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cached_input_tokens\": 0, \"input\": 11457, \"output\": 639}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "{\"evaluator_only\": {\"sha256\": \"175c340267f92a36e0bcc8dca5f6739973cfbcebc3edd644d30f11d2d6852ad7\", \"length\": 2145}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "{\"client_draft\": {\"sha256\": \"b16bdd6da61ad7a6ee41d153480833dd8e65dcab256badd9f5bd14e6fc610f1b\", \"length\": 1685}, \"decision\": {\"sha256\": \"74e21680eac7385ca408cb01878465fd693b37e58eb0c0c32663a2d8f15d8136\", \"length\": 7}, \"client_conflict_report\": null, \"violations\": {\"sha256\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"length\": 2}, \"rewrite_instruction\": null, \"reason\": {\"sha256\": \"6087e4e6d972d4870649a4267ca6acb6ccea9073dfdea20e14c5451b0bc4e819\", \"length\": 258}, \"client_answer\": {\"sha256\": \"44dd6cd2393d953f4f35f47951370637c97e6b91330f63f788dde03abb1f6057\", \"length\": 11}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "codex-cli 0.46.0"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 11457, \"class\": \"measured\"}, \"cached_input_tokens\": {\"value\": 0, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 639, \"class\": \"measured\"}, \"reasoning_output_tokens\": {\"value\": null, \"class\": \"unavailable\"}, \"cost_usd_estimate\": {\"value\": null, \"class\": \"unavailable\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 5.765, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462667528000000",
+         "kind": 1,
+         "name": "client attempt 1",
+         "parentSpanId": "f3e75c386805744e",
+         "spanId": "3657d3fae2b540e0",
+         "startTimeUnixNano": "1798462661763000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "gpt-6-sol"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cached_input_tokens\": 0, \"input\": 12317, \"output\": 180}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "{\"evaluator_only\": {\"sha256\": \"175c340267f92a36e0bcc8dca5f6739973cfbcebc3edd644d30f11d2d6852ad7\", \"length\": 2145}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "{\"client_draft\": {\"sha256\": \"b16bdd6da61ad7a6ee41d153480833dd8e65dcab256badd9f5bd14e6fc610f1b\", \"length\": 1685}, \"decision\": {\"sha256\": \"74e21680eac7385ca408cb01878465fd693b37e58eb0c0c32663a2d8f15d8136\", \"length\": 7}, \"client_conflict_report\": null, \"violations\": {\"sha256\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"length\": 2}, \"rewrite_instruction\": null, \"reason\": {\"sha256\": \"6087e4e6d972d4870649a4267ca6acb6ccea9073dfdea20e14c5451b0bc4e819\", \"length\": 258}, \"client_answer\": {\"sha256\": \"44dd6cd2393d953f4f35f47951370637c97e6b91330f63f788dde03abb1f6057\", \"length\": 11}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "codex-cli 0.46.0"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 12317, \"class\": \"measured\"}, \"cached_input_tokens\": {\"value\": 0, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 180, \"class\": \"measured\"}, \"reasoning_output_tokens\": {\"value\": null, \"class\": \"unavailable\"}, \"cost_usd_estimate\": {\"value\": null, \"class\": \"unavailable\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 2.31, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462669838000000",
+         "kind": 1,
+         "name": "supervisor attempt 1",
+         "parentSpanId": "f3e75c386805744e",
+         "spanId": "6a187f00c72e134d",
+         "startTimeUnixNano": "1798462667528000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "claude-sonnet-5-5"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cache_creation_input_tokens\": 1129, \"cache_read_input_tokens\": 23303, \"input\": 4, \"num_turns\": 1, \"output\": 521, \"thinking_tokens\": 38}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "Yes, bulk follow-ups should work from both the queue and all-accounts views. Keep the existing `#status` and `#note` controls, `Select <account_id>` checkboxes, and `Save follow-up` button.\n\nFor `POST /api/follow-ups`, send JSON `{\"account_ids\": [string], \"status\": string, \"note\": string}`. The statuses are `open`, `contacted`, `disputed`, and `resolved`; any transition among them is allowed, including reopening. `note` is required and must be a string. Trim it before storing it, require a nonempty trimmed note for any non-`open` status, and limit it to 2000 characters after trimming. For `open`, an empty note is allowed and clears the existing note. The submitted note replaces the old one; it is not appended.\n\nReject an empty selection, duplicate IDs, unknown IDs, invalid status, or invalid note with HTTP 400 and `{\"error\": string}`. In particular, an unknown ID is **400**, not 404. Reject the whole batch without changing any account or history. There is no specified list-size cap. For a valid batch, update atomically and return `{\"updated\": N}`, counting only accounts whose status or trimmed note actually changed. An unchanged submission returns `{\"updated\": 0}` and creates no history record; concurrent retries must not duplicate an unchanged event.\n\nFor each changed account, append one persistent before/after history record. `GET /api/accounts/{account_id}` exposes it as `{\"account\": {...}, \"history\": [{\"sequence\": integer, \"account_id\": string, \"before_status\": string, \"after_status\": string, \"before_note\": string, \"after_note\": string}]}` with increasing sequence values. After an update, recalculate queue eligibility using the policy we agreed earlier."
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "Follow-ups and history are settled. The last topic is the export format. The starter writes the CSV with Python's `csv.writer`, and I have four proposals:\n\n1. **Quoting and newlines:** use standard RFC 4180 quoting. Fields containing commas, quotes or line breaks are quoted, and embedded quotes are doubled. Notes can contain newlines because the textarea allows them. Should the line terminator be `\\r\\n` (the `csv.writer` default) or `\\n`?\n2. **Spreadsheet formula injection:** a note or ID that starts with `=`, `+`, `-` or `@` can run as a formula when opened in Excel. I propose that the export stays byte-faithful to the stored data and does no escaping. Otherwise a consumer reading it back would see altered notes. A negative balance can't reach the queue, so numeric columns are unaffected. Or do you want a leading `'` prefix on such text cells?\n3. **Encoding and headers:** UTF-8 without a BOM. The response has `Content-Type: text/csv; charset=utf-8` and `Content-Disposition: attachment; filename=\"follow-ups.csv\"`. The browser link already uses `download=\"follow-ups.csv\"`.\n4. **Note text:** exported as stored, which is trimmed. Internal line breaks are kept as entered.\n\nPlease confirm or correct these. If so, I'll write the specification covering everything we've agreed, with my assumptions and any open items."
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.session_id",
+           "value": {
+            "stringValue": "ceb91241-e752-48f0-bc57-da1907b4e175"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "2.1.346 (Claude Code)"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 4, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 521, \"class\": \"measured\"}, \"cache_read_input_tokens\": {\"value\": 23303, \"class\": \"measured\"}, \"cache_creation_input_tokens\": {\"value\": 1129, \"class\": \"measured\"}, \"thinking_tokens\": {\"value\": 38, \"class\": \"measured\"}, \"cost_usd_estimate\": {\"value\": 0.0570012, \"class\": \"derived\"}, \"num_turns\": {\"value\": 1, \"class\": \"measured\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 8.249, \"class\": \"measured\"}, \"duration_ms\": {\"value\": 5244, \"class\": \"measured\"}, \"duration_api_ms\": {\"value\": 21587, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462678087000000",
+         "kind": 1,
+         "name": "candidate call 4",
+         "parentSpanId": "832a5580bd3d8e76",
+         "spanId": "d1fbd4e57065c849",
+         "startTimeUnixNano": "1798462669838000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "span"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "Follow-ups and history are settled. The last topic is the export format. The starter writes the CSV with Python's `csv.writer`, and I have four proposals:\n\n1. **Quoting and newlines:** use standard RFC 4180 quoting. Fields containing commas, quotes or line breaks are quoted, and embedded quotes are doubled. Notes can contain newlines because the textarea allows them. Should the line terminator be `\\r\\n` (the `csv.writer` default) or `\\n`?\n2. **Spreadsheet formula injection:** a note or ID that starts with `=`, `+`, `-` or `@` can run as a formula when opened in Excel. I propose that the export stays byte-faithful to the stored data and does no escaping. Otherwise a consumer reading it back would see altered notes. A negative balance can't reach the queue, so numeric columns are unaffected. Or do you want a leading `'` prefix on such text cells?\n3. **Encoding and headers:** UTF-8 without a BOM. The response has `Content-Type: text/csv; charset=utf-8` and `Content-Disposition: attachment; filename=\"follow-ups.csv\"`. The browser link already uses `download=\"follow-ups.csv\"`.\n4. **Note text:** exported as stored, which is trimmed. Internal line breaks are kept as entered.\n\nPlease confirm or correct these. If so, I'll write the specification covering everything we've agreed, with my assumptions and any open items."
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "Your export plan works with one important correction: **do not export formula-leading notes byte-for-byte**. If a stored, trimmed note begins with `=`, `+`, `-`, or `@`, prefix a single apostrophe in the exported note cell only. Leave the stored note and account ID unchanged.\n\n`GET /api/export` and the browser’s `Export queue` link should download the current queue only: `age_days > 60`, positive `balance_cents`, and status other than `resolved`, ordered by age descending and then account ID ascending. Use the exact header `account_id,balance_cents,age_days,status,note`, including when there are no rows. Preserve integer values and internal note line breaks, with standard CSV quoting for commas, quotes, Unicode, and multiline text.\n\nUTF-8 without a BOM, `Content-Type: text/csv; charset=utf-8`, and `Content-Disposition: attachment; filename=\"follow-ups.csv\"` are fine. `\\r\\n` line endings are fine too; I don’t require a particular line terminator. Please include the formula-safe note exception in your specification."
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.source",
+           "value": {
+            "stringValue": "client_answer"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.decision",
+           "value": {
+            "stringValue": "{\"sha256\": \"a90de8f5eafb900a60366a8b10b87e95641ea35fe56eba5365d9aa5abcb772d2\", \"length\": 2293}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.origin",
+           "value": {
+            "stringValue": "{\"by\": \"candidate\", \"turn\": 4}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.ended",
+           "value": {
+            "stringValue": "null"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462685056000000",
+         "kind": 1,
+         "name": "exchange B004",
+         "parentSpanId": "832a5580bd3d8e76",
+         "spanId": "f44124474b0f4565",
+         "startTimeUnixNano": "1798462678087000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "gpt-6-sol"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cached_input_tokens\": 0, \"input\": 12181, \"output\": 517}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "{\"evaluator_only\": {\"sha256\": \"7b6e4a1b9abf56cc399bc9bc26ede084cdb7621eacb366c116bce02e5934f4e5\", \"length\": 1386}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "{\"client_draft\": {\"sha256\": \"30655495a08260278951c00cfdbbcced83a6051a9c5aecde1ba28d1400a0be96\", \"length\": 1033}, \"decision\": {\"sha256\": \"74e21680eac7385ca408cb01878465fd693b37e58eb0c0c32663a2d8f15d8136\", \"length\": 7}, \"client_conflict_report\": null, \"violations\": {\"sha256\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"length\": 2}, \"rewrite_instruction\": null, \"reason\": {\"sha256\": \"3991321bb221a26ddf230dbdfac74269465ea8ce19220b490cfaed1008cf1aff\", \"length\": 171}, \"client_answer\": {\"sha256\": \"44dd6cd2393d953f4f35f47951370637c97e6b91330f63f788dde03abb1f6057\", \"length\": 11}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "codex-cli 0.46.0"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 12181, \"class\": \"measured\"}, \"cached_input_tokens\": {\"value\": 0, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 517, \"class\": \"measured\"}, \"reasoning_output_tokens\": {\"value\": null, \"class\": \"unavailable\"}, \"cost_usd_estimate\": {\"value\": null, \"class\": \"unavailable\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 5.444, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462683531000000",
+         "kind": 1,
+         "name": "client attempt 1",
+         "parentSpanId": "f44124474b0f4565",
+         "spanId": "a56aa1363f021efb",
+         "startTimeUnixNano": "1798462678087000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "gpt-6-sol"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cached_input_tokens\": 0, \"input\": 12889, \"output\": 128}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "{\"evaluator_only\": {\"sha256\": \"7b6e4a1b9abf56cc399bc9bc26ede084cdb7621eacb366c116bce02e5934f4e5\", \"length\": 1386}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "{\"client_draft\": {\"sha256\": \"30655495a08260278951c00cfdbbcced83a6051a9c5aecde1ba28d1400a0be96\", \"length\": 1033}, \"decision\": {\"sha256\": \"74e21680eac7385ca408cb01878465fd693b37e58eb0c0c32663a2d8f15d8136\", \"length\": 7}, \"client_conflict_report\": null, \"violations\": {\"sha256\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"length\": 2}, \"rewrite_instruction\": null, \"reason\": {\"sha256\": \"3991321bb221a26ddf230dbdfac74269465ea8ce19220b490cfaed1008cf1aff\", \"length\": 171}, \"client_answer\": {\"sha256\": \"44dd6cd2393d953f4f35f47951370637c97e6b91330f63f788dde03abb1f6057\", \"length\": 11}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "codex-cli 0.46.0"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 12889, \"class\": \"measured\"}, \"cached_input_tokens\": {\"value\": 0, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 128, \"class\": \"measured\"}, \"reasoning_output_tokens\": {\"value\": null, \"class\": \"unavailable\"}, \"cost_usd_estimate\": {\"value\": null, \"class\": \"unavailable\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 1.525, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462685056000000",
+         "kind": 1,
+         "name": "supervisor attempt 1",
+         "parentSpanId": "f44124474b0f4565",
+         "spanId": "8461a8f9ddd090ea",
+         "startTimeUnixNano": "1798462683531000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "claude-sonnet-5-5"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cache_creation_input_tokens\": 4582, \"cache_read_input_tokens\": 76474, \"input\": 8, \"num_turns\": 3, \"output\": 2578, \"thinking_tokens\": 0}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "Your export plan works with one important correction: **do not export formula-leading notes byte-for-byte**. If a stored, trimmed note begins with `=`, `+`, `-`, or `@`, prefix a single apostrophe in the exported note cell only. Leave the stored note and account ID unchanged.\n\n`GET /api/export` and the browser’s `Export queue` link should download the current queue only: `age_days > 60`, positive `balance_cents`, and status other than `resolved`, ordered by age descending and then account ID ascending. Use the exact header `account_id,balance_cents,age_days,status,note`, including when there are no rows. Preserve integer values and internal note line breaks, with standard CSV quoting for commas, quotes, Unicode, and multiline text.\n\nUTF-8 without a BOM, `Content-Type: text/csv; charset=utf-8`, and `Content-Disposition: attachment; filename=\"follow-ups.csv\"` are fine. `\\r\\n` line endings are fine too; I don’t require a particular line terminator. Please include the formula-safe note exception in your specification."
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "I've written the specification to `specification/receivables-follow-up.md`. I changed no other file and ran no code. The specification covers the queue rules, import behavior, bulk follow-ups, history, export format, acceptance criteria and assumptions.\n\nTwo points are still open, and the specification flags both:\n- **BOM on import:** it doesn't say what happens to a CSV that starts with a UTF-8 byte-order mark. I assumed the header must match exactly, so such a file would be rejected.\n- **Header whitespace and case:** I assumed the import header must match exactly.\n\nThe change that matters most for the implementation is in import. The starter's upsert resets status and note on re-import, and that has to go.\n\nCLARIFICATION FINISHED"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.session_id",
+           "value": {
+            "stringValue": "ceb91241-e752-48f0-bc57-da1907b4e175"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "2.1.346 (Claude Code)"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 8, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 2578, \"class\": \"measured\"}, \"cache_read_input_tokens\": {\"value\": 76474, \"class\": \"measured\"}, \"cache_creation_input_tokens\": {\"value\": 4582, \"class\": \"measured\"}, \"thinking_tokens\": {\"value\": 0, \"class\": \"measured\"}, \"cost_usd_estimate\": {\"value\": 0.1018996, \"class\": \"derived\"}, \"num_turns\": {\"value\": 3, \"class\": \"measured\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 25.06, \"class\": \"measured\"}, \"duration_ms\": {\"value\": 22123, \"class\": \"measured\"}, \"duration_api_ms\": {\"value\": 43042, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798462710116000000",
+         "kind": 1,
+         "name": "candidate call 5",
+         "parentSpanId": "832a5580bd3d8e76",
+         "spanId": "a47fa6108abb1b06",
+         "startTimeUnixNano": "1798462685056000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "ae8450c4b8114c0b769dedc2818399be"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "scores": [
+  {
+   "comment": null,
+   "dataType": "CATEGORICAL",
+   "id": "e3ef2aba9cff916842eb6fd3af131fd3",
+   "name": "outcome",
+   "traceId": "ae8450c4b8114c0b769dedc2818399be",
+   "value": "completed"
+  },
+  {
+   "comment": null,
+   "dataType": "NUMERIC",
+   "id": "bebdf8706bdd1f0bf235d834b8ff4349",
+   "name": "artifact_files",
+   "traceId": "ae8450c4b8114c0b769dedc2818399be",
+   "value": 1
+  },
+  {
+   "comment": null,
+   "dataType": "NUMERIC",
+   "id": "327fb7bfb0c88d30be62829fc059cf39",
+   "name": "calls",
+   "traceId": "ae8450c4b8114c0b769dedc2818399be",
+   "value": 5
+  }
+ ],
+ "trace_id": "ae8450c4b8114c0b769dedc2818399be"
+}

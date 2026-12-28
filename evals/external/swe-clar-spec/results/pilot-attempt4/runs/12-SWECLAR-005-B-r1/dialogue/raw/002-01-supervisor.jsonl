@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2bcd6-165e-7350-a653-17308bac3a05"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft answers the focused rotation, timeline, and pre-anchor questions accurately. Its phase allocation is relevant to the requested timeline, and it does not disclose unrelated requirements.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":13386,"cached_input_tokens":0,"output_tokens":125}}

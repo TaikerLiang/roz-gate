@@ -1,0 +1,1 @@
+{"decision":"approve","violations":[],"rewrite_instruction":null,"reason":"The draft accurately answers the focused import questions, including atomic validation, repeated-import state preservation, history, and the response contract. Its brief queue and startup context does not introduce unrelated requirements.","client_answer":"substantive"}

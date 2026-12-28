@@ -1,0 +1,203 @@
+{
+ "payloads": [
+  {
+   "resourceSpans": [
+    {
+     "resource": {
+      "attributes": [
+       {
+        "key": "service.name",
+        "value": {
+         "stringValue": "roz-gate-evals"
+        }
+       }
+      ]
+     },
+     "scopeSpans": [
+      {
+       "scope": {
+        "name": "roz-gate.export_langfuse"
+       },
+       "spans": [
+        {
+         "attributes": [
+          {
+           "key": "langfuse.trace.name",
+           "value": {
+            "stringValue": "10-SWECLAR-005-A-r1"
+           }
+          },
+          {
+           "key": "langfuse.session.id",
+           "value": {
+            "stringValue": "SWECLAR-005"
+           }
+          },
+          {
+           "key": "langfuse.trace.tags",
+           "value": {
+            "arrayValue": {
+             "values": [
+              {
+               "stringValue": "SWECLAR-005"
+              },
+              {
+               "stringValue": "A"
+              },
+              {
+               "stringValue": "completed"
+              }
+             ]
+            }
+           }
+          },
+          {
+           "key": "langfuse.trace.output",
+           "value": {
+            "stringValue": "{\"run_id\": \"10-SWECLAR-005-A-r1\", \"task\": \"SWECLAR-005\", \"arm\": \"A\", \"outcome\": \"completed\", \"reason\": null, \"calls\": 1, \"artifact_files\": 1, \"bundle_sha256\": \"8ac9cf7e199ba0dd0e1d33aa497e36842232210c967cc67366b067c8188c27b3\", \"dialogue\": null, \"integrity_violations\": []}"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.arm",
+           "value": {
+            "stringValue": "A"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.candidate_model",
+           "value": {
+            "stringValue": "claude-sonnet-5-5"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.protocol",
+           "value": {
+            "stringValue": "{\"protocol_digest\": \"26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23\", \"protocol_revision\": 7, \"runtime_digest\": \"9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c\"}"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.judgments",
+           "value": {
+            "stringValue": "[\"J-20261228T133018Z-9ff064ff\"]"
+           }
+          },
+          {
+           "key": "langfuse.trace.metadata.timing",
+           "value": {
+            "stringValue": "laid_out: from the run's start by each call's measured wall seconds"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798464371000000000",
+         "kind": 1,
+         "name": "10-SWECLAR-005-A-r1",
+         "spanId": "9000cf9e33047cf0",
+         "startTimeUnixNano": "1798464318000000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "5a63a1e77eb623977b5f60eecda3a263"
+        },
+        {
+         "attributes": [
+          {
+           "key": "langfuse.observation.type",
+           "value": {
+            "stringValue": "generation"
+           }
+          },
+          {
+           "key": "langfuse.observation.model.name",
+           "value": {
+            "stringValue": "claude-sonnet-5-5"
+           }
+          },
+          {
+           "key": "langfuse.observation.usage_details",
+           "value": {
+            "stringValue": "{\"cache_creation_input_tokens\": 13717, \"cache_read_input_tokens\": 76532, \"input\": 8, \"num_turns\": 4, \"output\": 5278, \"thinking_tokens\": 166}"
+           }
+          },
+          {
+           "key": "langfuse.observation.input",
+           "value": {
+            "stringValue": "# Job Description\n# Cycle journal\n\nPlease complete our browser journal for manually entered cycle dates. We want a useful phase timeline, rotating prompts and browser reminders. Keep the existing journal entry and storage workflow working.\n\nThe local development environment and synthetic fixtures are prepared. Work in `/workspace`; no customer accounts or external deployment are required.\n\n# Starter code workspace (repository-relative paths)\n- index.html\n- src/app.js\n- src/cycle-planner.js\n- src/journal-store.js\n- style.css\n- sw.js\n\nYour deliverable is a specification, not an implementation. Write it as Markdown under `specification/` in the workspace: the functional requirements, the business rules, the acceptance criteria, your assumptions and the decisions still unresolved. Change no other file."
+           }
+          },
+          {
+           "key": "langfuse.observation.output",
+           "value": {
+            "stringValue": "I wrote the specification to `specification/cycle-journal.md`. It's the only file I changed, and I haven't run or tested anything.\n\nI read the starter code first, so the spec is based on what's there:\n\n- **Prompts don't rotate.** `selectPrompt` works out a rotating index but returns `pool[0]`, so the prompt never changes.\n- **Reminders aren't implemented.** `maybeNotify()` is an empty stub, so nothing is delivered and `notifiedDays` is never written.\n- **\"Today\" is the UTC date.** The reminder time is also labelled UTC, which can show the wrong day near midnight.\n- **Registering the service worker can throw.** `navigator.serviceWorker.register` throws on browsers without service-worker support.\n\n**What the spec contains:**\n- Functional requirements for manual cycle dates and settings, the phase timeline, rotating prompts and browser reminders. It requires the existing journal creation and storage workflow to keep working, including stores written by the starter version.\n- Business rules: input ranges, phase sizes, the cycle-day formula and one reminder per journal per day. A day counts as reminded only after the browser accepts the notification. It also says that user text is rendered as plain text and that the app makes no health claims.\n- 17 acceptance criteria, including worked date examples, a fake-clock test for reminder timing and a check that the app doesn't throw on browsers without service-worker support.\n- Assumptions. The main one is that reminders only fire while an app tab is open, because there's no push server.\n- 10 unresolved decisions. The ones that most need your input:\n  - **D1:** whether to use local time or UTC.\n  - **D2:** whether reminders should work with the tab closed.\n  - **D3:** whether reminders go to every journal or only the active one.\n  - **D4:** what notification text is private enough for a lock screen."
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.session_id",
+           "value": {
+            "stringValue": "d3d1511e-fe73-4f49-9e49-e6a0dbdb6b1f"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.cli_version",
+           "value": {
+            "stringValue": "2.1.346 (Claude Code)"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.usage",
+           "value": {
+            "stringValue": "{\"input_tokens\": {\"value\": 8, \"class\": \"measured\"}, \"output_tokens\": {\"value\": 5278, \"class\": \"measured\"}, \"cache_read_input_tokens\": {\"value\": 76532, \"class\": \"measured\"}, \"cache_creation_input_tokens\": {\"value\": 13717, \"class\": \"measured\"}, \"thinking_tokens\": {\"value\": 166, \"class\": \"measured\"}, \"cost_usd_estimate\": {\"value\": 0.09474169999999998, \"class\": \"derived\"}, \"num_turns\": {\"value\": 4, \"class\": \"measured\"}}"
+           }
+          },
+          {
+           "key": "langfuse.observation.metadata.timing",
+           "value": {
+            "stringValue": "{\"wall_seconds\": {\"value\": 50.546, \"class\": \"measured\"}, \"duration_ms\": {\"value\": 46941, \"class\": \"measured\"}, \"duration_api_ms\": {\"value\": 45735, \"class\": \"measured\"}}"
+           }
+          }
+         ],
+         "endTimeUnixNano": "1798464368546000000",
+         "kind": 1,
+         "name": "candidate call 1",
+         "parentSpanId": "9000cf9e33047cf0",
+         "spanId": "ab350b785c615017",
+         "startTimeUnixNano": "1798464318000000000",
+         "status": {
+          "code": 0
+         },
+         "traceId": "5a63a1e77eb623977b5f60eecda3a263"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "scores": [
+  {
+   "comment": null,
+   "dataType": "CATEGORICAL",
+   "id": "dd6ee5ce6997aba8102ff1f500145546",
+   "name": "outcome",
+   "traceId": "5a63a1e77eb623977b5f60eecda3a263",
+   "value": "completed"
+  },
+  {
+   "comment": null,
+   "dataType": "NUMERIC",
+   "id": "9b3e635ba116e7cdb717053ee03283ae",
+   "name": "artifact_files",
+   "traceId": "5a63a1e77eb623977b5f60eecda3a263",
+   "value": 1
+  },
+  {
+   "comment": null,
+   "dataType": "NUMERIC",
+   "id": "c0bbb144495edd8f6dc4b2e80046b760",
+   "name": "calls",
+   "traceId": "5a63a1e77eb623977b5f60eecda3a263",
+   "value": 1
+  }
+ ],
+ "trace_id": "5a63a1e77eb623977b5f60eecda3a263"
+}

@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2a8d8-3524-7ca0-8f74-1c7148309ba3"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft answers the focused confirmation, sequencing, replay, and inbox questions with the correct interfaces, outcomes, and error conditions. Its additional details are relevant to those workflows.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":20523,"cached_input_tokens":0,"output_tokens":239}}

@@ -1,0 +1,12 @@
+{
+  "run_id": "05-SWECLAR-013-O-r1",
+  "task": "SWECLAR-013",
+  "arm": "O",
+  "outcome": "completed",
+  "reason": null,
+  "calls": 1,
+  "artifact_files": 1,
+  "bundle_sha256": "669899cf63093b918d4c05624820c139f82a1055a822f269bf789b18a59947a8",
+  "dialogue": null,
+  "integrity_violations": []
+}

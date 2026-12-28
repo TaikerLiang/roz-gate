@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2bcd0-b2ba-7ef1-a3a2-24ea505fde46"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft rejects both proposed compromises while preserving eligible delivery and cross-tab at-most-once behavior. Its reminder status and delivery-history guidance matches the approved criteria.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":17263,"cached_input_tokens":0,"output_tokens":150}}

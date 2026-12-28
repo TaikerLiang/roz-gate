@@ -1,0 +1,13 @@
+{
+  "files": {
+    "artifact-manifest.json": "22550e8046153ae2dfbec62c23836556c8aca7fd60a7ce14eba2fa317532b7b6",
+    "artifacts/receivables-follow-up-spec.md": "4fb70d9202b35ac4c304673bcac703eb7a5ee64ecea3ac977bd5cc942ecbef64",
+    "calls.json": "711ff181f7978f1bc35ce7fa61102737dc15da2ee21ac8b2f7623522774a25b2",
+    "manifest.json": "e871186786583bb5dd898281c118e2de9e676eb6983879054a9984978a4c247f",
+    "outcome.json": "297f55a1862353639d37fbcc6f00cb8a082b90d092c4b611c5fd764097557fed",
+    "raw/claude/001.jsonl": "35e00fd8cb53f7510f8689bdd276556359008cc08efe35fcb15769e1ac8c0187",
+    "raw/claude/001.prompt.txt": "b9db223badb9f57923ef57dace968641692455274fe3cdde5544c8471bfe5fe2",
+    "raw/claude/001.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "usage.json": "eb79265af3806c8447df8be5b67900d54abb1b52189f864daafeb088e38dac30"
+  }
+}

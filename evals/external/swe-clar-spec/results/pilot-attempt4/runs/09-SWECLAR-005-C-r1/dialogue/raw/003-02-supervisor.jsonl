@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2bcc5-aa1f-7052-98e6-11e676f7402b"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"decision\":\"approve\",\"violations\":[],\"rewrite_instruction\":null,\"reason\":\"The draft confirms the story and track, corrects material inaccuracies in prompt rotation and refresh criteria, and keeps cross-tab uniqueness firm without adding unrelated requirements.\",\"client_answer\":\"substantive\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":15313,"cached_input_tokens":0,"output_tokens":207}}

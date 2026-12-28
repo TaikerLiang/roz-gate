@@ -1,0 +1,7 @@
+Choose (a): catch up for **today only** when the page is next open at or after the journal’s `reminderTime` in UTC. The page cannot send reminders while closed, and it must not replay earlier missed days. Check eligibility at least once a second while open.
+
+Only the active journal may send, and only if `remindersEnabled` is true, notification permission is granted, and today has not already been delivered for that journal. Use today’s current-phase prompt; if there is no prompt, send nothing and leave today eligible. Likewise, denied permission or a failed send must not consume the day, so a later grant or successful retry can still deliver it. Opening the page or enabling reminders after the due time should trigger today’s reminder promptly.
+
+Deliver through the registered service worker’s browser notification API: title `Cycle Calendar reminder`, body the literal selected prompt, tag `cycle:<profileId>:<UTC-date>`, and `data` containing `profileId`, `date`, and `phase`. Add the UTC date to that profile’s `notifiedDays` and display it in `reminder-history` **only after** `showNotification` succeeds. Once delivered, closing the notification, reloading, switching journals, or changing settings must not send another for that journal on that date. Each journal has its own history; disabling reminders suppresses future sends without erasing it.
+
+And yes, fix `selectPrompt` so prompts actually rotate. The UI should explain that reminders depend on the page being open.
