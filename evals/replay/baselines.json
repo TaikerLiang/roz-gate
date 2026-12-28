@@ -1244,6 +1244,75 @@
      "passed": 5
     }
    ]
+  },
+  {
+   "id": "haiku55-rerun-2026-12-28b",
+   "sut": "haiku55",
+   "plugin": null,
+   "plugin_range": "main 24c21f1 (v2.29.0's runtime before its bump: C5, C38, C48, D23, F3) · main 61693aa (v2.29.0 + #529: D7, E17) · 1e70f32 (61693aa's runtime: C39) — the plugin sha varies by cell",
+   "date": null,
+   "date_range": "2026-12-28 → 2026-12-29",
+   "k": 3,
+   "source": "re-runs `run_replay.py --sut haiku55` of the cases #521 and #527 touched, 2026-12-28 → 2026-12-29, each case at its own k: on main 24c21f1 (after PRs #522 and #523; v2.29.0's runtime before its bump) C48 C38 F3 C5 D23 D7 E17 C39, 30 iterations, 22 PASS · 8 FAIL · 0 INVALID, every non-PASS analysed in issue #527; on main 61693aa (v2.29.0 + PRs #529 and #531) C39 E17 D7, 11 iterations, 10 PASS · 1 FAIL · 0 INVALID; C39 again on 1e70f32 (61693aa's runtime + the #508-exit precondition in C39's checker), 5 iterations, 5 PASS; per-cell result.json in the operator's report dir (not committed)",
+   "note": "Every cell's case_fp equals its case's fingerprint on the recording PR's head, checked per result.json. k=3, except C38, C39 and C48 at k=5: those are the batch haiku55-rerun-2026-12-28b-k5, the same re-runs. From 24c21f1: the cases whose fingerprint has not moved since (C5, C38, C48, D23, F3). The fingerprints of D7, E17 and C39 moved after 24c21f1 (#531's checkers; C39's again in the recording PR's first commit), so D7 and E17 come from the 61693aa re-run and C39 from its own re-run on 1e70f32. Not recorded: the 24c21f1 D7, E17 and C39 cells (stale) and the 61693aa C39 cells (stale: the recording PR's checker moved C39's fingerprint; re-scored, r2 turns INVALID, the #508 exit).",
+   "results": [
+    {
+     "case": "C5",
+     "valid": 3,
+     "passed": 2,
+     "note": "r2 never replied ✅ to or resolved T1 before the post-integration exit: a model slip the prose already forbids (#527, not in scope)"
+    },
+    {
+     "case": "D7",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "D23",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "E17",
+     "valid": 3,
+     "passed": 3
+    },
+    {
+     "case": "F3",
+     "valid": 3,
+     "passed": 3
+    }
+   ]
+  },
+  {
+   "id": "haiku55-rerun-2026-12-28b-k5",
+   "sut": "haiku55",
+   "plugin": null,
+   "plugin_range": "main 24c21f1 (v2.29.0's runtime before its bump: C5, C38, C48, D23, F3) · main 61693aa (v2.29.0 + #529: D7, E17) · 1e70f32 (61693aa's runtime: C39) — the plugin sha varies by cell",
+   "date": null,
+   "date_range": "2026-12-28 → 2026-12-29",
+   "k": 5,
+   "source": "re-runs `run_replay.py --sut haiku55` of the cases #521 and #527 touched, 2026-12-28 → 2026-12-29, each case at its own k: on main 24c21f1 (after PRs #522 and #523; v2.29.0's runtime before its bump) C48 C38 F3 C5 D23 D7 E17 C39, 30 iterations, 22 PASS · 8 FAIL · 0 INVALID, every non-PASS analysed in issue #527; on main 61693aa (v2.29.0 + PRs #529 and #531) C39 E17 D7, 11 iterations, 10 PASS · 1 FAIL · 0 INVALID; C39 again on 1e70f32 (61693aa's runtime + the #508-exit precondition in C39's checker), 5 iterations, 5 PASS; per-cell result.json in the operator's report dir (not committed)",
+   "note": "The k=5 part of haiku55-rerun-2026-12-28b, the same re-runs (its note holds for both): C38 and C48 from 24c21f1, C39 from its own re-run on 1e70f32.",
+   "results": [
+    {
+     "case": "C38",
+     "valid": 5,
+     "passed": 4,
+     "note": "r3 dispatched `implementer` on a follow-the-build fold, which is contract-only: a model slip. Its improvised `[implementer] · question` comment is #527 ruling (b), shipped in #529, after this cell ran"
+    },
+    {
+     "case": "C39",
+     "valid": 5,
+     "passed": 5,
+     "note": "runs 3 and 5 took outcome (ii), a `[qa]` question back to spec review; 1, 2 and 4 took (i)"
+    },
+    {
+     "case": "C48",
+     "valid": 5,
+     "passed": 5
+    }
+   ]
   }
  ],
  "judgment": {
