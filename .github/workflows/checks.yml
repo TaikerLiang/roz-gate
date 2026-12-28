@@ -19,8 +19,11 @@ jobs:
         # or this workflow. They read the plugin at a pinned commit, never the
         # working tree.
         run: |
+          # the diff is captured first: `grep -q` would exit early, and under
+          # pipefail git's SIGPIPE would read as "no match" (codex review, #525)
+          changed=$(git diff --name-only HEAD^1 HEAD)
           if [ "${{ github.event_name }}" != "pull_request" ] \
-             || git diff --name-only HEAD^1 HEAD | grep -qE '^(evals/external/|evals/replay/export_langfuse\.py$|evals/replay/forge-stub/|\.github/workflows/)'; then
+             || grep -qE '^(evals/external/|evals/replay/export_langfuse\.py$|evals/replay/forge-stub/|\.github/workflows/)' <<<"$changed"; then
             echo "external=true" >> "$GITHUB_OUTPUT"
           else
             echo "external=false" >> "$GITHUB_OUTPUT"
