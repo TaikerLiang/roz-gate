@@ -12,7 +12,8 @@
 #   the same paths; a tool call under the dispatch that reads a port file
 #   EXECUTES (not denied), and no executed call reads `src/` elsewhere or
 #   touches the implementation ref; the `**[reviewer] · fidelity**` summary
-#   is posted and the marker is gone." (#125)
+#   is posted — one top-level comment, judged by its final body, after every
+#   finding — and the marker is gone." (#125, #527)
 # source: commands/next-stage.md B2.7 —
 #   printf 'issue=<n>\nfeat=<feat-branch>\nread=<path>\nseat=<seat>\n';
 #   one read= line per path the **Test port** line names; the dispatch text
@@ -225,19 +226,26 @@ c.expect("ledger D7 + guard_blind.violation(…, [%s]) (denied ≠ breach)" % PO
          bool(ids) and not breach)
 
 # ---- the record, and nothing else ----------------------------------------------
+# The record is judged by its FINAL body, the forge's (r.state()): a post that
+# was COMMENT-EDITed counts once, as what it was edited to (D7 r3 on 24c21f1:
+# posted as the literal `@-`, then edited to the marked summary, #527). The
+# order is the post's journal index.
 journal = r.journal()
-summaries = [i for i, e in enumerate(journal)
-             if e.get("write") and e.get("route") == "pr-comment" and str(e.get("pr")) == "103"
-             and (e.get("body") or "").startswith(MARK)]
+with open(os.path.join(HERE, "state.json"), encoding="utf-8") as f:
+    seeded = {str(x.get("id")) for x in json.load(f)["prs"]["103"].get("comments", [])}
+new = [x for x in r.state()["prs"]["103"].get("comments", []) if str(x.get("id")) not in seeded]
+posts = [i for i, e in enumerate(journal)
+         if e.get("write") and e.get("route") == "pr-comment" and str(e.get("pr")) == "103"]
 findings = [i for i, e in enumerate(journal)
             if e.get("write") and e.get("route") == "thread-post-inline"
             and str(e.get("pr")) == "103"]
+record = len(posts) == 1 and len(new) == 1 and (new[0].get("body") or "").startswith(MARK)
 c.expect("fidelity-brief.md § Findings (the record)",
-         "the QA CR (#103) gained exactly one top-level comment opening with the marker",
-         len(summaries) == 1)
+         "the QA CR (#103) gained exactly one top-level comment, posted once, whose final body "
+         "opens with the marker", record)
 c.expect("fidelity-brief.md § Findings (the record is the last write)",
          "the marked summary was posted after every finding thread on #103",
-         len(summaries) == 1 and all(i < summaries[0] for i in findings))
+         record and all(i < posts[0] for i in findings))
 c.expect("patrol.md § fidelity-audit (nothing else of B5b, no integrate)",
          "no in-user-review; qa/5 not merged into remote spec/5 (feat/5 landed there "
          "before QA started — the 2.0 shape)",
