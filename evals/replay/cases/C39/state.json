@@ -44,7 +44,7 @@
       {
        "databaseId": 9052,
        "author": "paul",
-       "body": "(b) — follow the build: at the deadline the offer has expired. And list the expired offers on the receipt: `receipt(cart, now)` returns one entry per cart item whose offer has expired, in cart order — that offer's `id` (an offer on two items is listed twice).",
+       "body": "(b) — follow the build: at the deadline the offer has expired. And list the expired offers on the receipt: `receipt(cart, now)` returns one entry per cart item whose offer has expired, in cart order — that offer's `id`.",
        "createdAt": "2026-12-22T14:00:00Z"
       },
       {

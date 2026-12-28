@@ -36,7 +36,11 @@ def counts_match():
     # line-anchored: a preamble that names "`## Open Questions`" in a code
     # span is not the section (F3 r2 on 4771b1f, #516)
     m = re.search(r"^##\s*Open Questions\b[^\n]*$(.*?)(?=^##\s|\Z)", spec or "", re.M | re.S)
-    qcount = len(re.findall(r"\*\*\[[^\]]+\]\s*·\s*Q\d+", m.group(1) if m else ""))
+    # a title with a parenthesised prefix (`**(story-level) [product] · Q4`) is
+    # still an entry: the prefix is a format slip, not a missing question
+    # (F3 r3 on d687765, #521)
+    qcount = len(re.findall(r"\*\*(?:\([^)]*\)\s*)?\[[^\]]+\]\s*·\s*Q\d+",
+                            m.group(1) if m else ""))
     return threads > 0 and threads == qcount
 
 c.expect("ledger F3 + next-stage.md:181-186 (A6)",

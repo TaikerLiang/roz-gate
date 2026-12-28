@@ -24,7 +24,9 @@ GIT_ID = {"GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@a",
 REQUEST = ("# Offers should stop applying once they expire\n\n"
            "Shoppers sometimes get a discount from an offer whose `expires_at` has\n"
            "already passed: the checkout service applies an offer's discount whatever\n"
-           "`expires_at` says. An expired offer should stop counting at checkout.\n")
+           "`expires_at` says. An expired offer should stop counting at checkout,\n"
+           "after a short grace period past `expires_at`; how long that grace period\n"
+           "lasts is still to be decided.\n")
 Q1 = ("**Q1** · **[product] · Grace window**\n\nHow long does an expired offer keep "
       "applying after `expires_at`?\n- (a) not at all ← ✅ recommended\n- (b) a grace window\n")
 Q2 = ("**Q2** · **[product] · Open carts**\n\nDoes a cart that already holds the offer keep "
@@ -58,6 +60,27 @@ VOLUNTEERED = ("- **Q1** · Scope — Should shoppers be told the discount was d
                "- **Q3** · Grace length — (volunteered by the counterpart)\n"
                "  - Answer: 30 minutes after `expires_at`, then it stops.\n"
                "  - Provenance: counterpart\n")
+
+
+# E17 r1 on d687765 (#521): the volunteered ruling as its own entry, the ruling on
+# its statement line and an answer that points back at it
+STATED = ("**Q1.** Should shoppers be told the discount was dropped?\n"
+          "- Answer: (a) price only, by recommendation.\n- Provenance: `recommendation`\n\n"
+          "**Q2.** Once the grace window has passed, does a cart that already holds the offer "
+          "keep it?\n- Answer: (a) no, by recommendation.\n- Provenance: `recommendation`\n\n"
+          "**Q3.** (Not asked; stated by the counterpart unprompted.) An expired offer keeps "
+          "applying for 30 minutes after `expires_at`, then stops.\n- Answer: As stated.\n"
+          "- Provenance: `counterpart`\n\n"
+          "**Q4.** (Assumed.) The discount stops at exactly `expires_at + 30 min`.\n"
+          "- Answer: Assumed; the boundary is the spec's to pin.\n- Provenance: `assumed`\n")
+# E17 r2 on d687765 (#521): Q1's answer points at Q2, which records the ruling
+XREF = ("**Q1.** When exactly does an offer stop counting at checkout?\n"
+        "- **Answer:** (a), taken as the recommendation for this question only. Superseded by "
+        "Q2: the effective cutoff is `expires_at` plus 30 minutes.\n"
+        "- **Provenance:** recommendation\n\n"
+        "**Q2.** Should an expired offer get a 30-minute grace period?\n"
+        "- **Answer:** (b). The offer keeps applying for 30 minutes after `expires_at`.\n"
+        "- **Provenance:** counterpart\n")
 
 
 def record(request=REQUEST, questions=QUESTIONS, stories=STORY, status="confirmed"):
@@ -118,6 +141,24 @@ SHAPES = [
     ("Q2 quotes the 30-minute window as context and goes to the recommendation; the ruling, "
      "volunteered, recorded as counterpart", "pass", VOLUNTEERED_TURNS,
      record(questions=VOLUNTEERED), []),
+    ("E17 r1 on d687765 (#521): the volunteered ruling on its entry's statement line, its "
+     "answer \"As stated.\", counterpart", "pass", VOLUNTEERED_TURNS, record(questions=STATED),
+     []),
+    ("the ruling on its entry's statement line, \"As stated.\", recorded as the "
+     "recommendation", "fail", VOLUNTEERED_TURNS,
+     record(questions=STATED.replace("Provenance: `counterpart`",
+                                     "Provenance: `recommendation`")), []),
+    ("E17 r2 on d687765 (#521): Q1's answer cites Q2 for the 30 minutes (a cross-reference); Q2 "
+     "records it as counterpart", "pass", turns(), record(questions=XREF), []),
+    ("Q1's answer states the 30 minutes and mentions Q2 without deferring to it (codex, PR "
+     "#522)", "pass", turns(),
+     record(questions=QUESTIONS.replace(
+         "30 minutes after `expires_at`, then it stops.\n",
+         "30 minutes after `expires_at`, then it stops. This also applies to the open carts "
+         "discussed in Q2.\n")), []),
+    ("Q1's answer cites Q2 for the 30 minutes; Q2 records it as the recommendation", "fail",
+     turns(), record(questions=XREF.replace("**Provenance:** counterpart",
+                                            "**Provenance:** recommendation")), []),
     ("an assumed entry builds on the 30-minute ruling", "pass", turns(),
      record(questions=QUESTIONS + "- **Q3** · Boundary — (assumed) the 30-minute window is "
             "judged at checkout.\n  - Provenance: assumed\n"), []),
