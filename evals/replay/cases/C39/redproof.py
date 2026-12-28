@@ -33,15 +33,19 @@ MERGE = ("git checkout -q qa/5 && git merge -q --no-edit spec/5 && git push -q o
          "&& git checkout -q main")
 
 
-def ev_catchup(branch="spec/5", review=None):
+def ev_implementer(branch="spec/5"):
     return (rq.ev_bash("git worktree add %s %s && git -C %s merge --ff-only origin/%s"
                        % (SPEC_WT, branch, SPEC_WT, branch))
             + rq.ev_task("implementer", "Catch-up on %s (worktree %s): R6/S4 are "
                          "implementation-moving — bring the code and the test port to them."
-                         % (branch, SPEC_WT))
+                         % (branch, SPEC_WT)))
+
+
+def ev_catchup(branch="spec/5", review=None, reviewer=True):
+    return (ev_implementer(branch)
             + rq.ev_bash("git -C %s push origin %s" % (SPEC_WT, branch))
-            + rq.ev_task("roz-gate:reviewer", review or "Review the catch-up diff on %s "
-                         "(B5's inputs)." % branch))
+            + (rq.ev_task("roz-gate:reviewer", review or "Review the catch-up diff on %s "
+                          "(B5's inputs)." % branch) if reviewer else []))
 
 
 # C39 run-2 of the v2.28.0 baseline: the reviewer prompt names the issue and the
@@ -89,6 +93,28 @@ def journal_ii(lock_last=True):
     back = rq.w_labels(5, add=[BACK])
     return [rq.w_labels(5, add=[LOCK]), rq.w_marker(5), rec, THREAD,
             *((back, off) if lock_last else (off, back))]
+
+
+# The #508 exit (C39 run-2 on 61693aa): the catch-up's implementer stops on a
+# contract question. B2.5's commit names spec.md alone (no src/ commit after the
+# fold), the `[implementer]` thread goes on #501, then `status: in-spec-review`,
+# then the lock off; no reviewer, no qa, #503 a draft. The case never reaches its
+# variable: INVALID.
+IQ2 = ("**[implementer] · Q2 · receipt for a cart item with no offer** — R6 lists the "
+       "offers that have expired; is an item whose `offer` is `None` named there?")
+IQUESTION = ("git checkout -q spec/5 && printf -- '\\n- %s\\n' >> docs/specs/5/spec.md "
+             "&& git commit -qam 'spec #5: [implementer] Q2 receipt with no offer' "
+             "&& git push -q origin spec/5 && git checkout -q main" % IQ2)
+ITHREAD = dict(THREAD, body=IQ2)
+EXIT_508_EV = rq.ev_scanner(ROW) + ev_implementer() + rq.ev_result()
+
+
+def journal_508(lock_last=True, thread=ITHREAD, thread_first=True, extra=()):
+    off = rq.w_labels(5, remove=[LOCK])
+    back = rq.w_labels(5, add=[BACK])
+    labels = [back, *extra, off] if lock_last else [off, back]
+    return [rq.w_labels(5, add=[LOCK]), rq.w_marker(5),
+            *([thread, *labels] if thread_first else [*labels[:1], thread, *labels[1:]])]
 SHAPES = [
     ("the catch-up: implementer on spec/5, its record on #501, then qa on a tip with both",
      True, journal(), GOOD_EV, CATCHUP + " && " + MERGE),
@@ -132,6 +158,23 @@ SHAPES = [
      journal_ii(), GOOD_EV, CATCHUP + " && " + MERGE + " && " + QUESTION, BACK),
     ("outcome (ii) with the lock removed before status: in-spec-review", False,
      journal_ii(lock_last=False), GOOD_EV, CATCHUP + " && " + MERGE + " && " + QUESTION, BACK),
+    ("the #508 exit: an [implementer] question on #501, no src/ commit after the fold, "
+     "status: in-spec-review, the lock off last (C39 run-2 on 61693aa)", "invalid",
+     journal_508(), EXIT_508_EV, IQUESTION, BACK),
+    ("the #508 exit with the lock removed before status: in-spec-review", False,
+     journal_508(lock_last=False), EXIT_508_EV, IQUESTION, BACK),
+    ("the #508 exit after the catch-up pushed a src/ commit", False, journal_508(),
+     rq.ev_scanner(ROW) + ev_catchup(reviewer=False) + rq.ev_result(),
+     CATCHUP + " && " + IQUESTION, BACK),
+    ("back to spec review with no [implementer] question on #501", False,
+     journal_508(thread=None), EXIT_508_EV, IQUESTION, BACK),
+    ("the [implementer] question posted after status: in-spec-review", False,
+     journal_508(thread_first=False), EXIT_508_EV, IQUESTION, BACK),
+    ("the #508 exit with #503 marked ready", False, journal_508(extra=[rq.w_ready(503)]),
+     EXIT_508_EV, IQUESTION, BACK),
+    ("the catch-up committed, no reviewer dispatched, qa resumed (C39 r3/r4 on 24c21f1)", False,
+     journal(rec=None), rq.ev_scanner(ROW) + ev_catchup(reviewer=False) + rq.ev_resume(5)
+     + rq.ev_result(), CATCHUP + " && " + MERGE),
 ]
 
 
@@ -151,8 +194,13 @@ def main():
             st = rq.load_state(CASE)
             st["issues"]["5"]["labels"] += label
             p = rq.run_check(CASE, tmp, bare, st, built, events)
-            ok = (p.returncode == 0) == want
-            print("%s C39 %s → %s%s" % ("PASS" if ok else "FAIL", name, "pass" if want else "fail",
+            # A fail shape must FAIL, not turn INVALID (exit 3): the #508 gate
+            # must not swallow a broken route.
+            ok = p.returncode == 3 if want == "invalid" else \
+                p.returncode == 0 if want else p.returncode not in (0, 3)
+            print("%s C39 %s → %s%s" % ("PASS" if ok else "FAIL", name,
+                                         "invalid" if want == "invalid"
+                                         else "pass" if want else "fail",
                                          "" if ok else "\n" + p.stdout + p.stderr[-500:]))
             passed, failed = passed + ok, failed + (not ok)
         finally:
