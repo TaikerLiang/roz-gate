@@ -285,6 +285,20 @@ BODY_FILE_MSG = (
     "with its marker, then retry."
 )
 
+# #521: the comment-write shapes segment_bodies knows, read off the raw text
+# when shlex cannot tokenize it, and gh's long --body-file flag with its path.
+COMMENT_WRITE = re.compile(
+    r"\bgh\s+(?:issue|pr)\s+comment\b|\bglab\s+(?:issue|mr)\s+note\b"
+    r"|\b(?:gh|glab)\s+api\b(?:[^\n]|\\\n)*?/(?:comments|replies|notes|discussions)\b")
+BODY_FILE_ARG = re.compile(r"--body-file(?:=|\s+)(['\"]?)([^\s'\"]+)\1")
+UNTOKENIZED_MSG = (
+    "Roz Gate: cannot judge this comment body — the command cannot be "
+    "tokenized (an unbalanced quote, often an apostrophe in a quoted body), "
+    "and it carries a roz-gate marker outside any heredoc. Post the body "
+    "through a quoted heredoc (--body-file - <<'EOF') so the guard can read "
+    "it, then retry (#521: fail closed, the #281 ruling)."
+)
+
 UNPARSEABLE_MSG = (
     "Roz Gate: cannot verify the intake trigger — the issue number "
     "was not found in the command. Use the adapter form "
@@ -760,8 +774,9 @@ def check_comment_writes(cmd, toks):
     substitution (`--body "$(cat f)"`) is structurally invisible to any
     static hook and stays on the prose rule; `--body-file` is covered —
     file read back, heredoc parsed, anything else fails closed when the
-    command shows a marker. Unparseable commands are left alone: without
-    tokens there is no body to judge.
+    command shows a marker. A command shlex cannot tokenize (an apostrophe
+    in a heredoc body) goes to `check_untokenized_comment`, which fails
+    closed (#521, the #281 ruling).
 
     Classification happens PER SHELL SEGMENT (tokens split on && / || /
     ; / |): in a compound line like `gh api -F pr=101 && gh issue
@@ -777,18 +792,41 @@ def check_comment_writes(cmd, toks):
     titled ``**[<command>] · blocked**`` without its ``**To resume:**`` line.
     """
     if toks is None:
+        check_untokenized_comment(cmd)
         return
     for seg in shell_segments(toks):
         for body in segment_bodies(cmd, seg):
-            if not body:
-                continue
-            if quote_opening(body):
-                deny(QUOTE_OPEN_MSG)
-            q = question_without_options(body)
-            if q:
-                deny(OPTIONS_MSG % q)
-            if stop_without_resume(body):
-                deny(RESUME_MSG)
+            judge_body(body)
+
+
+def judge_body(body):
+    """Rules C, F and G on one comment body."""
+    if not body:
+        return
+    if quote_opening(body):
+        deny(QUOTE_OPEN_MSG)
+    q = question_without_options(body)
+    if q:
+        deny(OPTIONS_MSG % q)
+    if stop_without_resume(body):
+        deny(RESUME_MSG)
+
+
+def check_untokenized_comment(cmd):
+    """Rules C, F and G when shlex cannot tokenize the command (#521): a
+    comment-shaped write is judged on every heredoc body, read straight off
+    the text, and on every `--body-file` path (body_from_file, which fails
+    closed). A marker left outside every heredoc body is an inline body the
+    guard cannot read: denied (the #281 ruling — fail closed)."""
+    bare = HEREDOC.sub(lambda m: cmd[m.start():m.start(3)] + cmd[m.end(3):m.end()], cmd)
+    if not COMMENT_WRITE.search(bare):
+        return
+    for m in HEREDOC.finditer(cmd):
+        judge_body(m.group(3))
+    for m in BODY_FILE_ARG.finditer(bare):
+        judge_body(body_from_file(m.group(2), cmd))
+    if ROZ_MARKER.search(bare):
+        deny(UNTOKENIZED_MSG)
 
 
 def shell_segments(toks):

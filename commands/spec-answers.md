@@ -228,10 +228,11 @@ depends on where the issue is — decided by CR-FIND for `<feat-branch>` /
   built code reaches `implementer` on `<spec-branch>`, in this run's
   worktree, before `qa` resumes — B2.9's **implementation catch-up** (#499:
   the implementation CR is merged, so nothing else sends it there); a
-  contract question the seat stops on there without a green build is
+  contract question the seat stops on there without a green build, or
+  with one that relied on a contract decision the spec docs leave open, is
   back to spec review — `[implementer]` threads, no `qa` dispatch (#508);
-  one it raises after a green build waits in the catch-up's review record
-  for (7) (#516). It ends
+  one it raises after a green build that needed no contract decision waits
+  in the catch-up's review record for (7) (#516). It ends
   in exactly one outcome — ready, back to spec review, or the STOP exit — and removes
   `status: processing` **last**, after the outcome, not at the push (#495:
   a run killed between a label removal and the resume left an issue
@@ -259,7 +260,8 @@ depends on where the issue is — decided by CR-FIND for `<feat-branch>` /
     amended rule — **do not run it as evidence, do not regenerate the cards,
     do not re-stamp `cards-sha`**. The kit's staleness banner (`cards-sha` ≠
     head) is the honest state until the pair is restored, and a green taken
-    here would launder the old behaviour into fresh cards.
+    here would launder the old behaviour into fresh cards. **Add no card,
+    not even one for a new scenario**: the staleness banner covers it.
   Then LABEL-REMOVE both `status: in-spec-review` and `status: processing`,
   LABEL-ADD `status: in-user-review` — the conversation resumes at (7) where
   it paused — and ISSUE-COMMENT the return, must-read first:

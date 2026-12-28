@@ -10,6 +10,12 @@ the exit, and its work was discarded. Ruled 2026-12-27: only a green build
 keeps a question out of spec review — a seat that asks without one (no code,
 or code not green) takes the exit; a question after a green build waits in
 the catch-up's review record. Two routes, no third.
+#521 (C48 r1): #517's dispatch dropped B3's STOP, and "decided by the build
+alone" let a seat that settled the gap in code to go green take the
+green-build route; unreviewed contract code reached the spec branch. Ruled
+2026-12-28: the dispatch carries B3's rule again, and only a green build
+that needed no contract decision takes the green-build route; one that
+relied on such a decision takes the exit.
 """
 
 import re
@@ -27,16 +33,23 @@ def flat(text):
 
 _B2 = flat(section(read("references/next-stage-path-b2.md"), r"^### B2\.9 ", r"^#{1,3} (?!B2\.9)"))
 for _name, _lit in (
-    ("a seat's contract question has exactly two routes, decided by the build",
+    ("the implementer dispatch carries B3's stop rule (#521)",
+     "the seat's R&R row, and B3's rule: *a contract gap the spec docs leave open → stop and "
+     "report it; never decide it in code*."),
+    ("a seat's contract question has exactly two routes, keyed on what the build needed (#521)",
      "- **A seat's question** — one the seat raises on a contract gap the spec docs leave open "
-     "(B3's rule) takes exactly one of the two routes below, decided by the build alone."),
-    ("the exit covers every seat without a green build, no code or code not green",
-     "- **A contract question** (#508) — the seat stops without a green build, whether it wrote "
-     "no code or code that is not green:"),
-    ("a question after a green build keeps the build and stays out of spec review",
-     "- **A question after a green build** (#516) — the seat built the amendment, its tests "
-     "green, and raises the question beside it: the build stands, and the issue does not go "
-     "back to spec review for it."),
+     "(B3's rule) takes exactly one of the two routes below, decided by what the build needed: "
+     "a build that had to settle the gap in code to go green (a port shape, a field, a clause "
+     "no spec doc gives) takes the first route, its edits going with the worktree; only a green "
+     "build that needed no contract decision takes the second."),
+    ("the exit covers no green build, or one that relied on an open contract decision (#521)",
+     "- **A contract question** (#508) — the seat stops without a green build (no code, or code "
+     "that is not green), or with one that relied on a contract decision the spec docs leave "
+     "open:"),
+    ("a question after a green build keeps the build only when the build needed no answer",
+     "- **A question after a green build** (#516) — the seat built the amendment as the spec "
+     "docs state it, its tests green, and raises a question the build does not depend on: the "
+     "build stands, and the issue does not go back to spec review for it."),
     ("the green-build question waits in the review record for (7)", "the review check's "
      "reviewer is handed the question and lists it in the record's body, outside the counts, "
      "where it waits for (7) with the other findings."),
@@ -65,11 +78,14 @@ _MID = flat(section(read("commands/spec-answers.md"), r"^- \*\*Mid-flight re-ent
 c.expect("pattern", "C48: spec-answers' mid-flight re-entry covers the catch-up's question",
          "or the catch-up's `[implementer]` question" in _MID)
 c.expect("pattern", "C48: spec-answers' mid-flight bullet names the exit and its limit",
-         "a contract question the seat stops on there without a green build is back to spec "
-         "review — `[implementer]` threads, no `qa` dispatch (#508); one it raises after a green "
-         "build waits in the catch-up's review record for (7) (#516)" in _MID)
+         "a contract question the seat stops on there without a green build, or with one that "
+         "relied on a contract decision the spec docs leave open, is back to spec review — "
+         "`[implementer]` threads, no `qa` dispatch (#508); one it raises after a green build "
+         "that needed no contract decision waits in the catch-up's review record for (7) (#516)"
+         in _MID)
 c.expect("pattern", "C48: workflow's mid-flight paragraph names the exit and its limit",
-         "a contract question it stops on without a green build takes the backward transition "
-         "above — `[implementer]` threads, no `qa` dispatch (#508); one raised after a green build "
-         "waits in the catch-up's review record for (7) (#516)"
+         "a contract question it stops on without a green build, or with one that relied on a "
+         "contract decision the spec docs leave open, takes the backward transition above — "
+         "`[implementer]` threads, no `qa` dispatch (#508); one raised after a green build that "
+         "needed no contract decision waits in the catch-up's review record for (7) (#516)"
          in flat(read("references/workflow.md")))

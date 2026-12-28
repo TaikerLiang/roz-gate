@@ -86,11 +86,13 @@ class RuleB_GateLabelsAreHumanOnly(HookTest):
         ("untokenizable: the STOP swap + a heredoc body with an apostrophe allowed",
          'gh issue edit 73 --remove-label "status: ready-for-dev" --add-label "status: blocked" && '
          "gh issue comment 73 --body-file - <<'EOF'\n**[next-stage] · blocked**\n"
-         "B5b didn't finish; the reviewer stopped.\nEOF"),
+         "B5b didn't finish; the reviewer stopped.\n"
+         "**To resume:** clear `status: blocked`, apply `status: ready-for-dev`.\nEOF"),
         ("untokenizable: a remedy text naming the gate label is not an add",
          'gh issue edit 73 --add-label "status: blocked" && '
          "gh issue comment 73 --body-file - <<'EOF'\n**[next-stage] · blocked**\n"
-         "Don't re-apply ready-for-dev; swap blocked→in-spec-review.\nEOF"),
+         "Don't re-apply ready-for-dev; swap blocked→in-spec-review.\n"
+         "**To resume:** clear `status: blocked`, apply `status: in-spec-review`.\nEOF"),
     ]
 
     def test_denied(self):
@@ -294,6 +296,11 @@ Row or table lock?
 (a) row lock ← ✅ recommended (b) table lock
 
 *why*" -f "position[position_type]=text"''', "Q1 has none"),  # noqa: E501
+        # #521: an apostrophe in the heredoc body left shlex without tokens.
+        ("untokenizable: a heredoc body with an apostrophe and prose options — denied (#521)",
+         "gh pr comment 12 --body-file - <<'EOF'\n**[em] · Q1 · lock strategy**\n\n"
+         "Row or table lock? The loop's choice.\n\n(a) row ← ✅ recommended (b) table\nEOF",
+         "Q1 has none"),
         ("body-file heredoc parsed and denied", '''gh pr comment 12 --body-file - <<EOF
 **[em] · Q1 · lock strategy**
 
@@ -381,6 +388,9 @@ Row or table lock?
          '''gh api -X POST "repos/o/r/pulls/12/comments/9/replies" -f body="**[review] · answer**
 
 (a) it is — see R4; (b) was never on the table."'''),
+        ("untokenizable: a heredoc question with bullets and an apostrophe allowed (#521)",
+         "gh pr comment 12 --body-file - <<'EOF'\n"
+         + GOOD.replace("Does", "The loop's ask: does", 1) + "\nEOF"),
         ("a question-shaped CR body allowed (comments only)",
          '''gh pr create --title t --body "**[em] · Q1 · lock strategy**
 
@@ -464,6 +474,25 @@ worktree commit onto `origin/spec/5`, push again.
          'gh issue comment 5 --body "%s"' % STOP.replace(
              "<details>", RESUME + "\n\nAlso: the worktree is gone.\n\n<details>", 1),
          "resume line"),
+        # #521 (C37 r5): an apostrophe in a heredoc body left shlex without
+        # tokens, and rules C, F and G skipped the command — fail closed now.
+        ("untokenizable: a heredoc body with an apostrophe, the resume line after "
+         "</details> — denied (#521)",
+         "gh issue comment 5 --body-file - <<'EOF'\n%s\n%s\nEOF" % (
+             STOP.replace("Remote:", "The loop's remote:", 1), RESUME), "resume line"),
+        ("untokenizable: the same body through a file a heredoc writes — denied "
+         "(#521, C37 r5's shape)",
+         "cat > /nonexistent-521/blocked.md <<'EOF' && "
+         "gh issue comment 5 --body-file /nonexistent-521/blocked.md\n%s\n%s\nEOF" % (
+             STOP.replace("Remote:", "The loop's remote:", 1), RESUME), "resume line"),
+        ("untokenizable: a well-formed body in a file the guard cannot read yet — denied, "
+         "as when tokenized (#521)",
+         "cat > /nonexistent-521/blocked.md <<'EOF' && "
+         "gh issue comment 5 --body-file /nonexistent-521/blocked.md\n%s\nEOF" % (
+             GOOD.replace("Remote:", "The loop's remote:", 1)), "cannot judge"),
+        ("untokenizable: a marker in an inline body the guard cannot read — denied (#521)",
+         "gh issue comment 5 --body $'**[next-stage] · blocked**\\n\\nthe loop\\'s "
+         "push failed.'", "cannot be tokenized"),
     ]
     ALLOWED = [
         ("the prescribed shape allowed", 'gh issue comment 5 --body "%s"' % GOOD),
@@ -480,6 +509,13 @@ Round 3 of 3 red: 3 harness issues in a row, all in AcceptanceSupport.
          '''gh issue comment 5 --body "**[next-stage] · blocked** — see the thread; nothing to resume."'''),  # noqa: E501
         ("no evidence block at all — the line last — allowed",
          'gh issue comment 5 --body "%s"' % (STOP.split("<details>", 1)[0] + RESUME)),
+        ("untokenizable: a well-formed heredoc body with an apostrophe allowed (#521)",
+         "gh issue comment 5 --body-file - <<'EOF'\n%s\nEOF" % GOOD.replace(
+             "Remote:", "The loop's remote:", 1)),
+        ("untokenizable: an unmarked comment allowed (#521)",
+         "gh issue comment 5 --body-file - <<'EOF'\nthe loop's turn\nEOF"),
+        ("untokenizable: a non-comment heredoc carrying the STOP title allowed (#521)",
+         "cat > notes.md <<'EOF'\n%s\nthe loop's notes\nEOF" % STOP),
         ("the title quoted inside a sentence allowed",
          '''gh issue comment 5 --body "✅ [next-stage] resumed — the **[next-stage] · blocked** comment above is handled."'''),  # noqa: E501
     ]
