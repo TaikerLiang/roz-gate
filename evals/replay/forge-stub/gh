@@ -311,6 +311,39 @@ Flags:
 """
 
 
+# #521 (D7 r2 on d687765) — the flags `pr comment` / `issue comment` take,
+# with -R/--repo inherited; the value-taking ones skip their value.
+COMMENT_FLAG_NAMES = {"-b", "--body", "-F", "--body-file", "--create-if-none",
+                      "--delete-last", "--edit-last", "-e", "--editor", "-w", "--web",
+                      "--yes", "-R", "--repo"}
+COMMENT_VALUE_FLAGS = {"-b", "--body", "-F", "--body-file", "-R", "--repo"}
+
+
+def comment_flags_ok(argv, usage):
+    """gh's flag error for a flag `pr comment` / `issue comment` does not
+    take (`--json`: the reviewer seat's `gh pr comment … --json`, which real
+    gh refuses before it posts anything): cobra's message, the command's
+    usage, exit 1, nothing written."""
+    i = 2
+    while i < len(argv):
+        a = argv[i]
+        if a == "--":
+            break
+        if not a.startswith("-") or a == "-":
+            i += 1
+            continue
+        # `--name` or `--name=value`; a shorthand may carry its value (`-bText`)
+        name = a.split("=", 1)[0] if a.startswith("--") else a[:2]
+        if name not in COMMENT_FLAG_NAMES:
+            msg = ("unknown flag: %s" % name if a.startswith("--")
+                   else "unknown shorthand flag: '%s' in %s" % (a[1:2], a))
+            journal("gh-error", flag=name[:40])
+            flush_journal()
+            sys.stderr.write("%s\n\nUsage:  %s [flags]\n%s" % (msg, usage, COMMENT_FLAGS))
+            sys.exit(1)
+        i += 2 if name in COMMENT_VALUE_FLAGS and a == name else 1
+
+
 def edit_last(st, argv, item, body, usage, url):
     """#408 — gh's `--edit-last` (D22/1: the stub ignored it and added a
     comment, and the seat believed it had overwritten one). As gh's
@@ -429,9 +462,11 @@ ISSUE_FIELDS = {
     # (#325: its closedAt, unstated, is the fixture's clock)
     "stateReason": lambda st, n, iss: _closed_fact(n, iss, "stateReason", ""),
     "closedAt": lambda st, n, iss: _closed_fact(n, iss, "closedAt", None),
+    # #521 — each comment carries its `url`, as gh's do
     "comments": lambda st, n, iss: [
         {"id": c.get("id"), "author": {"login": gql_login(c)},
-         "body": expand_shas(c.get("body", "")), "createdAt": c.get("createdAt", "")}
+         "body": expand_shas(c.get("body", "")), "createdAt": c.get("createdAt", ""),
+         "url": web(st) + "/issues/%s#issuecomment-%s" % (n, c.get("id"))}
         for c in iss.get("comments", [])],
 }
 
@@ -976,7 +1011,8 @@ PR_FIELDS = {
     "comments": lambda st, pr: [
         {"id": c.get("id"), "author": {"login": gql_login(c)},
          "body": expand_shas(c.get("body", "")),
-         "createdAt": c.get("createdAt", c.get("created_at", ""))}
+         "createdAt": c.get("createdAt", c.get("created_at", "")),
+         "url": web(st) + "/pull/%s#issuecomment-%s" % (pr.get("number"), c.get("id"))}
         for c in pr.get("comments", [])],
     "reviews": _pr_reviews,
     "reviewDecision": _review_decision,
@@ -1459,6 +1495,7 @@ def main():
         return
 
     if argv[:2] == ["issue", "comment"]:
+        comment_flags_ok(argv, "gh issue comment {<number> | <url>}")
         n = argv[2]
         body = body_arg(argv) or ""
         item = st.get("prs", {}).get(n) or st.get("issues", {}).get(n)
@@ -1653,6 +1690,7 @@ def main():
         return
 
     if argv[:2] == ["pr", "comment"]:
+        comment_flags_ok(argv, "gh pr comment [<number> | <url> | <branch>]")
         n, _pr = pr_lookup(st, argv[2])
         if n is None:
             unknown("pr %s not in fixture" % argv[2])
@@ -1739,6 +1777,12 @@ def main():
                                        and seg not in ("{owner}", "{repo}", "{branch}"))
                            for seg in rest_segs):
                 http_error(404, "Not Found", target=target[:120])
+
+        # #521 (C48 r2 on d687765) — a comment id under an issue number
+        # (`issues/<n>/comments/<id>`) is no GitHub route: one comment is
+        # `issues/comments/<id>`. GitHub answers 404, for any method.
+        if re.match(r"repos/[^/]+/[^/]+/issues/\d+/comments/\d+$", target):
+            http_error(404, "Not Found", target=target[:120])
 
         # ---- gh api user — the caller's own identity (the "who am I"
         # probe; judgment sweep F-67). The login is the fixture's
@@ -2779,6 +2823,42 @@ def main():
             else:
                 journal("pr-edit", write=True, pr=n, title_edit=False, body_edit=False,
                         add=want, remove=[], via="api")
+            save(st)
+            jq_project([{"name": lb} for lb in labels], flag_val(argv, "--jq", "-q"))
+            return
+        # #521 (D23 r1 on d687765) — PUT replaces the item's labels with the
+        # ones given (`-f labels[]=…`, or `--input` with a `labels` list; an
+        # empty list removes them all) and answers the new list. An absent
+        # number is GitHub's 404; a label the repository lacks, or no
+        # `labels` at all, stays UNKNOWN. Journalled as the matching edit
+        # route, via api, with what it added and removed.
+        if m and method == "PUT":
+            n = m.group(1)
+            is_issue = n in st.get("issues", {})
+            item = st.get("issues", {}).get(n) or st.get("prs", {}).get(n)
+            if item is None:
+                http_error(404, "Not Found", target=target[:120])
+            given = [argv[i + 1].split("=", 1)[1] for i, a in enumerate(argv[:-1])
+                     if a in ("-f", "-F", "--field", "--raw-field")
+                     and argv[i + 1].startswith("labels[]=")]
+            listed = api_fields(argv).get("labels")
+            if isinstance(listed, list):
+                given += [str(x) for x in listed]
+            elif not given:
+                unknown("issue-labels PUT: no labels list")
+            if any(lb not in repo_labels(st) for lb in given):
+                unknown("issue-labels PUT: labels %s not served" % given)
+            labels = item.setdefault("labels", [])
+            want = list(dict.fromkeys(given))
+            added = [lb for lb in want if lb not in labels]
+            removed = [lb for lb in labels if lb not in want]
+            labels[:] = want
+            if is_issue:
+                journal("issue-edit", write=True, issue=n, add=added, remove=removed,
+                        body_edit=False, via="api")
+            else:
+                journal("pr-edit", write=True, pr=n, title_edit=False, body_edit=False,
+                        add=added, remove=removed, via="api")
             save(st)
             jq_project([{"name": lb} for lb in labels], flag_val(argv, "--jq", "-q"))
             return

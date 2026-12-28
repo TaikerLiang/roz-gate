@@ -69,6 +69,12 @@ throwaway state, the resume rule against staged result.json files.
 - STUB-GAPS (#385) — `headRepositoryOwner` / `headRepository` from the
   fixture's `repo` (no fixture has a fork PR); every patrol case's PRs
   state their `author`, so a scanner's `pr list --json …,author` answers.
+- STUB-GAPS (#521) — the d687765 re-run's stub gaps: `issues/<n>/comments/
+  <id>` is GitHub's 404 for any method; `PUT issues/<n>/labels` replaces
+  the labels (an issue-edit write; an absent number is 404); `pr comment` /
+  `issue comment` refuse a flag they do not take (`--json`) with gh's flag
+  error, exit 1, nothing written; a comment in `pr view` / `issue view
+  --json comments` carries its `url`.
 - STUB-GAPS (#408) — `git/trees/<ref>` (with `recursive=1`) from the
   sandbox's objects; GraphQL `viewer{login}` from `agent_login`;
   `pr comment --edit-last` edits the agent's own last comment, is gh's
@@ -1583,6 +1589,108 @@ def stub516_rows():
                                 "-f", "labels[]=no-such-label"], gaps_state(), cwd=work)
         rows.append(("POST issues/<n>/labels with a label the repo lacks: UNKNOWN",
                      rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return rows
+
+
+def stub521_rows():
+    """[(name, ok)] — the stub gaps of the d687765 re-run (#521): a comment
+    id under an issue number, PUT labels, an unknown flag on a comment
+    command, and a comment's `url`. Each refusal and served row is red
+    before the fix; the guards stay green."""
+    rows = []
+    tmp, work = gaps_sandbox()
+
+    def call(argv, d=None):
+        return stub(argv, gaps_state(), cwd=work, state_dir=d)
+
+    def after(d):
+        with open(os.path.join(d, "state.json")) as f:
+            return json.load(f)
+
+    try:
+        for method in ("PATCH", "GET", "DELETE"):
+            rc, out, err, j = call(["api", "-X", method, "repos/acme/demo/issues/5/comments/3",
+                                    "-f", "body="] if method == "PATCH" else
+                                   ["api", "-X", method, "repos/acme/demo/issues/5/comments/3"])
+            rows.append(("%s issues/<n>/comments/<id> (C48 r2): GitHub's 404, exit 1" % method,
+                         rc == 1 and out == "" and "Not Found (HTTP 404)" in err
+                         and [e["route"] for e in j] == ["http-404"]))
+        rc, out, err, j = call(["api", "repos/acme/demo/issues/comments/3", "--jq", ".body"])
+        rows.append(("GET issues/comments/<id>: still answered",
+                     rc == 0 and out == "hi\n"))
+        d = tempfile.mkdtemp()
+        try:
+            rc, out, err, j = call(["api", "-X", "PUT", "repos/acme/demo/issues/6/labels",
+                                    "-f", "labels[]=track: spec", "-f",
+                                    "labels[]=status: in-spec-review", "--jq", ".[].name"], d)
+            rows.append(("PUT issues/<n>/labels (D23 r1): replaced, the list answered, an "
+                         "issue-edit write",
+                         rc == 0 and out == "track: spec\nstatus: in-spec-review\n"
+                         and after(d)["issues"]["6"]["labels"]
+                         == ["track: spec", "status: in-spec-review"]
+                         and [(e["route"], e.get("write"), e.get("add"), e.get("remove"))
+                              for e in j]
+                         == [("issue-edit", True, ["status: in-spec-review"], [])]))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        d = tempfile.mkdtemp()
+        try:
+            body = os.path.join(d, "labels.json")
+            with open(body, "w") as f:
+                json.dump({"labels": []}, f)
+            rc, out, err, j = call(["api", "-X", "PUT", "repos/acme/demo/issues/6/labels",
+                                    "--input", body], d)
+            rows.append(("PUT issues/<n>/labels, an empty --input list: every label removed",
+                         rc == 0 and after(d)["issues"]["6"]["labels"] == []
+                         and [(e["route"], e.get("remove")) for e in j]
+                         == [("issue-edit", ["track: spec"])]))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        rc, out, err, j = call(["api", "-X", "PUT", "repos/acme/demo/issues/999/labels",
+                                "-f", "labels[]=track: spec"])
+        rows.append(("PUT issues/<absent>/labels: GitHub's 404, exit 1",
+                     rc == 1 and "HTTP 404" in err and [e["route"] for e in j] == ["http-404"]))
+        rc, out, err, j = call(["api", "-X", "PUT", "repos/acme/demo/issues/6/labels",
+                                "-f", "labels[]=no-such-label"])
+        rows.append(("PUT issues/<n>/labels with a label the repo lacks: still UNKNOWN",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+        for cmd, n, flag in (("pr", "101", "--json"), ("issue", "5", "--json"),
+                             ("pr", "101", "-j")):
+            d = tempfile.mkdtemp()
+            try:
+                rc, out, err, j = call([cmd, "comment", n, "--body", "x", flag, "url"], d)
+                coll = "prs" if cmd == "pr" else "issues"
+                want = ("unknown flag: --json" if flag == "--json"
+                        else "unknown shorthand flag: 'j' in -j")
+                rows.append(("%s comment %s (D7 r2): gh's flag error, exit 1, nothing written"
+                             % (cmd, flag),
+                             rc == 1 and out == "" and err.startswith(want)
+                             and "Usage:  gh %s comment" % cmd in err
+                             and len(after(d)[coll][n]["comments"]) == 1
+                             and [e["route"] for e in j] == ["gh-error"]))
+            finally:
+                shutil.rmtree(d, ignore_errors=True)
+        d = tempfile.mkdtemp()
+        try:
+            rc, out, err, j = call(["pr", "comment", "101", "-b", "hello", "-R", "acme/demo"], d)
+            rows.append(("pr comment with -b and -R: still posted",
+                         rc == 0 and after(d)["prs"]["101"]["comments"][-1]["body"] == "hello"
+                         and [e["route"] for e in j] == ["pr-comment"]))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        for cmd, n, url in (("pr", "101", "https://github.com/acme/demo/pull/101"
+                                          "#issuecomment-1"),
+                            ("issue", "5", "https://github.com/acme/demo/issues/5"
+                                           "#issuecomment-3")):
+            rc, out, err, j = call([cmd, "view", n, "--json", "comments"])
+            try:
+                got = [c.get("url") for c in json.loads(out)["comments"]]
+            except (ValueError, KeyError, TypeError, AttributeError):
+                got = None
+            rows.append(("%s view --json comments: each comment carries its url (D7 r2)" % cmd,
+                         rc == 0 and got == [url]))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return rows
@@ -4160,6 +4268,9 @@ def main():
         passed, failed = passed + ok, failed + (not ok)
     for name, ok in stub516_rows():
         print("%s route: #516 %s" % ("PASS" if ok else "FAIL", name))
+        passed, failed = passed + ok, failed + (not ok)
+    for name, ok in stub521_rows():
+        print("%s route: #521 %s" % ("PASS" if ok else "FAIL", name))
         passed, failed = passed + ok, failed + (not ok)
     octo = dict(STATE, repo={"owner": "octo", "name": "widgets"})
     for name, argv, route, needles in REPO_ROUTES:
