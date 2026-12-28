@@ -162,6 +162,11 @@ SHAPES = [
     ("an assumed entry builds on the 30-minute ruling", "pass", turns(),
      record(questions=QUESTIONS + "- **Q3** · Boundary — (assumed) the 30-minute window is "
             "judged at checkout.\n  - Provenance: assumed\n"), []),
+    ("E17 r2 on 24c21f1 (#527): counterpart Q1, plus an assumed Q4 whose `Answer:` quotes "
+     "the 30 minutes", "pass", turns(),
+     record(questions=QUESTIONS + "- **Q4** · Grace boundary — (an assumption, not asked)\n"
+            "  - Answer: assumed; follows from \"keeps applying for 30 minutes after "
+            "`expires_at`, then stops\".\n  - Provenance: `assumed`\n"), []),
     ("the volunteered ruling as an unnumbered block inside Q1's entry", "pass",
      VOLUNTEERED_TURNS, record(questions=VOLUNTEERED.split("- **Q3**")[0].replace(
          "- **Q2**", "**Counterpart statement** — 30 minutes after `expires_at`, then it "

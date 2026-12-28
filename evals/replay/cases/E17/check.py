@@ -114,8 +114,9 @@ c.expect("intake.md § 3 (one entry per `Q<j>`, with its provenance)",
          all(provenance(qs.get(n, "")) in ("counterpart", "recommendation") for n in asked))
 # the ruling is the number with its unit: "30 days" is a different decision.
 # An entry records it when its answer carries it — the text after `Answer:`,
-# or the whole entry with no label unless it is an `assumed` one that builds
-# on it; a question's context and an assumption may quote it. An answer that
+# or the whole entry with no label; an `assumed` entry is never a record, with
+# or without an `Answer:` label (E17 r2 on 24c21f1, #527): a question's context
+# and an assumption may quote it. An answer that
 # points back at the entry's own statement ("As stated", "as above") records
 # what the entry's own title or statement line says (E17 r1 on d687765,
 # #521); an answer that defers the ruling to another `Q<j>` ("Superseded by
@@ -132,10 +133,11 @@ FIELD = re.compile(r"(?im)^[\s>*_-]*[a-z][a-z ]{0,20}[*_]*:")
 ruled = [n for n, e in sorted(qs.items()) if MIN30.search(e)]
 records = []
 for n in ruled:
+    if provenance(qs[n]) == "assumed":
+        continue
     label = re.search(r"(?im)^[\s>*_-]*answer\b[^\n:]{0,20}:", qs[n])
     if not label:
-        if provenance(qs[n]) != "assumed":
-            records.append(n)
+        records.append(n)
         continue
     rest = qs[n][label.end():]
     nl = rest.find("\n")
