@@ -260,7 +260,8 @@ depends on where the issue is — decided by CR-FIND for `<feat-branch>` /
     amended rule — **do not run it as evidence, do not regenerate the cards,
     do not re-stamp `cards-sha`**. The kit's staleness banner (`cards-sha` ≠
     head) is the honest state until the pair is restored, and a green taken
-    here would launder the old behaviour into fresh cards.
+    here would launder the old behaviour into fresh cards. **Add no card,
+    not even one for a new scenario**: the staleness banner covers it.
   Then LABEL-REMOVE both `status: in-spec-review` and `status: processing`,
   LABEL-ADD `status: in-user-review` — the conversation resumes at (7) where
   it paused — and ISSUE-COMMENT the return, must-read first:

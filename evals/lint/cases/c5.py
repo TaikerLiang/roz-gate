@@ -6,6 +6,9 @@ fidelity audit exists for. The re-entry now has two cases; the behaviour
 change takes no run as evidence, regenerates nothing, and says so in the
 return comment; review-answers closes the loop when the code catches up;
 the hand-back rule names the exception. Replay C5 proves the behaviour.
+#521 (C5 r2, and r3 on 4771b1f): the run kept the banner but added a card
+for a new scenario; "do not regenerate the cards" did not say "add none".
+Ruled 2026-12-28: add no card, not even one for a new scenario.
 """
 
 from lib.lintkit import must_not_match, read, src
@@ -18,6 +21,9 @@ src("C5: the re-entry has a no-behaviour case", "commands/spec-answers.md",
     "**The fold changed no behaviour**")
 src("C5: the behaviour case takes no run as evidence", "commands/spec-answers.md",
     "**do not run it as evidence, do not regenerate the cards,\n    do not re-stamp `cards-sha`**")
+src("C5: the behaviour case adds no card, not even for a new scenario (#521)",
+    "commands/spec-answers.md",
+    "**Add no card,\n    not even one for a new scenario**: the staleness banner covers it.")
 src("C5: the return comment opens with its marker", "commands/spec-answers.md",
     "`**[spec-answers] · amended**`")
 src("C5: the return comment says what still implements the previous text",
