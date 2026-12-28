@@ -3842,7 +3842,7 @@
     },
     {
       "id": "P184",
-      "rule": "An intake batch never holds more than five questions",
+      "rule": "An intake never asks more than five questions — in a batch, or across a live intake's one-per-turn questions",
       "class": "deterministic-candidate",
       "owner": "none yet",
       "evidence": [

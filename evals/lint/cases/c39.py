@@ -6,6 +6,9 @@ resumed only `qa`, and patrol dispatches `implementer` only for threads on
 an open implementation CR. B2.9 gains the implementation catch-up; the
 replay case measures the run, these anchors hold every surface that
 states the rule.
+#527 (C39 r3/r4): two runs went from the catch-up's commit to the qa
+dispatch with no reviewer. Ruled 2026-12-28: step 3 names the review check,
+and the commit sentence hands on to it, question or none.
 """
 
 import re
@@ -23,8 +26,11 @@ def flat(text):
 
 _B2 = flat(section(read("references/next-stage-path-b2.md"), r"^### B2\.9 ", r"^#{1,3} (?!B2\.9)"))
 for _name, _lit in (
-    ("step 3 runs the catch-up first", "3. **The implementation catch-up, then the amended tip "
-     "into QA.** First the catch-up (below, #499)"),
+    ("step 3 runs the catch-up and its review check first (#527)", "3. **The implementation "
+     "catch-up, then the amended tip into QA.** First the catch-up **and its review check** "
+     "(below, #499)"),
+    ("the review check follows the commit, question or none (#527)", "a clean worktree commits "
+     "nothing. Then the review check, question or none."),
     ("the catch-up has its own paragraph", "**The implementation catch-up** (#499) — step 3's "
      "first move."),
     ("an open implementation CR (1.x) skips it", "An implementation CR still open (an issue cut "

@@ -232,7 +232,9 @@ depends on where the issue is — decided by CR-FIND for `<feat-branch>` /
   with one that relied on a contract decision the spec docs leave open, is
   back to spec review — `[implementer]` threads, no `qa` dispatch (#508);
   one it raises after a green build that needed no contract decision waits
-  in the catch-up's review record for (7) (#516). It ends
+  in the catch-up's review record for (7) (#516), a *conforms* catch-up's,
+  which leaves no record, in a top-level `**[review] · question**` on the
+  spec CR (#527). It ends
   in exactly one outcome — ready, back to spec review, or the STOP exit — and removes
   `status: processing` **last**, after the outcome, not at the push (#495:
   a run killed between a label removal and the resume left an issue

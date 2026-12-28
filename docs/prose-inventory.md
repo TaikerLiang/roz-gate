@@ -590,7 +590,7 @@ Of the `prose-only` rules, **78 are `unguarded`** — not semantic, and nothing 
 | P181 | Intake captures what and why, never how | `references/intake-brief.md` | `prose-only` | prose | semantic — whether a sentence of the story states how is a reading of it |
 | P182 | The intake seat drives toward the smallest story — shrink, don't grow | `references/intake-brief.md` | `prose-only` | prose | persona — how the seat scopes; what counts as growing is its judgment |
 | P183 | The intake seat does not gold-plate the clarification — good enough to gate is the bar | `references/intake-brief.md` | `prose-only` | prose | persona — how the seat interrogates; what counts as gold-plating is its judgment |
-| P184 | An intake batch never holds more than five questions | `references/intake-brief.md` | `deterministic-candidate` | none yet | #401 |
+| P184 | An intake never asks more than five questions — in a batch, or across a live intake's one-per-turn questions | `references/intake-brief.md` | `deterministic-candidate` | none yet | #401 |
 | P185 | The proposed track is never treated as decided — the human confirms or overrides it | `references/intake-brief.md` | `prose-only` | prose | authority — the track is the human's to confirm |
 | P186 | The gate kit is never posted into a review thread — it is a top-level comment on the spec CR | `references/gate-kit.md` | `prose-only` | prose | unguarded — a replay case asserting the kit's body appears in exactly one top-level comment and in no thread |
 | P187 | The gate kit quotes, never paraphrases | `references/gate-kit.md` | `prose-only` | prose | semantic — whether a line is a verbatim excerpt of its source or a paraphrase needs the source read against it |

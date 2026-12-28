@@ -146,7 +146,8 @@ folded wrong.
 - **Don't gold-plate the clarification.** "Good enough to gate" is the bar:
   under-specified details will resurface as open questions in the spec stage,
   which has a full Q&A machinery. **Never more than five questions in a
-  batch** — pick the five most important; whatever you defer resolves to
+  batch**, nor in a live intake, counted across its one-per-turn
+  questions — pick the five most important; whatever you defer resolves to
   your recommendation as an explicit assumption, or resurfaces in the spec
   stage.
 

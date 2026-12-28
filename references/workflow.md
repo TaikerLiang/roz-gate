@@ -245,7 +245,8 @@ on without a green build, or with one that relied on a contract decision
 the spec docs leave open, takes the backward transition above —
 `[implementer]` threads, no `qa` dispatch (#508); one raised after a green
 build that needed no contract decision waits in the catch-up's review
-record for (7) (#516). A (5) review finding
+record for (7) (#516), a *conforms* catch-up's, which leaves no record,
+in a top-level `**[review] · question**` on the spec CR (#527). A (5) review finding
 that is really a contract ambiguity takes the same route through the main
 agent — never settled on the implementation CR, where the contract stays
 unamended and QA keeps testing the old text.
