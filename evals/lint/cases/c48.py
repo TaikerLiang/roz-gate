@@ -16,6 +16,9 @@ green-build route; unreviewed contract code reached the spec branch. Ruled
 2026-12-28: the dispatch carries B3's rule again, and only a green build
 that needed no contract decision takes the green-build route; one that
 relied on such a decision takes the exit.
+#527 (C38 r3): a *conforms* catch-up changes no code, so no review runs and
+no record exists; the seat improvised an `[implementer] · question`. Ruled
+2026-12-28: that question goes in the one top-level `[review] · question`.
 """
 
 import re
@@ -56,8 +59,12 @@ for _name, _lit in (
     ("a resumed run with no reviewer dispatch adds the question to the record itself (#517)",
      "When the review check dispatches no reviewer (a resumed run: a `blocking 0` record "
      "already carries the head), COMMENT-EDIT that record yourself and add the question to its "
-     "body the same way, outside the counts — the question always lands in the record, not in "
-     "spec review."),
+     "body the same way, outside the counts."),
+    ("a conforms catch-up's question goes in the one [review] · question (#527)",
+     "With no record at all (a *conforms* catch-up changes no code, so no review runs), post the "
+     "question as the one top-level `**[review] · question**` CR-COMMENT on the spec CR, the "
+     "channel (7) listens on (`spec-answers` §5, step 2). Either way the question waits for "
+     "(7), not in spec review."),
     ("the catch-up commits nothing of its own", "the catch-up commits nothing of its own — "
      "B2.5's commit names `spec.md` alone"),
     ("no merge into the QA branch, no qa dispatch", "Skip the rest of steps 3–5 (no merge into "
@@ -83,9 +90,17 @@ c.expect("pattern", "C48: spec-answers' mid-flight bullet names the exit and its
          "`[implementer]` threads, no `qa` dispatch (#508); one it raises after a green build "
          "that needed no contract decision waits in the catch-up's review record for (7) (#516)"
          in _MID)
+c.expect("pattern", "C48: spec-answers' mid-flight bullet sends a conforms catch-up's question "
+         "to a [review] · question (#527)",
+         "(#516), a *conforms* catch-up's, which leaves no record, in a top-level "
+         "`**[review] · question**` on the spec CR (#527)" in _MID)
 c.expect("pattern", "C48: workflow's mid-flight paragraph names the exit and its limit",
          "a contract question it stops on without a green build, or with one that relied on a "
          "contract decision the spec docs leave open, takes the backward transition above — "
          "`[implementer]` threads, no `qa` dispatch (#508); one raised after a green build that "
          "needed no contract decision waits in the catch-up's review record for (7) (#516)"
          in flat(read("references/workflow.md")))
+c.expect("pattern", "C48: workflow's mid-flight paragraph sends a conforms catch-up's question "
+         "to a [review] · question (#527)",
+         "(#516), a *conforms* catch-up's, which leaves no record, in a top-level "
+         "`**[review] · question**` on the spec CR (#527)" in flat(read("references/workflow.md")))
