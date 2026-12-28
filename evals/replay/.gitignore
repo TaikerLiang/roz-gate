@@ -1,2 +1,5 @@
 report/
 .venv/
+# a private mirror's registry rows and baseline record (#515 ruling 4)
+models.local.yaml
+baselines.local.json

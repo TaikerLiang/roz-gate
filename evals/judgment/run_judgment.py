@@ -726,6 +726,9 @@ def main(argv):
     sut = rr.resolve_sut(args.sut)
     if not sut:
         die("unknown SUT '%s' (see replay/models.yaml)" % args.sut)
+    if sut.get("kind", "subscription") != "subscription":
+        die("SUT '%s' is not a subscription row: the judgment tier has no budget caps "
+            "(#515 ruling 6) — endpoint rows run under replay only" % sut["name"])
     if args.dry_run:
         dry_run(sut, names, args.k, args.arm)
         return
