@@ -10,6 +10,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # a PR's merge ref: HEAD^1 is the base tip
+      - name: external-benchmark suites run only when a PR touches what they read
+        id: scope
+        # A push runs everything. A PR runs them when it changes evals/external/,
+        # the replay helpers they load by path (export_langfuse.py, forge-stub/),
+        # or this workflow. They read the plugin at a pinned commit, never the
+        # working tree.
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ] \
+             || git diff --name-only HEAD^1 HEAD | grep -qE '^(evals/external/|evals/replay/export_langfuse\.py$|evals/replay/forge-stub/|\.github/workflows/)'; then
+            echo "external=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "external=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4   # lint L12 runs `node --check` on the pages (#215); the CLI below needs it too
         with:
           node-version: 22
@@ -22,10 +37,13 @@ jobs:
       - name: replay red-proofs (checkers scored on seeded sandboxes, no model)
         run: python3 evals/replay/run_redproofs.py
       - name: external-benchmark PoC, Stage 0 proofs (#439 — no model, no container)
+        if: steps.scope.outputs.external == 'true'
         run: python3 evals/external/hil-bench/tests/test_poc.py
       - name: external-benchmark PoC, Stage 1 readiness — forge integrity, judge proxy, accounting (#439 — no model, no container)
+        if: steps.scope.outputs.external == 'true'
         run: python3 evals/external/hil-bench/tests/test_forge.py && python3 evals/external/hil-bench/tests/test_stage1.py
       - name: SWE-Clar vendored grader is upstream's but the one recorded change (#464 — no model, no checkout)
+        if: steps.scope.outputs.external == 'true'
         run: python3 evals/external/swe-clar/grade.py vendor-check
       - name: naming convention (repo hygiene, tools/ — not the ledger)
         run: python3 tools/naming.py $(git ls-files)
@@ -39,8 +57,10 @@ jobs:
       - name: ruff (code lint, dev dependency — not the ledger)
         run: uv run ruff check .
       - name: SWE-Clar meter accounting and Phase 3 runner tests (#464 — no model, no network, no container)
+        if: steps.scope.outputs.external == 'true'
         run: uv run --no-project --with httpx python evals/external/swe-clar/tests/test_accounting.py && python3 evals/external/swe-clar/tests/test_phase3.py && python3 evals/external/swe-clar/tests/test_build_env.py
       - name: SWE-Clar specification pilot, CLI adapters, Client/Supervisor adapter, decision policy, holder, manifest preflight, task context, bundle, the four arms and the judge on fake CLIs, the allow-list proxy on loopback, with their red-proofs (#479 — no model, no network, no container)
+        if: steps.scope.outputs.external == 'true'
         run: cd evals/external/swe-clar-spec && for t in cli manifest client policy holder bundle arms judge egress ledger history export report; do python3 tests/test_$t.py || exit 1; done && for t in context e2e; do uv run --no-project --with pyyaml python tests/test_$t.py || exit 1; done && uv run --no-project --with pyyaml python tests/redproof.py --jobs 4
   release-note:
     # A PR that changes a behaviour path carries its release note in the body
