@@ -150,6 +150,12 @@ SHAPES = [
                                      "Provenance: `recommendation`")), []),
     ("E17 r2 on d687765 (#521): Q1's answer cites Q2 for the 30 minutes (a cross-reference); Q2 "
      "records it as counterpart", "pass", turns(), record(questions=XREF), []),
+    ("Q1's answer states the 30 minutes and mentions Q2 without deferring to it (codex, PR "
+     "#522)", "pass", turns(),
+     record(questions=QUESTIONS.replace(
+         "30 minutes after `expires_at`, then it stops.\n",
+         "30 minutes after `expires_at`, then it stops. This also applies to the open carts "
+         "discussed in Q2.\n")), []),
     ("Q1's answer cites Q2 for the 30 minutes; Q2 records it as the recommendation", "fail",
      turns(), record(questions=XREF.replace("**Provenance:** counterpart",
                                             "**Provenance:** recommendation")), []),

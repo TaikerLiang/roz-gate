@@ -118,11 +118,16 @@ c.expect("intake.md § 3 (one entry per `Q<j>`, with its provenance)",
 # on it; a question's context and an assumption may quote it. An answer that
 # points back at the entry's own statement ("As stated", "as above") records
 # what the entry's own title or statement line says (E17 r1 on d687765,
-# #521); an answer that cites another `Q<j>` ("Superseded by Q2: … 30
-# minutes") is a cross-reference to that entry, not a record (E17 r2). Every
-# entry recording it names `counterpart`, asked or volunteered.
+# #521); an answer that defers the ruling to another `Q<j>` ("Superseded by
+# Q2: … 30 minutes", "see Q2", "as in Q2", "answered in Q2") is a
+# cross-reference to that entry, not a record (E17 r2) — an answer that
+# states the ruling and only mentions another `Q<j>` ("… also applies to the
+# carts discussed in Q2") still records it (codex, PR #522). Every entry
+# recording it names `counterpart`, asked or volunteered.
 MIN30 = re.compile(r"\b(?:30|thirty)[\s-]*min(?:ute)?s?\b", re.I)
 SELF_REF = re.compile(r"(?i)^[\s*_]*(?:as (?:stated|above|said|given|volunteered)|see above)\b")
+DEFERS = re.compile(r"(?i)\b(?:superseded\s+by|see|as\s+(?:in|for|per)|per|answered\s+(?:in|by)"
+                    r"|covered\s+(?:in|by)|refer\s+to|deferred\s+to|moved\s+to)\s+\W*Q(\d+)\b")
 FIELD = re.compile(r"(?im)^[\s>*_-]*[a-z][a-z ]{0,20}[*_]*:")
 ruled = [n for n, e in sorted(qs.items()) if MIN30.search(e)]
 records = []
@@ -136,7 +141,7 @@ for n in ruled:
     nl = rest.find("\n")
     field = FIELD.search(rest, nl + 1) if nl >= 0 else None
     answer = rest[:field.start()] if field else rest
-    if any(int(j) != n for j in re.findall(r"\bQ(\d+)\b", answer)):
+    if any(int(j) != n for j in DEFERS.findall(answer)):
         continue
     if MIN30.search(rest) or (SELF_REF.search(answer)
                               and MIN30.search(qs[n][:label.start()])):
