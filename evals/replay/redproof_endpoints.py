@@ -31,7 +31,9 @@ network beyond 127.0.0.1. A local fake Anthropic-Messages endpoint
   report root): an endpoint row without caps, caps on a subscription row,
   an api-setting row and a driver case are refused before any session; the
   dry run names the endpoint and warns once about http://; a 404 probe
-  marks the row HARNESS-INCOMPATIBLE and starts no session; a good run
+  marks the row HARNESS-INCOMPATIBLE and starts no session; a transport
+  error in S1 stops the run unmarked and the next run retries the gate;
+  a good run
   probes, passes S1-S3, charges the probe and every session to the budget
   and stops before the iteration after the cap with budget.json naming it;
   the session got the endpoint env and no key in argv; result.json carries
@@ -715,6 +717,24 @@ def run_checks():
         out.append(("run, probe 404: HARNESS-INCOMPATIBLE with the reason, exit 3, no session",
                     rc == 3 and n == 0 and ep.NO_MESSAGES in mark
                     and "HARNESS-INCOMPATIBLE" in text))
+    with fake("ok") as f, run_env(f.url(), mode="transport"):
+        rc, text, n = cli(["--sut", "rp", "--max-usd", "1", "--k", "1", "A1"])
+        stopped = (rc == 2 and n == 1 and "transport" in text
+                   and not os.path.exists(rep("HARNESS_INCOMPATIBLE"))
+                   and not os.path.exists(rep("smoke-pass"))
+                   and not os.path.exists(rep("smoke-S2")))
+        os.environ["FAKE_MODE"] = "ok"      # the endpoint is healthy again
+        rc2, _, n2 = cli(["--sut", "rp", "--max-usd", "1", "--k", "1", "A1"])
+        out.append(("run, a 503 in S1 on an endpoint row: the run stops (exit 2) with no "
+                    "HARNESS_INCOMPATIBLE and no smoke-pass; the next run, the endpoint "
+                    "healthy, retries the gate and passes it",
+                    stopped and rc2 == 0 and n2 == 4 and os.path.isfile(rep("smoke-pass"))
+                    and not os.path.exists(rep("HARNESS_INCOMPATIBLE"))))
+    with fake("ok") as f, run_env(f.url(), mode="credit"):
+        rc, text, n = cli(["--sut", "rp", "--max-usd", "1", "--k", "1", "A1"])
+        quota = rc == 4 and not os.path.exists(rep("HARNESS_INCOMPATIBLE"))
+    out.append(("run, a quota banner in S1: still the quota stop (exit 4), never marked",
+                quota))
     with fake("401") as f, run_env(f.url("http")):
         rc, text, n = cli(["--sut", "rp", "--max-usd", "1", "A1"])
         out.append(("run, probe 401: stops (exit 2), not marked, no session",

@@ -376,7 +376,8 @@ Messages body ("tool calls do not round-trip") marks the row
 HARNESS-INCOMPATIBLE with the reason, and so does any 3xx: the probe never
 follows a redirect, which would carry the key and every credential header
 to the Location; a refused key, another status or a
-transport failure stops the run unmarked. Its record is
+transport failure stops the run unmarked — as does a transport error in
+S1–S3, so the next run retries the gate. Its record is
 `report/<sut>/probe.json`; its tokens count against the cap.
 
 **Budget caps** (ruling 6). An endpoint run needs `--max-usd` and/or

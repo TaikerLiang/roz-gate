@@ -678,6 +678,12 @@ def smoke_gate(sut, report, budget=None):
         if rc == 3:  # quota, not plumbing — never mark incompatible
             die("quota exhausted at smoke-%s; resume after reset with the "
                 "same command" % sc, 4)
+        why = (load_json(os.path.join(srdir, "result.json"), {}) or {}).get("invalid_reason", "")
+        if is_endpoint(sut) and str(why).startswith("transport:"):
+            # transient, like the probe's errors: stop unmarked, no smoke-pass —
+            # the next run retries the gate (codex, PR #519)
+            die("SUT '%s': smoke-%s hit a transport error — %s (not marked; re-run to "
+                "retry the smoke gate)" % (sut["name"], sc, why), 2)
         print("smoke %s: %s" % (sc, "PASS" if rc == 0 else "FAIL"))
         failed = failed or rc != 0
     if failed:
