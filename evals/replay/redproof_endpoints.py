@@ -35,7 +35,8 @@ network beyond 127.0.0.1. A local fake Anthropic-Messages endpoint
   the session got the endpoint env and no key in argv; result.json carries
   setting, endpoint_kind, the scheme, usage priced at the row's prices
   (never total_cost_usd), tool-call counts; a transport error is INVALID
-  `transport:` and counted apart; `--max-usd 0` stops before the probe sends anything; a malformed
+  `transport:` and counted apart — on a turn of a turns case too, the turn
+  named; `--max-usd 0` stops before the probe sends anything; a malformed
   tool call is scored and
   counted; a key in a transcript is redacted, the iteration INVALID, the
   run stopped (exit 6) and the next run refused.
@@ -711,6 +712,15 @@ def run_checks():
                 "invalid_transport in report.json",
                 rc == 0 and res.get("valid") is False
                 and res.get("invalid_reason", "").startswith("transport: API Error: 503")
+                and case.get("invalid") == 1 and case.get("invalid_transport") == 1))
+    rc, n, res, report, _, _, _ = staged("transport", case="E17")
+    case = (report.get("cases") or [{}])[0]
+    turns = len(rr.load_json(os.path.join(HERE, "cases", "E17", "case.json"))["turns"]) + 1
+    out.append(("run, an API 503 on a turn of a turns case (E17): INVALID `transport: turn 1 "
+                "of %d: …`, no later turn sent, counted as invalid_transport" % turns,
+                rc == 0 and n == 1 and res.get("valid") is False
+                and res.get("invalid_reason", "").startswith(
+                    "transport: turn 1 of %d: API Error: 503" % turns)
                 and case.get("invalid") == 1 and case.get("invalid_transport") == 1))
     rc, n, res, report, _, _, _ = staged("tool_err")
     out.append(("run, a malformed tool call: scored as usual (valid), counted in "

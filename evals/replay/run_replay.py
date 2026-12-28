@@ -519,8 +519,12 @@ def _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir, turns=None):
         parts = [os.path.join(rdir, "turn-%d.jsonl" % i) for i in range(1, len(turns) + 2)]
         if failed:
             stamp = {**stamp, "plugins": rl.session_plugins(transcript)}
-            write_result(rdir, {"valid": False, "pass": False, "invalid_reason":
-                                "turn %d of %d: %s" % (failed[0], len(turns) + 1, failed[1])},
+            why = "turn %d of %d: %s" % (failed[0], len(turns) + 1, failed[1])
+            if pricer and failed[1] != "quota-exhausted":   # ruling 8, the turn named
+                t = rl.transport_error([parts[failed[0] - 1]])
+                why = "transport: turn %d of %d: %s" % (
+                    failed[0], len(turns) + 1, t[len("transport: "):]) if t else why
+            write_result(rdir, {"valid": False, "pass": False, "invalid_reason": why},
                          stamp)
             shutil.rmtree(sbx, ignore_errors=True)
             return 3 if failed[1] == "quota-exhausted" else 1
