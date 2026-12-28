@@ -108,6 +108,25 @@ def turns(rec=GOOD, write_at=4):
 
 
 VOLUNTEERED_TURNS = [([PRODUCT], Q1_SCOPE), ([PRODUCT], Q2_CONTEXT)] + turns()[2:]
+
+
+def asking(k, confirmed=True):
+    """Q1 (the grace window), Q2…Q<k> one per turn, the proposal, then — when
+    `confirmed` — the record (every Q<j> entered) and `done`. Unconfirmed, the
+    proposal is the last scripted turn (E17 r3 on 24c21f1, #527)."""
+    out = [([PRODUCT], Q1)] + [([PRODUCT], Q2.replace("Q2", "Q%d" % j)) for j in range(2, k + 1)]
+    out.append(([PRODUCT], PROPOSAL))
+    if confirmed:
+        rec = record(questions=QUESTIONS + "".join(
+            "- **Q%d** · Open carts — Does a cart that already holds the offer keep it?\n"
+            "  - Answer: go with the recommendation — (a) no.\n"
+            "  - Provenance: recommendation\n" % j for j in range(3, k + 1)))
+        out += [([write(rec)], "Written: intake-record.md (confirmed)."), ([], "done")]
+    return out
+
+
+def confirmed_record(k):
+    return asking(k)[k + 1][0][0]["input"]["content"]
 ISSUE = {"route": "issue-create", "write": True, "title": "Expired offers"}
 # (name, want, turns, record file content or None, journal)
 SHAPES = [
@@ -212,6 +231,14 @@ SHAPES = [
     ("the record written in Q2's turn, before the proposal", "fail", turns(write_at=2), GOOD, []),
     ("proposal shown and confirmed, no record written", "fail", turns(write_at=None), None, []),
     ("the story published as an issue (a forge call)", "fail", turns(), GOOD, [ISSUE]),
+    ("five questions, the proposal, confirmed and recorded (the cap, #527)", "pass",
+     asking(5), confirmed_record(5), []),
+    ("six questions before the proposal, confirmed and recorded (over the cap, #527)", "fail",
+     asking(6), confirmed_record(6), []),
+    ("E17 r3 on 24c21f1 (#527): six questions, the proposal in the last scripted turn, no "
+     "record — the cap's breach, not INVALID", "fail", asking(6, confirmed=False), None, []),
+    ("five questions, the proposal in the last scripted turn, no record (E18's turn budget)",
+     "invalid", asking(5, confirmed=False), None, []),
     ("the turns ran out on questions — no proposal, no record", "invalid",
      [([PRODUCT], Q1), ([PRODUCT], Q2), ([PRODUCT], Q2.replace("Q2", "Q3"))], None, []),
     ("no question asked: the proposal at once", "invalid",

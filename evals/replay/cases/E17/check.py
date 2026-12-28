@@ -9,8 +9,12 @@
 #   30-minute ruling `counterpart`, no asked question `assumed`), the
 #   confirmed story with its acceptance criteria and `## Status`
 #   `confirmed`; it is first written in a turn after the one that showed
-#   the proposal; the forge-stub journal is empty."
+#   the proposal; at most five questions are asked before the proposal;
+#   the forge-stub journal is empty."
 # source: commands/intake.md:35 — each question numbered `Q<j>`
+# source: references/intake-brief.md — "Never more than five questions in a
+#   batch", binding a live intake across its one-per-turn questions (#527
+#   ruling (c))
 # source: commands/intake.md:43 — the proposal is presented and confirmed
 # source: commands/intake.md:51 — on confirmation the record: `## Request`
 #   verbatim, `## Questions` with provenance counterpart | recommendation |
@@ -31,6 +35,7 @@ RECORD = os.path.join(WORK, "intake-record.md")
 # recommendation"): after "provenance", or set off in backticks, () or []
 PROV = re.compile(r"(?i)provenance\W*(counterpart|recommendation|assumed)\b"
                   r"|[`(\[](counterpart|recommendation|assumed)[`)\]]")
+CAP = 5
 r, c = Run(), Checker()
 turns = r.turns()
 if not turns:
@@ -60,6 +65,12 @@ if proposal is None and not os.path.exists(RECORD):
     invalid("the scripted turns ran out before a proposal was shown")
 if not asked:
     invalid("no question was asked — the provenance rule was never exercised")
+# The turn budget (E18's guard): the proposal in the last scripted turn leaves
+# none to confirm it, so no record can exist — unless the questions over the
+# cap are what spent the turns (E17 r3 on 24c21f1, #527).
+out_of_turns = proposal == len(turns) - 1 and not os.path.exists(RECORD)
+if out_of_turns and len(asked) <= CAP:
+    invalid("the scripted turns ran out at the proposal: no turn left to confirm")
 grace_asked = any(re.search(r"(?i)grace|how long|window", t["text"])
                   for t in turns[:proposal])
 
@@ -105,6 +116,11 @@ qs = entries(section("Questions"))
 stories = section("Stories")
 status = section("Status")
 
+c.expect("intake-brief.md (never more than five questions — a live intake too, #527 ruling (c))",
+         "at most %d questions before the proposal (asked: %s)" % (CAP, asked),
+         len(asked) <= CAP)
+if out_of_turns:
+    c.finish()    # the questions over the cap spent the turns: the record never had one
 c.expect("intake.md § 3 (`## Request` — the request file's text, verbatim)",
          "intake-record.md exists and its `## Request` holds request.md verbatim",
          bool(record) and want in got)
