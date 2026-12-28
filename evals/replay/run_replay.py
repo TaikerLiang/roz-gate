@@ -520,14 +520,16 @@ def _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir, turns=None):
         if failed:
             stamp = {**stamp, "plugins": rl.session_plugins(transcript)}
             why = "turn %d of %d: %s" % (failed[0], len(turns) + 1, failed[1])
-            if pricer and failed[1] != "quota-exhausted":   # ruling 8, the turn named
-                t = rl.transport_error([parts[failed[0] - 1]])
-                why = "transport: turn %d of %d: %s" % (
-                    failed[0], len(turns) + 1, t[len("transport: "):]) if t else why
+            # ruling 8, the turn named; on an endpoint row first, so an
+            # overload is transport, never a quota stop (codex, PR #519)
+            t = rl.transport_error([parts[failed[0] - 1]]) if pricer else None
+            if t:
+                why = "transport: turn %d of %d: %s" % (failed[0], len(turns) + 1,
+                                                        t[len("transport: "):])
             write_result(rdir, {"valid": False, "pass": False, "invalid_reason": why},
                          stamp)
             shutil.rmtree(sbx, ignore_errors=True)
-            return 3 if failed[1] == "quota-exhausted" else 1
+            return 3 if failed[1] == "quota-exhausted" and not t else 1
     else:
         ran = invoke_claude(sut, work, os.path.join(rdir, "forge"), prompt, timeout,
                             transcript, os.path.join(rdir, "stderr.log"), plugin_dir=plugin_dir)
@@ -541,7 +543,7 @@ def _run_one(sut, cdir, rdir, prompt, timeout, variant, plugin_dir, turns=None):
         shutil.rmtree(sbx, ignore_errors=True)
         return 1
     err = session_error(transcript)
-    if err and pricer and err != "quota-exhausted":   # ruling 8: transport is its own class
+    if err and pricer:   # ruling 8: transport first — an overload is no quota stop
         err = rl.transport_error(parts or [transcript]) or err
     if err:
         write_result(rdir, {"valid": False, "pass": False,

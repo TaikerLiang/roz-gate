@@ -803,9 +803,17 @@ TRANSPORT_ERR_RE = re.compile(
     r"|Unexpected token|could not parse|failed to parse")
 
 
+# The SESSION_ERR_RE banners that are a real quota or credential stop, not
+# a transient overload: an endpoint row's run still stops on these (#515).
+QUOTA_STOP_RE = re.compile(
+    r"(?i)hit your session limit|usage limit reached|rate.?limit.?error"
+    r"|credit balance is too low|invalid x-api-key|OAuth token has expired")
+
+
 def transport_error(transcripts):
     """`transport: <the CLI's text>` when a transcript's last result is an
-    error of the transport family, else None."""
+    error of the transport family — a 529 `overloaded_error` included — and
+    not a quota or credential banner (QUOTA_STOP_RE), else None."""
     for t in transcripts:
         is_err, text = False, ""
         try:
@@ -818,7 +826,7 @@ def transport_error(transcripts):
                     is_err, text = bool(ev.get("is_error")), str(ev.get("result") or "")
         except OSError:
             continue
-        if is_err and TRANSPORT_ERR_RE.search(text):
+        if is_err and TRANSPORT_ERR_RE.search(text) and not QUOTA_STOP_RE.search(text):
             return "transport: %s" % text[:120]
     return None
 

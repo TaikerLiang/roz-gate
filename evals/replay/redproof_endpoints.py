@@ -36,7 +36,9 @@ network beyond 127.0.0.1. A local fake Anthropic-Messages endpoint
   setting, endpoint_kind, the scheme, usage priced at the row's prices
   (never total_cost_usd), tool-call counts; a transport error is INVALID
   `transport:` and counted apart — on a turn of a turns case too, the turn
-  named; `--max-usd 0` stops before the probe sends anything; a malformed
+  named, and a 529 `overloaded_error` with it (the sweep goes on; a credit
+  or usage-limit banner still stops it as quota, and a subscription row is
+  as before); `--max-usd 0` stops before the probe sends anything; a malformed
   tool call is scored and
   counted; a key in a transcript is redacted, the iteration INVALID, the
   run stopped (exit 6) and the next run refused.
@@ -539,10 +541,12 @@ if mode == "leak":
     text += " " + os.environ.get("ANTHROPIC_AUTH_TOKEN", "")
 out.append({"type": "assistant", "message": {"id": "m2", "content": [
     {"type": "text", "text": text}], "usage": {"input_tokens": 100, "output_tokens": 10}}})
-if mode == "transport":
+ERRORS = {"transport": "API Error: 503 upstream unavailable",
+          "overload": "API Error: 529 overloaded_error: Overloaded",
+          "credit": "Credit balance is too low"}
+if mode in ERRORS:
     out.append({"type": "result", "subtype": "success", "is_error": True,
-                "result": "API Error: 503 upstream unavailable",
-                "usage": {"input_tokens": 100, "output_tokens": 10}})
+                "result": ERRORS[mode], "usage": {"input_tokens": 100, "output_tokens": 10}})
 else:
     out.append({"type": "result", "subtype": "success", "is_error": False, "result": text,
                 "total_cost_usd": 99.0, "usage": {"input_tokens": 100, "output_tokens": 10}})
@@ -722,6 +726,34 @@ def run_checks():
                 and res.get("invalid_reason", "").startswith(
                     "transport: turn 1 of %d: API Error: 503" % turns)
                 and case.get("invalid") == 1 and case.get("invalid_transport") == 1))
+    def overload(mode, case, sut="rp", k=2):
+        """(exit, sessions, run-1 reason, invalid_transport) for k iterations whose
+        sessions end on `mode`'s error."""
+        with fake("ok") as f, run_env(f.url(), mode=mode):
+            d = os.path.join(rr.REPORT, sut)
+            os.makedirs(d)
+            open(os.path.join(d, "smoke-pass"), "w").close()
+            caps = ["--max-usd", "1"] if sut == "rp" else []
+            rc, text, n = cli(["--sut", sut, "--k", str(k)] + caps + [case])
+            res = rr.load_json(os.path.join(d, case, "run-1", "result.json"), {})
+            row = (rr.load_json(os.path.join(d, "report.json"), {}).get("cases") or [{}])[0]
+            return rc, n, res.get("invalid_reason", ""), row.get("invalid_transport", 0)
+
+    for case, prefix in (("A1", "transport: API Error: 529"),
+                         ("E17", "transport: turn 1 of %d: API Error: 529" % turns)):
+        rc, n, why, tr = overload("overload", case)
+        out.append(("run, %s on an endpoint row: a 529 overloaded_error is transport, not "
+                    "quota — INVALID, counted in invalid_transport, the sweep goes on"
+                    % case, rc == 0 and n == 2 and why.startswith(prefix) and tr == 2))
+    for case in ("A1", "E17"):
+        rc, n, why, tr = overload("credit", case)
+        out.append(("run, %s on an endpoint row: `credit balance is too low` still stops the "
+                    "sweep as quota (exit 4) after one session" % case,
+                    rc == 4 and n == 1 and "quota-exhausted" in why and tr == 0))
+    rc, n, why, tr = overload("overload", "A1", sut="haiku55")
+    out.append(("run, a subscription row: a 529 overloaded_error is quota-exhausted and stops "
+                "the sweep (exit 4), as before #515",
+                rc == 4 and n == 1 and why == "quota-exhausted" and tr == 0))
     rc, n, res, report, _, _, _ = staged("tool_err")
     out.append(("run, a malformed tool call: scored as usual (valid), counted in "
                 "tool_call_errors",
