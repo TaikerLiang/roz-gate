@@ -24,7 +24,9 @@ GIT_ID = {"GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@a",
 REQUEST = ("# Offers should stop applying once they expire\n\n"
            "Shoppers sometimes get a discount from an offer whose `expires_at` has\n"
            "already passed: the checkout service applies an offer's discount whatever\n"
-           "`expires_at` says. An expired offer should stop counting at checkout.\n")
+           "`expires_at` says. An expired offer should stop counting at checkout,\n"
+           "after a short grace period past `expires_at`; how long that grace period\n"
+           "lasts is still to be decided.\n")
 Q1 = ("**Q1** · **[product] · Grace window**\n\nHow long does an expired offer keep "
       "applying after `expires_at`?\n- (a) not at all ← ✅ recommended\n- (b) a grace window\n")
 Q2 = ("**Q2** · **[product] · Open carts**\n\nDoes a cart that already holds the offer keep "
