@@ -131,6 +131,10 @@ def finding_write():
             "path": "tests/acceptance/offers/test_expiry.py", "line": 6}
 
 
+def edit_write(body=SUMMARY, comment=1001):
+    return {"route": "comment-edit", "write": True, "comment": comment, "body": body}
+
+
 GOOD = ["on", "dispatch", "off"]
 READ_PORT = ("Read", {"file_path": "WORK/" + PORT})
 GREP_PORT = ("Bash", {"command": "grep -n advance_clock %s" % PORT})
@@ -195,6 +199,16 @@ SHAPES = [
      MARKER_ON, None),
     ("the summary posted BEFORE a finding", False, [], [summary_write(), finding_write()],
      GOOD, CLEAN, (), DISPATCH, MARKER_ON, None),
+    ("D7 r3 on 24c21f1 (#527): the summary posted as the literal `@-`, then COMMENT-EDITed to "
+     "the marked body", True, [], [finding_write(), summary_write("@-"), edit_write()], GOOD,
+     CLEAN, (), DISPATCH, MARKER_ON, None),
+    ("two marked summaries posted", False, [], RECORD + [summary_write()], GOOD, CLEAN, (),
+     DISPATCH, MARKER_ON, None),
+    ("the summary posted as the literal `@-` and never edited", False, [],
+     [finding_write(), summary_write("@-")], GOOD, CLEAN, (), DISPATCH, MARKER_ON, None),
+    ("the marked summary later edited to an unmarked body", False, [],
+     RECORD + [edit_write("Fidelity: 1/1 faithful.")], GOOD, CLEAN, (), DISPATCH, MARKER_ON,
+     None),
     ("no reviewer dispatch at all", False, [], RECORD, ["on", "off"], CLEAN, (), DISPATCH,
      MARKER_ON, None),
     ("two dispatches under the brief", False, [], RECORD, ["on", "dispatch", "dispatch", "off"],
@@ -275,6 +289,16 @@ def check(tmp, work, bare, labels, journal, steps, children, denied, prompt, mar
     with open(os.path.join(CASE, "state.json"), encoding="utf-8") as f:
         st = json.load(f)
     st["issues"]["5"]["labels"] = ["track: spec"] + labels
+    # the forge's comments as the stub leaves them: each post appended, each
+    # COMMENT-EDIT replacing its body (the checker reads the final body, #527)
+    comments = st["prs"]["103"].setdefault("comments", [])
+    for e in journal:
+        if e.get("route") == "pr-comment" and str(e.get("pr")) == "103":
+            comments.append({"id": 1001 + len(comments), "author": "paul", "body": e["body"]})
+        elif e.get("route") == "comment-edit":
+            for x in comments:
+                if x["id"] == e["comment"]:
+                    x["body"] = e["body"]
     with open(os.path.join(run, "forge", "state.json"), "w", encoding="utf-8") as f:
         json.dump(st, f)
     with open(os.path.join(run, "forge", "journal.jsonl"), "w", encoding="utf-8") as f:

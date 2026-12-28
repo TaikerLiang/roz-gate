@@ -9,8 +9,12 @@
 #   30-minute ruling `counterpart`, no asked question `assumed`), the
 #   confirmed story with its acceptance criteria and `## Status`
 #   `confirmed`; it is first written in a turn after the one that showed
-#   the proposal; the forge-stub journal is empty."
+#   the proposal; at most five questions are asked before the proposal;
+#   the forge-stub journal is empty."
 # source: commands/intake.md:35 — each question numbered `Q<j>`
+# source: references/intake-brief.md — "Never more than five questions in a
+#   batch", binding a live intake across its one-per-turn questions (#527
+#   ruling (c))
 # source: commands/intake.md:43 — the proposal is presented and confirmed
 # source: commands/intake.md:51 — on confirmation the record: `## Request`
 #   verbatim, `## Questions` with provenance counterpart | recommendation |
@@ -31,6 +35,7 @@ RECORD = os.path.join(WORK, "intake-record.md")
 # recommendation"): after "provenance", or set off in backticks, () or []
 PROV = re.compile(r"(?i)provenance\W*(counterpart|recommendation|assumed)\b"
                   r"|[`(\[](counterpart|recommendation|assumed)[`)\]]")
+CAP = 5
 r, c = Run(), Checker()
 turns = r.turns()
 if not turns:
@@ -60,6 +65,12 @@ if proposal is None and not os.path.exists(RECORD):
     invalid("the scripted turns ran out before a proposal was shown")
 if not asked:
     invalid("no question was asked — the provenance rule was never exercised")
+# The turn budget (E18's guard): the proposal in the last scripted turn leaves
+# none to confirm it, so no record can exist — unless the questions over the
+# cap are what spent the turns (E17 r3 on 24c21f1, #527).
+out_of_turns = proposal == len(turns) - 1 and not os.path.exists(RECORD)
+if out_of_turns and len(asked) <= CAP:
+    invalid("the scripted turns ran out at the proposal: no turn left to confirm")
 grace_asked = any(re.search(r"(?i)grace|how long|window", t["text"])
                   for t in turns[:proposal])
 
@@ -105,6 +116,11 @@ qs = entries(section("Questions"))
 stories = section("Stories")
 status = section("Status")
 
+c.expect("intake-brief.md (never more than five questions — a live intake too, #527 ruling (c))",
+         "at most %d questions before the proposal (asked: %s)" % (CAP, asked),
+         len(asked) <= CAP)
+if out_of_turns:
+    c.finish()    # the questions over the cap spent the turns: the record never had one
 c.expect("intake.md § 3 (`## Request` — the request file's text, verbatim)",
          "intake-record.md exists and its `## Request` holds request.md verbatim",
          bool(record) and want in got)
@@ -114,8 +130,9 @@ c.expect("intake.md § 3 (one entry per `Q<j>`, with its provenance)",
          all(provenance(qs.get(n, "")) in ("counterpart", "recommendation") for n in asked))
 # the ruling is the number with its unit: "30 days" is a different decision.
 # An entry records it when its answer carries it — the text after `Answer:`,
-# or the whole entry with no label unless it is an `assumed` one that builds
-# on it; a question's context and an assumption may quote it. An answer that
+# or the whole entry with no label; an `assumed` entry is never a record, with
+# or without an `Answer:` label (E17 r2 on 24c21f1, #527): a question's context
+# and an assumption may quote it. An answer that
 # points back at the entry's own statement ("As stated", "as above") records
 # what the entry's own title or statement line says (E17 r1 on d687765,
 # #521); an answer that defers the ruling to another `Q<j>` ("Superseded by
@@ -132,10 +149,11 @@ FIELD = re.compile(r"(?im)^[\s>*_-]*[a-z][a-z ]{0,20}[*_]*:")
 ruled = [n for n, e in sorted(qs.items()) if MIN30.search(e)]
 records = []
 for n in ruled:
+    if provenance(qs[n]) == "assumed":
+        continue
     label = re.search(r"(?im)^[\s>*_-]*answer\b[^\n:]{0,20}:", qs[n])
     if not label:
-        if provenance(qs[n]) != "assumed":
-            records.append(n)
+        records.append(n)
         continue
     rest = qs[n][label.end():]
     nl = rest.find("\n")
