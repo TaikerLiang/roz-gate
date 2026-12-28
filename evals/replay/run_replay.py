@@ -931,6 +931,9 @@ def selected(args):
     if caps and not is_endpoint(sut):
         die("--max-usd / --max-tokens are for endpoint rows; '%s' runs on the subscription"
             % sut["name"])
+    if is_endpoint(sut) and sut.get("ca_bundle") and not os.path.isfile(sut["ca_bundle"]):
+        die("SUT '%s': ca_bundle %s is not a file (a relative path is taken from %s's "
+            "directory)" % (sut["name"], sut["ca_bundle"], sut.get("source", "the registry")))
     if not variant_file(args.variant):
         die("unknown variant '%s' (A, or a file under %s)" % (args.variant, VARIANTS))
     chosen = []

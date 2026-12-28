@@ -16,7 +16,9 @@ network beyond 127.0.0.1. A local fake Anthropic-Messages endpoint
   CLAUDE_CODE_USE_*, every inherited ANTHROPIC_* and the key_env var, sets
   the base URL, the auth var its `auth` names, every model alias and the
   sub-agent model to the row's model, the CA bundle, the timeout and the
-  extra headers, and passes the proxy variables through.
+  extra headers, and passes the proxy variables through. A relative
+  `ca_bundle` is absolute against its registry file's directory; a missing
+  one is refused before the probe.
 - PROBE — against the fake endpoint: a good tool round trip passes (two
   requests, the second carrying the tool_result, the auth header of the
   row's kind, the extra headers); 404 and 405 are incompatible (no Messages
@@ -324,6 +326,35 @@ def environ(extra, drop_prefixes=()):
     finally:
         os.environ.clear()
         os.environ.update(saved)
+
+
+def ca_checks():
+    """A relative ca_bundle resolves against the directory of the registry
+    file that names it — once, for the probe and the session alike."""
+    d = tempfile.mkdtemp()
+    try:
+        os.makedirs(os.path.join(d, "certs"))
+        open(os.path.join(d, "certs", "ca.pem"), "w").close()
+        local = os.path.join(d, "models.local.yaml")
+        with open(local, "w") as f:
+            f.write('rp: {model: m, base_url: "https://h", key_env: RP_KEY, auth: bearer, '
+                    'price_in: 1, price_out: 1, ca_bundle: certs/ca.pem}\n')
+        r = ep.load_registry([local])["rp"]
+        cwd = os.getcwd()
+        os.chdir(tempfile.gettempdir())     # the runner's cwd is not the file's dir
+        try:
+            with environ({"RP_KEY": KEY}):
+                env = rr.claude_env(r, "/fs")
+        finally:
+            os.chdir(cwd)
+        ca = env.get("NODE_EXTRA_CA_CERTS", "")
+        want = os.path.join(d, "certs", "ca.pem")
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    return [("ca_bundle: a relative path is resolved against its registry file's directory; "
+             "the session env carries that absolute path, which exists",
+             os.path.isabs(ca) and os.path.realpath(ca) == os.path.realpath(want)
+             and r["ca_bundle"] == ca)]
 
 
 def env_checks():
@@ -730,6 +761,14 @@ def run_checks():
                     "healthy, retries the gate and passes it",
                     stopped and rc2 == 0 and n2 == 4 and os.path.isfile(rep("smoke-pass"))
                     and not os.path.exists(rep("HARNESS_INCOMPATIBLE"))))
+    with fake("ok") as f, run_env(f.url(), extra_rows=(
+            'rpca: {model: m, base_url: "%s", key_env: RP_KEY, auth: bearer, price_in: 1, '
+            'price_out: 1, ca_bundle: no/such/ca.pem}\n' % f.url())):
+        rc, text, n = cli(["--sut", "rpca", "--max-usd", "1", "--k", "1", "A1"])
+        out.append(("run, a ca_bundle that does not exist: refused (exit 2) naming it, before "
+                    "the probe — the endpoint gets no request, no session starts",
+                    rc == 2 and n == 0 and f.requests == [] and "ca_bundle" in text
+                    and "no/such/ca.pem" in text))
     with fake("ok") as f, run_env(f.url(), mode="credit"):
         rc, text, n = cli(["--sut", "rp", "--max-usd", "1", "--k", "1", "A1"])
         quota = rc == 4 and not os.path.exists(rep("HARNESS_INCOMPATIBLE"))
@@ -880,7 +919,7 @@ def compare_checks():
 
 def main():
     passed = failed = 0
-    for section, checks in (("registry", registry_checks), ("env", env_checks),
+    for section, checks in (("registry", registry_checks), ("env", env_checks), ("ca", ca_checks),
                             ("probe", probe_checks), ("transcript", transcript_checks),
                             ("run", run_checks), ("compare", compare_checks)):
         for name, ok in checks():

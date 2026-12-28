@@ -324,7 +324,7 @@ qwen-cc: {model: qwen3.7-plus, base_url: "https://dashscope-intl.aliyuncs.com/ap
 | `key_env` | the NAME of the variable holding the key, never the key |
 | `auth` | `bearer` (sent as `ANTHROPIC_AUTH_TOKEN`, `Authorization: Bearer`) or `x-api-key` (`ANTHROPIC_API_KEY`) |
 | `price_in`, `price_out` | USD per million input / output tokens; `0` is allowed |
-| `ca_bundle` | optional: a PEM file of an internal CA (`NODE_EXTRA_CA_CERTS`) |
+| `ca_bundle` | optional: a PEM file of an internal CA (`NODE_EXTRA_CA_CERTS`); `~` is expanded and a relative path is taken from the directory of the registry file that names it (`evals/replay/` for `models.local.yaml`), made absolute once for the probe and the session; a missing file stops the run before the probe |
 | `timeout_s` | optional: per-request timeout (`API_TIMEOUT_MS`) |
 | `extra_headers_env` | optional: the NAME of a variable holding extra headers, `Name: Value` one per line (`ANTHROPIC_CUSTOM_HEADERS`) |
 

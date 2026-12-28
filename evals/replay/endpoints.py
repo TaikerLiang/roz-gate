@@ -19,8 +19,9 @@ Row kinds:
 - endpoint (`setting: claude-code`, `mode: api`, the default with a
   `base_url`): `claude -p` against an Anthropic-Messages endpoint. Needs
   `base_url`, `key_env`, `auth` (bearer | x-api-key), `price_in`,
-  `price_out` (USD per million tokens, 0 allowed); optional `ca_bundle`,
-  `timeout_s`, `extra_headers_env`.
+  `price_out` (USD per million tokens, 0 allowed); optional `ca_bundle`
+  (`~` expanded; a relative path is taken from the directory of the
+  registry file that names it), `timeout_s`, `extra_headers_env`.
 - api (`setting: api`): parsed and checked here, run by phase 2's harness
   only — the runner refuses one.
 
@@ -219,7 +220,13 @@ def load_registry(paths=REGISTRY):
                     if name in seen:
                         raise RegistryError("row %s defined twice in this file" % name)
                     seen.add(name)
-                    rows[name] = dict(check_row(name, kv), source=os.path.basename(path))
+                    row = dict(check_row(name, kv), source=os.path.basename(path))
+                    if row.get("ca_bundle") and not os.path.isabs(row["ca_bundle"]):
+                        # once, for the probe and the session alike: a session
+                        # runs in its sandbox, never the runner's cwd (codex, #519)
+                        row["ca_bundle"] = os.path.join(
+                            os.path.dirname(os.path.abspath(path)), row["ca_bundle"])
+                    rows[name] = row
                 except RegistryError as e:
                     raise RegistryError("%s:%d: %s" % (path, n, e))
     return rows
