@@ -404,14 +404,14 @@ at all are listed under *Unguarded executable prose*, by section — a
 different unit, kept apart.
 
 <!-- prohibitions -->
-Scope: `agents/`, `commands/`, `references/`, `templates/` — 39 files, 525 prohibition words, each inside one quote. A quote belongs to one row, or — one word, two rules — to several, each naming its clause.
+Scope: `agents/`, `commands/`, `references/`, `templates/` — 39 files, 526 prohibition words, each inside one quote. A quote belongs to one row, or — one word, two rules — to several, each naming its clause.
 
 | class | rules | sources |
 |---|---|---|
 | `hooked` | 8 | 19 |
 | `deterministic-candidate` | 11 | 31 |
 | `guarded-by-case` | 73 | 160 |
-| `prose-only` | 128 | 166 |
+| `prose-only` | 128 | 167 |
 | `not-a-rule` (reasons) | 12 | 154 |
 
 Of the `prose-only` rules, **78 are `unguarded`** — not semantic, and nothing enforces them yet.
@@ -564,7 +564,7 @@ Of the `prose-only` rules, **78 are `unguarded`** — not semantic, and nothing 
 | P155 | An as-built change to what a rule means takes the backward transition, never a silent edit | `references/workflow.md` | `prose-only` | prose | semantic — whether an as-built correction changes what a rule means is a reading of the diff against the spec |
 | P156 | QA tests through the port, never through the persistence layer or an implementation import beyond the port's declared types | `references/workflow.md` · `references/qa-brief.md` | `guarded-by-case` | references/qa-brief.md | B8 — hook E is a supporting boundary (no read of the implementation during the dispatch) |
 | P157 | QA or the implementer hitting a contract ambiguity mid-flight never interprets it — it stops and reports | `references/workflow.md` | `prose-only` | prose | semantic — whether a choice was an interpretation of an ambiguous clause is a reading |
-| P158 | QA or the implementer hitting a contract ambiguity never decides it unilaterally in code | `references/workflow.md` · `references/next-stage-path-b.md` | `prose-only` | prose | semantic — whether code settles an ambiguity is a reading of it against the contract |
+| P158 | QA or the implementer hitting a contract ambiguity never decides it unilaterally in code | `references/workflow.md` · `references/next-stage-path-b.md` · `references/next-stage-path-b2.md` | `prose-only` | prose | semantic — whether code settles an ambiguity is a reading of it against the contract |
 | P159 | A review finding that is really a contract ambiguity is never settled on the implementation CR | `references/workflow.md` · `references/next-stage-path-b.md` | `prose-only` | prose | semantic — whether a finding is a contract ambiguity is a reading of it |
 | P160 | The loop's `git worktree add` runs alone, from inside the repository — never as `git -C <dir>` | `references/workflow.md` | `hooked` | hook J | `hooks/tests/test_guard_gate.py::RuleJ_LoopWorktreeAddRunsAlone` |
 | P161 | A gate label a bot identity applied is an illegal state — reported, never acted on, never repaired | `references/workflow.md` · `references/patrol-scan.md` | `guarded-by-case` | references/patrol-scan.md | C24, F13 |

@@ -325,9 +325,10 @@ CR's own threads are its road.
   create it as B2.2 does (`git worktree add …/roz-gate/wt/<spec-branch>
   <spec-branch>`, then `git merge --ff-only origin/<spec-branch>`; a refusal
   or a non-fast-forward is the STOP exit) — with the amendment list, the
-  moving items marked, and the seat's R&R row. It brings the code, its unit
-  tests, the test port and the as-built `technical-spec.md` to the amended
-  rule, or reports *conforms*; an as-built correction it makes lands in
+  moving items marked, the seat's R&R row, and B3's rule: *a contract gap
+  the spec docs leave open → stop and report it; never decide it in code*.
+  It brings the code, its unit tests, the test port and the as-built
+  `technical-spec.md` to the amended rule, or reports *conforms*; an as-built correction it makes lands in
   `technical-spec.md`. Step 4's `Contract deviations:` block carries, after
   the merged CR's section (its body stays as it was), every `C<k>` clause
   `git diff <amendment base> origin/<spec-branch> -- <specs_dir>/<n>/technical-spec.md`
@@ -338,21 +339,24 @@ CR's own threads are its road.
   returned `sha`; a clean worktree commits nothing.
 - **A seat's question** — one the seat raises on a contract gap the spec
   docs leave open (B3's rule) takes exactly one of the two routes below,
-  decided by the build alone.
-- **A contract question** (#508) — the seat stops without a green build,
-  whether it wrote no code or code that is not green: the
-  catch-up commits nothing of its own — B2.5's commit names `spec.md`
-  alone, and the seat's edits go with the worktree. Skip the rest of
-  steps 3–5 (no merge into `<qa-branch>`, no `qa` dispatch) and take outcome (ii) with
-  its questions, role `[implementer]`. Folding the answers re-enters
+  decided by what the build needed: a build that had to settle the gap in
+  code to go green (a port shape, a field, a clause no spec doc gives)
+  takes the first route, its edits going with the worktree; only a
+  green build that needed no contract decision takes the second.
+- **A contract question** (#508) — the seat stops without a green build
+  (no code, or code that is not green), or with one that relied on a
+  contract decision the spec docs leave open: the catch-up commits nothing
+  of its own — B2.5's commit names `spec.md` alone, and the seat's edits
+  go with the worktree. Skip the rest of steps 3–5 (no merge into
+  `<qa-branch>`, no `qa` dispatch) and take outcome (ii) with its questions, role `[implementer]`. Folding the answers re-enters
   `spec-answers` step 7, and this procedure runs again from step 1, on the
   same amendment base.
 - **A question after a green build** (#516) — the seat built the
-  amendment, its tests green, and raises the question beside it: the build
-  stands, and the issue does not go back to spec review for it. Commit
-  and push as above; the review check's reviewer is handed the question
-  and lists it in the record's body, outside the counts, where it waits
-  for (7) with the other findings. When the review check dispatches no
+  amendment as the spec docs state it, its tests green, and raises a
+  question the build does not depend on: the build stands, and the issue
+  does not go back to spec review for it. Commit and push as above; the
+  review check's reviewer is handed the question and lists it in the
+  record's body, outside the counts, where it waits for (7) with the other findings. When the review check dispatches no
   reviewer (a resumed run: a `blocking 0` record already carries the
   head), COMMENT-EDIT that record yourself and add the question to its
   body the same way, outside the counts — the question always lands in
