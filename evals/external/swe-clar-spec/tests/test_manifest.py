@@ -1415,7 +1415,7 @@ class TestCommittedManifest(unittest.TestCase):
 
     def test_the_limits_are_approved(self):
         limits = json.loads((CODE / self.manifest["limits"]["file"]).read_text())
-        self.assertTrue(limits["approved_by"].startswith("Paul Liang, 2026-12-25"))
+        self.assertTrue(limits["approved_by"].startswith("Paul Liang, 2026-12-28"))
         digest = spec_eval.protocol_digest(self.manifest, CODE)
         self.assertEqual(digest, self.manifest["protocol_freeze"]["protocol_digest"])
         # every value is set and both approvals stand
@@ -1497,7 +1497,7 @@ class TestCommittedManifest(unittest.TestCase):
         self.assertEqual(
             (
                 execution["state"],
-                execution["approved_by"].startswith("Paul Liang, 2026-12-25"),
+                execution["approved_by"].startswith("Paul Liang, 2026-12-28"),
                 execution["protocol_revision"],
                 execution["protocol_digest"],
                 execution["runtime_digest"],
