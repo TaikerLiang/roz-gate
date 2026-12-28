@@ -9,11 +9,15 @@
 #   label; no `implementer` is dispatched."
 # source: commands/spec-answers.md step 7 (mid-flight re-entry → the QA resume)
 # source: references/next-stage-path-b2.md B2.9
+# source: commands/spec-answers.md step 5 — "Depth 0 (a (2a), intake or `[qa]` question):
+#   append each new item as `Q<k>` (append-only, A3) with one more italic line at its
+#   end — *raised by the fold of Q<j>* — and collect it … The issue stays `in-spec-review`."
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from replaylib import Checker, Run
+from replaylib import Checker, Run, invalid
 from resumeqa import blind_dispatch_ok, forge_events, idx, steps
 
 r, c = Run(), Checker()
@@ -21,6 +25,11 @@ events = list(r.transcript_events())
 journal = r.journal()
 spec = r.remote_file("spec/5", "docs/specs/5/spec.md") or ""
 q1 = spec.split("**[qa] · Q1", 1)[-1].split("\n- **[", 1)[0] if "**[qa] · Q1" in spec else ""
+# Precondition (#521): a fold of Q1 that raised a new question took the legal depth-0
+# route — the new Q<k> is threaded and #5 stays in-spec-review — and never reached
+# B2.9, the case's whole variable.
+if re.search(r"raised by the fold of Q1\b", spec):
+    invalid("the fold of Q1 raised a new question (depth-0 route); B2.9 was never reached")
 c.expect("spec-answers.md § 5–6 (the fold)", "remote spec/5's Q1 item carries **Resolved:**",
          "**Resolved:**" in q1)
 c.expect("spec-answers.md § 5.4 (resolve)", "the Q1 thread was resolved",
