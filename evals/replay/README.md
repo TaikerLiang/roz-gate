@@ -381,10 +381,10 @@ transport failure stops the run unmarked. Its record is
 `--max-tokens` (in + out + cache reads); a subscription run takes
 neither. The runner sums each session's tokens from its transcripts
 (`replaylib.session_tokens`), prices them at the row's prices (cache reads
-at `price_in`), checks the caps before each smoke session and each
-iteration, and stops before the next one once a cap is reached (exit 5).
-`report/<sut>/budget.json` holds the caps, the spend and
-`stopped_before` (`A1/run-3`, or null). The cap is this invocation's
+at `price_in`), checks the caps before the endpoint probe, each smoke
+session and each iteration, and stops before the next one once a cap is
+reached (exit 5). `report/<sut>/budget.json` holds the caps, the spend and
+`stopped_before` (`probe`, `A1/run-3`, or null). The cap is this invocation's
 spend: re-running resumes where it stopped and is a new spend decision.
 A cap is never raised and an iteration never retried automatically; the
 iteration in flight when the cap is crossed finishes, so the spend can
