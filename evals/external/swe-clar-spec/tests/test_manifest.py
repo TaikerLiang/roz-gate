@@ -1003,7 +1003,7 @@ class TestEntryPoints(Case):
             {"left": [f"container {door} still exists"]},
         )
 
-    def sealed(self, name, belongs=None, **outcome):
+    def sealed(self, name, belongs=None, usage=None, **outcome):
         """A sealed run of the schedule, as an earlier invocation left it:
         under the configuration `generate` is called with, or `belongs`."""
         run_id, run_dir = name, self.tmp / "out" / "runs" / name
@@ -1012,6 +1012,8 @@ class TestEntryPoints(Case):
         (run_dir / "manifest.json").write_text(json.dumps({**current, **(belongs or {})}))
         record = {"run_id": run_id, "outcome": "completed", "integrity_violations": [], **outcome}
         (run_dir / "outcome.json").write_text(json.dumps(record))
+        if usage is not None:
+            (run_dir / "usage.json").write_text(json.dumps(usage))
         spec_eval.bundle.seal(run_dir)
         return run_dir
 
@@ -1083,6 +1085,23 @@ class TestEntryPoints(Case):
             "reason": None,
             "integrity_violations": [],
         }
+
+    def test_a_zero_call_infrastructure_run_is_run_again_once_and_no_other(self):
+        schedule = self.manifest["design"]["schedule"]
+        first, second = schedule[0], schedule[1]
+        again = first[: -len("r1")] + "r2"
+        # first: infrastructure before any model call; second: after one
+        self.sealed(first, usage=[], outcome="infrastructure", calls=0)
+        call = {"role": "client", "call": "C001/1"}
+        self.sealed(second, usage=[call], outcome="infrastructure", calls=0)
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(self.ids(), [again, *schedule[2:]])  # r1 kept, r2 run next
+        self.assertTrue((self.tmp / "out" / "runs" / first / "seal.json").is_file())
+        # a re-run that ends the same way is not run again
+        self.sealed(again, usage=[], outcome="infrastructure", calls=0)
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, self.ids()), (0, schedule[2:]))
 
     PARALLEL = {"workers": 2, "disk_floor_gib": 30}
 
@@ -1398,8 +1417,10 @@ class TestEntryPoints(Case):
         self.assertEqual(
             err, f"generate stopped: {schedule[0]} ended as infrastructure (OSError)\n"
         )
-        # sealed and valid: the next invocation passes over it, and nothing is retried
-        self.sealed(schedule[0], outcome="infrastructure", reason="OSError")
+        # sealed and valid: the next invocation passes over it, and a run that
+        # made a model call is not retried (revision 10's re-run is for none)
+        made = [{"role": "candidate", "call": 1}]
+        self.sealed(schedule[0], usage=made, outcome="infrastructure", reason="OSError", calls=1)
         code, err = self.generate(self.ran)
         self.assertEqual((code, err, self.ids()), (0, "", schedule[1:]))
 
@@ -1639,19 +1660,13 @@ class TestCommittedManifest(unittest.TestCase):
         self.assertEqual(len(d["schedule"]), d["runs"])
         self.assertEqual(3 * 1 + 7 * len(d["arms"]), d["runs"])
 
-    def test_the_limits_are_proposed_not_approved(self):
+    def test_the_limits_are_approved(self):
         limits = json.loads((CODE / self.manifest["limits"]["file"]).read_text())
-        self.assertEqual(limits["approved_by"], "")
+        self.assertTrue(limits["approved_by"].startswith("Paul Liang, 2026-12-29"))
         digest = spec_eval.protocol_digest(self.manifest, CODE)
         self.assertEqual(digest, self.manifest["protocol_freeze"]["protocol_digest"])
-        # every value is set: only the two approvals are missing
-        self.assertEqual(
-            spec_eval.refusal(self.manifest, limits, {}, digest),
-            [
-                "execution manifest freeze is not approved: approved_by is empty",
-                "limits are proposed, not approved: approved_by is empty",
-            ],
-        )
+        # every value is set and both approvals stand
+        self.assertEqual(spec_eval.refusal(self.manifest, limits, {}, digest), [])
         self.assertEqual(limits["workers"], 4)  # revision 10
         # the per-run limits are revision 7's
         self.assertEqual(
@@ -1751,21 +1766,21 @@ class TestCommittedManifest(unittest.TestCase):
                 if (CODE / beside).is_file():
                     self.assertIn(beside.as_posix(), frozen, f"{rel} imports {module}")
 
-    def test_the_execution_freeze_is_established_and_not_approved(self):
+    def test_the_execution_freeze_is_established_and_approved(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
         self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 10)
         execution = self.manifest["execution_freeze"]
         self.assertEqual(
             (
                 execution["state"],
-                execution["approved_by"],
+                execution["approved_by"].startswith("Paul Liang, 2026-12-29"),
                 execution["protocol_revision"],
                 execution["protocol_digest"],
                 execution["runtime_digest"],
             ),
             (
                 "established",
-                "",
+                True,
                 10,
                 spec_eval.protocol_digest(self.manifest, CODE),
                 spec_eval.runtime_digest(self.manifest),

@@ -711,6 +711,30 @@ def live(args, entry, manifest, limits, digest, selection, texts):
     )  # fmt: skip
 
 
+def zero_call_infrastructure(run_dir):
+    """Whether a sealed run ended `infrastructure` before any model call: no
+    candidate call and no call of any role in its usage (so nothing spent)."""
+    if not (run_dir / bundle.SEAL).is_file():
+        return False
+    outcome = json.loads((run_dir / "outcome.json").read_text())
+    if outcome["outcome"] != "infrastructure" or outcome["calls"] != 0:
+        return False
+    return json.loads((run_dir / "usage.json").read_text()) == []
+
+
+def walked(manifest, selection, out):
+    """The schedule's runs in its order, each followed, revision 10 (the
+    maintainer's ruling of 2026-12-29), by its one re-run when it is sealed
+    as `infrastructure` before any model call (`zero_call_infrastructure`):
+    the same task and arm, its run id ending `r2`; the `r1` record stays.
+    No other run is re-run, and a re-run is not re-run."""
+    for entry in planned(manifest, selection):
+        yield entry
+        run_dir = Path(out).resolve() / "runs" / entry["run_id"]
+        if entry["run_id"].endswith("-r1") and zero_call_infrastructure(run_dir):
+            yield {**entry, "run_id": entry["run_id"][: -len("r1")] + "r2"}
+
+
 def generate(args, manifest, limits, digest):
     """The live path. Reached only past `refusal`. The schedule is walked in
     its order; `--run` may name only the next run that is not sealed."""
@@ -720,7 +744,7 @@ def generate(args, manifest, limits, digest):
     texts = client_adapter.upstream_texts(args.upstream, pins)
     texts["clarification_system"] = arms.clarification_system(args.upstream, pins)
     todo = []
-    for entry in planned(manifest, selection):
+    for entry in walked(manifest, selection, args.out):
         run_dir = Path(args.out).resolve() / "runs" / entry["run_id"]
         if (run_dir / bundle.SEAL).is_file():
             problem = standing(

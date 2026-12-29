@@ -206,8 +206,8 @@ checked.
   `bytecode_rule_2026_12_29`, revision 9): § Revision 9.
 - **Parallel execution** (2026-12-29, `parallel_2026_12_29`, revision 9):
   § Parallel execution (revision 9).
-- **Four workers** (2026-12-29, `workers_4_2026_12_29`, revision 10):
-  § Revision 10.
+- **Four workers, and a zero-call infrastructure run is run once more**
+  (2026-12-29, `workers_4_2026_12_29`, revision 10): § Revision 10.
 
 ## Revision 8: the ten-task expansion (2026-12-29)
 
@@ -333,7 +333,18 @@ when the evaluator's account ran out of credit.
 - **`workers` is 4** (`limits.json`; the maintainer's ruling
   `workers_4_2026_12_29`): at most 8 networks for runs, leaving 9 for
   judgments, of which about 4 are in flight at once (a judgment takes 15 to
-  30 s, the fastest run about 50 s). Nothing else changes.
+  30 s, the fastest run about 50 s).
+- **A run that ended `infrastructure` before any model call is run once
+  more** (`spec_eval.walked`, `zero_call_infrastructure`): sealed as
+  `infrastructure`, with no candidate call (`calls` 0) and no call of any
+  role in its `usage.json`, so nothing was spent. The re-run is the same task
+  and arm under the run id ending `r2`, walked right after the `r1`, whose
+  sealed record stays; a re-run is not run again, and a run that made any
+  call is never re-run. Of revision 9's runs only `17-SWECLAR-035-C-r1`
+  (its evaluator's network could not be created) is one; runs 06 and 15
+  made calls and stay `infrastructure`. The schedule resumes at
+  `17-SWECLAR-035-C-r2`, then run 18.
+- Nothing else changes.
 - **Revision 9's sealed runs are carried**, as revision 8's are: the
   execution freeze's `carries` names revision 9's protocol and runtime
   digests and its runs 05 to 17, and the schedule resumes at run 18 under
@@ -1325,7 +1336,9 @@ reason and its traceback in `error.txt`, and the directory is sealed with the
 history it has. `generate` then exits non-zero and starts no later run in
 that invocation. The sealed run stands: a later invocation passes over it
 and goes on with the next one. **Nothing is retried**, and the run is not
-made again. Only a driver that is killed leaves an unsealed directory, and
+made again, with one exception since revision 10: a run that ended
+`infrastructure` before any model call is run once more (§ Revision 10).
+Only a driver that is killed leaves an unsealed directory, and
 `generate` stops at one until the maintainer has looked at it.
 
 **Every container is removed, or the removal's failure is on record.** Each

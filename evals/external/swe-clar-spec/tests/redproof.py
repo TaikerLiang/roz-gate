@@ -3161,8 +3161,8 @@ MUTANTS = [
     (
         "spec_eval.py",
         "the schedule is run sorted",
-        "    for entry in planned(manifest, selection):\n        run_dir = Path(args.out)",
-        '    for entry in sorted(planned(manifest, selection), key=lambda e: e["arm"]):\n        run_dir = Path(args.out)',  # noqa: E501
+        "    for entry in planned(manifest, selection):\n        yield entry",
+        '    for entry in sorted(planned(manifest, selection), key=lambda e: e["arm"]):\n        yield entry',  # noqa: E501
         "test_manifest",
         ["TestEntryPoints.test_generate_runs_the_schedule_in_its_order"],
     ),
@@ -6501,14 +6501,38 @@ MUTANTS = [
         "test_manifest",
         ["TestEntryPoints.test_a_seal_being_written_is_never_read_half_written"],
     ),
+    (
+        "spec_eval.py",
+        "revision 10: a zero-call infrastructure run is not re-run",
+        '        if entry["run_id"].endswith("-r1") and zero_call_infrastructure(run_dir):',
+        "        if False:",
+        "test_manifest",
+        ["TestEntryPoints.test_a_zero_call_infrastructure_run_is_run_again_once_and_no_other"],
+    ),
+    (
+        "spec_eval.py",
+        "revision 10: a run that made a call is re-run",
+        '    return json.loads((run_dir / "usage.json").read_text()) == []',
+        "    return True",
+        "test_manifest",
+        ["TestEntryPoints.test_a_zero_call_infrastructure_run_is_run_again_once_and_no_other"],
+    ),
+    (
+        "spec_eval.py",
+        "revision 10: generate walks the schedule without its re-runs",
+        "    for entry in walked(manifest, selection, args.out):",
+        "    for entry in planned(manifest, selection):",
+        "test_manifest",
+        ["TestEntryPoints.test_a_zero_call_infrastructure_run_is_run_again_once_and_no_other"],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break
 GUARDS = [
     "test_manifest.TestCommittedManifest.test_frozen_files_and_limits_match",
     "test_manifest.TestCommittedManifest.test_design_is_ten_tasks_thirty_one_runs_once",
-    "test_manifest.TestCommittedManifest.test_the_limits_are_proposed_not_approved",
-    "test_manifest.TestCommittedManifest.test_the_execution_freeze_is_established_and_not_approved",
+    "test_manifest.TestCommittedManifest.test_the_limits_are_approved",
+    "test_manifest.TestCommittedManifest.test_the_execution_freeze_is_established_and_approved",
     "test_manifest.TestCommittedManifest.test_the_task_selection_is_approved_and_frozen_over",
 ]
 
