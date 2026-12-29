@@ -610,8 +610,8 @@ MUTANTS = [
     (
         "spec_eval.py",
         "schedule: the arm order is the caller's, not the seed's",
-        'for arm in sorted(arms, key=lambda a: h("arm", task, rep, a)):',
-        "for arm in arms:",
+        'for arm in sorted(own, key=lambda a: h("arm", task, rep, a)):',
+        "for arm in own:",
         "test_manifest",
         ["TestSchedule.test_the_order_is_the_seed_s_not_the_selection_file_s"],
     ),
@@ -6219,18 +6219,42 @@ MUTANTS = [
     ),
     (
         "manifest.json",
-        "arm C's plugin is not v2.27.0",
+        "arm C's plugin is not v2.29.0",
+        '"tag": "v2.29.0"',
         '"tag": "v2.27.0"',
-        '"tag": "v2.26.0"',
         "test_manifest",
-        ["TestCommittedManifest.test_arm_c_runs_the_plugin_at_v2_27_0_and_nothing_of_the_forge"],
+        ["TestCommittedManifest.test_arm_c_runs_the_plugin_at_v2_29_0_and_nothing_of_the_forge"],
+    ),
+    (
+        "spec_eval.py",
+        "a task's own arms are ignored",
+        '    arms = {t["id"]: t.get("arms", d["arms"]) for t in selection["tasks"]}',
+        '    arms = {t["id"]: d["arms"] for t in selection["tasks"]}',
+        "test_manifest",
+        ["TestSchedule.test_a_task_with_its_own_arms_runs_those_only"],
+    ),
+    (
+        "spec_eval.py",
+        "the schedule takes one arm list for every task",
+        "        own = arms[task] if isinstance(arms, dict) else arms",
+        '        own = arms if isinstance(arms, list) else ["A", "B", "C", "O"]',
+        "test_manifest",
+        ["TestSchedule.test_a_task_with_its_own_arms_runs_those_only"],
+    ),
+    (
+        "spec_eval.py",
+        "a task's own arms are not checked against the design's",
+        '        if not own or len(set(own)) != len(own) or not set(own) <= set(d["arms"]):',
+        "        if not own:",
+        "test_manifest",
+        ["TestTaskSelection.test_a_task_s_own_arms_that_are_not_the_design_s"],
     ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break
 GUARDS = [
     "test_manifest.TestCommittedManifest.test_frozen_files_and_limits_match",
-    "test_manifest.TestCommittedManifest.test_design_is_three_tasks_four_arms_once",
+    "test_manifest.TestCommittedManifest.test_design_is_ten_tasks_thirty_one_runs_once",
     "test_manifest.TestCommittedManifest.test_the_limits_are_approved",
     "test_manifest.TestCommittedManifest.test_the_execution_freeze_is_established_and_approved",
     "test_manifest.TestCommittedManifest.test_the_task_selection_is_approved_and_frozen_over",

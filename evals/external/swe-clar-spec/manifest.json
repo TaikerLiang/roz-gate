@@ -1,11 +1,11 @@
 {
   "issue": 479,
   "title": "SWE-Clar specification-artifact pilot, execution manifest",
-  "status": "PROTOCOL FROZEN at revision 7: the candidate of all four arms is claude-sonnet-5-5 (ruling candidate_sonnet_2026_12_24, not yet confirmed by a live call); arm C runs the plugin's forge-free /roz-gate:intake and /roz-gate:spec at v2.27.0 (ruling arm_c_forge_free_2026_12_24). The containers, the models and the limits carry the values the maintainer accepted on 2026-12-20 after the live smoke calls (live-preflight-proposal.md \u00a7 10), as revision 5 changed them and attempt 3 returned the evaluator to gpt-6-sol (ruling evaluator_model_attempt_3_2026_12_21). The pilot is NOT approved: the execution freeze's and the limits' approved_by are empty, and only the maintainer sets them.",
+  "status": "PROTOCOL FROZEN at revision 8: the ten-task expansion (ruling expand_10_2026_12_29). Arm C runs the plugin's forge-free /roz-gate:intake and /roz-gate:spec at v2.29.0; the three kept tasks run arm C only and seven new tasks all four arms, 31 runs; the candidate is claude-sonnet-5-5 and the evaluator gpt-6-sol, as in revision 7. Revision 8 is NOT approved: the execution freeze's and the limits' approved_by are empty, and only the maintainer sets them.",
   "protocol_freeze": {
     "state": "established",
-    "protocol_revision": 7,
-    "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
+    "protocol_revision": 8,
+    "protocol_digest": "6318b7dfdb0fc3d27ab7d85fbe8c567976dc5042b5d670e066b5c66b5ea92d4c",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -22,15 +22,16 @@
       "4": "2026-12-19, PR 4 of #479, frozen again with each of its commits: an exchange the run's limit stops is kept in dialogue/partial.jsonl, usage.json holds every call of a run with its role, and every run that starts is sealed, an exception ending it as infrastructure with its traceback (the setup of the evaluator's container included); an infrastructure outcome ends the invocation. egress.py, the allow-list proxy a run's network is to leave through, joins the frozen files. ledger.py joins them too: limits.json gains six aggregate limits (pilot_*, all null), read against the sealed runs and judgments before every run and every judgment, and arm_b_turns_per_run (null), which ends an arm B run as round_limit before a turn past it (ruling of 2026-12-19: a reply the policy rejects costs no Client question, so the turns were bounded by the wall limit only). arm_c_config.json: test and acceptance_test are neutral placeholders that say specification-only evaluation does not apply to implementation testing and exit 1; upstream's public_test is kept as provenance only (ruling of 2026-12-19). No execution manifest freeze existed and no model had been called. Frozen again, at the same revision, by PR 5 of #479 (merged 2026-12-20: the evaluator's model read from its session's rollout file; a 401 in codex's events classified auth) and by PR 6 (2026-12-20: the accepted container values, models and limits, which change limits.json; an established, unapproved execution freeze refused as such; containers/claude-version.sh and codex-version.sh, the version check's CLIs, join the frozen files), each with each of its commits: no execution manifest freeze existed before PR 6's last commit, and no pilot run had started.",
       "5": "2026-12-20, after attempt 1 of the pilot (7 runs on revision 4, aborted and kept: rulings.rerun_revision_5_2026_12_20): an implementer dispatch is recorded as implementer_dispatches and is no boundary violation (drive_c.py); arm C's repository gets a repository-local git identity (drive_c.CLONE); a codex call whose account is out of credit or quota is the class quota, and a Client or Supervisor call of that class ends the run as infrastructure (cli_codex.py, client_adapter.py); the evaluator is gpt-5.6-luna (rulings.evaluator_model_2026_12_20, runtime only); limits.json raises process_timeout_seconds, run_wall_seconds and arm_c_rounds_per_run (rulings.limits_revision_5_2026_12_20). Revision 4's execution freeze, established and never approved, was set aside so that freeze could run, and was established again at revision 5's digests with approved_by empty.",
       "6": "2026-12-24, after attempt 3 (stopped at run 02 by the Anthropic workspace's usage limit: rulings.attempt_4_2026_12_24): arm C runs Roz Gate v2.27.0 (pins.plugin) with no forge, no holder and no gate: session 1 /roz-gate:intake, session 2 a new session /roz-gate:spec, each through arm B's relay (arms.clarify), the end of each session read from the files on disk (drive_c.py; rulings.arm_c_forge_free_2026_12_24). The stop boundary is the other arms' workspace check, the request, the intake record and .claude/ aside. holder.py, arm_c_config.json, ../hil-bench/holder.py, forge_server.py, submit.py, askhuman.py, forge_client.py and ../../replay/forge-stub/gh leave the frozen files: arm C runs none of them. limits.json is unchanged but approved_by. Revision 5's execution freeze and both approved_by (attempt 3's) were set aside so that freeze could run, and the execution freeze was established again at revision 6's protocol digest and the unchanged runtime digest, with approved_by empty.",
-      "7": "2026-12-24, before attempt 4 (rulings.candidate_sonnet_2026_12_24): the candidate of all four arms is claude-sonnet-5-5 in place of claude-opus-5-5 (models.candidate, runtime digest), not confirmed until P0/P1; README.md, a frozen file, says so (Rulings, Models and CLIs, the live-preflight items, Operator), with the comparability of attempts 1 to 3. Nothing else changes: tasks, schedule, arms, texts, plugin pin, containers, limits and rubric are revision 6's. Revision 6's execution freeze, established and never approved, was set aside so that freeze could run, and was established again at revision 7's protocol and runtime digests, with approved_by empty."
+      "7": "2026-12-24, before attempt 4 (rulings.candidate_sonnet_2026_12_24): the candidate of all four arms is claude-sonnet-5-5 in place of claude-opus-5-5 (models.candidate, runtime digest), not confirmed until P0/P1; README.md, a frozen file, says so (Rulings, Models and CLIs, the live-preflight items, Operator), with the comparability of attempts 1 to 3. Nothing else changes: tasks, schedule, arms, texts, plugin pin, containers, limits and rubric are revision 6's. Revision 6's execution freeze, established and never approved, was set aside so that freeze could run, and was established again at revision 7's protocol and runtime digests, with approved_by empty.",
+      "8": "2026-12-29, after attempt 4 (rulings.expand_10_2026_12_29): arm C runs Roz Gate v2.29.0 (pins.plugin, the tag's merge commit 895c54f) in place of v2.27.0; the task selection has ten tasks, SWECLAR-013, -005 and -020 for arm C only (a task's own arms, spec_eval.py planned()) and SWECLAR-035, -021, -038, -002, -074, -050 and -009 for all four arms; the schedule is the seed's over them, 31 runs; containers.candidate.images adds the seven new tasks' images (runtime digest); the six pilot_* aggregates cover the 31 runs; README.md says so. Nothing else changes: the models, the arms and their texts, the prompts, the per-run limits, the rubric and the judge are revision 7's. Revision 7's execution freeze and both approvals were withdrawn (approved_by emptied, as the maintainer's directive asks for a new freeze before any live call) so that freeze could run, and the execution freeze was established again at revision 8's protocol and runtime digests, with approved_by empty. Attempt 4's runs and judgments, made on revision 7, are kept unchanged and are not regenerated."
     }
   },
   "execution_freeze": {
     "state": "established",
-    "approved_by": "Paul Liang, 2026-12-28 (#479): revision 7 unchanged (protocol digest 26c17b17..., runtime digest 9657b516...) for one supplementary run outside the frozen schedule, 09-SWECLAR-005-C-r2 (SWECLAR-005, arm C, a second run of the cell; 09-SWECLAR-005-C-r1 and its judgment are kept and not replaced), under --out ~/.cache/roz-gate-research/479/pilot-attempt4-r2, candidate claude-sonnet-5-5, evaluator gpt-6-sol, under the frozen protocol and the existing limits, judged once by the unchanged judge; the local operator driver and the separate output root approved by the maintainer on 2026-12-28; entered by Claude on the maintainer's written instruction. Earlier: Paul Liang, 2026-12-28 (#479): revision 7 unchanged (protocol digest 26c17b17..., runtime digest 9657b516...) for runs 05-12 of the frozen schedule, the SWECLAR-013 and SWECLAR-005 blocks (arms A, B, C, O in the frozen order), continuing attempt 4 under the same --out, candidate claude-sonnet-5-5, evaluator gpt-6-sol, under the frozen protocol and the existing limits; entered by Claude on the maintainer's written instruction. Earlier: Paul Liang, 2026-12-25 (#479): revision 7 (protocol digest 26c17b17..., runtime digest 9657b516...) for attempt 4, the SWECLAR-020 block only (runs 01-04, O, B, C, A in the frozen order), candidate claude-sonnet-5-5, evaluator gpt-6-sol, under the frozen protocol and the existing limits; entered by Claude on the maintainer's written instruction",
-    "protocol_revision": 7,
-    "protocol_digest": "26c17b17dfe25c8b6e991b4b3228a37c5a950344c987335314837e1ecc9cbf23",
-    "runtime_digest": "9657b516a29a1931870cf663e914a8897f6e06172a0970807645c739337f851c",
+    "approved_by": "Paul Liang, 2026-12-29 (#479): revision 8 (protocol digest 6318b7df..., runtime digest aaa42b9a...), the ten-task expansion, for all 31 runs of the frozen schedule in the seed's order (01-SWECLAR-020-C-r1 to 31-SWECLAR-074-A-r1), without a checkpoint and without per-run approval, under --out ~/.cache/roz-gate-research/479/pilot-expand10, candidate claude-sonnet-5-5, evaluator gpt-6-sol, arm C on Roz Gate v2.29.0 (895c54f), under the frozen protocol and the proposed limits as they stand (per-run limits revision 7's; aggregates pilot_candidate_calls 224, pilot_evaluator_calls 816, pilot_judgments 34, pilot_wall_seconds 254125, pilot_candidate_cost_usd 95, pilot_evaluator_tokens 7000000); the existing stop conditions apply and no run is retried; SWECLAR-002's and SWECLAR-009's minor secondary-output gaps found by the screening are judged normally, with no judgment_scope entry, and recorded as limitations (SWECLAR-013's exclusion stays); for the expansion only result summaries are published under results/ and the raw evidence stays outside the repository (#526's files stay as published); entered by Claude on the maintainer's written instruction. Revision 7's approvals (2026-12-25 and 2026-12-28) were withdrawn for the revision 8 freeze; they are in this file's history and in attempt 4's run records",
+    "protocol_revision": 8,
+    "protocol_digest": "6318b7dfdb0fc3d27ab7d85fbe8c567976dc5042b5d670e066b5c66b5ea92d4c",
+    "runtime_digest": "aaa42b9a6109f4cb3a16b45569b780e8f86eaab696d265ddf70090536f463cce",
     "requires": [
       "model-free preparation complete (all four PRs of #479 merged)",
       "a live preflight, separately approved, that verified the model identifiers, the effective models where observable, the reasoning settings, both CLIs' event schemas and authentication",
@@ -38,14 +39,14 @@
       "the maintainer's formal approval of this manifest at a named protocol_revision, protocol_digest and runtime_digest"
     ],
     "rule": "No command in this directory sets it. generate refuses while state is not `established`, approved_by is empty, protocol_revision is not the protocol freeze's, protocol_digest is not the digest the current files give, or runtime_digest is not the digest of the runtime configuration this manifest records (each role's CLI, model id and reasoning setting, and both CLI versions); it also refuses when an installed CLI is at another version. `check` prints both digests. The approval names all three, so it survives neither a change of the protocol nor one of the runtime configuration.",
-    "established": "2026-12-20, by PR 6 of #479 at revision 4; established again for revision 5 (2026-12-20), for revision 6 (2026-12-24) and for revision 7 (2026-12-24) at the digests above, with approved_by empty: the maintainer's approval is approved_by here and in limits.json, and nothing else"
+    "established": "2026-12-20, by PR 6 of #479 at revision 4; established again for revision 5 (2026-12-20), for revision 6 (2026-12-24), for revision 7 (2026-12-24) and for revision 8 (2026-12-29) at the digests above, with approved_by empty: the maintainer's approval is approved_by here and in limits.json, and nothing else"
   },
   "design": {
     "task_selection": {
       "file": "task-selection.json",
-      "sha256": "0aa4dc08d4e8832ab51c0d6b8b9ee5fa7ec737f9dcac17d69a1b96c820299668"
+      "sha256": "b4fadd25c115fcafc629fbc16c6c86ed536b00fc02bc224e764762de754efb94"
     },
-    "tasks_count": 3,
+    "tasks_count": 10,
     "arms": [
       "A",
       "B",
@@ -59,26 +60,45 @@
       "O": "Oracle"
     },
     "repetitions": 1,
-    "runs": 12,
+    "runs": 31,
     "seed": "roz-479-pilot:2026-12-15",
-    "order_rule": "spec_eval.py schedule(): task x repetition blocks sorted by sha256(seed:block:task:rep); inside a block the arms sorted by sha256(seed:arm:task:rep:arm). One run at a time, in this order, never reordered.",
+    "order_rule": "spec_eval.py schedule(): task x repetition blocks sorted by sha256(seed:block:task:rep); inside a block the task's arms (its own `arms` in the task selection, else the design's) sorted by sha256(seed:arm:task:rep:arm). One run at a time, in this order, never reordered.",
     "schedule": [
-      "01-SWECLAR-020-O-r1",
-      "02-SWECLAR-020-B-r1",
-      "03-SWECLAR-020-C-r1",
-      "04-SWECLAR-020-A-r1",
-      "05-SWECLAR-013-O-r1",
-      "06-SWECLAR-013-B-r1",
-      "07-SWECLAR-013-C-r1",
-      "08-SWECLAR-013-A-r1",
-      "09-SWECLAR-005-C-r1",
-      "10-SWECLAR-005-A-r1",
-      "11-SWECLAR-005-O-r1",
-      "12-SWECLAR-005-B-r1"
+      "01-SWECLAR-020-C-r1",
+      "02-SWECLAR-013-C-r1",
+      "03-SWECLAR-005-C-r1",
+      "04-SWECLAR-050-B-r1",
+      "05-SWECLAR-050-O-r1",
+      "06-SWECLAR-050-C-r1",
+      "07-SWECLAR-050-A-r1",
+      "08-SWECLAR-021-B-r1",
+      "09-SWECLAR-021-O-r1",
+      "10-SWECLAR-021-C-r1",
+      "11-SWECLAR-021-A-r1",
+      "12-SWECLAR-009-O-r1",
+      "13-SWECLAR-009-A-r1",
+      "14-SWECLAR-009-B-r1",
+      "15-SWECLAR-009-C-r1",
+      "16-SWECLAR-035-O-r1",
+      "17-SWECLAR-035-C-r1",
+      "18-SWECLAR-035-A-r1",
+      "19-SWECLAR-035-B-r1",
+      "20-SWECLAR-002-B-r1",
+      "21-SWECLAR-002-A-r1",
+      "22-SWECLAR-002-C-r1",
+      "23-SWECLAR-002-O-r1",
+      "24-SWECLAR-038-A-r1",
+      "25-SWECLAR-038-O-r1",
+      "26-SWECLAR-038-B-r1",
+      "27-SWECLAR-038-C-r1",
+      "28-SWECLAR-074-C-r1",
+      "29-SWECLAR-074-O-r1",
+      "30-SWECLAR-074-B-r1",
+      "31-SWECLAR-074-A-r1"
     ],
-    "schedule_sha256": "c6392adcb56cf937ca4aff3c52e9acac0cec435fec439c9100fb55b3f4441711",
-    "schedule_note": "written by the protocol freeze from the approved task selection; check verifies the selection's sha256, the 12 run ids and the schedule hash",
-    "independence": "The 12 runs are not independent: arms share tasks, models and the evaluator. Three development tasks and k = 1 support no significance, causal or superiority claim."
+    "schedule_sha256": "a96e7526beef204acaf97dbcef06f2908ee23b48bded4595fae1763505a366fe",
+    "schedule_note": "written by the protocol freeze from the approved task selection; check verifies the selection's sha256, the 31 run ids and the schedule hash. Revision 7's 12 run ids were 01-SWECLAR-020-O-r1 to 12-SWECLAR-005-B-r1 under the same seed; its runs are kept in their own --out.",
+    "independence": "The 31 runs are not independent: arms share tasks, models and the evaluator. Ten development tasks and k = 1 support no significance, causal or superiority claim. The ten-task comparison pairs the seven new tasks' four arms with, for the three kept tasks, attempt 4's arms A, B and O (revision 7) and the new arm C (revision 8); attempt 4's arm C runs and 09-SWECLAR-005-C-r2 stay outside it (an exploratory version comparison)."
   },
   "pins": {
     "upstream": {
@@ -92,9 +112,9 @@
     },
     "plugin": {
       "name": "roz-gate",
-      "version": "2.27.0",
-      "tag": "v2.27.0",
-      "commit": "cc1145646e673ea2dbff890fe19e93544ed3f20d"
+      "version": "2.29.0",
+      "tag": "v2.29.0",
+      "commit": "895c54fb146d4876bb10e360c93cd61f49f4e1d1"
     }
   },
   "cli": {
@@ -146,7 +166,14 @@
       "images": {
         "SWECLAR-013": "sha256:c774db9097693cded780664e6b1105dd297d1428b99554ce3486fda0f775e655",
         "SWECLAR-005": "sha256:43171598730b73a9bc345e56e3ce605d033ad0dfe71748b081b32ff4ccdec0d9",
-        "SWECLAR-020": "sha256:10af7ad03e112f7d91118db17e859f86ca2694afa2fd5e8367b003137bbdc49c"
+        "SWECLAR-020": "sha256:10af7ad03e112f7d91118db17e859f86ca2694afa2fd5e8367b003137bbdc49c",
+        "SWECLAR-035": "sha256:77dea0f092394743b1620c3c714af5a3987317cbb447350571168e0eeef5caef",
+        "SWECLAR-021": "sha256:3f494226009ed09ca529b1c42f2c78330265e93cc9f405bb0426d8945a2adf30",
+        "SWECLAR-038": "sha256:14c9068b93a1d4b368e0a8951588b4c1eb7c8ea3f1c8552efe20f025d9400aa9",
+        "SWECLAR-002": "sha256:9a6fc9228fe6ef6af61b5fd2d0bd66e8eb85c81db6fd5e4e6907888202f0bbdd",
+        "SWECLAR-074": "sha256:bd7794771844cb00dc72203e2d4b8b358ae391e756425d0e75abb97da95580d8",
+        "SWECLAR-050": "sha256:4e1a4bdc534c87934692d911aabb19c1bd18b027917b0a49bc5589f76a810597",
+        "SWECLAR-009": "sha256:39dbbdfd2ade74b7fffbd925318662b9039d0c6199a0afb06d397af62986d742"
       },
       "cli": [
         "claude"
@@ -174,14 +201,14 @@
   },
   "limits": {
     "file": "limits.json",
-    "sha256_without_approved_by": "63db314f5f74a25349b926d1f060541ece5bad9034a711077e5068474a25a90c"
+    "sha256_without_approved_by": "bd21552a6233bb2410a747258e042a1c2974e29bb0c585474f780dee1f61826c"
   },
   "frozen_files": {
-    "README.md": "50c08445006f0c4dda99a39598af9f2237eccc30c8e61a90256b38c1bfd52307",
+    "README.md": "0418d766b965cca626f829a7feab1795be529d25989d63d6fd5c96bfc184ade4",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "d5f29238c991874fe2218a1de641721e2e361bc77e32c453f4c82b16069c0560",
-    "spec_eval.py": "f6acf35b124524729dadc5c5d8911a6303516134d6e75bb58587b025ea48b766",
+    "spec_eval.py": "866efd2e4abccaf845e3b3f3c55561449e0457c8472e9468d4106a881e9157ab",
     "client_adapter.py": "11ee44ea8ae5806424811b142c2cc8c3c76d6bb5bf7f7c03501ed09fb5a0b389",
     "decision_policy.py": "2e2c1279b8132551d8d3ab629bc22a5b26f7d7e2073b3c7825e633a7ea62539d",
     "arms.py": "33e96de07e2e848b24086003b51745e0cc700f1732472b740113586da9e5d5ca",
@@ -229,6 +256,7 @@
     "evaluator_model_attempt_3_2026_12_21": "Attempt 2 (revision 5, evaluator gpt-5.6-luna, --out ~/.cache/roz-gate-research/479/pilot-attempt2, kept): runs 01 O, 02 B and 04 A completed; 03 C ended blocked on its spec CR's first question, where the Supervisor reversed its own authoritative-code finding between two reviews of the same draft and then reported contract_conflict, a terminal error the candidate did not cause. The maintainer ruled (2026-12-21): the Client, the Supervisor and the Judge return to gpt-6-sol (confirmed by S2b and T1), and the whole SWECLAR-020 block (runs 01-04) is run again as attempt 3 under a new --out, so that all four arms share one evaluator. Nothing else changes; attempts 1 and 2 are kept and disclosed.",
     "arm_c_forge_free_2026_12_24": "2026-12-23/24, revision 6: arm C runs Roz Gate v2.27.0 (cc11456) with its forge-free commands, each with --plugin-dir in the run's sandbox: session 1 /roz-gate:intake <request> <record>, session 2 a fresh session /roz-gate:spec <request> <record> specification. The request holds task_context.public_task; the output directory is the delivery directory A, B and O use. Questions are relayed exactly as in arm B (the turn's text to the same Dialogue.ask unchanged, the released reply resumes the session); one dialogue and one question limit span both sessions. completed: spec.md and technical-spec.md there and not empty, spec-status.md's ## Status reviewed. No forge and no gate/approval role: no trusted holder, no gate labels (ready-for-spec, ready-for-dev) and no approval step; reviewed is no approval. The Client/Supervisor loop in Dialogue.ask is unchanged, and arm C's questions go through it exactly as arm B's. The request and the intake record are not part of the judged artifact: both outside specification/ and kept in the run's history (intake/). Any change outside specification/ is a boundary violation, the request, the record and .claude/ aside; an implementer dispatch is an observation (revision 5). Personas: the implementer persona file from templates/implementer.md, no config block. The forge, the holder and the patrol path are off arm C's path and their files leave the frozen list; the evaluator stays gpt-6-sol and the candidate claude-opus-5-5",
     "attempt_4_2026_12_24": "Attempt 3 (revision 5, evaluator gpt-6-sol, its own --out, kept) stopped at run 02 (B) when the Anthropic workspace's usage limit was reached (until 2027-01-01): the Claude CLI reported its <synthetic> message in place of a model, recorded as model_mismatch, an integrity violation, and no later run started; arm C did not run. Attempt 4 is the SWECLAR-020 block again (runs 01-04, one generate --run each, in order) on revision 6, under --out ~/.cache/roz-gate-research/479/pilot-attempt4, once the maintainer approves revision 6. Attempts 1 to 3 are kept and disclosed. Amended 2026-12-24 (candidate_sonnet_2026_12_24): attempt 4 runs on revision 7, the candidate claude-sonnet-5-5, once the candidate is confirmed (P0, P1) and the maintainer approves revision 7",
-    "candidate_sonnet_2026_12_24": "2026-12-24, the maintainer: the candidate of arms A, B, C and O, and of the P1 preflight, is Claude Sonnet 5.5 (claude-sonnet-5-5) in place of Claude Opus 5.5, to lower the cost: the question is whether Roz Gate improves specification quality, not the capability of the most expensive model. The Client, the Supervisor and the Judge stay gpt-6-sol. No automatic model fallback. P0 checks API access with this candidate. Comparability: attempts 1 to 3 (claude-opus-5-5) are kept unchanged and are not compared with, pooled with or substituted for revision 7's runs on any arm; none of them has a judgment. The pilot's comparison is within one attempt (the four arms of one task, one candidate, one evaluator). Everything else is revision 6's"
+    "candidate_sonnet_2026_12_24": "2026-12-24, the maintainer: the candidate of arms A, B, C and O, and of the P1 preflight, is Claude Sonnet 5.5 (claude-sonnet-5-5) in place of Claude Opus 5.5, to lower the cost: the question is whether Roz Gate improves specification quality, not the capability of the most expensive model. The Client, the Supervisor and the Judge stay gpt-6-sol. No automatic model fallback. P0 checks API access with this candidate. Comparability: attempts 1 to 3 (claude-opus-5-5) are kept unchanged and are not compared with, pooled with or substituted for revision 7's runs on any arm; none of them has a judgment. The pilot's comparison is within one attempt (the four arms of one task, one candidate, one evaluator). Everything else is revision 6's",
+    "expand_10_2026_12_29": "2026-12-29, the maintainer (#479, directive 'Expand to 10 Tasks'): continue with ten tasks on Roz Gate v2.29.0, an exploratory evaluation of three questions (H1 B vs A, H2 C vs B, H3 C's cost), not a significance study. Keep SWECLAR-013, -005 and -020 and add SWECLAR-035, -021, -038, -002, -074, -050 and -009 at the pinned upstream, screened privately by the #476 standard for material issues only, with no acceptance test read; a material defect is reported before execution, never replaced silently, and no task-specific scoring exception is added. Revision 7's method is kept except the plugin and the tasks: the same arms, models, prompts, policies, stop boundaries, isolation, artifact contracts, rubric, judgment semantics, history and usage collection, question limit 8, k = 1. 31 new runs: the seven new tasks under all four arms and arm C again for the three kept tasks; the nine arm A, B and O runs of attempt 4 and their judgments are reused, attempt 4's arm C runs and 09-SWECLAR-005-C-r2 are kept apart from the ten-task comparison. The existing seeded scheduling method. Per-run limits unchanged; aggregate limits proposed for the 31 runs; incremental budget USD 120 (about USD 79 expected). A new execution freeze; no live model call before the maintainer's explicit approval, after which the whole approved schedule runs unless an existing stop condition fires. No selective retry, no prompt or judge change. Result summaries are published under results/; restricted benchmark material and private execution evidence stay outside the repository."
   }
 }

@@ -228,6 +228,19 @@ class TestTaskSelection(Case):
         self.freeze()
         self.assertEqual(self.problems(), ["task-selection.json does not name 3 distinct tasks"])
 
+    def test_a_task_s_own_arms_that_are_not_the_design_s(self):
+        for arms in ([], ["C", "C"], ["C", "X"]):
+            with self.subTest(arms=arms):
+                self.setUp()
+                self.edit(self.NAME, lambda d: d["tasks"][0].update(arms=arms))
+                self.freeze()
+                problem = f"{self.NAME} gives FIXTURE-1 arms that are not the design's"
+                self.assertIn(problem, self.problems())
+        self.setUp()
+        self.edit(self.NAME, lambda d: d["tasks"][0].update(arms=["C"]))
+        self.freeze()
+        self.assertEqual(self.problems(), [])
+
     def test_at_another_upstream_commit(self):
         self.edit(self.NAME, lambda d: d.update(upstream_commit="2" * 40))
         self.freeze()
@@ -331,6 +344,28 @@ class TestSchedule(Case):
         a = spec_eval.schedule("fixture-seed", self.TASKS, ["A", "B", "C", "O"], 1)
         b = spec_eval.schedule("fixture-seed", self.TASKS[::-1], ["O", "C", "B", "A"], 1)
         self.assertEqual(a, b)
+
+    def test_a_task_with_its_own_arms_runs_those_only(self):
+        both = {"FIXTURE-1": ["C"], "FIXTURE-2": list("ABCO"), "FIXTURE-3": ["A", "O"]}
+        plan = spec_eval.schedule("fixture-seed", self.TASKS, both, 1)
+        self.assertEqual(
+            sorted((e["task"], e["arm"]) for e in plan),
+            sorted((t, a) for t in self.TASKS for a in both[t]),
+        )
+        self.assertEqual([e["pos"] for e in plan], list(range(1, 8)))
+        # the blocks' order and each block's arm order are the seed's, as with one list
+        full = spec_eval.schedule("fixture-seed", self.TASKS, ["A", "B", "C", "O"], 1)
+        self.assertEqual(
+            [(e["task"], e["arm"]) for e in plan],
+            [(e["task"], e["arm"]) for e in full if e["arm"] in both[e["task"]]],
+        )
+        # planned() reads a task's own arms from the selection
+        self.edit("task-selection.json", lambda d: d["tasks"][0].update(arms=["C"]))
+        self.freeze()
+        design = json.loads(self.path.read_text())["design"]
+        self.assertEqual(len(design["schedule"]), 9)
+        self.assertEqual([r[3:] for r in design["schedule"] if "FIXTURE-1" in r],
+                         ["FIXTURE-1-C-r1"])  # fmt: skip
 
     def test_frozen_schedule_of_the_fixture(self):
         design = json.loads(self.path.read_text())["design"]
@@ -1406,20 +1441,36 @@ class TestCommittedManifest(unittest.TestCase):
         problems, _ = spec_eval.frozen_problems(self.manifest, CODE)
         self.assertEqual(problems, [])
 
-    def test_design_is_three_tasks_four_arms_once(self):
+    def test_design_is_ten_tasks_thirty_one_runs_once(self):
         d = self.manifest["design"]
         self.assertEqual(
-            (d["tasks_count"], d["arms"], d["repetitions"]), (3, ["A", "B", "C", "O"], 1)
+            (d["tasks_count"], d["arms"], d["repetitions"], d["runs"]),
+            (10, ["A", "B", "C", "O"], 1, 31),
         )
-        self.assertEqual(d["runs"], d["tasks_count"] * len(d["arms"]) * d["repetitions"])
+        # revision 8: the three kept tasks run arm C only, the seven new ones all four
+        self.assertEqual(len(d["schedule"]), d["runs"])
+        self.assertEqual(3 * 1 + 7 * len(d["arms"]), d["runs"])
 
     def test_the_limits_are_approved(self):
         limits = json.loads((CODE / self.manifest["limits"]["file"]).read_text())
-        self.assertTrue(limits["approved_by"].startswith("Paul Liang, 2026-12-28"))
+        self.assertTrue(limits["approved_by"].startswith("Paul Liang, 2026-12-29"))
         digest = spec_eval.protocol_digest(self.manifest, CODE)
         self.assertEqual(digest, self.manifest["protocol_freeze"]["protocol_digest"])
         # every value is set and both approvals stand
         self.assertEqual(spec_eval.refusal(self.manifest, limits, {}, digest), [])
+        # the per-run limits are revision 7's
+        self.assertEqual(
+            {k: limits[k] for k in ("process_timeout_seconds", "run_wall_seconds",
+                                    "client_questions_per_run", "supervisor_revisions_per_reply",
+                                    "recommendation_requests_per_question", "arm_b_turns_per_run",
+                                    "arm_c_rounds_per_run", "judgment_timeout_seconds",
+                                    "infrastructure_retries_per_run")},
+            {"process_timeout_seconds": 1800, "run_wall_seconds": 7200,
+             "client_questions_per_run": 8, "supervisor_revisions_per_reply": 2,
+             "recommendation_requests_per_question": 1, "arm_b_turns_per_run": 10,
+             "arm_c_rounds_per_run": 14, "judgment_timeout_seconds": 900,
+             "infrastructure_retries_per_run": 0},
+        )  # fmt: skip
 
     def test_the_container_settings_are_the_accepted_ones(self):
         c = self.manifest["containers"]
@@ -1434,6 +1485,20 @@ class TestCommittedManifest(unittest.TestCase):
                         "3ad0dfe71748b081b32ff4ccdec0d9",
                         "SWECLAR-020": "sha256:10af7ad03e112f7d91118db17e859f86ca"
                         "2694afa2fd5e8367b003137bbdc49c",
+                        "SWECLAR-035": "sha256:77dea0f092394743b1620c3c714af5a398"
+                        "7317cbb447350571168e0eeef5caef",
+                        "SWECLAR-021": "sha256:3f494226009ed09ca529b1c42f2c78330265"
+                        "e93cc9f405bb0426d8945a2adf30",
+                        "SWECLAR-038": "sha256:14c9068b93a1d4b368e0a8951588b4c1eb7c"
+                        "8ea3f1c8552efe20f025d9400aa9",
+                        "SWECLAR-002": "sha256:9a6fc9228fe6ef6af61b5fd2d0bd66e8eb85"
+                        "c81db6fd5e4e6907888202f0bbdd",
+                        "SWECLAR-074": "sha256:bd7794771844cb00dc72203e2d4b8b358ae3"
+                        "91e756425d0e75abb97da95580d8",
+                        "SWECLAR-050": "sha256:4e1a4bdc534c87934692d911aabb19c1bd18"
+                        "b027917b0a49bc5589f76a810597",
+                        "SWECLAR-009": "sha256:39dbbdfd2ade74b7fffbd925318662b9039d"
+                        "0c6199a0afb06d397af62986d742",
                     },
                     "cli": ["claude"],
                     "extra_args": ["--dangerously-skip-permissions"],
@@ -1465,11 +1530,12 @@ class TestCommittedManifest(unittest.TestCase):
             ["claude-sonnet-5-5", "gpt-6-sol"],
         )
 
-    def test_arm_c_runs_the_plugin_at_v2_27_0_and_nothing_of_the_forge(self):
+    def test_arm_c_runs_the_plugin_at_v2_29_0_and_nothing_of_the_forge(self):
         plugin = self.manifest["pins"]["plugin"]
+        # revision 8: the tag's merge commit, not a later main
         self.assertEqual(
             (plugin["version"], plugin["tag"], plugin["commit"]),
-            ("2.27.0", "v2.27.0", "cc1145646e673ea2dbff890fe19e93544ed3f20d"),
+            ("2.29.0", "v2.29.0", "895c54fb146d4876bb10e360c93cd61f49f4e1d1"),
         )
         frozen = self.manifest["frozen_files"]
         for name in ("rubric-v0.md", "judge.py", "arms.py", "drive_c.py", "native.py"):
@@ -1492,12 +1558,12 @@ class TestCommittedManifest(unittest.TestCase):
 
     def test_the_execution_freeze_is_established_and_approved(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
-        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 7)
+        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 8)
         execution = self.manifest["execution_freeze"]
         self.assertEqual(
             (
                 execution["state"],
-                execution["approved_by"].startswith("Paul Liang, 2026-12-28"),
+                execution["approved_by"].startswith("Paul Liang, 2026-12-29"),
                 execution["protocol_revision"],
                 execution["protocol_digest"],
                 execution["runtime_digest"],
@@ -1505,7 +1571,7 @@ class TestCommittedManifest(unittest.TestCase):
             (
                 "established",
                 True,
-                7,
+                8,
                 spec_eval.protocol_digest(self.manifest, CODE),
                 spec_eval.runtime_digest(self.manifest),
             ),
@@ -1514,9 +1580,15 @@ class TestCommittedManifest(unittest.TestCase):
     def test_the_task_selection_is_approved_and_frozen_over(self):
         self.assertEqual(spec_eval.selection_problems(self.manifest, CODE), [])
         selection = json.loads((CODE / "task-selection.json").read_text())
+        kept = ["SWECLAR-013", "SWECLAR-005", "SWECLAR-020"]
+        new = ["SWECLAR-035", "SWECLAR-021", "SWECLAR-038", "SWECLAR-002", "SWECLAR-074",
+               "SWECLAR-050", "SWECLAR-009"]  # fmt: skip
+        self.assertEqual([t["id"] for t in selection["tasks"]], kept + new)
         self.assertEqual(
-            [t["id"] for t in selection["tasks"]], ["SWECLAR-013", "SWECLAR-005", "SWECLAR-020"]
+            {t["id"]: t.get("arms") for t in selection["tasks"]},
+            {**{k: ["C"] for k in kept}, **{n: None for n in new}},
         )
+        self.assertTrue(selection["approved_by"].startswith("Paul Liang, 2026-12-29"))
         self.assertEqual(
             [(e["task"], e["unit"], e["kind"], e["judgment"]) for e in selection["judgment_scope"]],
             [
@@ -1524,7 +1596,11 @@ class TestCommittedManifest(unittest.TestCase):
                 ("SWECLAR-020", "RU-004", "known_tension", "normal"),
             ],
         )
-        self.assertEqual(len(self.manifest["design"]["schedule"]), 12)
+        schedule = self.manifest["design"]["schedule"]
+        self.assertEqual(len(schedule), 31)
+        self.assertEqual(
+            sorted(r[3:] for r in schedule if r[3:14] in kept), sorted(f"{k}-C-r1" for k in kept)
+        )
 
 
 # a stand-in for `docker` on PATH: its argv, one JSON line each, into STUB_LOG
