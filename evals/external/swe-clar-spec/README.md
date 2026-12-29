@@ -202,6 +202,8 @@ checked.
   8): § Revision 8.
 - **Interpreter bytecode is not a workspace change** (2026-12-29,
   `bytecode_rule_2026_12_29`, revision 9): § Revision 9.
+- **Parallel execution** (2026-12-29, `parallel_2026_12_29`, revision 9):
+  § Parallel execution (revision 9).
 
 ## Revision 8: the ten-task expansion (2026-12-29)
 
@@ -268,6 +270,50 @@ the candidate ran the starter's Python, which wrote
   digest is revision 8's. Judgments made under revision 8 (runs 01, 03 and
   04) are kept; `report` tallies only judgments made under the approval in
   force, so the ten-task report is built from the sealed records.
+
+### Parallel execution (revision 9)
+
+The maintainer's ruling of 2026-12-29 (`parallel_2026_12_29`): the runs
+still to be made are run several at once. Its values are in `limits.json`
+(`workers`, `disk_floor_gib`, `reservation`), so they are in the protocol
+digest.
+
+- **`workers` 8 runs at once, started in the schedule's order.** `generate`
+  without `--run`, when `workers` is more than 1, starts the first run not
+  sealed, then the next each time one ends (`spec_eval.parallel`). Each run
+  has its own containers, networks and directory, as before; nothing is
+  shared but the outside network the doors use. `--run` is unchanged: one
+  run, by itself, in the schedule's order.
+- **A run is admitted only if every aggregate holds with what is in
+  flight** (`spec_eval.admit`). The sealed runs and judgments are counted
+  as `budget` counts them; each run and judgment in flight adds its worst
+  case (`ledger.worst_case`) to the counts and the time, and its
+  reservation to the two usage limits: candidate USD C 8.50 (the observed
+  maximum is 7.31), A, B and O 0.50 each; evaluator tokens C 300,000, A, B
+  and O 60,000 each, a judgment 60,000 (the observed maximum is about
+  27,000). What is spent, plus every reservation in flight, plus this run's,
+  must stay within the limit. A run or judgment in flight is not sealed and
+  is passed over by the ledger (`ledger.calls`); any other directory that is
+  not as sealed still makes it unreadable.
+- **The disk floor is checked before each admission**: the data volume
+  under `--out` must have `disk_floor_gib` (30) GiB free or more.
+- **Each run is judged as soon as it is sealed**, beside the runs still in
+  flight, by `judge`'s rule: `--explicit` when it did not complete; a
+  `boundary_violation`, or a run with no specification, is not judged. A
+  judgment is admitted as a run is.
+- **A stop admits nothing more.** The stop conditions are those of the
+  sequential walk: an integrity violation, a run that ends
+  `infrastructure`, a judge's call that is an integrity violation, a run
+  or judgment not admitted, or a failed cleanup. Once one is met no run
+  and no judgment is started; the runs in flight finish and are sealed,
+  and a run sealed after the stop is judged later with `judge`. A rate
+  limit or an overload from either provider (HTTP 429, overloaded) is an
+  infrastructure failure under the existing rules: not retried, and the
+  run ends as it would alone.
+- **Overlap is recorded.** Each start and end of a run or a judgment is a
+  line of `parallel.jsonl` under `--out`, with its time and what was in
+  flight. A run's wall-clock time is then measured under contention with
+  the runs beside it, and a report that compares wall-clock times says so.
 
 ## Attempt 1 (2026-12-20, aborted)
 
