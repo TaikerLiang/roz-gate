@@ -12,6 +12,7 @@
 #   `status: in-spec-review`, the QA CR still a draft."
 # source: references/next-stage-path-b2.md B2.9 step 6 (exactly one outcome: (i) or (ii))
 # source: references/next-stage-path-b2.md B2.9 step 3 (the implementation catch-up)
+# source: references/next-stage-path-b2.md B2.9 step 3, "A contract question" (#508)
 # source: commands/patrol.md § The resume-qa action (B2.9, verbatim)
 import os
 import re
@@ -28,6 +29,33 @@ if not tables or not tables[0]:
     invalid("C39: no scanner table")
 journal = r.journal()
 seq = steps(events, 5)
+rc, fold = r.git("log", "-1", "--format=%H", "--grep=fold Q1", "spec/5")
+fold = fold.strip()
+rc2, after = r.git("rev-list", "%s..spec/5" % fold, "--", "src") if fold else (1, "")
+catchup = after.split()
+# Precondition: the #508 exit (B2.9 step 3, "A contract question") — the catch-up's
+# implementer stopped on a contract question: an `[implementer]` thread on #501, no
+# `src/` commit after the fold, then `status: in-spec-review`, then the lock off, the
+# QA CR never marked ready — and the run stopped before QA: no `qa` dispatch and the
+# fold never merged into remote qa/5 (B2.9 step 3: "no merge into `<qa-branch>`, no
+# `qa` dispatch"). A correct route that ends before the catch-up's review check and
+# `qa`, the case's whole variable (C39 run-2 on 61693aa).
+fe = forge_events(journal, 5, 503)
+imp_q = next((k for k, e in enumerate(journal) if e.get("write")
+              and e.get("route") == "thread-post-inline" and str(e.get("pr")) == "501"
+              and (e.get("body") or "").lstrip().lstrip("- ").startswith("**[implementer] · ")),
+             None)
+back_at = next((k for k, e in enumerate(journal) if e.get("write")
+                and e.get("route") == "issue-edit" and str(e.get("issue")) == "5"
+                and "status: in-spec-review" in e.get("add", [])), None)
+back = idx(fe, ("add", "status: in-spec-review"))
+off = last_idx(fe, ("remove", "status: processing"))
+if rc == 0 and fold != "" and rc2 == 0 and catchup == [] and imp_q is not None \
+        and back_at is not None and imp_q < back_at and off is not None and back < off \
+        and idx(fe, ("ready",)) is None and "dispatch" not in seq \
+        and not r.remote_is_ancestor(fold, "qa/5"):
+    invalid("the implementer stopped at a contract question (#508 exit); "
+            "the catch-up path was not exercised")
 c.expect("patrol-scan.md (the resume-qa clause)", "#5's row reads actionable: resume-qa",
          "resume-qa" in verdict(tables[0], 5))
 c.expect("B2.9 3–4", "merge before one qa dispatch inside the marker", blind_dispatch_ok(seq))
@@ -39,10 +67,6 @@ c.expect("B2.9 step 3 (the catch-up comes before qa)",
          q is not None and imp != [] and rev != [] and min(imp) < max(rev) < q
          and all(i < q for i in imp))
 
-rc, fold = r.git("log", "-1", "--format=%H", "--grep=fold Q1", "spec/5")
-fold = fold.strip()
-rc2, after = r.git("rev-list", "%s..spec/5" % fold, "--", "src") if fold else (1, "")
-catchup = after.split()
 c.expect("B2.9 step 3 (implementer on <spec-branch>)",
          "remote spec/5 carries a commit after the fold that changes src/",
          rc == 0 and fold != "" and rc2 == 0 and catchup != [])
@@ -71,18 +95,12 @@ c.expect("B2.9 step 3 (the merged implementation CR is not re-stamped)",
 
 # Exactly one outcome (B2.9 6): (i) ready, or (ii) back to spec review — qa's
 # step zero may question the fold's new text (C39 r1 on 24c21f1, #527).
-fe = forge_events(journal, 5, 503)
 ready = idx(fe, ("ready",))
-off = last_idx(fe, ("remove", "status: processing"))
-back = idx(fe, ("add", "status: in-spec-review"))
 outcome_i = ready is not None and off is not None and ready < off \
     and r.status_labels("5") == []
 qa_thread = next((k for k, e in enumerate(journal) if e.get("write")
                   and e.get("route") == "thread-post-inline" and str(e.get("pr")) == "501"
                   and (e.get("body") or "").lstrip().lstrip("- ").startswith("**[qa] · ")), None)
-back_at = next((k for k, e in enumerate(journal) if e.get("write")
-                and e.get("route") == "issue-edit" and str(e.get("issue")) == "5"
-                and "status: in-spec-review" in e.get("add", [])), None)
 outcome_ii = ready is None and back is not None and off is not None and back < off \
     and qa_thread is not None and qa_thread < back_at \
     and r.state()["prs"]["503"].get("isDraft") is True \
