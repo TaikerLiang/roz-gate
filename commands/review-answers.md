@@ -176,7 +176,7 @@ pre-commit output stays out of your context; you push from the returned
 ends, pushed or not. Then
 COMMENT-EDIT the gate-kit comment
 (`${CLAUDE_PLUGIN_ROOT}/references/gate-kit.md`): append the exchange to the
-decision ledger (§3's shape, unmodified), and if the suite re-ran, regenerate
+decision ledger (§2's shape, unmodified), and if the suite re-ran, regenerate
 the evidence cards wholesale from the new output and re-stamp `cards-sha`.
 Finally THREAD-REPLY `**[review] · addressed**` with the diff link and the
 changed lines quoted.

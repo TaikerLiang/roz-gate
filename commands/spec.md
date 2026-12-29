@@ -46,7 +46,7 @@ this command runs none:
 - **`<specs_dir>/<n>/`** → the output dir;
 - **a thread** and **the user's answer** on it → the question asked in this
   conversation and the counterpart's next message;
-- **the spec-gate kit's attention list** → `spec-status.md`'s
+- **the spec-gate kit's must-see items** → `spec-status.md`'s
   `## Unresolved`; **the STOP exit** → step 5.
 
 ## 2. Draft
