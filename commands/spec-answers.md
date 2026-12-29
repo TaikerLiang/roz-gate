@@ -184,9 +184,9 @@ COMMENT-EDIT the spec CR's gate-kit comment
 entry per folded thread — the question, **the user's answer quoted
 verbatim**, and **the fold** (the spec text that resulted, quoted with its
 link); anything the folding agent wrote beyond the literal answer is marked
-*interpretation:*. Refresh the attention list (a re-folded rule sorts under
-"changed after your ruling"). Kit comment missing (pre-1.10.0 CR) → skip,
-note it in the report.
+*interpretation:*. Refresh the issue-delta's must-see items (a re-folded
+rule sorts under "changed after your ruling"). Kit comment missing
+(pre-1.10.0 CR) → skip, note it in the report.
 
 ## 7. Promote when fully answered
 Re-check the CR's threads. If **every** thread is resolved, the next step

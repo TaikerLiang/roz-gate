@@ -72,8 +72,9 @@ A3 already shaped it).
 ### A6b. Post the spec-gate kit
 Assemble the **spec-gate kit** per
 `${CLAUDE_PLUGIN_ROOT}/references/gate-kit.md` (blind-spot header,
-attention list, issue-delta, decision ledger — ledger entries exist only
-if intake carried rulings) and post it as **one top-level comment** on
+issue-delta topped by its must-see items, decision ledger — ledger
+entries exist only if intake carried rulings) and post it as **one
+top-level comment** on
 the spec CR. This comment is the kit's permanent home — every later
 update edits it in place (COMMENT-EDIT), never posts a sibling.
 

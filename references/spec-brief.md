@@ -118,7 +118,7 @@ Base everything strictly on the issue body. Per the workflow's stage (2):
   {observable / observable via `<control point>` / limitation: `<why>`}.
   A gap found here is a port fix on the spot; a **limitation is a verdict
   exemption**, and the implementer never grants its own: every
-  limitation row is surfaced on the spec-gate kit's attention list for
+  limitation row is surfaced on the spec-gate kit's must-see items for
   the gate holder to countersign. This table is what test-spec.md's
   "not testable through the port" section verifies at (4) instead of
   discovering.

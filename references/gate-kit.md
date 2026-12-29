@@ -41,9 +41,17 @@ never posted into a review thread):
 
 ## Sections
 
-**1. Attention list** — the top of the kit: the highest-sorted 2–3 items
-as named judgment calls, then the full list in spec order below the
-fold. **Sort, never filter**, on computed properties only — never the
+**1. Issue-delta** — instead of a summary (a summary of the spec, made
+from the spec, by its authors, cannot reveal drift from the *ask*):
+computed from provenance against the issue's acceptance criteria —
+*"You asked for X (AC quoted verbatim). The spec commits to X, adds
+these N rules you didn't ask for (`(from Q<j>)` / `(assumed)` — quoted),
+and drops this one you did (AC with no covering rule)."*
+
+The section opens, above the fold and before the delta, with **what
+you must see before approving**: every item of the kinds below, each
+quoted verbatim with its link.
+**Sort, never filter**, on computed properties only — never the
 assembler's confidence, and the word "mechanical" never appears
 ("not flagged" is the honest weaker claim). Sort keys, in order:
 
@@ -62,19 +70,9 @@ assembler's confidence, and the word "mechanical" never appears
 3. scenarios the technical-spec §5 observability walk marks
    **limitation** — each is a verdict exemption, and the implementer
    never grants its own: it stands only once the holder has seen it
-   here;
-4. rules/scenarios in coverage buckets *not covered* or *partial*;
-5. rules carrying weak-assertion findings from the fidelity review (5q);
-6. everything else, spec order, below the fold.
+   here.
 
-**2. Issue-delta** — instead of a summary (a summary of the spec, made
-from the spec, by its authors, cannot reveal drift from the *ask*):
-computed from provenance against the issue's acceptance criteria —
-*"You asked for X (AC quoted verbatim). The spec commits to X, adds
-these N rules you didn't ask for (`(from Q<j>)` / `(assumed)` — quoted),
-and drops this one you did (AC with no covering rule)."*
-
-**3. Decision ledger** — one entry per ruled question: the question
+**2. Decision ledger** — one entry per ruled question: the question
 (one line), **the holder's answer quoted verbatim**, and **the fold** —
 the spec text that resulted, quoted verbatim with its link. Anything the
 folding agent wrote beyond the literal answer is marked distinctly:
@@ -89,7 +87,7 @@ raised questions of its own says so in its entry — each new `Q<k>`, and
 whether it was posted or `· deferred` (#206) — so the ledger shows where
 a ruling bred the next question.
 
-**4. Evidence cards** *(final kit only — they need a verdict to exist)* —
+**3. Evidence cards** *(final kit only — they need a verdict to exist)* —
 one card per scenario, grouped into **four buckets** so absence of
 evidence is a visible item: **covered · partial · not covered ·
 cannot-be-covered-black-box** (bucket membership from the trace-marker
@@ -123,7 +121,7 @@ assertion only."* Target rendering where output allows: observed values
 substituted inline into the scenario sentence, expected-vs-actual in
 place, detail collapsed behind `<details>`.
 
-**5. Since-you-approved diff** *(final kit only)* — the approved SHA is
+**4. Since-you-approved diff** *(final kit only)* — the approved SHA is
 stamped into the kit when Path B starts (the gate label is the approval
 of `<spec-branch>` at that commit). At finalize:
 `git diff <approved-sha>..HEAD -- <specs_dir>/<n>/`, **each hunk
