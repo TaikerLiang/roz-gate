@@ -1639,13 +1639,20 @@ class TestCommittedManifest(unittest.TestCase):
         self.assertEqual(len(d["schedule"]), d["runs"])
         self.assertEqual(3 * 1 + 7 * len(d["arms"]), d["runs"])
 
-    def test_the_limits_are_approved(self):
+    def test_the_limits_are_proposed_not_approved(self):
         limits = json.loads((CODE / self.manifest["limits"]["file"]).read_text())
-        self.assertTrue(limits["approved_by"].startswith("Paul Liang, 2026-12-29"))
+        self.assertEqual(limits["approved_by"], "")
         digest = spec_eval.protocol_digest(self.manifest, CODE)
         self.assertEqual(digest, self.manifest["protocol_freeze"]["protocol_digest"])
-        # every value is set and both approvals stand
-        self.assertEqual(spec_eval.refusal(self.manifest, limits, {}, digest), [])
+        # every value is set: only the two approvals are missing
+        self.assertEqual(
+            spec_eval.refusal(self.manifest, limits, {}, digest),
+            [
+                "execution manifest freeze is not approved: approved_by is empty",
+                "limits are proposed, not approved: approved_by is empty",
+            ],
+        )
+        self.assertEqual(limits["workers"], 4)  # revision 10
         # the per-run limits are revision 7's
         self.assertEqual(
             {k: limits[k] for k in ("process_timeout_seconds", "run_wall_seconds",
@@ -1744,27 +1751,28 @@ class TestCommittedManifest(unittest.TestCase):
                 if (CODE / beside).is_file():
                     self.assertIn(beside.as_posix(), frozen, f"{rel} imports {module}")
 
-    def test_the_execution_freeze_is_established_and_approved(self):
+    def test_the_execution_freeze_is_established_and_not_approved(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
-        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 9)
+        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 10)
         execution = self.manifest["execution_freeze"]
         self.assertEqual(
             (
                 execution["state"],
-                execution["approved_by"].startswith("Paul Liang, 2026-12-29"),
+                execution["approved_by"],
                 execution["protocol_revision"],
                 execution["protocol_digest"],
                 execution["runtime_digest"],
             ),
             (
                 "established",
-                True,
-                9,
+                "",
+                10,
                 spec_eval.protocol_digest(self.manifest, CODE),
                 spec_eval.runtime_digest(self.manifest),
             ),
         )
-        # revision 9 carries revision 8's four sealed runs, by revision 8's digests
+        # revision 10 carries revision 8's four sealed runs and revision 9's
+        # thirteen, each by the digests they were generated under
         self.assertEqual(
             execution["carries"],
             [
@@ -1775,7 +1783,15 @@ class TestCommittedManifest(unittest.TestCase):
                     "runtime_digest": "aaa42b9a6109f4cb3a16b45569b780e8f86eaab6"
                     "96d265ddf70090536f463cce",
                     "runs": self.manifest["design"]["schedule"][:4],
-                }
+                },
+                {
+                    "protocol_revision": 9,
+                    "protocol_digest": "387f1c4e9410167c691dbbd1d6c62bf670ecd385"
+                    "f2e93ebba44d9f6621b0dea6",
+                    "runtime_digest": "aaa42b9a6109f4cb3a16b45569b780e8f86eaab6"
+                    "96d265ddf70090536f463cce",
+                    "runs": self.manifest["design"]["schedule"][4:17],
+                },
             ],
         )
 

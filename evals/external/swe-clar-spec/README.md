@@ -5,12 +5,14 @@ third-party task four ways, and an independent evaluator reads each one
 against the task's reference requirements. Nothing is implemented and no
 acceptance test is run.
 
-**Revision 9 is not approved.** Attempt 4, on revision 7, ran the 12-run
+**Revision 10 is not approved.** Attempt 4, on revision 7, ran the 12-run
 pilot and one supplementary run; its results are in `results/`. The
 protocol is frozen at revision 8, the ten-task expansion on Roz Gate
 v2.29.0 (§ Revision 8), ran runs 01 to 04 and paused; revision 9 stops
-counting interpreter bytecode as a workspace change (§ Revision 9). The
-protocol is frozen at revision 9; the execution manifest freeze is
+counting interpreter bytecode as a workspace change and runs the rest in
+parallel (§ Revision 9), and stopped after run 17 on the host's Docker
+network pool; revision 10 runs four at once (§ Revision 10). The
+protocol is frozen at revision 10; the execution manifest freeze is
 established and not approved (§ Two freezes). Attempt 1, on revision 4, was
 aborted (§ Attempt 1); attempts 2 and 3, on revision 5, did not complete
 (§ Attempt 2, § Attempt 3). Revision 6 runs arm C on the plugin's
@@ -56,7 +58,7 @@ frozen `../hil-bench/` (#439) and `../swe-clar/` (#464).
 | freeze | state | what it fixes | who makes it |
 |---|---|---|---|
 | **protocol freeze** | established, `protocol_revision` 9 | the pins (the plugin at `v2.29.0` among them), the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the arms and arm C's driver, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, the ledger, history, report and payload modules, the version check's CLIs), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision. Since revision 6 the holder, `arm_c_config.json`, #439's holder, forge server and client, `submit.py`, `askhuman.py` and the replay forge stub are not frozen: arm C runs none of them | `spec_eval.py freeze` writes the hashes; `check` verifies them |
-| **execution manifest freeze** | **established, not approved**: it names revision 9's protocol digest and runtime digest (the candidate `claude-sonnet-5-5`), and carries revision 8's four sealed runs (`carries`); its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
+| **execution manifest freeze** | **established, not approved**: it names revision 10's protocol digest and runtime digest (the candidate `claude-sonnet-5-5`), and carries revision 8's four sealed runs and revision 9's thirteen (`carries`); its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
 
 The protocol freeze says what would be run. It authorizes nothing. A later PR
 that changes a frozen file, the selection or the limits raises
@@ -88,7 +90,7 @@ complete (all four PRs); a live preflight, itself separately approved, has
 verified the models and both CLIs; every limit has a value and is approved;
 and the maintainer formally approves the manifest at a named protocol
 revision, protocol digest and runtime digest. Until then `generate` and
-`judge` refuse. It is established with revision 9's digests and an
+`judge` refuse. It is established with revision 10's digests and an
 empty `approved_by`, as are the limits': `generate` refuses on those two
 (`execution manifest freeze is not approved`, `limits are proposed`) and,
 until a live call confirms it, on the candidate model (`candidate model is
@@ -204,6 +206,8 @@ checked.
   `bytecode_rule_2026_12_29`, revision 9): § Revision 9.
 - **Parallel execution** (2026-12-29, `parallel_2026_12_29`, revision 9):
   § Parallel execution (revision 9).
+- **Four workers** (2026-12-29, `workers_4_2026_12_29`, revision 10):
+  § Revision 10.
 
 ## Revision 8: the ten-task expansion (2026-12-29)
 
@@ -278,7 +282,8 @@ still to be made are run several at once. Its values are in `limits.json`
 (`workers`, `disk_floor_gib`, `reservation`), so they are in the protocol
 digest.
 
-- **`workers` 8 runs at once, started in the schedule's order.** `generate`
+- **`workers` runs at once (8 in revision 9, 4 in revision 10), started
+  in the schedule's order.** `generate`
   without `--run`, when `workers` is more than 1, starts the first run not
   sealed, then the next each time one ends (`spec_eval.parallel`). Each run
   has its own containers, networks and directory, as before; nothing is
@@ -314,6 +319,25 @@ digest.
   line of `parallel.jsonl` under `--out`, with its time and the runs and
   judgments in flight. A run's wall-clock time is then measured under contention with
   the runs beside it, and a report that compares wall-clock times says so.
+
+## Revision 10: four workers (2026-12-29)
+
+Revision 9's parallel run (`go` at 8d42e57) stopped after run 17. Each
+container has an internal network of its own (A and O runs one, B and C
+runs two, a judgment one), and the host's Docker address pools, shared
+with other projects, had 17 networks free: with 8 runs and 5 judgments in
+flight, run 12's judgment and run 17's evaluator could not create theirs,
+and run 17 ended `infrastructure`. Runs 06 and 15 ended `infrastructure`
+when the evaluator's account ran out of credit.
+
+- **`workers` is 4** (`limits.json`; the maintainer's ruling
+  `workers_4_2026_12_29`): at most 8 networks for runs, leaving 9 for
+  judgments, of which about 4 are in flight at once (a judgment takes 15 to
+  30 s, the fastest run about 50 s). Nothing else changes.
+- **Revision 9's sealed runs are carried**, as revision 8's are: the
+  execution freeze's `carries` names revision 9's protocol and runtime
+  digests and its runs 05 to 17, and the schedule resumes at run 18 under
+  the same `--out`. The runtime digest is revision 8's and 9's.
 
 ## Attempt 1 (2026-12-20, aborted)
 
