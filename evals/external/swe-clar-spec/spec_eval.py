@@ -58,8 +58,11 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -148,8 +151,9 @@ def planned(manifest, selection):
 def protocol_digest(manifest, base):
     """One sha256 over everything the protocol freeze fixes, computed from the
     files as they are now: the revision, the pins, the task selection, the
-    schedule that follows from it, every frozen file and the limits (without
-    `approved_by`).
+    schedule that follows from it, every frozen file, the limits (without
+    `approved_by`) and, revision 9, the runs the execution freeze carries
+    from an earlier revision with the digests recorded for them.
     An execution approval names this digest, so it cannot outlive a change."""
     d = manifest["design"]
     path = base / d["task_selection"]["file"]
@@ -162,6 +166,10 @@ def protocol_digest(manifest, base):
         "schedule": planned(manifest, selection) if selection else None,
         "frozen_files": {name: sha256(base / name) for name in manifest["frozen_files"]},
         "limits": limits_sha256(limits),
+        "carries": [
+            {k: c[k] for k in ("protocol_revision", "protocol_digest", "runtime_digest", "runs")}
+            for c in manifest.get("execution_freeze", {}).get("carries", [])
+        ],
     }
     return hashlib.sha256(canonical(fixed)).hexdigest()
 
@@ -486,12 +494,15 @@ def stopped(run_id, violations):
     return f"generate stopped: {run_id} records an integrity violation: {said}"
 
 
-def standing(run_dir, run_id, current):
+def standing(run_dir, run_id, current, carried=()):
     """Why a sealed run of the schedule stops it, or None. The schedule's
     order is frozen: a run is started only when every run before it stands
     sealed and unchanged, is the run its directory is named for, was
     generated under the protocol and runtime configuration in force
-    (`current`: `meta`), and records no integrity violation."""
+    (`current`: `meta`), and records no integrity violation. A run the
+    execution freeze carries from an earlier revision (`carried`: its
+    `carries`, each the revision, both digests and the run ids it names)
+    stands too when it was generated under exactly that entry's (revision 9)."""
     changed = bundle.verify(run_dir)
     if changed:
         return f"generate stopped: {run_id} is not as it was sealed: " + "; ".join(changed)
@@ -500,22 +511,24 @@ def standing(run_dir, run_id, current):
         return f"generate stopped: the directory of {run_id} holds another run"
     path = run_dir / "manifest.json"
     recorded = json.loads(path.read_text()) if path.is_file() else {}
-    for key in ("protocol_revision", "protocol_digest", "runtime_digest"):
-        if recorded.get(key) is None or recorded[key] != current[key]:
-            return (
-                f"generate stopped: {run_id} was generated under another protocol or "
-                "runtime configuration"
-            )
+    keys = ("protocol_revision", "protocol_digest", "runtime_digest")
+    held = any(run_id in c["runs"] and all(recorded.get(k) == c[k] for k in keys) for c in carried)
+    if not held and any(recorded.get(k) is None or recorded[k] != current[k] for k in keys):
+        return (
+            f"generate stopped: {run_id} was generated under another protocol or "
+            "runtime configuration"
+        )
     if outcome["integrity_violations"]:
         return stopped(run_id, outcome["integrity_violations"])
 
 
-def uncleaned(out):
+def uncleaned(out, running=()):
     """A run or judgment under `out` whose containers were not all removed
     (its `cleanup.json`), and that the maintainer has not marked resolved in
     `out/cleanup-resolved.json` (a list of those files' paths under `out`),
     as the refusal reads; None when there is none. There is no switch: the
-    maintainer removes what it names by hand, then lists it."""
+    maintainer removes what it names by hand, then lists it. A run named in
+    `running` is in flight (revision 9): what it writes is read once sealed."""
     out = Path(out)
     resolved = out / RESOLVED
     done = json.loads(resolved.read_text()) if resolved.is_file() else []
@@ -523,7 +536,7 @@ def uncleaned(out):
         out.glob("judgments/*/record/" + arms.CLEANUP)
     ):
         rel = path.relative_to(out).as_posix()
-        if rel not in done:
+        if rel not in done and path.parent.name not in running:
             left = "; ".join(json.loads(path.read_text())["left"])
             return (
                 f"{rel} records a cleanup that failed ({left}): remove what it names by "
@@ -545,6 +558,159 @@ def budget(out, what, limits):
         return f"the ledger cannot be read: {unreadable}"
 
 
+def admit(out, what, limits, running, judging):
+    """Revision 9, `workers` > 1: why the next run of arm `what`, or the next
+    `judgment`, may not start beside the runs in flight (`running`: run id to
+    arm) and the `judging` judgments in flight; None when it may. As `budget`,
+    with each run or judgment in flight counted at its worst case for the
+    counts and the time (`ledger.worst_case`), and at its `reservation` for
+    the two usage limits: what is spent, plus every reservation in flight,
+    plus this one's, must stay within each. And the free disk stays at
+    `disk_floor_gib` or above."""
+    stuck = uncleaned(out, running)
+    if stuck:
+        return stuck
+    free = shutil.disk_usage(out).free / 2**30
+    if free < limits["disk_floor_gib"]:
+        return f"free disk {free:.1f} GiB is below the {limits['disk_floor_gib']} GiB floor"
+    try:
+        table = ledger.tally(ledger.calls(out, set(running), judging), limits)
+    except ledger.Unreadable as unreadable:
+        return "the ledger cannot be read: " + str(unreadable)
+    reserve = limits["reservation"]
+    flight = [*running.values(), *["judgment"] * judging]
+    for key, row in table.items():
+        if key in ledger.USAGE:
+            usd = key == "pilot_candidate_cost_usd"
+            per = reserve["candidate_usd" if usd else "evaluator_tokens"]
+            held = sum(per.get(w, 0) for w in flight) + per.get(what, 0)
+            if row["enforced"] and row["used"] + held > row["limit"]:
+                return (
+                    f"the budget {key} would not hold: {row['used']} used + {held} reserved "
+                    f"for {len(flight)} in flight and the next {what} > {row['limit']}"
+                )
+        else:
+            row["used"] += sum(ledger.worst_case(w, limits)[0][key] for w in flight)
+    return ledger.refusal(table, what, limits)
+
+
+def parallel(args, manifest, limits, digest, selection, texts, todo):
+    """Revision 9: the runs not yet sealed (`todo`, in the schedule's order)
+    started in that order by up to `workers` at once, each judged as soon as
+    it is sealed, by `judge_run`'s rule (`--explicit` when it did not
+    complete; never a boundary violation or a run with no specification).
+    Each run is admitted by `admit`. A stop condition (an integrity
+    violation, an `infrastructure` run, a judge's integrity violation, a run
+    or judgment not admitted) admits nothing more, neither run nor judgment;
+    what is in flight finishes and is sealed. Every start and end is appended to
+    `parallel.jsonl` under `out`, with what was in flight."""
+    out = Path(args.out).resolve()
+    log = out / "parallel.jsonl"
+    out.mkdir(parents=True, exist_ok=True)
+
+    def note(event, name):
+        held = {k: sorted(v[1]["run_id"] for v in flying.values() if v[0] == k)
+                for k in ("run", "judgment")}  # fmt: skip
+        with open(log, "a") as f:
+            f.write(json.dumps({"t": time.time(), "event": event, "id": name,
+                                "runs_in_flight": held["run"],
+                                "judgments_in_flight": held["judgment"]}) + "\n")  # fmt: skip
+
+    def one_judgment(entry, record):
+        directory = judge.judge(
+            out / "runs" / entry["run_id"],
+            lambda task: task_context.load(args.upstream, task, selection),
+            manifest["pins"]["upstream"], out / "judgments",
+            judge_evaluator(manifest, os.environ), limits,
+            explicit=record["outcome"] != "completed", meta=meta(manifest, digest),
+        )  # fmt: skip
+        return json.loads((directory / "record" / "manifest.json").read_text())
+
+    pending, flying, stop = list(todo), {}, None
+    with ThreadPoolExecutor(2 * limits["workers"]) as pool:
+        while pending or flying:
+            runs = {k: v for k, v in flying.items() if v[0] == "run"}
+            while not stop and pending and len(runs) < limits["workers"]:
+                entry = pending[0]
+                judging = len(flying) - len(runs)
+                running = {v[1]["run_id"]: v[1]["arm"] for v in runs.values()}
+                why = admit(out, entry["arm"], limits, running, judging)
+                if why:
+                    stop = f"generate stopped before {entry['run_id']}: {why}"
+                    break
+                pending.pop(0)
+                runs[pool.submit(live, args, entry, manifest, limits, digest, selection, texts)] = (
+                    "run",
+                    entry,
+                )
+                flying.update(runs)
+                note("start", entry["run_id"])
+            if not flying:
+                break
+            done, _ = wait(list(flying), return_when=FIRST_COMPLETED)
+            for future in done:
+                kind, entry = flying.pop(future)[:2]
+                note(kind + " end", entry["run_id"])
+                try:
+                    result = future.result()
+                except judge.Refused as refused:
+                    print(f"{entry['run_id']} not judged: {refused}", flush=True)
+                    continue
+                except Exception as error:  # a defect: nothing more is admitted
+                    stop = stop or f"generate stopped: {entry['run_id']} {kind}: {error!r}"
+                    continue
+                if kind == "judgment":
+                    print(json.dumps({"judged": entry["run_id"], "status": result["status"]}),
+                          flush=True)  # fmt: skip
+                    if result["integrity_violation"]:
+                        stop = stop or f"judge stopped: the judge's call was a {result['error']}"
+                    continue
+                print(json.dumps({k: result[k] for k in ("run_id", "outcome", "reason")}),
+                      flush=True)  # fmt: skip
+                if result["integrity_violations"]:
+                    stop = stop or stopped(entry["run_id"], result["integrity_violations"])
+                elif result["outcome"] == "infrastructure":
+                    why = f"{entry['run_id']} ended as infrastructure ({result['reason']})"
+                    stop = stop or f"generate stopped: {why}"
+                if result["outcome"] == "boundary_violation" or not result["artifact_files"]:
+                    print(f"{entry['run_id']} not judged: {result['outcome']}", flush=True)
+                    continue
+                if stop:  # nothing new once stopped: `judge` judges it later
+                    print(f"{entry['run_id']} not judged: stopped", flush=True)
+                    continue
+                running = {v[1]["run_id"]: v[1]["arm"] for v in flying.values() if v[0] == "run"}
+                why = admit(out, "judgment", limits, running, len(flying) - len(running))
+                if why:
+                    stop = stop or f"judge stopped before {entry['run_id']}: {why}"
+                    continue
+                flying[pool.submit(one_judgment, entry, result)] = ("judgment", entry)
+                note("judgment start", entry["run_id"])
+    if stop:
+        print(stop, file=sys.stderr)
+        return 1
+    return 0
+
+
+def live(args, entry, manifest, limits, digest, selection, texts):
+    """One scheduled run, made and sealed; its record."""
+    run_dir = Path(args.out).resolve() / "runs" / entry["run_id"]
+    ctx = task_context.load(args.upstream, entry["task"], selection)
+    made = prepare(entry, manifest, limits, digest, ctx, texts, args.out, os.environ)
+
+    def evaluator(made=made):
+        made["evaluator"].start()
+        return client_adapter.Dialogue(*made["dialogue"])
+
+    # the evaluator is started and stopped inside the run, so what its
+    # removal leaves is sealed with it
+    run = {k: entry[k] for k in ("run_id", "task", "arm")}
+    return arms.run(
+        run, ctx, made["box"], made["candidate"], limits, run_dir,
+        setup=evaluator if made["evaluator"] else None,
+        teardown=made["evaluator"].stop if made["evaluator"] else None, **made["kw"],
+    )  # fmt: skip
+
+
 def generate(args, manifest, limits, digest):
     """The live path. Reached only past `refusal`. The schedule is walked in
     its order; `--run` may name only the next run that is not sealed."""
@@ -553,10 +719,14 @@ def generate(args, manifest, limits, digest):
     pins = manifest["pins"]["upstream"]["files"]
     texts = client_adapter.upstream_texts(args.upstream, pins)
     texts["clarification_system"] = arms.clarification_system(args.upstream, pins)
+    todo = []
     for entry in planned(manifest, selection):
         run_dir = Path(args.out).resolve() / "runs" / entry["run_id"]
         if (run_dir / bundle.SEAL).is_file():
-            problem = standing(run_dir, entry["run_id"], meta(manifest, digest))
+            problem = standing(
+                run_dir, entry["run_id"], meta(manifest, digest),
+                manifest["execution_freeze"].get("carries", []),
+            )  # fmt: skip
             if problem:
                 print(problem, file=sys.stderr)
                 return 1
@@ -564,6 +734,9 @@ def generate(args, manifest, limits, digest):
         if run_dir.exists():
             print(f"generate stopped: {run_dir} exists and is not sealed", file=sys.stderr)
             return 1
+        if not args.run and limits.get("workers", 1) > 1:
+            todo.append(entry)  # revision 9: started by `parallel`, below
+            continue
         if args.run not in (None, entry["run_id"]):
             print(
                 f"generate refused: --run {args.run} is not the next scheduled run, "
@@ -575,21 +748,7 @@ def generate(args, manifest, limits, digest):
         if problem:
             print(f"generate stopped before {entry['run_id']}: {problem}", file=sys.stderr)
             return 1
-        ctx = task_context.load(args.upstream, entry["task"], selection)
-        made = prepare(entry, manifest, limits, digest, ctx, texts, args.out, os.environ)
-
-        def evaluator(made=made):
-            made["evaluator"].start()
-            return client_adapter.Dialogue(*made["dialogue"])
-
-        # the evaluator is started and stopped inside the run, so what its
-        # removal leaves is sealed with it
-        run = {k: entry[k] for k in ("run_id", "task", "arm")}
-        record = arms.run(
-            run, ctx, made["box"], made["candidate"], limits, run_dir,
-            setup=evaluator if made["evaluator"] else None,
-            teardown=made["evaluator"].stop if made["evaluator"] else None, **made["kw"],
-        )  # fmt: skip
+        record = live(args, entry, manifest, limits, digest, selection, texts)
         print(json.dumps({k: record[k] for k in ("run_id", "outcome", "reason")}), flush=True)
         if record["integrity_violations"]:
             print(stopped(entry["run_id"], record["integrity_violations"]), file=sys.stderr)
@@ -604,6 +763,8 @@ def generate(args, manifest, limits, digest):
     if args.run:
         print(f"generate refused: --run {args.run}: every scheduled run is sealed", file=sys.stderr)
         return 1
+    if todo:
+        return parallel(args, manifest, limits, digest, selection, texts, todo)
     return 0
 
 
@@ -635,7 +796,7 @@ def judge_evaluator(manifest, environ, run=subprocess.run):
             left = box.stop()
             if left:
                 path = Path(work).parent / "record" / arms.CLEANUP
-                path.write_text(json.dumps({"left": left}, indent=2) + "\n")
+                bundle.write_whole(path, json.dumps({"left": left}, indent=2) + "\n")
 
     return evaluator
 

@@ -19,6 +19,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -683,6 +685,24 @@ class TestApprovalDoesNotSurviveAChange(Case):
                 change()
                 self.assertNotEqual(self.digest(), before)
 
+    def test_the_digest_moves_with_a_carried_run_or_its_digests(self):
+        carried = {"protocol_revision": 1, "protocol_digest": "a" * 64,
+                   "runtime_digest": "b" * 64, "runs": ["01-FIXTURE-2-A-r1"]}  # fmt: skip
+        self.edit("manifest.json", lambda m: m["execution_freeze"].update(carries=[carried]))
+        before = self.digest()
+        for what, change in (
+            ("a carried protocol digest", {"protocol_digest": "c" * 64}),
+            ("a carried runtime digest", {"runtime_digest": "c" * 64}),
+            ("a carried revision", {"protocol_revision": 2}),
+            ("a carried run", {"runs": ["01-FIXTURE-2-A-r1", "02-FIXTURE-1-B-r1"]}),
+        ):
+            with self.subTest(what):
+                self.edit(
+                    "manifest.json",
+                    lambda m, c=change: m["execution_freeze"].update(carries=[{**carried, **c}]),
+                )
+                self.assertNotEqual(self.digest(), before)
+
     def test_the_digest_does_not_move_with_an_approval(self):
         before = self.digest()
         self.withdraw()
@@ -995,7 +1015,7 @@ class TestEntryPoints(Case):
         spec_eval.bundle.seal(run_dir)
         return run_dir
 
-    def generate(self, run, sealed=(), only=None, budget=lambda *a: None):
+    def generate(self, run, sealed=(), only=None, budget=lambda *a: None, limits=None):
         """`spec_eval.generate` with every part that would start something
         replaced; returns (code, stderr). `self.seen` is what happened, in
         order: an evaluator's container started or removed, a run id given to
@@ -1048,7 +1068,7 @@ class TestEntryPoints(Case):
             redirect_stdout(io.StringIO()),
             redirect_stderr(io.StringIO()) as err,
         ):
-            code = spec_eval.generate(args, manifest, {}, "DIGEST")
+            code = spec_eval.generate(args, manifest, limits or {}, "DIGEST")
         return code, err.getvalue()
 
     def ids(self):
@@ -1063,6 +1083,152 @@ class TestEntryPoints(Case):
             "reason": None,
             "integrity_violations": [],
         }
+
+    PARALLEL = {"workers": 2, "disk_floor_gib": 30}
+
+    def parallel(self, outcomes, admit=lambda *a: None, workers=2):
+        """`generate` with `workers` > 1 (revision 9): each run sleeps a little,
+        ends as `outcomes` says (default completed) and is judged by a stub;
+        returns (code, stderr, judged, most in flight at once)."""
+        lock, flying, most, judged = threading.Lock(), set(), [0], []
+
+        def run(spec, seen):
+            with lock:
+                flying.add(spec["run_id"])
+                most[0] = max(most[0], len(flying))
+            time.sleep(0.05 * (1 + int(spec["run_id"][:2]) % 3))
+            with lock:
+                flying.discard(spec["run_id"])
+            return {**self.ran(spec, seen), "artifact_files": 1,
+                    "outcome": outcomes.get(spec["run_id"], "completed")}  # fmt: skip
+
+        def judged_by(run_dir, *a, explicit=False, **kw):
+            judged.append((Path(run_dir).name, explicit))
+            if outcomes.get(Path(run_dir).name) == "boundary_violation":
+                raise spec_eval.judge.Refused("a boundary violation is not judged")
+            d = self.tmp / "j" / Path(run_dir).name / "record"
+            d.mkdir(parents=True)
+            (d / "manifest.json").write_text(
+                json.dumps({"status": "valid", "integrity_violation": False, "error": None})
+            )
+            return d.parent
+
+        with (
+            mock.patch.object(spec_eval, "admit", admit),
+            mock.patch.object(spec_eval.judge, "judge", judged_by),
+        ):
+            code, err = self.generate(run, limits={**self.PARALLEL, "workers": workers})
+        return code, err, judged, most[0]
+
+    def test_workers_start_the_runs_in_the_schedule_s_order_and_judge_each(self):
+        schedule = self.manifest["design"]["schedule"]
+        ended = {schedule[1]: "dialogue_ended", schedule[2]: "boundary_violation"}
+        code, err, judged, most = self.parallel(ended)
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(sorted(self.ids()), schedule)  # every one, each once
+        self.assertEqual(most, 2)  # two at once, never more
+        # judged by the one rule: --explicit when it did not complete, a
+        # boundary violation never
+        self.assertEqual(
+            sorted(judged),
+            sorted((r, r == schedule[1]) for r in schedule if r != schedule[2]),
+        )
+        events = [
+            json.loads(x)
+            for x in (self.tmp / "out" / "parallel.jsonl").read_text().split("\n")
+            if x
+        ]
+        self.assertEqual([e["id"] for e in events if e["event"] == "start"], schedule)
+        self.assertTrue(all(len(e["runs_in_flight"]) <= 2 for e in events))
+
+    def test_a_stop_condition_admits_nothing_more_and_lets_the_flight_finish(self):
+        schedule = self.manifest["design"]["schedule"]
+        code, err, judged, _ = self.parallel({schedule[0]: "infrastructure"})
+        self.assertEqual(code, 1)
+        self.assertIn(f"generate stopped: {schedule[0]} ended as infrastructure", err)
+        # run 02 was already in flight: it finished; nothing after it, and no
+        # judgment starts once stopped
+        self.assertEqual(sorted(self.ids()), schedule[:2])
+        self.assertEqual(judged, [])
+
+    def test_a_run_not_admitted_stops_the_schedule(self):
+        schedule = self.manifest["design"]["schedule"]
+        seen = []
+
+        def admit(out, what, limits, running, judging):
+            seen.append((what, sorted(running)))
+            return "over" if what != "judgment" and len(seen) > 2 else None
+
+        code, err, _, _ = self.parallel({}, admit=admit)
+        self.assertEqual(code, 1)
+        self.assertIn(f"generate stopped before {schedule[2]}: over", err)
+        self.assertEqual(sorted(self.ids()), schedule[:2])
+        arm = [r.rsplit("-", 2)[1] for r in schedule]
+        self.assertEqual(seen[:2], [(arm[0], []), (arm[1], [schedule[0]])])
+
+    def test_a_seal_being_written_is_never_read_half_written(self):
+        out = self.tmp / "race"
+        judgment = out / "judgments" / "J-SEALING"
+        (judgment / "record").mkdir(parents=True)
+        (judgment / "record" / "manifest.json").write_text("{}\n")
+        bundle, real, seen = spec_eval.bundle, open, []
+
+        def paused(path, mode="r", *a, **kw):
+            f = real(path, mode, *a, **kw)
+            if mode == "x":  # opened, nothing written yet: admission reads now
+                seen.append(spec_eval.ledger.calls(out, judging=1))
+            return f
+
+        with mock.patch.object(bundle, "open", paused, create=True):
+            bundle.seal(judgment)
+        self.assertEqual(seen, [[]])
+        self.assertEqual(bundle.verify(judgment), [])  # and it is sealed whole
+        # a run in flight that records a cleanup is read once it is sealed
+        run = out / "runs" / "IN-FLIGHT"
+        run.mkdir(parents=True)
+        (run / spec_eval.arms.CLEANUP).write_text('{"le')
+        self.assertIsNone(spec_eval.uncleaned(out, {"IN-FLIGHT": "C"}))
+
+    def test_admission_reserves_what_is_in_flight(self):
+        out = self.tmp / "admit"
+        (out / "runs" / "IN-FLIGHT").mkdir(parents=True)  # started, not sealed
+        limits = {
+            **{k: 10**9 for k in spec_eval.ledger.LIMITS},
+            "run_wall_seconds": 100, "judgment_timeout_seconds": 10,
+            "client_questions_per_run": 8, "supervisor_revisions_per_reply": 2,
+            "arm_b_turns_per_run": 10, "arm_c_rounds_per_run": 14,
+            "pilot_candidate_cost_usd": 20, "pilot_candidate_calls": 30, "disk_floor_gib": 30,
+            "reservation": {"candidate_usd": {"A": 0.5, "C": 8.5},
+                            "evaluator_tokens": {"A": 0, "C": 300, "judgment": 60}},
+        }  # fmt: skip
+        admit = spec_eval.admit
+        # a directory not named in flight is not as sealed: the ledger refuses
+        self.assertIn("the ledger cannot be read", admit(out, "C", limits, {}, 0))
+        self.assertIsNone(admit(out, "C", limits, {"IN-FLIGHT": "C"}, 0))  # 8.5 + 8.5 <= 20
+        self.assertEqual(
+            admit(out, "C", limits, {"IN-FLIGHT": "C", "X": "C"}, 0),
+            "the budget pilot_candidate_cost_usd would not hold: 0 used + 25.5 reserved "
+            "for 2 in flight and the next C > 20",
+        )
+        # the counts reserve each run in flight at its worst case: 14 + 14 + 14 > 30
+        self.assertIn(
+            "pilot_candidate_calls would not hold",
+            admit(out, "C", {**limits, "pilot_candidate_cost_usd": 100},
+                  {"IN-FLIGHT": "C", "X": "C"}, 0),
+        )  # fmt: skip
+        with mock.patch.object(
+            spec_eval.shutil, "disk_usage", lambda p: mock.Mock(free=29 * 2**30)
+        ):
+            self.assertEqual(
+                admit(out, "A", limits, {"IN-FLIGHT": "C"}, 0),
+                "free disk 29.0 GiB is below the 30 GiB floor",
+            )
+        # a judgment in flight is passed over too, up to the number in flight
+        (out / "judgments" / "J-IN-FLIGHT").mkdir(parents=True)
+        self.assertIn("the ledger cannot be read", admit(out, "C", limits, {"IN-FLIGHT": "C"}, 0))
+        self.assertIsNone(admit(out, "A", limits, {"IN-FLIGHT": "C"}, 1))
+        (out / "judgments" / "J-OTHER").mkdir()  # two unsealed, one in flight
+        self.assertIn("the ledger cannot be read", admit(out, "A", limits, {"IN-FLIGHT": "C"}, 1))
 
     def test_an_integrity_violation_stops_the_schedule(self):
         def violated(spec, seen):
@@ -1187,6 +1353,28 @@ class TestEntryPoints(Case):
                         f"generate stopped: {schedule[1]} was generated under another protocol "
                         "or runtime configuration\n",
                     )
+
+    def test_a_run_the_execution_freeze_carries_from_an_earlier_revision_stands(self):
+        schedule = self.manifest["design"]["schedule"]
+        earlier = {"protocol_revision": 2, "protocol_digest": "EARLIER", "runtime_digest": "1" * 64}
+        for carries, stands in (
+            ([{**earlier, "runs": [schedule[1]]}], True),
+            ([{**earlier, "runs": [schedule[0]]}], False),  # it names another run
+            ([{**earlier, "protocol_digest": "OTHER", "runs": [schedule[1]]}], False),
+            ([{**earlier, "runtime_digest": "2" * 64, "runs": [schedule[1]]}], False),
+            ([], False),
+        ):
+            with self.subTest(carries=carries):
+                self.setUp()
+                self.edit("manifest.json", lambda m: m["execution_freeze"].update(carries=carries))
+                self.sealed(schedule[0])
+                self.sealed(schedule[1], belongs=earlier)
+                code, err = self.generate(self.ran, only=schedule[2])
+                if stands:
+                    self.assertEqual((code, self.ids(), err), (0, [schedule[2]], ""))
+                else:
+                    self.assertEqual((code, self.ids()), (1, []))
+                    self.assertIn("was generated under another protocol", err)
 
     def test_a_sealed_run_with_no_manifest_stops_the_schedule(self):
         schedule = self.manifest["design"]["schedule"]
@@ -1558,7 +1746,7 @@ class TestCommittedManifest(unittest.TestCase):
 
     def test_the_execution_freeze_is_established_and_approved(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
-        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 8)
+        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 9)
         execution = self.manifest["execution_freeze"]
         self.assertEqual(
             (
@@ -1571,10 +1759,24 @@ class TestCommittedManifest(unittest.TestCase):
             (
                 "established",
                 True,
-                8,
+                9,
                 spec_eval.protocol_digest(self.manifest, CODE),
                 spec_eval.runtime_digest(self.manifest),
             ),
+        )
+        # revision 9 carries revision 8's four sealed runs, by revision 8's digests
+        self.assertEqual(
+            execution["carries"],
+            [
+                {
+                    "protocol_revision": 8,
+                    "protocol_digest": "6318b7dfdb0fc3d27ab7d85fbe8c567976dc5042"
+                    "b5d670e066b5c66b5ea92d4c",
+                    "runtime_digest": "aaa42b9a6109f4cb3a16b45569b780e8f86eaab6"
+                    "96d265ddf70090536f463cce",
+                    "runs": self.manifest["design"]["schedule"][:4],
+                }
+            ],
         )
 
     def test_the_task_selection_is_approved_and_frozen_over(self):

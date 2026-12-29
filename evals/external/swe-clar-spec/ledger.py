@@ -62,13 +62,21 @@ def unaccounted(run_dir, usage):
     return "; ".join(short) or None
 
 
-def calls(out):
+def calls(out, running=(), judging=0):
     """Every model call under `out`, the runs' and then the judgments', each
-    with where it was made, its role, its usage and its timing."""
+    with where it was made, its role, its usage and its timing. Revision 9:
+    the runs named in `running`, and at most `judging` judgments not yet
+    sealed, are in flight and passed over (their reservation stands in for
+    them, spec_eval.admit); any other directory not as sealed is unreadable."""
     rows = []
     for kind in ("runs", "judgments"):
         root = Path(out) / kind
         for directory in sorted(root.iterdir()) if root.is_dir() else []:
+            if kind == "runs" and directory.name in running:
+                continue
+            if kind == "judgments" and judging and not (directory / bundle.SEAL).is_file():
+                judging -= 1
+                continue
             changed = bundle.verify(directory)
             if changed:
                 raise Unreadable(f"{kind}/{directory.name}: " + "; ".join(changed))

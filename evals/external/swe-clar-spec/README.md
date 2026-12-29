@@ -5,11 +5,13 @@ third-party task four ways, and an independent evaluator reads each one
 against the task's reference requirements. Nothing is implemented and no
 acceptance test is run.
 
-**Revision 8 is not approved.** Attempt 4, on revision 7, ran the 12-run
+**Revision 9 is not approved.** Attempt 4, on revision 7, ran the 12-run
 pilot and one supplementary run; its results are in `results/`. The
 protocol is frozen at revision 8, the ten-task expansion on Roz Gate
-v2.29.0 (§ Revision 8); the execution manifest freeze is established and not
-approved (§ Two freezes). Attempt 1, on revision 4, was
+v2.29.0 (§ Revision 8), ran runs 01 to 04 and paused; revision 9 stops
+counting interpreter bytecode as a workspace change (§ Revision 9). The
+protocol is frozen at revision 9; the execution manifest freeze is
+established and not approved (§ Two freezes). Attempt 1, on revision 4, was
 aborted (§ Attempt 1); attempts 2 and 3, on revision 5, did not complete
 (§ Attempt 2, § Attempt 3). Revision 6 runs arm C on the plugin's
 forge-free commands (§ Rulings, 2026-12-23/24); revision 7 runs the
@@ -53,8 +55,8 @@ frozen `../hil-bench/` (#439) and `../swe-clar/` (#464).
 
 | freeze | state | what it fixes | who makes it |
 |---|---|---|---|
-| **protocol freeze** | established, `protocol_revision` 8 | the pins (the plugin at `v2.29.0` among them), the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the arms and arm C's driver, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, the ledger, history, report and payload modules, the version check's CLIs), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision. Since revision 6 the holder, `arm_c_config.json`, #439's holder, forge server and client, `submit.py`, `askhuman.py` and the replay forge stub are not frozen: arm C runs none of them | `spec_eval.py freeze` writes the hashes; `check` verifies them |
-| **execution manifest freeze** | **established, not approved**: it names revision 8's protocol digest and runtime digest (the candidate `claude-sonnet-5-5`); its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
+| **protocol freeze** | established, `protocol_revision` 9 | the pins (the plugin at `v2.29.0` among them), the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the arms and arm C's driver, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, the ledger, history, report and payload modules, the version check's CLIs), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision. Since revision 6 the holder, `arm_c_config.json`, #439's holder, forge server and client, `submit.py`, `askhuman.py` and the replay forge stub are not frozen: arm C runs none of them | `spec_eval.py freeze` writes the hashes; `check` verifies them |
+| **execution manifest freeze** | **established, not approved**: it names revision 9's protocol digest and runtime digest (the candidate `claude-sonnet-5-5`), and carries revision 8's four sealed runs (`carries`); its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
 
 The protocol freeze says what would be run. It authorizes nothing. A later PR
 that changes a frozen file, the selection or the limits raises
@@ -86,7 +88,7 @@ complete (all four PRs); a live preflight, itself separately approved, has
 verified the models and both CLIs; every limit has a value and is approved;
 and the maintainer formally approves the manifest at a named protocol
 revision, protocol digest and runtime digest. Until then `generate` and
-`judge` refuse. It is established with revision 8's digests and an
+`judge` refuse. It is established with revision 9's digests and an
 empty `approved_by`, as are the limits': `generate` refuses on those two
 (`execution manifest freeze is not approved`, `limits are proposed`) and,
 until a live call confirms it, on the candidate model (`candidate model is
@@ -198,6 +200,10 @@ checked.
     result says about Opus, or the reverse, is outside this pilot.
 - **The ten-task expansion** (2026-12-29, `expand_10_2026_12_29`, revision
   8): § Revision 8.
+- **Interpreter bytecode is not a workspace change** (2026-12-29,
+  `bytecode_rule_2026_12_29`, revision 9): § Revision 9.
+- **Parallel execution** (2026-12-29, `parallel_2026_12_29`, revision 9):
+  § Parallel execution (revision 9).
 
 ## Revision 8: the ten-task expansion (2026-12-29)
 
@@ -231,6 +237,83 @@ The maintainer's directive of 2026-12-29 (`expand_10_2026_12_29`). Revision
   aggregates cover the 31 runs under a new `--out`: the counts and the time
   are the 31 runs' worst case (31 judgments and three spare), the two usage
   limits keep the expansion within the maintainer's USD 120.
+
+## Revision 9: interpreter bytecode (2026-12-29)
+
+The maintainer's ruling of 2026-12-29 (`bytecode_rule_2026_12_29`), after run
+02 of revision 8 (`02-SWECLAR-013-C-r1`) ended `boundary_violation` because
+the candidate ran the starter's Python, which wrote
+`__pycache__/server.cpython-312.pyc` and nothing else outside
+`specification/`.
+
+- **The boundary check leaves interpreter bytecode out**
+  (`native.bytecode`): a `__pycache__` directory, and a `.pyc` file directly
+  in one. Nothing broader: any other file in a `__pycache__` directory, or a
+  `.pyc` file elsewhere, is still a change, and a run with bytecode and a
+  real change is still `boundary_violation`, for the real change alone. The
+  check before the first call is unchanged.
+- **A run sealed before the rule is re-scored, not re-run.** `judge` takes a
+  sealed `boundary_violation` whose every violation is bytecode as the
+  outcome it ended as (`ended_as`), with the usual rule for a run that did
+  not complete (`--explicit`); the judgment records `reclassified` (from,
+  to, rule). The run's sealed record is not changed. A violation with any
+  other path is never judged, as before. Of every run under
+  `~/.cache/roz-gate-research/479` (attempts 1 to 4, `09-SWECLAR-005-C-r2`
+  and revision 8's 01 to 04) only revision 8's run 02 is a `boundary_violation`
+  with bytecode alone; no run of revision 7 changes class.
+- **Revision 8's sealed runs are carried, not run again.** The execution
+  freeze's `carries` names revision 8's protocol and runtime digests and
+  its runs 01 to 04; `generate` takes a sealed run it names as standing when
+  the run was generated under exactly those digests, so the schedule, which
+  revision 9 does not change, resumes at run 05 under the same `--out`. Any
+  other run of another configuration stops it, as before. The runtime
+  digest is revision 8's. Judgments made under revision 8 (runs 01, 03 and
+  04) are kept; `report` tallies only judgments made under the approval in
+  force, so the ten-task report is built from the sealed records.
+
+### Parallel execution (revision 9)
+
+The maintainer's ruling of 2026-12-29 (`parallel_2026_12_29`): the runs
+still to be made are run several at once. Its values are in `limits.json`
+(`workers`, `disk_floor_gib`, `reservation`), so they are in the protocol
+digest.
+
+- **`workers` 8 runs at once, started in the schedule's order.** `generate`
+  without `--run`, when `workers` is more than 1, starts the first run not
+  sealed, then the next each time one ends (`spec_eval.parallel`). Each run
+  has its own containers, networks and directory, as before; nothing is
+  shared but the outside network the doors use. `--run` is unchanged: one
+  run, by itself, in the schedule's order.
+- **A run is admitted only if every aggregate holds with what is in
+  flight** (`spec_eval.admit`). The sealed runs and judgments are counted
+  as `budget` counts them; each run and judgment in flight adds its worst
+  case (`ledger.worst_case`) to the counts and the time, and its
+  reservation to the two usage limits: candidate USD C 8.50 (the observed
+  maximum is 7.31), A, B and O 0.50 each; evaluator tokens C 300,000, A, B
+  and O 60,000 each, a judgment 60,000 (the observed maximum is about
+  27,000). What is spent, plus every reservation in flight, plus this run's,
+  must stay within the limit. A run or judgment in flight is not sealed and
+  is passed over by the ledger (`ledger.calls`); any other directory that is
+  not as sealed still makes it unreadable.
+- **The disk floor is checked before each admission**: the data volume
+  under `--out` must have `disk_floor_gib` (30) GiB free or more.
+- **Each run is judged as soon as it is sealed**, beside the runs still in
+  flight, by `judge`'s rule: `--explicit` when it did not complete; a
+  `boundary_violation`, or a run with no specification, is not judged. A
+  judgment is admitted as a run is.
+- **A stop admits nothing more.** The stop conditions are those of the
+  sequential walk: an integrity violation, a run that ends
+  `infrastructure`, a judge's call that is an integrity violation, a run
+  or judgment not admitted, or a failed cleanup. Once one is met no run
+  and no judgment is started; the runs in flight finish and are sealed,
+  and a run sealed after the stop is judged later with `judge`. A rate
+  limit or an overload from either provider (HTTP 429, overloaded) is an
+  infrastructure failure under the existing rules: not retried, and the
+  run ends as it would alone.
+- **Overlap is recorded.** Each start and end of a run or a judgment is a
+  line of `parallel.jsonl` under `--out`, with its time and the runs and
+  judgments in flight. A run's wall-clock time is then measured under contention with
+  the runs beside it, and a report that compares wall-clock times says so.
 
 ## Attempt 1 (2026-12-20, aborted)
 
@@ -1149,7 +1232,7 @@ extension, and its bytes are unchanged.
 | `round_limit` | B: its turns ran out (`arm_b_turns_per_run`); C: the candidate calls of both sessions ran out (`arm_c_rounds_per_run`), the spec session not started when the intake spent them |
 | `protocol_failure` | C: the spec says `reviewed` and `spec.md` or `technical-spec.md` is missing or empty |
 | `invalid` | C: a record or status file holds a status that is none of the command's (`intake status …`, `spec status …`) |
-| `boundary_violation` | a path outside `specification/` and `.git` changed (`workspace_changed`); in C `intake-request.md`, `intake-record.md` and `.claude/` aside (§ The stop boundary) |
+| `boundary_violation` | a path outside `specification/` and `.git` changed (`workspace_changed`); in C `intake-request.md`, `intake-record.md` and `.claude/` aside (§ The stop boundary); interpreter bytecode aside (revision 9) |
 | `infrastructure` | the sandbox failed, the specification could not be fetched, an evaluator call found its account out of credit (`QuotaExhausted`), or the run ended on any other exception (`reason`: its type); a container that is not the one asked for (`reason`: `container_mismatch`, an integrity violation) |
 
 **The outcome and the artifact are recorded apart.** `outcome` says how the
@@ -1436,7 +1519,8 @@ specification against the task's reference requirement units.
 - **What is judged**: a `completed` run. A run that ended otherwise and
   still left a specification is judged only when the caller names it
   (`judge --explicit`); a `boundary_violation` and a run with no
-  specification never are. A run whose files differ from its seal is
+  specification never are, but for one sealed before revision 9 whose every
+  change was interpreter bytecode (§ Revision 9). A run whose files differ from its seal is
   refused, and so is one generated under another upstream pin (the commit
   or a pinned file's hash in its sealed `manifest.json`), or one that
   records none: its reference requirements are not the ones at hand. The

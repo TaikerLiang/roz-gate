@@ -70,6 +70,16 @@ def collect(source, run_dir):
     return manifest
 
 
+def write_whole(path, text):
+    """`text` at `path`, which did not exist, seen by a reader whole or not
+    at all (revision 9: runs and judgments are read while others are
+    written): written beside it, then renamed over it."""
+    part = Path(path).with_name(Path(path).name + ".part")
+    with open(part, "x") as f:
+        f.write(text)
+    os.replace(part, path)
+
+
 def seal(directory):
     """Record every file's sha256 in `seal.json`, then take the write
     permission off every file and directory."""
@@ -78,8 +88,9 @@ def seal(directory):
     if not all(plain for _rel, plain in listed):
         raise ValueError("a sealed directory holds plain files only")
     files = {rel: sha256((directory / rel).read_bytes()) for rel, _plain in listed}
-    with open(directory / SEAL, "x") as f:
-        f.write(json.dumps({"files": files}, indent=2) + "\n")
+    if (directory / SEAL).exists():
+        raise FileExistsError(directory / SEAL)
+    write_whole(directory / SEAL, json.dumps({"files": files}, indent=2) + "\n")
     for base, _dirs, names in os.walk(directory, topdown=False):
         for name in names:
             os.chmod(Path(base) / name, 0o444)

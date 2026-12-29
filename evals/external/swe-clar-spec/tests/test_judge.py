@@ -511,6 +511,66 @@ class TestWhatIsJudged(JudgeCase):
         with self.assertRaises(judge.Refused):
             self.judge(other, explicit=True)
 
+    def violated(self, script, name):
+        """A run of arm B sealed under the check as it was until revision 8,
+        which counted interpreter bytecode as a workspace change."""
+
+        def unfiltered(box, starter, kept):
+            native = judge.native
+            return native.differences(native.walk(Path(starter)), native.walk_box(box), kept)
+
+        calls = [
+            self.turn("Which colour?"),
+            self.turn(
+                "That is all.\nCLARIFICATION FINISHED",
+                wrote(SPEC),
+                wrote(NOTES, "specification/a/notes.md"),
+                {"sh": script},
+            ),
+        ]
+        with mock.patch.object(judge.native, "changed", unfiltered):
+            out, run_dir, _ = self.generate(
+                "B", calls, answered("Blue-ANSWER."), name=name, run_id=RUN_ID
+            )
+        self.assertEqual((out["outcome"], out["ended_as"]), ("boundary_violation", "completed"))
+        return run_dir
+
+    def test_a_violation_of_bytecode_alone_is_judged_as_the_run_ended(self):
+        pyc = "mkdir -p __pycache__ && echo x > __pycache__/server.cpython-312.pyc"
+        run_dir = self.violated(pyc, "pyc")
+        record = self.manifest(self.judge(run_dir))
+        self.assertEqual(record["status"], "valid")
+        self.assertEqual(record["run"]["outcome"], "completed")
+        self.assertEqual(
+            record["reclassified"],
+            {"from": "boundary_violation", "to": "completed",
+             "rule": "revision 9: interpreter bytecode is not a workspace change"},
+        )  # fmt: skip
+        self.assertEqual(bundle.verify(run_dir), [])  # the sealed record is kept as it is
+        # a real file beside the bytecode: never judged
+        run_dir = self.violated(pyc + " && echo y > notes.txt", "real")
+        with self.assertRaises(judge.Refused) as refused:
+            self.judge(run_dir, explicit=True)
+        self.assertEqual(str(refused.exception), "a boundary violation is not judged")
+
+    def test_a_reclassified_run_that_did_not_complete_is_judged_only_when_named(self):
+        run_dir = self.violated("mkdir -p __pycache__ && echo x > __pycache__/a.pyc", "pyc")
+        outcome = json.loads((run_dir / "outcome.json").read_text())
+        other = self.tmp / "ended"
+        other.mkdir()
+        for f in ("manifest.json",):
+            (other / f).write_text((run_dir / f).read_text())
+        (other / "outcome.json").write_text(json.dumps({**outcome, "ended_as": "dialogue_ended"}))
+        bundle.collect(run_dir / "artifacts", other)
+        bundle.seal(other)
+        with self.assertRaises(judge.Refused) as refused:
+            self.judge(other)
+        self.assertEqual(
+            str(refused.exception), "the run ended as dialogue_ended: judged only when named"
+        )
+        record = self.manifest(self.judge(other, explicit=True))
+        self.assertEqual((record["run"]["outcome"], record["explicit"]), ("dialogue_ended", True))
+
     def test_a_run_generated_under_another_upstream_pin_is_refused(self):
         run_dir = self.a_run()
         for other in (
