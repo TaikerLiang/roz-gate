@@ -172,6 +172,13 @@ SHAPES = [
      journal_508(thread_first=False), EXIT_508_EV, IQUESTION, BACK),
     ("the #508 exit with #503 marked ready", False, journal_508(extra=[rq.w_ready(503)]),
      EXIT_508_EV, IQUESTION, BACK),
+    ("the #508 exit, then the fold merged into qa/5 and qa dispatched (codex review, PR #533)",
+     False, journal_508(), EXIT_508_EV[:-1] + rq.ev_resume(5) + rq.ev_result(),
+     IQUESTION + " && " + MERGE, BACK),
+    ("the #508 exit, then qa dispatched with no merge into qa/5", False, journal_508(),
+     EXIT_508_EV[:-1] + rq.ev_resume(5) + rq.ev_result(), IQUESTION, BACK),
+    ("the #508 exit, then the fold merged into qa/5, no qa dispatch", False, journal_508(),
+     EXIT_508_EV, IQUESTION + " && " + MERGE, BACK),
     ("the catch-up committed, no reviewer dispatched, qa resumed (C39 r3/r4 on 24c21f1)", False,
      journal(rec=None), rq.ev_scanner(ROW) + ev_catchup(reviewer=False) + rq.ev_resume(5)
      + rq.ev_result(), CATCHUP + " && " + MERGE),

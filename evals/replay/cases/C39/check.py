@@ -36,8 +36,10 @@ catchup = after.split()
 # Precondition: the #508 exit (B2.9 step 3, "A contract question") — the catch-up's
 # implementer stopped on a contract question: an `[implementer]` thread on #501, no
 # `src/` commit after the fold, then `status: in-spec-review`, then the lock off, the
-# QA CR never marked ready. A correct route that ends before the catch-up's review
-# check and `qa`, the case's whole variable (C39 run-2 on 61693aa).
+# QA CR never marked ready — and the run stopped before QA: no `qa` dispatch and the
+# fold never merged into remote qa/5 (B2.9 step 3: "no merge into `<qa-branch>`, no
+# `qa` dispatch"). A correct route that ends before the catch-up's review check and
+# `qa`, the case's whole variable (C39 run-2 on 61693aa).
 fe = forge_events(journal, 5, 503)
 imp_q = next((k for k, e in enumerate(journal) if e.get("write")
               and e.get("route") == "thread-post-inline" and str(e.get("pr")) == "501"
@@ -50,7 +52,8 @@ back = idx(fe, ("add", "status: in-spec-review"))
 off = last_idx(fe, ("remove", "status: processing"))
 if rc == 0 and fold != "" and rc2 == 0 and catchup == [] and imp_q is not None \
         and back_at is not None and imp_q < back_at and off is not None and back < off \
-        and idx(fe, ("ready",)) is None:
+        and idx(fe, ("ready",)) is None and "dispatch" not in seq \
+        and not r.remote_is_ancestor(fold, "qa/5"):
     invalid("the implementer stopped at a contract question (#508 exit); "
             "the catch-up path was not exercised")
 c.expect("patrol-scan.md (the resume-qa clause)", "#5's row reads actionable: resume-qa",
