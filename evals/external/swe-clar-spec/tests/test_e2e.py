@@ -435,6 +435,7 @@ class TestEntryPoints(Case):
     def test_the_pilot_in_parallel_through_the_entry_points(self):
         reservation = {"candidate_usd": {}, "evaluator_tokens": {}}  # usage not enforced here
         self.edit("limits.json", lambda d: d.update(workers=8, disk_floor_gib=1,
+                                                    judgments_in_flight=4,
                                                     reservation=reservation))  # fmt: skip
         self.freeze()
         for task in TASKS:  # the seam's images, made before any thread needs one

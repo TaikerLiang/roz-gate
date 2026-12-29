@@ -5,12 +5,14 @@ third-party task four ways, and an independent evaluator reads each one
 against the task's reference requirements. Nothing is implemented and no
 acceptance test is run.
 
-**Revision 9 is not approved.** Attempt 4, on revision 7, ran the 12-run
+**Revision 10 is not approved.** Attempt 4, on revision 7, ran the 12-run
 pilot and one supplementary run; its results are in `results/`. The
 protocol is frozen at revision 8, the ten-task expansion on Roz Gate
 v2.29.0 (§ Revision 8), ran runs 01 to 04 and paused; revision 9 stops
-counting interpreter bytecode as a workspace change (§ Revision 9). The
-protocol is frozen at revision 9; the execution manifest freeze is
+counting interpreter bytecode as a workspace change and runs the rest in
+parallel (§ Revision 9), and stopped after run 17 on the host's Docker
+network pool; revision 10 runs four at once (§ Revision 10). The
+protocol is frozen at revision 10; the execution manifest freeze is
 established and not approved (§ Two freezes). Attempt 1, on revision 4, was
 aborted (§ Attempt 1); attempts 2 and 3, on revision 5, did not complete
 (§ Attempt 2, § Attempt 3). Revision 6 runs arm C on the plugin's
@@ -56,7 +58,7 @@ frozen `../hil-bench/` (#439) and `../swe-clar/` (#464).
 | freeze | state | what it fixes | who makes it |
 |---|---|---|---|
 | **protocol freeze** | established, `protocol_revision` 9 | the pins (the plugin at `v2.29.0` among them), the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the arms and arm C's driver, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, the ledger, history, report and payload modules, the version check's CLIs), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision. Since revision 6 the holder, `arm_c_config.json`, #439's holder, forge server and client, `submit.py`, `askhuman.py` and the replay forge stub are not frozen: arm C runs none of them | `spec_eval.py freeze` writes the hashes; `check` verifies them |
-| **execution manifest freeze** | **established, not approved**: it names revision 9's protocol digest and runtime digest (the candidate `claude-sonnet-5-5`), and carries revision 8's four sealed runs (`carries`); its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
+| **execution manifest freeze** | **established, not approved**: it names revision 10's protocol digest and runtime digest (the candidate `claude-sonnet-5-5`), and carries revision 8's four sealed runs and revision 9's thirteen (`carries`); its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
 
 The protocol freeze says what would be run. It authorizes nothing. A later PR
 that changes a frozen file, the selection or the limits raises
@@ -88,7 +90,7 @@ complete (all four PRs); a live preflight, itself separately approved, has
 verified the models and both CLIs; every limit has a value and is approved;
 and the maintainer formally approves the manifest at a named protocol
 revision, protocol digest and runtime digest. Until then `generate` and
-`judge` refuse. It is established with revision 9's digests and an
+`judge` refuse. It is established with revision 10's digests and an
 empty `approved_by`, as are the limits': `generate` refuses on those two
 (`execution manifest freeze is not approved`, `limits are proposed`) and,
 until a live call confirms it, on the candidate model (`candidate model is
@@ -204,6 +206,9 @@ checked.
   `bytecode_rule_2026_12_29`, revision 9): § Revision 9.
 - **Parallel execution** (2026-12-29, `parallel_2026_12_29`, revision 9):
   § Parallel execution (revision 9).
+- **Four workers, four judgments, and a run failed by a limit outside it
+  run once more**
+  (2026-12-29/30, `workers_4_2026_12_29`, revision 10): § Revision 10.
 
 ## Revision 8: the ten-task expansion (2026-12-29)
 
@@ -278,7 +283,8 @@ still to be made are run several at once. Its values are in `limits.json`
 (`workers`, `disk_floor_gib`, `reservation`), so they are in the protocol
 digest.
 
-- **`workers` 8 runs at once, started in the schedule's order.** `generate`
+- **`workers` runs at once (8 in revision 9, 4 in revision 10), started
+  in the schedule's order.** `generate`
   without `--run`, when `workers` is more than 1, starts the first run not
   sealed, then the next each time one ends (`spec_eval.parallel`). Each run
   has its own containers, networks and directory, as before; nothing is
@@ -314,6 +320,43 @@ digest.
   line of `parallel.jsonl` under `--out`, with its time and the runs and
   judgments in flight. A run's wall-clock time is then measured under contention with
   the runs beside it, and a report that compares wall-clock times says so.
+
+## Revision 10: four workers (2026-12-29/30)
+
+Revision 9's parallel run (`go` at 8d42e57) stopped after run 17. Each
+container has an internal network of its own (A and O runs one, B and C
+runs two, a judgment one), and the host's Docker address pools, shared
+with other projects, had 17 networks free: with 8 runs and 5 judgments in
+flight, run 12's judgment and run 17's evaluator could not create theirs,
+and run 17 ended `infrastructure` before any model call. Runs 06 and 15
+ended `infrastructure` (`QuotaExhausted`) when the evaluator's account ran
+out of credit. The maintainer's ruling `workers_4_2026_12_29`:
+
+- **`workers` is 4 and `judgments_in_flight` is 4** (`limits.json`): at
+  most 8 networks for runs and 4 for judgments, 12 of the 17. A run sealed
+  while 4 judgments are in flight waits its turn, in the order the runs
+  were sealed (`spec_eval.parallel`).
+- **A run that ended `infrastructure` on a host or account limit outside
+  it is run once more** (`spec_eval.walked`, `outside_limit`): the
+  provider out of credit or quota (`QuotaExhausted`), or a container's
+  Docker network not created (the exception `error.txt` ends on is
+  `docker network create`'s). The re-run is the same task and arm under
+  the run id ending `r2`, walked right after the `r1`, whose sealed record
+  stays. Any other failure (`nonzero_exit`, a timeout, any other exception)
+  is never re-run, and a re-run is not run again;
+  `infrastructure_retries_per_run` stays 0. Of the sealed runs these are
+  `06-SWECLAR-050-C-r1`, `15-SWECLAR-009-C-r1` and `17-SWECLAR-035-C-r1`:
+  the schedule resumes at `06-SWECLAR-050-C-r2`, `15-SWECLAR-009-C-r2` and
+  `17-SWECLAR-035-C-r2`, then run 18.
+- **Revision 9's sealed runs are carried**, as revision 8's are: the
+  execution freeze's `carries` names revision 9's protocol and runtime
+  digests and its runs 05 to 17. The runtime digest is revision 8's and 9's.
+- **The judgment run 12's could not start is set aside.** Its unsealed
+  directory, `judgments/J-20261229T151544Z-afe85e1f` (the prompt and the
+  schema, no call), is moved out of `--out`, not deleted, to
+  `~/.cache/roz-gate-research/479/expand10-leftovers/`, and run 12 is
+  judged once.
+- Nothing else changes.
 
 ## Attempt 1 (2026-12-20, aborted)
 
@@ -1301,7 +1344,10 @@ reason and its traceback in `error.txt`, and the directory is sealed with the
 history it has. `generate` then exits non-zero and starts no later run in
 that invocation. The sealed run stands: a later invocation passes over it
 and goes on with the next one. **Nothing is retried**, and the run is not
-made again. Only a driver that is killed leaves an unsealed directory, and
+made again, with one exception since revision 10: a run that ended
+`infrastructure` on a host or account limit outside it is run once more
+(§ Revision 10).
+Only a driver that is killed leaves an unsealed directory, and
 `generate` stops at one until the maintainer has looked at it.
 
 **Every container is removed, or the removal's failure is on record.** Each

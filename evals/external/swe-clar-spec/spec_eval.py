@@ -626,10 +626,22 @@ def parallel(args, manifest, limits, digest, selection, texts, todo):
         )  # fmt: skip
         return json.loads((directory / "record" / "manifest.json").read_text())
 
-    pending, flying, stop = list(todo), {}, None
-    with ThreadPoolExecutor(2 * limits["workers"]) as pool:
-        while pending or flying:
+    pending, flying, stop, queued = list(todo), {}, None, []
+    with ThreadPoolExecutor(limits["workers"] + limits["judgments_in_flight"]) as pool:
+        while pending or flying or (queued and not stop):
             runs = {k: v for k, v in flying.items() if v[0] == "run"}
+            # revision 10: at most `judgments_in_flight` judgments at once, the
+            # others waiting their turn in the order their runs were sealed
+            while not stop and queued and len(flying) - len(runs) < limits["judgments_in_flight"]:
+                entry, record = queued.pop(0)
+                running = {v[1]["run_id"]: v[1]["arm"] for v in runs.values()}
+                why = admit(out, "judgment", limits, running, len(flying) - len(runs))
+                if why:
+                    stop = f"judge stopped before {entry['run_id']}: {why}"
+                    queued.insert(0, (entry, record))
+                    break
+                flying[pool.submit(one_judgment, entry, record)] = ("judgment", entry)
+                note("judgment start", entry["run_id"])
             while not stop and pending and len(runs) < limits["workers"]:
                 entry = pending[0]
                 judging = len(flying) - len(runs)
@@ -675,16 +687,9 @@ def parallel(args, manifest, limits, digest, selection, texts, todo):
                 if result["outcome"] == "boundary_violation" or not result["artifact_files"]:
                     print(f"{entry['run_id']} not judged: {result['outcome']}", flush=True)
                     continue
-                if stop:  # nothing new once stopped: `judge` judges it later
-                    print(f"{entry['run_id']} not judged: stopped", flush=True)
-                    continue
-                running = {v[1]["run_id"]: v[1]["arm"] for v in flying.values() if v[0] == "run"}
-                why = admit(out, "judgment", limits, running, len(flying) - len(running))
-                if why:
-                    stop = stop or f"judge stopped before {entry['run_id']}: {why}"
-                    continue
-                flying[pool.submit(one_judgment, entry, result)] = ("judgment", entry)
-                note("judgment start", entry["run_id"])
+                queued.append((entry, result))
+    for entry, _ in queued:
+        print(f"{entry['run_id']} not judged: stopped", flush=True)
     if stop:
         print(stop, file=sys.stderr)
         return 1
@@ -711,6 +716,40 @@ def live(args, entry, manifest, limits, digest, selection, texts):
     )  # fmt: skip
 
 
+NETWORK_CREATE = "['docker', 'network', 'create'"
+
+
+def outside_limit(run_dir):
+    """Whether a sealed run ended `infrastructure` on a host or account limit
+    outside the run (revision 10): the provider out of credit or quota
+    (`QuotaExhausted`), or a container's Docker network not created (the
+    exception `error.txt` ends on is `docker network create`'s, the host's
+    address pools)."""
+    if not (run_dir / bundle.SEAL).is_file():
+        return False
+    outcome = json.loads((run_dir / "outcome.json").read_text())
+    if outcome["outcome"] != "infrastructure":
+        return False
+    if outcome["reason"] == "QuotaExhausted":
+        return True
+    error = run_dir / arms.ERROR
+    last = error.read_text().strip().splitlines()[-1] if error.is_file() else ""
+    return outcome["reason"] == "CalledProcessError" and NETWORK_CREATE in last
+
+
+def walked(manifest, selection, out):
+    """The schedule's runs in its order, each followed, revision 10 (the
+    maintainer's ruling of 2026-12-29/30), by its one re-run when it is
+    sealed as `infrastructure` on a limit outside the run (`outside_limit`):
+    the same task and arm, its run id ending `r2`; the `r1` record stays.
+    No other run is re-run, and a re-run is not re-run."""
+    for entry in planned(manifest, selection):
+        yield entry
+        run_dir = Path(out).resolve() / "runs" / entry["run_id"]
+        if entry["run_id"].endswith("-r1") and outside_limit(run_dir):
+            yield {**entry, "run_id": entry["run_id"][: -len("r1")] + "r2"}
+
+
 def generate(args, manifest, limits, digest):
     """The live path. Reached only past `refusal`. The schedule is walked in
     its order; `--run` may name only the next run that is not sealed."""
@@ -720,7 +759,7 @@ def generate(args, manifest, limits, digest):
     texts = client_adapter.upstream_texts(args.upstream, pins)
     texts["clarification_system"] = arms.clarification_system(args.upstream, pins)
     todo = []
-    for entry in planned(manifest, selection):
+    for entry in walked(manifest, selection, args.out):
         run_dir = Path(args.out).resolve() / "runs" / entry["run_id"]
         if (run_dir / bundle.SEAL).is_file():
             problem = standing(
