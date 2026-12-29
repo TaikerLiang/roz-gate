@@ -5352,8 +5352,8 @@ MUTANTS = [
     (
         "ledger.py",
         "a call does not say where it was made",
-        'rows += [{"where": directory.name, **u} for u in usage]',
-        "rows += usage",
+        'refused([{"where": directory.name, **u} for u in usage], directory)',
+        "refused(usage, directory)",
         "test_ledger",
         ["TestCalls.test_every_call_on_record_is_read_with_where_it_was_made"],
     ),
@@ -6557,14 +6557,46 @@ MUTANTS = [
         "test_manifest",
         ["TestEntryPoints.test_a_stop_condition_admits_nothing_more_and_lets_the_flight_finish"],
     ),
+    (
+        "ledger.py",
+        "revision 11: a refused call counts unobserved",
+        '    if row.get("refused"):\n        return 0\n',
+        "",
+        "test_ledger",
+        ["TestTally.test_the_call_a_run_ended_on_for_credit_counts_no_tokens"],
+    ),
+    (
+        "ledger.py",
+        "revision 11: any run's last unobserved call is refused",
+        '    if not path.is_file() or json.loads(path.read_text())["reason"] != "QuotaExhausted":',
+        "    if not path.is_file():",
+        "test_ledger",
+        ["TestTally.test_the_call_a_run_ended_on_for_credit_counts_no_tokens"],
+    ),
+    (
+        "ledger.py",
+        "revision 11: a refused run's every call is marked",
+        '    last = [r for r in rows if r["role"] in ("client", "supervisor")][-1:]',
+        '    last = [r for r in rows if r["role"] in ("client", "supervisor")]',
+        "test_ledger",
+        ["TestTally.test_the_call_a_run_ended_on_for_credit_counts_no_tokens"],
+    ),
+    (
+        "ledger.py",
+        "revision 11: a call with tokens is marked refused",
+        "    if last and tokens(last[0]) is None:",
+        "    if last:",
+        "test_ledger",
+        ["TestTally.test_the_call_a_run_ended_on_for_credit_counts_no_tokens"],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break
 GUARDS = [
     "test_manifest.TestCommittedManifest.test_frozen_files_and_limits_match",
     "test_manifest.TestCommittedManifest.test_design_is_ten_tasks_thirty_one_runs_once",
-    "test_manifest.TestCommittedManifest.test_the_limits_are_approved",
-    "test_manifest.TestCommittedManifest.test_the_execution_freeze_is_established_and_approved",
+    "test_manifest.TestCommittedManifest.test_the_limits_are_proposed_not_approved",
+    "test_manifest.TestCommittedManifest.test_the_execution_freeze_is_established_and_not_approved",
     "test_manifest.TestCommittedManifest.test_the_task_selection_is_approved_and_frozen_over",
 ]
 

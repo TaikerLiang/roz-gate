@@ -202,6 +202,25 @@ class TestTally(Case):
         row = self.table()["pilot_evaluator_tokens"]
         self.assertEqual((row["used"], row["unobserved_calls"]), (0, 2))
 
+    def test_the_call_a_run_ended_on_for_credit_counts_no_tokens(self):
+        unseen = call("client", n=6)  # no figure: the provider refused it
+        for name, reason in (("01-T-C-r1", "QuotaExhausted"), ("02-T-C-r1", "OSError")):
+            d = self.run_of(name, candidate(), evaluator(), unseen, seal=False)
+            (d / "outcome.json").write_text(json.dumps({"reason": reason}))
+            bundle.seal(d)
+        # 01's refused call counts 0 tokens; 02's ended on another cause: unobserved
+        row = self.table()["pilot_evaluator_tokens"]
+        self.assertEqual((row["used"], row["unobserved_calls"]), (240, 1))
+        rows = ledger.calls(self.out)
+        self.assertEqual([r.get("refused") for r in rows if r["where"] == "01-T-C-r1"],
+                         [None, None, "QuotaExhausted"])  # fmt: skip
+        # only the call it ended on, and only one that reported nothing
+        d = self.run_of("03-T-C-r1", candidate(), call("client", n=1), evaluator(n=2), seal=False)
+        (d / "outcome.json").write_text(json.dumps({"reason": "QuotaExhausted"}))
+        bundle.seal(d)
+        row = self.table()["pilot_evaluator_tokens"]
+        self.assertEqual((row["used"], row["unobserved_calls"]), (360, 2))
+
     def test_each_limit_says_whether_it_is_enforced(self):
         table = self.table(pilot_judgments=None, pilot_evaluator_tokens=ledger.NOT_ENFORCED)
         self.assertEqual(

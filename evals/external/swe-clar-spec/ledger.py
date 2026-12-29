@@ -18,7 +18,10 @@ those in flight, so they are compared after the fact and the next run is
 refused once one is reached. The overshoot is one run, and neither is a
 spend guarantee.
 
-Usage that was not observed is never inferred. A call whose figure is
+Usage that was not observed is never inferred, but for one call
+(revision 11): the evaluator's call that a run ended on when it ended
+`QuotaExhausted` was refused by the provider for credit or quota, and
+counts no tokens (`refused`). Any other call whose figure is
 `unavailable` or `partial` adds nothing to the sum and is counted in
 `unobserved_calls`; while a usage limit is in force and one such call
 stands, the budget cannot be shown to hold and nothing further starts. The
@@ -85,11 +88,24 @@ def calls(out, running=(), judging=0):
                 missing = unaccounted(directory, usage)
                 if missing:
                     raise Unreadable(f"runs/{directory.name}: accounting incomplete: {missing}")
-                rows += [{"where": directory.name, **u} for u in usage]
+                rows += refused([{"where": directory.name, **u} for u in usage], directory)
             else:
                 record = json.loads((directory / "record" / "manifest.json").read_text())
                 kept = {k: record[k] for k in ("usage", "timing")}
                 rows.append({"where": directory.name, "role": "judge", "call": 1, **kept})
+    return rows
+
+
+def refused(rows, run_dir):
+    """A run's rows, the last evaluator call marked `refused` when the run
+    ended `QuotaExhausted` and that call reported no tokens (revision 11):
+    the call the provider refused for credit or quota, which made none."""
+    path = run_dir / "outcome.json"
+    if not path.is_file() or json.loads(path.read_text())["reason"] != "QuotaExhausted":
+        return rows
+    last = [r for r in rows if r["role"] in ("client", "supervisor")][-1:]
+    if last and tokens(last[0]) is None:
+        last[0]["refused"] = "QuotaExhausted"
     return rows
 
 
@@ -99,6 +115,8 @@ def observed(field):
 
 
 def tokens(row):
+    if row.get("refused"):
+        return 0
     counts = [observed(row["usage"][k]) for k in ("input_tokens", "output_tokens")]
     return None if None in counts else sum(counts)
 

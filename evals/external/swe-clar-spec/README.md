@@ -5,14 +5,16 @@ third-party task four ways, and an independent evaluator reads each one
 against the task's reference requirements. Nothing is implemented and no
 acceptance test is run.
 
-**Revision 10 is not approved.** Attempt 4, on revision 7, ran the 12-run
+**Revision 11 is not approved.** Attempt 4, on revision 7, ran the 12-run
 pilot and one supplementary run; its results are in `results/`. The
 protocol is frozen at revision 8, the ten-task expansion on Roz Gate
 v2.29.0 (§ Revision 8), ran runs 01 to 04 and paused; revision 9 stops
 counting interpreter bytecode as a workspace change and runs the rest in
 parallel (§ Revision 9), and stopped after run 17 on the host's Docker
-network pool; revision 10 runs four at once (§ Revision 10). The
-protocol is frozen at revision 10; the execution manifest freeze is
+network pool; revision 10 runs four at once (§ Revision 10), and revision
+11 counts no tokens for an evaluator call the provider refused for credit
+(§ Revision 11). The
+protocol is frozen at revision 11; the execution manifest freeze is
 established and not approved (§ Two freezes). Attempt 1, on revision 4, was
 aborted (§ Attempt 1); attempts 2 and 3, on revision 5, did not complete
 (§ Attempt 2, § Attempt 3). Revision 6 runs arm C on the plugin's
@@ -58,7 +60,7 @@ frozen `../hil-bench/` (#439) and `../swe-clar/` (#464).
 | freeze | state | what it fixes | who makes it |
 |---|---|---|---|
 | **protocol freeze** | established, `protocol_revision` 9 | the pins (the plugin at `v2.29.0` among them), the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the arms and arm C's driver, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, the ledger, history, report and payload modules, the version check's CLIs), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision. Since revision 6 the holder, `arm_c_config.json`, #439's holder, forge server and client, `submit.py`, `askhuman.py` and the replay forge stub are not frozen: arm C runs none of them | `spec_eval.py freeze` writes the hashes; `check` verifies them |
-| **execution manifest freeze** | **established, not approved**: it names revision 10's protocol digest and runtime digest (the candidate `claude-sonnet-5-5`), and carries revision 8's four sealed runs and revision 9's thirteen (`carries`); its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
+| **execution manifest freeze** | **established, not approved**: it names revision 11's protocol digest and runtime digest (the candidate `claude-sonnet-5-5`), and carries revision 8's four sealed runs and revision 9's thirteen (`carries`); its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
 
 The protocol freeze says what would be run. It authorizes nothing. A later PR
 that changes a frozen file, the selection or the limits raises
@@ -90,7 +92,7 @@ complete (all four PRs); a live preflight, itself separately approved, has
 verified the models and both CLIs; every limit has a value and is approved;
 and the maintainer formally approves the manifest at a named protocol
 revision, protocol digest and runtime digest. Until then `generate` and
-`judge` refuse. It is established with revision 10's digests and an
+`judge` refuse. It is established with revision 11's digests and an
 empty `approved_by`, as are the limits': `generate` refuses on those two
 (`execution manifest freeze is not approved`, `limits are proposed`) and,
 until a live call confirms it, on the candidate model (`candidate model is
@@ -209,6 +211,8 @@ checked.
 - **Four workers, four judgments, and a run failed by a limit outside it
   run once more**
   (2026-12-29/30, `workers_4_2026_12_29`, revision 10): § Revision 10.
+- **A call refused for credit counts no tokens** (2026-12-30,
+  `refused_call_2026_12_30`, revision 11): § Revision 11.
 
 ## Revision 8: the ten-task expansion (2026-12-29)
 
@@ -357,6 +361,22 @@ out of credit. The maintainer's ruling `workers_4_2026_12_29`:
   `~/.cache/roz-gate-research/479/expand10-leftovers/`, and run 12 is
   judged once.
 - Nothing else changes.
+
+## Revision 11: a call refused for credit (2026-12-30)
+
+Revision 10's `go` at f2de9bd stopped before any model call: the first
+backlog judgment was refused because `pilot_evaluator_tokens` could not be
+shown to hold. Two calls reported no token figure: the Client calls that
+runs 06 and 15 ended on, which the provider refused ("no credits
+remaining"). The maintainer's ruling `refused_call_2026_12_30`:
+
+- **The call a run ended on when it ended `QuotaExhausted` counts no
+  tokens** (`ledger.refused`): the run's last Client or Supervisor call,
+  and only when it reported no figure, is marked `refused` and counts 0.
+  Every other call that reported no figure is still unobserved, and while
+  one stands an enforced usage limit cannot be shown to hold.
+- Nothing else changes: revision 10's limits, re-run rule and carries are
+  revision 11's, and no run was generated under revision 10.
 
 ## Attempt 1 (2026-12-20, aborted)
 
