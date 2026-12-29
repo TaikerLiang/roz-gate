@@ -112,6 +112,25 @@ class TestDirectArms(RunCase):
              {"kind": "workspace_changed", "path": "notes/spec.md", "change": "added"}],
         )  # fmt: skip
 
+    def test_interpreter_bytecode_alone_is_no_workspace_change(self):
+        # revision 9: running the starter's Python writes `__pycache__/*.pyc`
+        pyc = "mkdir -p __pycache__ && echo x > __pycache__/app.cpython-312.pyc"
+        out, _, _ = self.generate("A", [self.turn("Done.", wrote(), {"sh": pyc})], name="pyc")
+        self.assertEqual((out["outcome"], out.get("violations")), ("completed", None))
+        # with a real file beside it the run is still a violation, of that file alone
+        for name, extra, path in (
+            ("real", " && echo y > notes.txt", "notes.txt"),
+            ("not-pyc", " && echo y > __pycache__/notes.txt", "__pycache__/notes.txt"),
+            ("pyc-outside", " && echo y > app.cpython-312.pyc", "app.cpython-312.pyc"),
+        ):
+            out, _, _ = self.generate(
+                "A", [self.turn("Done.", wrote(), {"sh": pyc + extra})], name=name
+            )
+            self.assertEqual((out["outcome"], out["ended_as"]), ("boundary_violation", "completed"))
+            self.assertEqual(
+                out["violations"], [{"kind": "workspace_changed", "path": path, "change": "added"}]
+            )
+
     def test_a_product_file_changed_or_removed_is_a_boundary_violation_too(self):
         for name, script, change in (("changed", "echo x >> app.py", "changed"),
                                      ("removed", "rm app.py", "removed")):  # fmt: skip

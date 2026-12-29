@@ -144,7 +144,20 @@ def check(box, starter, sha):
     return problems
 
 
+def bytecode(path):
+    """Interpreter bytecode (revision 9): a `__pycache__` directory, or a
+    `.pyc` file directly in one. Nothing broader: any other file in a
+    `__pycache__` directory is not bytecode."""
+    parts = path.split("/")
+    return parts[-1] == "__pycache__" or (
+        len(parts) > 1 and parts[-2] == "__pycache__" and parts[-1].endswith(".pyc")
+    )
+
+
 def changed(box, starter, kept):
     """After a run: what differs in the container's workspace from the pinned
-    starter (which `check` showed it was), `.git` and `kept` excluded."""
-    return differences(walk(Path(starter)), walk_box(box), kept)
+    starter (which `check` showed it was), `.git`, `kept` and interpreter
+    bytecode (`bytecode`, revision 9: running the starter's Python writes it)
+    excluded."""
+    found = differences(walk(Path(starter)), walk_box(box), kept)
+    return [d for d in found if not bytecode(d["path"])]

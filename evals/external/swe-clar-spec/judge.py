@@ -40,6 +40,7 @@ from pathlib import Path
 import anonymize
 import bundle
 import cli_codex
+import native
 import proc
 
 RUBRIC = "rubric-v0.md"
@@ -223,8 +224,22 @@ def judge(run_dir, context, upstream, out_root, evaluator, limits, explicit=Fals
     if changed:
         raise Refused("the run is not as it was sealed: " + "; ".join(changed))
     outcome = json.loads((run_dir / "outcome.json").read_text())
+    reclassified = None
     if outcome["outcome"] == "boundary_violation":
-        raise Refused("a boundary violation is not judged")
+        # revision 9: a run sealed before the bytecode rule, whose every
+        # change was interpreter bytecode, is judged as what it ended as;
+        # its sealed record is kept as it is
+        found = outcome.get("violations") or []
+        if not found or not all(
+            v.get("kind") == "workspace_changed" and native.bytecode(v["path"]) for v in found
+        ):
+            raise Refused("a boundary violation is not judged")
+        reclassified = {
+            "from": "boundary_violation",
+            "to": outcome["ended_as"],
+            "rule": "revision 9: interpreter bytecode is not a workspace change",
+        }
+        outcome = {**outcome, "outcome": outcome["ended_as"]}
     if not outcome["artifact_files"]:
         raise Refused("the run left no specification")
     if outcome["outcome"] != "completed" and not explicit:
@@ -280,6 +295,7 @@ def judge(run_dir, context, upstream, out_root, evaluator, limits, explicit=Fals
             "problems": problems,
             "run": {k: outcome[k] for k in ("run_id", "task", "arm", "outcome")},
             "explicit": explicit,
+            **({"reclassified": reclassified} if reclassified else {}),
             "bundle_sha256": outcome["bundle_sha256"],
             "rubric": {
                 "file": RUBRIC,
