@@ -28,7 +28,7 @@
   },
   "execution_freeze": {
     "state": "established",
-    "approved_by": "",
+    "approved_by": "Paul Liang, 2026-12-29 (#479): revision 8 (protocol digest 6318b7df..., runtime digest aaa42b9a...), the ten-task expansion, for all 31 runs of the frozen schedule in the seed's order (01-SWECLAR-020-C-r1 to 31-SWECLAR-074-A-r1), without a checkpoint and without per-run approval, under --out ~/.cache/roz-gate-research/479/pilot-expand10, candidate claude-sonnet-5-5, evaluator gpt-6-sol, arm C on Roz Gate v2.29.0 (895c54f), under the frozen protocol and the proposed limits as they stand (per-run limits revision 7's; aggregates pilot_candidate_calls 224, pilot_evaluator_calls 816, pilot_judgments 34, pilot_wall_seconds 254125, pilot_candidate_cost_usd 95, pilot_evaluator_tokens 7000000); the existing stop conditions apply and no run is retried; SWECLAR-002's and SWECLAR-009's minor secondary-output gaps found by the screening are judged normally, with no judgment_scope entry, and recorded as limitations (SWECLAR-013's exclusion stays); for the expansion only result summaries are published under results/ and the raw evidence stays outside the repository (#526's files stay as published); entered by Claude on the maintainer's written instruction. Revision 7's approvals (2026-12-25 and 2026-12-28) were withdrawn for the revision 8 freeze; they are in this file's history and in attempt 4's run records",
     "protocol_revision": 8,
     "protocol_digest": "6318b7dfdb0fc3d27ab7d85fbe8c567976dc5042b5d670e066b5c66b5ea92d4c",
     "runtime_digest": "aaa42b9a6109f4cb3a16b45569b780e8f86eaab696d265ddf70090536f463cce",
