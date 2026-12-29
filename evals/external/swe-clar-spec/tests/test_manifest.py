@@ -1003,7 +1003,7 @@ class TestEntryPoints(Case):
             {"left": [f"container {door} still exists"]},
         )
 
-    def sealed(self, name, belongs=None, usage=None, **outcome):
+    def sealed(self, name, belongs=None, error=None, **outcome):
         """A sealed run of the schedule, as an earlier invocation left it:
         under the configuration `generate` is called with, or `belongs`."""
         run_id, run_dir = name, self.tmp / "out" / "runs" / name
@@ -1012,8 +1012,8 @@ class TestEntryPoints(Case):
         (run_dir / "manifest.json").write_text(json.dumps({**current, **(belongs or {})}))
         record = {"run_id": run_id, "outcome": "completed", "integrity_violations": [], **outcome}
         (run_dir / "outcome.json").write_text(json.dumps(record))
-        if usage is not None:
-            (run_dir / "usage.json").write_text(json.dumps(usage))
+        if error is not None:
+            (run_dir / spec_eval.arms.ERROR).write_text(error)
         spec_eval.bundle.seal(run_dir)
         return run_dir
 
@@ -1086,26 +1086,40 @@ class TestEntryPoints(Case):
             "integrity_violations": [],
         }
 
-    def test_a_zero_call_infrastructure_run_is_run_again_once_and_no_other(self):
+    NETWORK = (
+        "Traceback (most recent call last):\n  ...\nsubprocess.CalledProcessError: Command "
+        "'['docker', 'network', 'create', '--internal', 'spec479-x-net']' returned non-zero "
+        "exit status 1.\n"
+    )
+
+    def test_a_run_ended_on_a_limit_outside_it_is_run_again_once_and_no_other(self):
         schedule = self.manifest["design"]["schedule"]
-        first, second = schedule[0], schedule[1]
-        again = first[: -len("r1")] + "r2"
-        # first: infrastructure before any model call; second: after one
-        self.sealed(first, usage=[], outcome="infrastructure", calls=0)
-        call = {"role": "client", "call": "C001/1"}
-        self.sealed(second, usage=[call], outcome="infrastructure", calls=0)
+        infra = {"outcome": "infrastructure"}
+        other = "subprocess.CalledProcessError: Command '['docker', 'run', 'x']' returned 1.\n"
+        cases = (  # the schedule's first five runs, each ended on one cause
+            ({"reason": "QuotaExhausted"}, None, True),  # provider credit or quota
+            ({"reason": "CalledProcessError"}, self.NETWORK, True),  # the network pool
+            ({"reason": "nonzero_exit"}, None, False),
+            ({"reason": "timeout"}, None, False),
+            ({"reason": "CalledProcessError"}, other, False),  # another docker command
+        )
+        for name, (reason, error, _again) in zip(schedule, cases):
+            self.sealed(name, error=error, **infra, **reason)
         code, err = self.generate(self.ran)
         self.assertEqual((code, err), (0, ""))
-        self.assertEqual(self.ids(), [again, *schedule[2:]])  # r1 kept, r2 run next
-        self.assertTrue((self.tmp / "out" / "runs" / first / "seal.json").is_file())
-        # a re-run that ends the same way is not run again
-        self.sealed(again, usage=[], outcome="infrastructure", calls=0)
+        again = [n[: -len("r1")] + "r2" for n, (*_, a) in zip(schedule, cases) if a]
+        self.assertEqual(self.ids(), [*again, *schedule[len(cases) :]])  # in schedule position
+        for name in schedule[: len(cases)]:  # every r1 record stays
+            self.assertTrue((self.tmp / "out" / "runs" / name / "seal.json").is_file())
+        # a re-run that fails the same way is not run again
+        for name in again:
+            self.sealed(name, **infra, reason="QuotaExhausted")
         code, err = self.generate(self.ran)
-        self.assertEqual((code, self.ids()), (0, schedule[2:]))
+        self.assertEqual((code, self.ids()), (0, schedule[len(cases) :]))
 
-    PARALLEL = {"workers": 2, "disk_floor_gib": 30}
+    PARALLEL = {"workers": 2, "disk_floor_gib": 30, "judgments_in_flight": 2}
 
-    def parallel(self, outcomes, admit=lambda *a: None, workers=2):
+    def parallel(self, outcomes, admit=lambda *a: None, workers=2, judging=2, slow=0.03):
         """`generate` with `workers` > 1 (revision 9): each run sleeps a little,
         ends as `outcomes` says (default completed) and is judged by a stub;
         returns (code, stderr, judged, most in flight at once)."""
@@ -1123,6 +1137,7 @@ class TestEntryPoints(Case):
 
         def judged_by(run_dir, *a, explicit=False, **kw):
             judged.append((Path(run_dir).name, explicit))
+            time.sleep(slow)
             if outcomes.get(Path(run_dir).name) == "boundary_violation":
                 raise spec_eval.judge.Refused("a boundary violation is not judged")
             d = self.tmp / "j" / Path(run_dir).name / "record"
@@ -1136,7 +1151,8 @@ class TestEntryPoints(Case):
             mock.patch.object(spec_eval, "admit", admit),
             mock.patch.object(spec_eval.judge, "judge", judged_by),
         ):
-            code, err = self.generate(run, limits={**self.PARALLEL, "workers": workers})
+            limits = {**self.PARALLEL, "workers": workers, "judgments_in_flight": judging}
+            code, err = self.generate(run, limits=limits)
         return code, err, judged, most[0]
 
     def test_workers_start_the_runs_in_the_schedule_s_order_and_judge_each(self):
@@ -1159,6 +1175,19 @@ class TestEntryPoints(Case):
         ]
         self.assertEqual([e["id"] for e in events if e["event"] == "start"], schedule)
         self.assertTrue(all(len(e["runs_in_flight"]) <= 2 for e in events))
+
+    def test_judgments_in_flight_are_capped_and_the_rest_wait_their_turn(self):
+        schedule = self.manifest["design"]["schedule"]
+        # a judgment slower than a run: sealed runs queue up behind it
+        code, err, judged, _ = self.parallel({}, workers=3, judging=1, slow=0.25)
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(sorted(r for r, _ in judged), schedule)  # every one, in the end
+        log = (self.tmp / "out" / "parallel.jsonl").read_text().splitlines()
+        events = [json.loads(line) for line in log]
+        self.assertEqual(max(len(e["judgments_in_flight"]) for e in events), 1)
+        starts = [e["id"] for e in events if e["event"] == "judgment start"]
+        ends = [e["id"] for e in events if e["event"] == "run end"]
+        self.assertEqual(starts, ends)  # judged in the order the runs were sealed
 
     def test_a_stop_condition_admits_nothing_more_and_lets_the_flight_finish(self):
         schedule = self.manifest["design"]["schedule"]
@@ -1417,10 +1446,9 @@ class TestEntryPoints(Case):
         self.assertEqual(
             err, f"generate stopped: {schedule[0]} ended as infrastructure (OSError)\n"
         )
-        # sealed and valid: the next invocation passes over it, and a run that
-        # made a model call is not retried (revision 10's re-run is for none)
-        made = [{"role": "candidate", "call": 1}]
-        self.sealed(schedule[0], usage=made, outcome="infrastructure", reason="OSError", calls=1)
+        # sealed and valid: the next invocation passes over it, and nothing is
+        # retried (an OSError is no limit outside the run: revision 10)
+        self.sealed(schedule[0], outcome="infrastructure", reason="OSError")
         code, err = self.generate(self.ran)
         self.assertEqual((code, err, self.ids()), (0, "", schedule[1:]))
 

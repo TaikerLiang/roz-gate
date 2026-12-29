@@ -206,8 +206,9 @@ checked.
   `bytecode_rule_2026_12_29`, revision 9): § Revision 9.
 - **Parallel execution** (2026-12-29, `parallel_2026_12_29`, revision 9):
   § Parallel execution (revision 9).
-- **Four workers, and a zero-call infrastructure run is run once more**
-  (2026-12-29, `workers_4_2026_12_29`, revision 10): § Revision 10.
+- **Four workers, four judgments, and a run failed by a limit outside it
+  run once more**
+  (2026-12-29/30, `workers_4_2026_12_29`, revision 10): § Revision 10.
 
 ## Revision 8: the ten-task expansion (2026-12-29)
 
@@ -320,35 +321,41 @@ digest.
   judgments in flight. A run's wall-clock time is then measured under contention with
   the runs beside it, and a report that compares wall-clock times says so.
 
-## Revision 10: four workers (2026-12-29)
+## Revision 10: four workers (2026-12-29/30)
 
 Revision 9's parallel run (`go` at 8d42e57) stopped after run 17. Each
 container has an internal network of its own (A and O runs one, B and C
 runs two, a judgment one), and the host's Docker address pools, shared
 with other projects, had 17 networks free: with 8 runs and 5 judgments in
 flight, run 12's judgment and run 17's evaluator could not create theirs,
-and run 17 ended `infrastructure`. Runs 06 and 15 ended `infrastructure`
-when the evaluator's account ran out of credit.
+and run 17 ended `infrastructure` before any model call. Runs 06 and 15
+ended `infrastructure` (`QuotaExhausted`) when the evaluator's account ran
+out of credit. The maintainer's ruling `workers_4_2026_12_29`:
 
-- **`workers` is 4** (`limits.json`; the maintainer's ruling
-  `workers_4_2026_12_29`): at most 8 networks for runs, leaving 9 for
-  judgments, of which about 4 are in flight at once (a judgment takes 15 to
-  30 s, the fastest run about 50 s).
-- **A run that ended `infrastructure` before any model call is run once
-  more** (`spec_eval.walked`, `zero_call_infrastructure`): sealed as
-  `infrastructure`, with no candidate call (`calls` 0) and no call of any
-  role in its `usage.json`, so nothing was spent. The re-run is the same task
-  and arm under the run id ending `r2`, walked right after the `r1`, whose
-  sealed record stays; a re-run is not run again, and a run that made any
-  call is never re-run. Of revision 9's runs only `17-SWECLAR-035-C-r1`
-  (its evaluator's network could not be created) is one; runs 06 and 15
-  made calls and stay `infrastructure`. The schedule resumes at
+- **`workers` is 4 and `judgments_in_flight` is 4** (`limits.json`): at
+  most 8 networks for runs and 4 for judgments, 12 of the 17. A run sealed
+  while 4 judgments are in flight waits its turn, in the order the runs
+  were sealed (`spec_eval.parallel`).
+- **A run that ended `infrastructure` on a host or account limit outside
+  it is run once more** (`spec_eval.walked`, `outside_limit`): the
+  provider out of credit or quota (`QuotaExhausted`), or a container's
+  Docker network not created (the exception `error.txt` ends on is
+  `docker network create`'s). The re-run is the same task and arm under
+  the run id ending `r2`, walked right after the `r1`, whose sealed record
+  stays. Any other failure (`nonzero_exit`, a timeout, any other exception)
+  is never re-run, and a re-run is not run again;
+  `infrastructure_retries_per_run` stays 0. Of the sealed runs these are
+  `06-SWECLAR-050-C-r1`, `15-SWECLAR-009-C-r1` and `17-SWECLAR-035-C-r1`:
+  the schedule resumes at `06-SWECLAR-050-C-r2`, `15-SWECLAR-009-C-r2` and
   `17-SWECLAR-035-C-r2`, then run 18.
-- Nothing else changes.
 - **Revision 9's sealed runs are carried**, as revision 8's are: the
   execution freeze's `carries` names revision 9's protocol and runtime
-  digests and its runs 05 to 17, and the schedule resumes at run 18 under
-  the same `--out`. The runtime digest is revision 8's and 9's.
+  digests and its runs 05 to 17. The runtime digest is revision 8's and 9's.
+- **The judgment run 12's could not start is set aside.** Its unsealed
+  directory, `judgments/J-20261229T151544Z-afe85e1f` (the prompt and the
+  schema, no call), is moved to `quarantine/` under the same `--out`,
+  which nothing here reads, and run 12 is judged once.
+- Nothing else changes.
 
 ## Attempt 1 (2026-12-20, aborted)
 
@@ -1337,7 +1344,8 @@ history it has. `generate` then exits non-zero and starts no later run in
 that invocation. The sealed run stands: a later invocation passes over it
 and goes on with the next one. **Nothing is retried**, and the run is not
 made again, with one exception since revision 10: a run that ended
-`infrastructure` before any model call is run once more (§ Revision 10).
+`infrastructure` on a host or account limit outside it is run once more
+(§ Revision 10).
 Only a driver that is killed leaves an unsealed directory, and
 `generate` stops at one until the maintainer has looked at it.
 
