@@ -2185,8 +2185,8 @@ MUTANTS = [
     (
         "bundle.py",
         "a seal is overwritten",
-        'open(directory / SEAL, "x")',
-        'open(directory / SEAL, "w")',
+        "    if (directory / SEAL).exists():\n        raise FileExistsError(directory / SEAL)\n",
+        "",
         "test_bundle",
         ["TestSeal.test_a_seal_is_written_once"],
     ),
@@ -4469,8 +4469,8 @@ MUTANTS = [
     (
         "spec_eval.py",
         "a resolved cleanup still refuses",
-        "        if rel not in done:\n",
-        "        if True:\n",
+        "        if rel not in done and path",
+        "        if True and path",
         "test_manifest",
         ["TestEntryPoints.test_a_cleanup_that_failed_refuses_generate_and_judge_until_resolved"],
     ),
@@ -6484,6 +6484,22 @@ MUTANTS = [
         "        if False:",
         "test_e2e",
         ["TestEntryPoints.test_the_pilot_in_parallel_through_the_entry_points"],
+    ),
+    (
+        "bundle.py",
+        "a seal is written in place, read half written",
+        '    part = Path(path).with_name(Path(path).name + ".part")',
+        "    part = Path(path)",
+        "test_manifest",
+        ["TestEntryPoints.test_a_seal_being_written_is_never_read_half_written"],
+    ),
+    (
+        "spec_eval.py",
+        "a run in flight is read for its cleanup",
+        "        if rel not in done and path.parent.name not in running:",
+        "        if rel not in done:",
+        "test_manifest",
+        ["TestEntryPoints.test_a_seal_being_written_is_never_read_half_written"],
     ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are

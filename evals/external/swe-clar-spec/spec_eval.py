@@ -522,12 +522,13 @@ def standing(run_dir, run_id, current, carried=()):
         return stopped(run_id, outcome["integrity_violations"])
 
 
-def uncleaned(out):
+def uncleaned(out, running=()):
     """A run or judgment under `out` whose containers were not all removed
     (its `cleanup.json`), and that the maintainer has not marked resolved in
     `out/cleanup-resolved.json` (a list of those files' paths under `out`),
     as the refusal reads; None when there is none. There is no switch: the
-    maintainer removes what it names by hand, then lists it."""
+    maintainer removes what it names by hand, then lists it. A run named in
+    `running` is in flight (revision 9): what it writes is read once sealed."""
     out = Path(out)
     resolved = out / RESOLVED
     done = json.loads(resolved.read_text()) if resolved.is_file() else []
@@ -535,7 +536,7 @@ def uncleaned(out):
         out.glob("judgments/*/record/" + arms.CLEANUP)
     ):
         rel = path.relative_to(out).as_posix()
-        if rel not in done:
+        if rel not in done and path.parent.name not in running:
             left = "; ".join(json.loads(path.read_text())["left"])
             return (
                 f"{rel} records a cleanup that failed ({left}): remove what it names by "
@@ -566,7 +567,7 @@ def admit(out, what, limits, running, judging):
     the two usage limits: what is spent, plus every reservation in flight,
     plus this one's, must stay within each. And the free disk stays at
     `disk_floor_gib` or above."""
-    stuck = uncleaned(out)
+    stuck = uncleaned(out, running)
     if stuck:
         return stuck
     free = shutil.disk_usage(out).free / 2**30
@@ -795,7 +796,7 @@ def judge_evaluator(manifest, environ, run=subprocess.run):
             left = box.stop()
             if left:
                 path = Path(work).parent / "record" / arms.CLEANUP
-                path.write_text(json.dumps({"left": left}, indent=2) + "\n")
+                bundle.write_whole(path, json.dumps({"left": left}, indent=2) + "\n")
 
     return evaluator
 

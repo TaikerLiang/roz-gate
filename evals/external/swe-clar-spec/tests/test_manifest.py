@@ -1166,6 +1166,29 @@ class TestEntryPoints(Case):
         arm = [r.rsplit("-", 2)[1] for r in schedule]
         self.assertEqual(seen[:2], [(arm[0], []), (arm[1], [schedule[0]])])
 
+    def test_a_seal_being_written_is_never_read_half_written(self):
+        out = self.tmp / "race"
+        judgment = out / "judgments" / "J-SEALING"
+        (judgment / "record").mkdir(parents=True)
+        (judgment / "record" / "manifest.json").write_text("{}\n")
+        bundle, real, seen = spec_eval.bundle, open, []
+
+        def paused(path, mode="r", *a, **kw):
+            f = real(path, mode, *a, **kw)
+            if mode == "x":  # opened, nothing written yet: admission reads now
+                seen.append(spec_eval.ledger.calls(out, judging=1))
+            return f
+
+        with mock.patch.object(bundle, "open", paused, create=True):
+            bundle.seal(judgment)
+        self.assertEqual(seen, [[]])
+        self.assertEqual(bundle.verify(judgment), [])  # and it is sealed whole
+        # a run in flight that records a cleanup is read once it is sealed
+        run = out / "runs" / "IN-FLIGHT"
+        run.mkdir(parents=True)
+        (run / spec_eval.arms.CLEANUP).write_text('{"le')
+        self.assertIsNone(spec_eval.uncleaned(out, {"IN-FLIGHT": "C"}))
+
     def test_admission_reserves_what_is_in_flight(self):
         out = self.tmp / "admit"
         (out / "runs" / "IN-FLIGHT").mkdir(parents=True)  # started, not sealed
