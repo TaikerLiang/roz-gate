@@ -370,11 +370,15 @@ shown to hold. Two calls reported no token figure: the Client calls that
 runs 06 and 15 ended on, which the provider refused ("no credits
 remaining"). The maintainer's ruling `refused_call_2026_12_30`:
 
-- **The call a run ended on when it ended `QuotaExhausted` counts no
-  tokens** (`ledger.refused`): the run's last Client or Supervisor call,
-  and only when it reported no figure, is marked `refused` and counts 0.
-  Every other call that reported no figure is still unobserved, and while
-  one stands an enforced usage limit cannot be shown to hold.
+- **A Client or Supervisor call the provider refused for credit or quota
+  is inferred to have used no tokens** (`ledger.refused`): a call that
+  reported no figure, of an exchange that ended `QuotaExhausted`, whose
+  record is a `quota` error and whose raw events hold the provider's
+  message (`cli_codex.QUOTA`). The row carries `inferred` (0 tokens and the
+  reason). Every other call that reported no figure is still unobserved,
+  and while one stands an enforced usage limit cannot be shown to hold. Of
+  the sealed runs the rule infers exactly the Client calls C006/1 of runs
+  06 and 15.
 - Nothing else changes: revision 10's limits, re-run rule and carries are
   revision 11's, and no run was generated under revision 10.
 

@@ -5,7 +5,7 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 11,
-    "protocol_digest": "447bddadb2192bfbda5b2e6c666b0f29caefc4db9d2c4a90898cef6667b18c1e",
+    "protocol_digest": "ec524c788129115f925b40788b650f209bcd4cac8f0c4c09956b1f9ab4133327",
     "fixes": [
       "the task selection and its judgment scope (design.task_selection.sha256)",
       "the schedule (design.schedule_sha256)",
@@ -26,14 +26,14 @@
       "8": "2026-12-29, after attempt 4 (rulings.expand_10_2026_12_29): arm C runs Roz Gate v2.29.0 (pins.plugin, the tag's merge commit 895c54f) in place of v2.27.0; the task selection has ten tasks, SWECLAR-013, -005 and -020 for arm C only (a task's own arms, spec_eval.py planned()) and SWECLAR-035, -021, -038, -002, -074, -050 and -009 for all four arms; the schedule is the seed's over them, 31 runs; containers.candidate.images adds the seven new tasks' images (runtime digest); the six pilot_* aggregates cover the 31 runs; README.md says so. Nothing else changes: the models, the arms and their texts, the prompts, the per-run limits, the rubric and the judge are revision 7's. Revision 7's execution freeze and both approvals were withdrawn (approved_by emptied, as the maintainer's directive asks for a new freeze before any live call) so that freeze could run, and the execution freeze was established again at revision 8's protocol and runtime digests, with approved_by empty. Attempt 4's runs and judgments, made on revision 7, are kept unchanged and are not regenerated.",
       "9": "2026-12-29, after revision 8's run 02 ended boundary_violation on interpreter bytecode alone (rulings.bytecode_rule_2026_12_29): the boundary check leaves a __pycache__ directory and a .pyc file directly in one out (native.py bytecode, changed); judge takes a sealed boundary_violation whose every violation is bytecode as the outcome it ended as, with the usual --explicit rule, and records reclassified (judge.py); generate takes a sealed run the execution freeze carries from an earlier revision (execution_freeze.carries: revision, both digests, run ids) as standing when it was generated under exactly those digests (spec_eval.py standing); generate runs up to limits.workers 8 runs at once in the schedule's order, each admitted only if every aggregate holds with what is in flight counted at its worst case and its limits.reservation, and only above limits.disk_floor_gib, each judged as soon as it is sealed, a stop admitting nothing more, every start and end recorded with what was in flight (rulings.parallel_2026_12_29; spec_eval.py admit, parallel; ledger.py calls; limits.json workers, disk_floor_gib, reservation); README.md says so. Nothing else changes: the tasks, the schedule, the arms and their texts, the models, the images (the runtime digest is revision 8's), the limits' values and the rubric are revision 8's. Revision 8's approvals were withdrawn so that freeze could run; its runs and judgments are kept unchanged.",
       "10": "2026-12-29, after revision 9's parallel run stopped after run 17 (run 12's judgment and run 17's evaluator could not create a Docker network: 8 runs and 5 judgments in flight against the 17 networks the host's address pools had free; runs 06 and 15 ended infrastructure on the evaluator account's credit): limits.json workers 8 -> 4 and judgments_in_flight 4, the other judgments waiting their turn (rulings.workers_4_2026_12_29; spec_eval.py parallel); a run sealed as infrastructure on a host or account limit outside it (QuotaExhausted, or docker network create failed) is re-run once under the run id ending r2, the r1 record kept (spec_eval.py outside_limit, walked); execution_freeze.carries adds revision 9's digests and its sealed runs 05 to 17; README.md says so. Nothing else changes.",
-      "11": "2026-12-30, after revision 10's go stopped before any call (judge: pilot_evaluator_tokens cannot be shown to hold, 2 calls reported no figure: the Client calls runs 06 and 15 ended on, refused by the provider for credit): the last evaluator call of a run that ended QuotaExhausted, when it reported no figure, is marked refused and counts 0 tokens (ledger.py refused, tokens; rulings.refused_call_2026_12_30); README.md says so. Nothing else changes; no run was generated under revision 10."
+      "11": "2026-12-30, after revision 10's go stopped before any call (judge: pilot_evaluator_tokens cannot be shown to hold, 2 calls reported no figure: the Client calls runs 06 and 15 ended on, refused by the provider for credit): a Client or Supervisor call that reported no figure, of an exchange that ended QuotaExhausted, whose record is a quota error and whose raw events hold the provider's message (cli_codex.QUOTA), is inferred to have used 0 tokens, marked inferred with the reason (ledger.py refused, tokens; rulings.refused_call_2026_12_30); README.md says so. Nothing else changes; no run was generated under revision 10."
     }
   },
   "execution_freeze": {
     "state": "established",
     "approved_by": "",
     "protocol_revision": 11,
-    "protocol_digest": "447bddadb2192bfbda5b2e6c666b0f29caefc4db9d2c4a90898cef6667b18c1e",
+    "protocol_digest": "ec524c788129115f925b40788b650f209bcd4cac8f0c4c09956b1f9ab4133327",
     "runtime_digest": "aaa42b9a6109f4cb3a16b45569b780e8f86eaab696d265ddf70090536f463cce",
     "requires": [
       "model-free preparation complete (all four PRs of #479 merged)",
@@ -240,7 +240,7 @@
     "sha256_without_approved_by": "4f1bbf98993353ef845a51db906b91e3b9cdc24ab5aec5f080c2928526d56c99"
   },
   "frozen_files": {
-    "README.md": "3ee7ce2410082db52a93b7d9ff409f25a8c6121ddbcd17c4e9fd2dcfbc198100",
+    "README.md": "15d2e52d7a9c5233a2675c6acf9d28d9570f6b75b01ae4b621e4131059f1ba09",
     "proc.py": "4f1b2ab20601192c3f5f4d4b1bac7b87c5576ddebaf7522172778434e22f48af",
     "cli_claude.py": "47661355308f39903db7a3d590371c1f5c7c3af51c246573764b665244e1bdd0",
     "cli_codex.py": "d5f29238c991874fe2218a1de641721e2e361bc77e32c453f4c82b16069c0560",
@@ -256,7 +256,7 @@
     "judge.py": "4b2c0082f1c0a3cf7835e5c2ec53bd84b36517a89548d42df91f454408e0588e",
     "rubric-v0.md": "d1fec579162875a514e1558b9468ebb9d5cf2e8f22b6e260d2da057c5315b2de",
     "egress.py": "797157935deab9bcd0980e4ef44c44db1288aff799d01de386c3c7a36f03d023",
-    "ledger.py": "923857a12593c31fc4e376dac40826fecf3c479554c481ffb1bb121d8ae9844a",
+    "ledger.py": "c1afab01a2cff1573524accfc1fd483b4bd988570842e69a2bafc94e63ee0f8d",
     "history.py": "2e59386c40f736fac3c896b6ba3dff38e171745226d3747e7eb88d7d0f306703",
     "native.py": "526b829abb476fe15292404df2096f0bb5a064cc915147a01a8ecbef6a3ba6d1",
     "langfuse_payloads.py": "08ee28b4cb0bcc48097530631044db9329d3d7c0c0db605f6b3ad92df03d5211",
@@ -297,6 +297,6 @@
     "bytecode_rule_2026_12_29": "2026-12-29, the maintainer: fix the boundary check's __pycache__ false positive, minimally: the workspace_changed check ignores interpreter bytecode, __pycache__ directories and *.pyc files in them, nothing broader; a pyc-only change is no violation, pyc beside a real file still is. Revision 9, its own approval. Run 02 (02-SWECLAR-013-C-r1) is re-scored from its sealed evidence, not re-run (no selective retry): if its only changes are the bytecode, it is re-classified under the revision 9 rule with its original record kept and judged once with --explicit, as a run that did not complete; otherwise it stays boundary_violation. Runs 01 and 03 are checked the same way; no revision 7 or attempt 4 run may change class.",
     "parallel_2026_12_29": "2026-12-29, the maintainer: run the remaining runs in parallel, in the same revision 9 PR. Workers 8; starts follow the frozen seeded order, the next starting when a slot frees; each run keeps its own container and isolation. Admission by reservation: candidate USD C 8.50 (observed max 7.31), A, B and O 0.50 each, a run admitted only if spent + in-flight reservations + its own <= 95; evaluator tokens C 300k, A, B and O 60k each, against 7M; a run that would breach is not started: stop admitting and report. On any stop condition admit nothing new and let in-flight runs finish and seal. A 30 GiB disk floor check before each admission. Record per run how many others overlapped it; label wall-clock comparisons as measured under contention. Judge each run as soon as it seals, by the same rule (--explicit only if not completed; not judged if boundary_violation or no artifact); judgments may overlap. A 429 or overload from either provider is an infrastructure failure under the existing rules, no retry. In the protocol, so in the revision 9 digest.",
     "workers_4_2026_12_29": "2026-12-29/30, the maintainer: (1) four workers, and a cap of 4 judgments in flight, which makes 12 of the 17 free networks a hard bound. (2) Re-run 06, 15 and 17, once each, as -r2 run ids; the sealed r1 records stay. The rule: an infrastructure failure caused by a host or account limit outside the run (Docker network pool, provider credits or quota exhausted) gets one re-run; any other failure is never re-run, and an r2 that fails is not re-run again. (3) The unsealed J-20261229T151544Z-afe85e1f is moved aside, not deleted, outside --out to ~/.cache/roz-gate-research/479/expand10-leftovers/ (2026-12-30), the move recorded in the report, and run 12 gets its one judgment. (4) 08, 12, 13, 14 and 16 are judged once credits are back. (5) The OpenAI credits are restored by the maintainer; no test call. On GO the r2 runs (06-r2, 15-r2, 17-r2) go in schedule position, before 18, then 18 to 31.",
-    "refused_call_2026_12_30": "PENDING the maintainer's ruling: count 0 tokens for the evaluator call a run ended on when the provider refused it for credit or quota (QuotaExhausted), and for no other call."
+    "refused_call_2026_12_30": "PENDING the maintainer's ruling: infer 0 tokens only for a Client or Supervisor call whose exchange ended QuotaExhausted with the QUOTA message in its raw events, marked inferred with the reason."
   }
 }

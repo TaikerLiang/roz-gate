@@ -18,10 +18,10 @@ those in flight, so they are compared after the fact and the next run is
 refused once one is reached. The overshoot is one run, and neither is a
 spend guarantee.
 
-Usage that was not observed is never inferred, but for one call
-(revision 11): the evaluator's call that a run ended on when it ended
-`QuotaExhausted` was refused by the provider for credit or quota, and
-counts no tokens (`refused`). Any other call whose figure is
+Usage that was not observed is never inferred, but for one kind of call
+(revision 11): a Client or Supervisor call the provider refused for credit
+or quota is inferred to have used no tokens, with the reason (`refused`).
+Any other call whose figure is
 `unavailable` or `partial` adds nothing to the sum and is counted in
 `unobserved_calls`; while a usage limit is in force and one such call
 stands, the budget cannot be shown to hold and nothing further starts. The
@@ -33,6 +33,7 @@ import json
 from pathlib import Path
 
 import bundle
+import cli_codex
 import proc
 
 COUNTED = ("pilot_candidate_calls", "pilot_evaluator_calls", "pilot_judgments")
@@ -96,16 +97,32 @@ def calls(out, running=(), judging=0):
     return rows
 
 
+REFUSED = "the provider refused the call for credit or quota (QuotaExhausted)"
+
+
 def refused(rows, run_dir):
-    """A run's rows, the last evaluator call marked `refused` when the run
-    ended `QuotaExhausted` and that call reported no tokens (revision 11):
-    the call the provider refused for credit or quota, which made none."""
-    path = run_dir / "outcome.json"
-    if not path.is_file() or json.loads(path.read_text())["reason"] != "QuotaExhausted":
-        return rows
-    last = [r for r in rows if r["role"] in ("client", "supervisor")][-1:]
-    if last and tokens(last[0]) is None:
-        last[0]["refused"] = "QuotaExhausted"
+    """A run's rows, revision 11: a Client or Supervisor call that reported
+    no tokens, of an exchange that ended `QuotaExhausted`, whose record is a
+    `quota` error and whose raw events hold the provider's message
+    (`cli_codex.QUOTA`), is inferred to have used 0 tokens, with the reason
+    (`inferred`). Nothing else is inferred."""
+    path = run_dir / "dialogue" / "partial.jsonl"
+    for line in path.read_text().splitlines() if path.is_file() else []:
+        exchange = json.loads(line)
+        if exchange.get("ended") != "QuotaExhausted":
+            continue
+        for attempt in exchange["attempts"]:
+            for role in ("client", "supervisor"):
+                made = attempt.get(f"{role}_call") or {}
+                raw = run_dir / "dialogue" / "raw" / Path(made.get("raw_events", "-")).name
+                if made.get("error") != "quota" or not raw.is_file():
+                    continue
+                if not cli_codex.QUOTA.search(raw.read_text()):
+                    continue
+                where = f"{exchange['question_id']}/{attempt['attempt']}"
+                for r in rows:
+                    if r["role"] == role and r["call"] == where and tokens(r) is None:
+                        r["inferred"] = {"tokens": 0, "reason": REFUSED}
     return rows
 
 
@@ -115,8 +132,8 @@ def observed(field):
 
 
 def tokens(row):
-    if row.get("refused"):
-        return 0
+    if row.get("inferred"):
+        return row["inferred"]["tokens"]
     counts = [observed(row["usage"][k]) for k in ("input_tokens", "output_tokens")]
     return None if None in counts else sum(counts)
 
