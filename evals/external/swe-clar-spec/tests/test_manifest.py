@@ -685,6 +685,24 @@ class TestApprovalDoesNotSurviveAChange(Case):
                 change()
                 self.assertNotEqual(self.digest(), before)
 
+    def test_the_digest_moves_with_a_carried_run_or_its_digests(self):
+        carried = {"protocol_revision": 1, "protocol_digest": "a" * 64,
+                   "runtime_digest": "b" * 64, "runs": ["01-FIXTURE-2-A-r1"]}  # fmt: skip
+        self.edit("manifest.json", lambda m: m["execution_freeze"].update(carries=[carried]))
+        before = self.digest()
+        for what, change in (
+            ("a carried protocol digest", {"protocol_digest": "c" * 64}),
+            ("a carried runtime digest", {"runtime_digest": "c" * 64}),
+            ("a carried revision", {"protocol_revision": 2}),
+            ("a carried run", {"runs": ["01-FIXTURE-2-A-r1", "02-FIXTURE-1-B-r1"]}),
+        ):
+            with self.subTest(what):
+                self.edit(
+                    "manifest.json",
+                    lambda m, c=change: m["execution_freeze"].update(carries=[{**carried, **c}]),
+                )
+                self.assertNotEqual(self.digest(), before)
+
     def test_the_digest_does_not_move_with_an_approval(self):
         before = self.digest()
         self.withdraw()
@@ -1121,7 +1139,7 @@ class TestEntryPoints(Case):
             if x
         ]
         self.assertEqual([e["id"] for e in events if e["event"] == "start"], schedule)
-        self.assertTrue(all(len(e["in_flight"]) <= 2 + 2 for e in events))
+        self.assertTrue(all(len(e["runs_in_flight"]) <= 2 for e in events))
 
     def test_a_stop_condition_admits_nothing_more_and_lets_the_flight_finish(self):
         schedule = self.manifest["design"]["schedule"]
@@ -1598,19 +1616,13 @@ class TestCommittedManifest(unittest.TestCase):
         self.assertEqual(len(d["schedule"]), d["runs"])
         self.assertEqual(3 * 1 + 7 * len(d["arms"]), d["runs"])
 
-    def test_the_limits_are_proposed_not_approved(self):
+    def test_the_limits_are_approved(self):
         limits = json.loads((CODE / self.manifest["limits"]["file"]).read_text())
-        self.assertEqual(limits["approved_by"], "")
+        self.assertTrue(limits["approved_by"].startswith("Paul Liang, 2026-12-29"))
         digest = spec_eval.protocol_digest(self.manifest, CODE)
         self.assertEqual(digest, self.manifest["protocol_freeze"]["protocol_digest"])
-        # every value is set: only the two approvals are missing
-        self.assertEqual(
-            spec_eval.refusal(self.manifest, limits, {}, digest),
-            [
-                "execution manifest freeze is not approved: approved_by is empty",
-                "limits are proposed, not approved: approved_by is empty",
-            ],
-        )
+        # every value is set and both approvals stand
+        self.assertEqual(spec_eval.refusal(self.manifest, limits, {}, digest), [])
         # the per-run limits are revision 7's
         self.assertEqual(
             {k: limits[k] for k in ("process_timeout_seconds", "run_wall_seconds",
@@ -1709,21 +1721,21 @@ class TestCommittedManifest(unittest.TestCase):
                 if (CODE / beside).is_file():
                     self.assertIn(beside.as_posix(), frozen, f"{rel} imports {module}")
 
-    def test_the_execution_freeze_is_established_and_not_approved(self):
+    def test_the_execution_freeze_is_established_and_approved(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
         self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 9)
         execution = self.manifest["execution_freeze"]
         self.assertEqual(
             (
                 execution["state"],
-                execution["approved_by"],
+                execution["approved_by"].startswith("Paul Liang, 2026-12-29"),
                 execution["protocol_revision"],
                 execution["protocol_digest"],
                 execution["runtime_digest"],
             ),
             (
                 "established",
-                "",
+                True,
                 9,
                 spec_eval.protocol_digest(self.manifest, CODE),
                 spec_eval.runtime_digest(self.manifest),

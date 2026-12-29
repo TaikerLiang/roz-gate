@@ -151,8 +151,9 @@ def planned(manifest, selection):
 def protocol_digest(manifest, base):
     """One sha256 over everything the protocol freeze fixes, computed from the
     files as they are now: the revision, the pins, the task selection, the
-    schedule that follows from it, every frozen file and the limits (without
-    `approved_by`).
+    schedule that follows from it, every frozen file, the limits (without
+    `approved_by`) and, revision 9, the runs the execution freeze carries
+    from an earlier revision with the digests recorded for them.
     An execution approval names this digest, so it cannot outlive a change."""
     d = manifest["design"]
     path = base / d["task_selection"]["file"]
@@ -165,6 +166,10 @@ def protocol_digest(manifest, base):
         "schedule": planned(manifest, selection) if selection else None,
         "frozen_files": {name: sha256(base / name) for name in manifest["frozen_files"]},
         "limits": limits_sha256(limits),
+        "carries": [
+            {k: c[k] for k in ("protocol_revision", "protocol_digest", "runtime_digest", "runs")}
+            for c in manifest.get("execution_freeze", {}).get("carries", [])
+        ],
     }
     return hashlib.sha256(canonical(fixed)).hexdigest()
 
@@ -602,10 +607,13 @@ def parallel(args, manifest, limits, digest, selection, texts, todo):
     log = out / "parallel.jsonl"
     out.mkdir(parents=True, exist_ok=True)
 
-    def note(event, name, flying):
+    def note(event, name):
+        held = {k: sorted(v[1]["run_id"] for v in flying.values() if v[0] == k)
+                for k in ("run", "judgment")}  # fmt: skip
         with open(log, "a") as f:
             f.write(json.dumps({"t": time.time(), "event": event, "id": name,
-                                "in_flight": sorted(flying)}) + "\n")  # fmt: skip
+                                "runs_in_flight": held["run"],
+                                "judgments_in_flight": held["judgment"]}) + "\n")  # fmt: skip
 
     def one_judgment(entry, record):
         directory = judge.judge(
@@ -635,13 +643,13 @@ def parallel(args, manifest, limits, digest, selection, texts, todo):
                     entry,
                 )
                 flying.update(runs)
-                note("start", entry["run_id"], [v[1]["run_id"] for v in flying.values()])
+                note("start", entry["run_id"])
             if not flying:
                 break
             done, _ = wait(list(flying), return_when=FIRST_COMPLETED)
             for future in done:
                 kind, entry = flying.pop(future)[:2]
-                note(kind + " end", entry["run_id"], [v[1]["run_id"] for v in flying.values()])
+                note(kind + " end", entry["run_id"])
                 try:
                     result = future.result()
                 except judge.Refused as refused:
@@ -675,7 +683,7 @@ def parallel(args, manifest, limits, digest, selection, texts, todo):
                     stop = stop or f"judge stopped before {entry['run_id']}: {why}"
                     continue
                 flying[pool.submit(one_judgment, entry, result)] = ("judgment", entry)
-                note("judgment start", entry["run_id"], [v[1]["run_id"] for v in flying.values()])
+                note("judgment start", entry["run_id"])
     if stop:
         print(stop, file=sys.stderr)
         return 1

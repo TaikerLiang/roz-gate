@@ -6418,7 +6418,7 @@ MUTANTS = [
     (
         "spec_eval.py",
         "parallel: starts are not recorded",
-        '                note("start", entry["run_id"], [v[1]["run_id"] for v in flying.values()])',
+        '                note("start", entry["run_id"])',
         "                pass",
         "test_manifest",
         ["TestEntryPoints.test_workers_start_the_runs_in_the_schedule_s_order_and_judge_each"],
@@ -6447,14 +6447,52 @@ MUTANTS = [
         "test_manifest",
         ["TestEntryPoints.test_a_run_not_admitted_stops_the_schedule"],
     ),
+    (
+        "spec_eval.py",
+        "carries are not in the protocol digest",
+        '            for c in manifest.get("execution_freeze", {}).get("carries", [])',
+        "            for c in []",
+        "test_manifest",
+        [
+            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_a_carried_run_or_its_digests"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "a carried protocol digest is not in the protocol digest",
+        '"protocol_digest", "runtime_digest", "runs")}',
+        '"runtime_digest", "runs")}',
+        "test_manifest",
+        [
+            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_a_carried_run_or_its_digests"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "a carried run is not in the protocol digest",
+        '"protocol_digest", "runtime_digest", "runs")}',
+        '"protocol_digest", "runtime_digest")}',
+        "test_manifest",
+        [
+            "TestApprovalDoesNotSurviveAChange.test_the_digest_moves_with_a_carried_run_or_its_digests"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "parallel: workers are ignored, end to end",
+        '        if not args.run and limits.get("workers", 1) > 1:',
+        "        if False:",
+        "test_e2e",
+        ["TestEntryPoints.test_the_pilot_in_parallel_through_the_entry_points"],
+    ),
 ]
 # tests with no mutant: they read the committed manifest and limits, which are
 # data, not code a mutant can break
 GUARDS = [
     "test_manifest.TestCommittedManifest.test_frozen_files_and_limits_match",
     "test_manifest.TestCommittedManifest.test_design_is_ten_tasks_thirty_one_runs_once",
-    "test_manifest.TestCommittedManifest.test_the_limits_are_proposed_not_approved",
-    "test_manifest.TestCommittedManifest.test_the_execution_freeze_is_established_and_not_approved",
+    "test_manifest.TestCommittedManifest.test_the_limits_are_approved",
+    "test_manifest.TestCommittedManifest.test_the_execution_freeze_is_established_and_approved",
     "test_manifest.TestCommittedManifest.test_the_task_selection_is_approved_and_frozen_over",
 ]
 

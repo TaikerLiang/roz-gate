@@ -311,8 +311,8 @@ digest.
   infrastructure failure under the existing rules: not retried, and the
   run ends as it would alone.
 - **Overlap is recorded.** Each start and end of a run or a judgment is a
-  line of `parallel.jsonl` under `--out`, with its time and what was in
-  flight. A run's wall-clock time is then measured under contention with
+  line of `parallel.jsonl` under `--out`, with its time and the runs and
+  judgments in flight. A run's wall-clock time is then measured under contention with
   the runs beside it, and a report that compares wall-clock times says so.
 
 ## Attempt 1 (2026-12-20, aborted)

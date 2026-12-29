@@ -27,6 +27,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -216,6 +217,7 @@ class TestEntryPoints(Case):
         self.manifest = json.loads(self.path.read_text())
         self.schedule = self.manifest["design"]["schedule"]
         self.override, self.made, self.names = {}, [], []
+        self.here = threading.local()  # parallel: the run a thread is making
         versions = {k: v["version"] for k, v in self.manifest["cli"].items() if k != "_note"}
         for patch in (
             mock.patch.object(sandbox, "Docker", self.docker),
@@ -278,8 +280,13 @@ class TestEntryPoints(Case):
         self.assertEqual(create[create.index("--network") + 1], sandbox.internal(name))
         self.assertNotIn(name, self.names)
         self.names.append(name)
-        # a run's containers name nothing: which run is the schedule's order
-        if name.startswith("judge-"):
+        # a run's containers name nothing: which run is the schedule's order,
+        # or, run in parallel, the run its thread is making
+        current = getattr(self.here, "run", None)
+        if current:
+            made = ("eval-" if workdir == sandbox.EVALUATOR_DIR else "") + current
+            made = "pjudge-" + current[len("judge-") :] if current.startswith("judge-") else made
+        elif name.startswith("judge-"):
             made = name
         elif workdir == sandbox.EVALUATOR_DIR:
             self.assertRegex(name, r"^[0-9a-f]{12}$")
@@ -307,7 +314,9 @@ class TestEntryPoints(Case):
         if path.exists():
             return path
         arm = name.split("-")[-2] if not name.startswith("judge-") else None
-        if name.startswith("judge-"):
+        if name.startswith("pjudge-"):
+            calls = [evaluator_call(1, REPLY_C if name[-4] == "C" else REPLY)]
+        elif name.startswith("judge-"):
             # in the order the tests judge: every run of the schedule, then the first again
             judged = [*self.schedule, self.schedule[0]]
             calls = [evaluator_call(n, REPLY_C if run[-4] == "C" else REPLY)
@@ -422,6 +431,49 @@ class TestEntryPoints(Case):
         self.assertIn("1 run(s) have one.", text)  # the run judged twice, and only it
         self.assertIn("| pilot_judgments | %d |" % (len(self.schedule) + 1), text)
         self.assertTrue(text.endswith(report.CLOSING + "\n"))
+
+    def test_the_pilot_in_parallel_through_the_entry_points(self):
+        reservation = {"candidate_usd": {}, "evaluator_tokens": {}}  # usage not enforced here
+        self.edit("limits.json", lambda d: d.update(workers=8, disk_floor_gib=1,
+                                                    reservation=reservation))  # fmt: skip
+        self.freeze()
+        for task in TASKS:  # the seam's images, made before any thread needs one
+            image = self.tmp / "images" / task
+            native.commit(self.upstream / "SWE-Clar" / "tasks" / task / "workspace", image)
+        prepare, judge_run = spec_eval.prepare, spec_eval.judge.judge
+
+        def preparing(entry, *a):
+            self.here.run = entry["run_id"]
+            return prepare(entry, *a)
+
+        def judging(run_dir, *a, **kw):
+            self.here.run = "judge-" + Path(run_dir).name
+            return judge_run(run_dir, *a, **kw)
+
+        with (
+            mock.patch.object(spec_eval, "prepare", preparing),
+            mock.patch.object(spec_eval.judge, "judge", judging),
+        ):
+            code, said, err = self.generate()
+        self.assertEqual((code, err), (0, ""))
+        lines = [json.loads(line) for line in said.splitlines()]
+        ran = [x for x in lines if "run_id" in x]
+        self.assertEqual(sorted(r["run_id"] for r in ran), self.schedule)
+        self.assertEqual({r["outcome"] for r in ran}, {"completed"})
+        judged = [x for x in lines if "judged" in x]
+        self.assertEqual(sorted(j["judged"] for j in judged), self.schedule)
+        self.assertEqual({j["status"] for j in judged}, {"valid"})
+        for run_id in self.schedule:
+            self.assertEqual(bundle.verify(self.out / "runs" / run_id), [])
+        log = (self.out / "parallel.jsonl").read_text().splitlines()
+        events = [json.loads(line) for line in log]
+        starts = [e for e in events if e["event"] == "start"]
+        self.assertEqual([e["id"] for e in starts], self.schedule)  # the frozen order
+        most = max(len(e["runs_in_flight"]) for e in events)
+        self.assertEqual(most, min(8, len(self.schedule)))  # never more than the workers
+        code, said, _ = self.main("ledger", "--out", str(self.out))
+        self.assertEqual(json.loads(said)["pilot_judgments"]["used"], len(self.schedule))
+        self.assertEqual(self.generate(), (0, "", ""))  # every run sealed: nothing starts
 
     def test_an_integrity_violation_stops_the_schedule_now_and_later(self):
         first = self.schedule[0]
