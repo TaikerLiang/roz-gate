@@ -1097,7 +1097,7 @@ class TestEntryPoints(Case):
         infra = {"outcome": "infrastructure"}
         other = "subprocess.CalledProcessError: Command '['docker', 'run', 'x']' returned 1.\n"
         cases = (  # the schedule's first five runs, each ended on one cause
-            ({"reason": "QuotaExhausted"}, None, True),  # provider credit or quota
+            ({"reason": "QuotaExhausted", "calls": 7}, None, True),  # credit, after calls
             ({"reason": "CalledProcessError"}, self.NETWORK, True),  # the network pool
             ({"reason": "nonzero_exit"}, None, False),
             ({"reason": "timeout"}, None, False),

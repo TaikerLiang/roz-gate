@@ -353,8 +353,9 @@ out of credit. The maintainer's ruling `workers_4_2026_12_29`:
   digests and its runs 05 to 17. The runtime digest is revision 8's and 9's.
 - **The judgment run 12's could not start is set aside.** Its unsealed
   directory, `judgments/J-20261229T151544Z-afe85e1f` (the prompt and the
-  schema, no call), is moved to `quarantine/` under the same `--out`,
-  which nothing here reads, and run 12 is judged once.
+  schema, no call), is moved out of `--out`, not deleted, to
+  `~/.cache/roz-gate-research/479/expand10-leftovers/`, and run 12 is
+  judged once.
 - Nothing else changes.
 
 ## Attempt 1 (2026-12-20, aborted)
