@@ -1690,7 +1690,7 @@ class TestCommittedManifest(unittest.TestCase):
 
     def test_the_limits_are_approved(self):
         limits = json.loads((CODE / self.manifest["limits"]["file"]).read_text())
-        self.assertTrue(limits["approved_by"].startswith("Paul Liang, 2026-12-29"))
+        self.assertTrue(limits["approved_by"].startswith("Paul Liang, 2026-12-30"))
         digest = spec_eval.protocol_digest(self.manifest, CODE)
         self.assertEqual(digest, self.manifest["protocol_freeze"]["protocol_digest"])
         # every value is set and both approvals stand
@@ -1796,12 +1796,12 @@ class TestCommittedManifest(unittest.TestCase):
 
     def test_the_execution_freeze_is_established_and_approved(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
-        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 10)
+        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 11)
         execution = self.manifest["execution_freeze"]
         self.assertEqual(
             (
                 execution["state"],
-                execution["approved_by"].startswith("Paul Liang, 2026-12-29"),
+                execution["approved_by"].startswith("Paul Liang, 2026-12-30"),
                 execution["protocol_revision"],
                 execution["protocol_digest"],
                 execution["runtime_digest"],
@@ -1809,12 +1809,12 @@ class TestCommittedManifest(unittest.TestCase):
             (
                 "established",
                 True,
-                10,
+                11,
                 spec_eval.protocol_digest(self.manifest, CODE),
                 spec_eval.runtime_digest(self.manifest),
             ),
         )
-        # revision 10 carries revision 8's four sealed runs and revision 9's
+        # revision 11 carries revision 8's four sealed runs and revision 9's
         # thirteen, each by the digests they were generated under
         self.assertEqual(
             execution["carries"],

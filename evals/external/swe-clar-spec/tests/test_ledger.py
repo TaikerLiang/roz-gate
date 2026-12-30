@@ -202,6 +202,41 @@ class TestTally(Case):
         row = self.table()["pilot_evaluator_tokens"]
         self.assertEqual((row["used"], row["unobserved_calls"]), (0, 2))
 
+    def refused_run(self, name, ended="QuotaExhausted", error="quota", said=None, seen=False):
+        """A run whose exchange C006 ended `ended`, its Client call a
+        `error` with `said` in its raw events, and no token figure."""
+        said = said or "You have no credits remaining. Add credits to continue."
+        last = evaluator(n="C006/1") if seen else call("client", n="C006/1")
+        d = self.run_of(name, candidate(), evaluator(n="C005/1"), last, seal=False)
+        raw = d / "dialogue" / "raw" / "006-01-client.jsonl"
+        raw.parent.mkdir(parents=True)
+        raw.write_text(json.dumps({"type": "error", "message": said}) + "\n")
+        made = {"error": error, "raw_events": "/elsewhere/" + raw.name}
+        exchange = {"question_id": "C006", "attempts": [{"attempt": 1, "client_call": made}],
+                    "ended": ended}  # fmt: skip
+        (d / "dialogue" / "partial.jsonl").write_text(json.dumps(exchange) + "\n")
+        bundle.seal(d)
+        return d
+
+    def test_a_call_refused_for_credit_is_inferred_to_use_no_tokens(self):
+        self.refused_run("01-T-C-r1")
+        self.refused_run("02-T-C-r1", seen=True)  # a figure reported is kept as reported
+        row = self.table()["pilot_evaluator_tokens"]
+        self.assertEqual((row["used"], row["unobserved_calls"]), (360, 0))
+        refused = [r for r in ledger.calls(self.out) if r.get("inferred")]
+        self.assertEqual(
+            [(r["where"], r["role"], r["call"], r["inferred"]) for r in refused],
+            [("01-T-C-r1", "client", "C006/1", {"tokens": 0, "reason": ledger.REFUSED})],
+        )
+
+    def test_nothing_else_is_inferred(self):
+        self.refused_run("01-T-C-r1", ended="dialogue_ended")  # the exchange ended otherwise
+        self.refused_run("02-T-C-r1", error="nonzero_exit")  # not a quota error
+        self.refused_run("03-T-C-r1", said="stream disconnected")  # no provider message
+        row = self.table()["pilot_evaluator_tokens"]
+        self.assertEqual((row["used"], row["unobserved_calls"]), (360, 3))
+        self.assertFalse(any(r.get("inferred") for r in ledger.calls(self.out)))
+
     def test_each_limit_says_whether_it_is_enforced(self):
         table = self.table(pilot_judgments=None, pilot_evaluator_tokens=ledger.NOT_ENFORCED)
         self.assertEqual(
