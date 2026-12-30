@@ -1,33 +1,63 @@
 name: checks
 on:
   push:
+    # a PR branch is checked by its pull_request run, not a second time here
+    branches: [main]
   pull_request:
     # `edited` too: the release-note job reads the PR body, so fixing the body
     # must re-run it (codex review, PR #138)
     types: [opened, synchronize, reopened, edited]
 jobs:
-  suites:
+  # The checks run as parallel jobs, so a run takes as long as its slowest job
+  # and not their sum. `suites`, the last one, is the single verdict over them.
+  scope:
     runs-on: ubuntu-latest
+    outputs:
+      external: ${{ steps.scope.outputs.external }}
+      replay: ${{ steps.scope.outputs.replay }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2   # a PR's merge ref: HEAD^1 is the base tip
-      - name: external-benchmark suites run only when a PR touches what they read
+      - name: path-scoped suites run only when a PR touches what they read
         id: scope
-        # A push runs everything. A PR runs them when it changes evals/external/,
-        # the replay helpers they load by path (export_langfuse.py, forge-stub/),
-        # or this workflow. They read the plugin at a pinned commit, never the
-        # working tree.
+        # A push runs everything, and so does a PR that changes this workflow.
+        #
+        # external: the external-benchmark suites run when a PR changes
+        # evals/external/ or the replay helpers they load by path
+        # (export_langfuse.py, forge-stub/). They read the plugin at a pinned
+        # commit, never the working tree.
+        #
+        # replay: the replay red-proofs are skipped only when every changed
+        # path is one they never open; any other path runs them. They read
+        # evals/replay/, evals/lib/ (checkkit), evals/judgment/ (the runner's
+        # CLI proof), hooks/, references/, bin/, templates/ and skills/, and
+        # the variant proof copies the rest of the plugin. The paths below
+        # are the ones never opened: with all of them deleted from a checkout,
+        # every red-proof passes line for line (measured 2026-12-30).
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
           # the diff is captured first: `grep -q` would exit early, and under
           # pipefail git's SIGPIPE would read as "no match" (codex review, #525)
           changed=$(git diff --name-only HEAD^1 HEAD)
-          if [ "${{ github.event_name }}" != "pull_request" ] \
-             || grep -qE '^(evals/external/|evals/replay/export_langfuse\.py$|evals/replay/forge-stub/|\.github/workflows/)' <<<"$changed"; then
+          external='^(evals/external/|evals/replay/export_langfuse\.py$|evals/replay/forge-stub/|\.github/workflows/)'
+          unread='^(docs/|images/|tools/|\.claude/|\.githooks/|evals/(external|langfuse|lint)/|evals/[^/]+$|(README|CHANGELOG)\.md$|LICENSE$)'
+          if [ "$EVENT" != "pull_request" ] || grep -qE "$external" <<<"$changed"; then
             echo "external=true" >> "$GITHUB_OUTPUT"
           else
             echo "external=false" >> "$GITHUB_OUTPUT"
           fi
+          if [ "$EVENT" != "pull_request" ] || grep -qvE "$unread" <<<"$changed"; then
+            echo "replay=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "replay=false" >> "$GITHUB_OUTPUT"
+          fi
+          cat "$GITHUB_OUTPUT"
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4   # lint L12 runs `node --check` on the pages (#215); the CLI below needs it too
         with:
           node-version: 22
@@ -37,17 +67,6 @@ jobs:
         run: python3 evals/lint/run_lint.py
       - name: ledger page and eval counts are rendered from the cases
         run: python3 tools/ledger.py --check
-      - name: replay red-proofs (checkers scored on seeded sandboxes, no model)
-        run: python3 evals/replay/run_redproofs.py
-      - name: external-benchmark PoC, Stage 0 proofs (#439 — no model, no container)
-        if: steps.scope.outputs.external == 'true'
-        run: python3 evals/external/hil-bench/tests/test_poc.py
-      - name: external-benchmark PoC, Stage 1 readiness — forge integrity, judge proxy, accounting (#439 — no model, no container)
-        if: steps.scope.outputs.external == 'true'
-        run: python3 evals/external/hil-bench/tests/test_forge.py && python3 evals/external/hil-bench/tests/test_stage1.py
-      - name: SWE-Clar vendored grader is upstream's but the one recorded change (#464 — no model, no checkout)
-        if: steps.scope.outputs.external == 'true'
-        run: python3 evals/external/swe-clar/grade.py vendor-check
       - name: naming convention (repo hygiene, tools/ — not the ledger)
         run: python3 tools/naming.py $(git ls-files)
       - name: Claude Code CLI, pinned (validate and plugin test need no sign-in)
@@ -59,12 +78,62 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - name: ruff (code lint, dev dependency — not the ledger)
         run: uv run ruff check .
+  replay-redproofs:
+    needs: scope
+    if: needs.scope.outputs.replay == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: replay red-proofs (checkers scored on seeded sandboxes, no model)
+        run: python3 evals/replay/run_redproofs.py
+  external:
+    needs: scope
+    if: needs.scope.outputs.external == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: external-benchmark PoC, Stage 0 proofs (#439 — no model, no container)
+        run: python3 evals/external/hil-bench/tests/test_poc.py
+      - name: external-benchmark PoC, Stage 1 readiness — forge integrity, judge proxy, accounting (#439 — no model, no container)
+        run: python3 evals/external/hil-bench/tests/test_forge.py && python3 evals/external/hil-bench/tests/test_stage1.py
+      - name: SWE-Clar vendored grader is upstream's but the one recorded change (#464 — no model, no checkout)
+        run: python3 evals/external/swe-clar/grade.py vendor-check
+      - uses: astral-sh/setup-uv@v5
       - name: SWE-Clar meter accounting and Phase 3 runner tests (#464 — no model, no network, no container)
-        if: steps.scope.outputs.external == 'true'
         run: uv run --no-project --with httpx python evals/external/swe-clar/tests/test_accounting.py && python3 evals/external/swe-clar/tests/test_phase3.py && python3 evals/external/swe-clar/tests/test_build_env.py
-      - name: SWE-Clar specification pilot, CLI adapters, Client/Supervisor adapter, decision policy, holder, manifest preflight, task context, bundle, the four arms and the judge on fake CLIs, the allow-list proxy on loopback, with their red-proofs (#479 — no model, no network, no container)
-        if: steps.scope.outputs.external == 'true'
-        run: cd evals/external/swe-clar-spec && for t in cli manifest client policy holder bundle arms judge egress ledger history export report; do python3 tests/test_$t.py || exit 1; done && for t in context e2e; do uv run --no-project --with pyyaml python tests/test_$t.py || exit 1; done && uv run --no-project --with pyyaml python tests/redproof.py --jobs 4
+      - name: SWE-Clar specification pilot, CLI adapters, Client/Supervisor adapter, decision policy, holder, manifest preflight, task context, bundle, the four arms and the judge on fake CLIs, the allow-list proxy on loopback (#479 — no model, no network, no container)
+        run: cd evals/external/swe-clar-spec && for t in cli manifest client policy holder bundle arms judge egress ledger history export report; do python3 tests/test_$t.py || exit 1; done && for t in context e2e; do uv run --no-project --with pyyaml python tests/test_$t.py || exit 1; done
+      - name: the red-proof shards below are disjoint and together the whole mutant list (#479)
+        run: cd evals/external/swe-clar-spec && uv run --no-project --with pyyaml python tests/redproof_shard.py --partition 3
+  swe-clar-spec-redproof:
+    needs: scope
+    if: needs.scope.outputs.external == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]   # the 3 here is the `/3` and the `--partition 3` in this file
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: SWE-Clar specification pilot, the tests' red-proofs, one shard of the mutants (#479 — no model, no network, no container)
+        run: cd evals/external/swe-clar-spec && uv run --no-project --with pyyaml python tests/redproof_shard.py --shard ${{ matrix.shard }}/3 --jobs 4
+  suites:
+    # the one verdict: red when any job above failed or was cancelled; a
+    # path-scoped job that was skipped counts as passed
+    needs: [scope, core, replay-redproofs, external, swe-clar-spec-redproof]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: every job above passed or was skipped by its path scope
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS"
+          if grep -qE '"result": "(failure|cancelled)"' <<<"$RESULTS"; then exit 1; fi
   release-note:
     # A PR that changes a behaviour path carries its release note in the body
     # (docs/releasing.md); the version moves only in the release PR, so no
