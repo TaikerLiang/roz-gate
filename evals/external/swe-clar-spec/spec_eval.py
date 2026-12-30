@@ -523,7 +523,7 @@ def standing(run_dir, run_id, current, carried=()):
             "runtime configuration"
         )
     found = outcome["integrity_violations"]
-    if found and not usage_violation(run_dir, found):
+    if found and not usage_violation(run_dir, outcome):
         return stopped(run_id, found)
 
 
@@ -807,13 +807,16 @@ def candidate_calls(run_dir):
     return sorted(p for p in found if p.is_file())
 
 
-def usage_violation(run_dir, found):
-    """Revision 13: whether a sealed run's integrity violations (`found`) are
-    exactly the one its last candidate call's synthetic usage-limit message
-    made (`usage_limited`): a limit outside the run, not a second model,
-    which stops nothing. Any other violation still does."""
+def usage_violation(run_dir, outcome):
+    """Revision 13: whether a sealed run (its `outcome` record) ended
+    `agent_failed` (`model_mismatch`), the one shape the adapter gave the
+    usage limit before revision 13, with exactly the violation its last
+    candidate call's synthetic usage-limit message made (`usage_limited`):
+    a limit outside the run, not a second model, which stops nothing. Any
+    other violation, or any other outcome, still does."""
     last = {"role": "candidate", "call": len(candidate_calls(run_dir)), "class": "model_mismatch"}
-    return found == [last] and usage_limited(run_dir)
+    shape = (outcome.get("outcome"), outcome.get("reason"), outcome.get("integrity_violations"))
+    return shape == ("agent_failed", "model_mismatch", [last]) and usage_limited(run_dir)
 
 
 EVALUATOR_QUOTA = "the evaluator's credit, quota or spend limit"
@@ -824,19 +827,26 @@ OPERATOR_STOP = "the operator's stop for a limit outside the run"
 
 def cause(run_dir):
     """The limit outside a sealed run that it ended on, or None (revision
-    13): the evaluator out of credit or quota (`QuotaExhausted`, revision 10)
-    or at its key's spend limit (`spent`, revision 12); the candidate at its
-    API usage limit (`UsageLimit`, or `usage_limited` in the sealed raw
-    events); or a container's Docker network not created (the exception
-    `error.txt` ends on is `docker network create`'s, the host's address
-    pools). A sealed file missing or odd is no such limit."""
+    13). Each cause is granted only for the outcome that limit gives a run:
+    `infrastructure` with the evaluator out of credit, quota or spend
+    (`QuotaExhausted`, revisions 10 and 12), the candidate at its API usage
+    limit (`UsageLimit`) or a container's Docker network not created (the
+    exception `error.txt` ends on is `docker network create`'s, the host's
+    address pools); and the two shapes runs were sealed in before a limit
+    was known: `dialogue_ended` (`terminal_error`) on the key's spend limit
+    (`spent`, run 20), and `agent_failed` (`model_mismatch`) whose sole
+    violation is the synthetic usage-limit message (`usage_violation`, runs
+    06-r3, 17-r3, 27, 28). Any other outcome (a boundary violation, blocked,
+    a dialogue that ended otherwise) is no such limit, whatever the raw
+    events hold; so is a sealed file missing or odd."""
     if not (run_dir / bundle.SEAL).is_file():
         return None
-    if spent(run_dir):
-        return EVALUATOR_QUOTA
-    if usage_limited(run_dir):
-        return CANDIDATE_LIMIT
     outcome = sealed_object(run_dir / "outcome.json")
+    shape = (outcome.get("outcome"), outcome.get("reason"))
+    if shape == ("dialogue_ended", "terminal_error") and spent(run_dir):
+        return EVALUATOR_QUOTA
+    if usage_violation(run_dir, outcome):
+        return CANDIDATE_LIMIT
     if outcome.get("outcome") != "infrastructure":
         return None
     if outcome.get("reason") == "QuotaExhausted":
@@ -883,7 +893,9 @@ def walked(manifest, selection, out):
     for entry in planned(manifest, selection):
         run, seen = entry, set()
         while True:
-            if run["run_id"] in aside:
+            # set aside only while its directory is out of --out: a run
+            # sealed there under that id is read for its own outcome
+            if run["run_id"] in aside and not (Path(out) / "runs" / run["run_id"]).exists():
                 why = OPERATOR_STOP
             else:
                 yield run

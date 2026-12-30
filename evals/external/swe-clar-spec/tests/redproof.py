@@ -3563,7 +3563,7 @@ MUTANTS = [
     (
         "spec_eval.py",
         "a sealed run with an integrity violation is passed over",
-        "    if found and not usage_violation(run_dir, found):\n        return stopped",
+        "    if found and not usage_violation(run_dir, outcome):\n        return stopped",
         "    if False:\n        return stopped",
         "test_manifest",
         ["TestEntryPoints.test_a_sealed_run_with_an_integrity_violation_still_stops_the_schedule"],
@@ -4249,7 +4249,7 @@ MUTANTS = [
     (
         "spec_eval.py",
         "a sealed integrity violation is passed over (end to end)",
-        "    if found and not usage_violation(run_dir, found):\n        return stopped(",
+        "    if found and not usage_violation(run_dir, outcome):\n        return stopped(",
         "    if False:\n        return stopped(",
         "test_e2e",
         ["TestEntryPoints.test_an_integrity_violation_stops_the_schedule_now_and_later"],
@@ -6660,7 +6660,7 @@ MUTANTS = [
     (
         "spec_eval.py",
         "revision 13: a sealed run that hit the usage limit is not re-run",
-        "    if usage_limited(run_dir):\n        return CANDIDATE_LIMIT\n",
+        "    if usage_violation(run_dir, outcome):\n        return CANDIDATE_LIMIT\n",
         "",
         "test_manifest",
         ["TestEntryPoints.test_a_run_whose_last_call_hit_the_usage_limit_is_run_again_once"],
@@ -6692,7 +6692,7 @@ MUTANTS = [
     (
         "spec_eval.py",
         "revision 13: the usage limit's violation still stops the walk",
-        "    if found and not usage_violation(run_dir, found):",
+        "    if found and not usage_violation(run_dir, outcome):",
         "    if found:",
         "test_manifest",
         ["TestEntryPoints.test_a_run_whose_last_call_hit_the_usage_limit_is_run_again_once"],
@@ -6700,7 +6700,7 @@ MUTANTS = [
     (
         "spec_eval.py",
         "revision 13: any violation beside the usage limit is passed over",
-        "    return found == [last] and usage_limited(run_dir)",
+        '    return shape == ("agent_failed", "model_mismatch", [last]) and usage_limited(run_dir)',
         "    return usage_limited(run_dir)",
         "test_manifest",
         [
@@ -6792,6 +6792,38 @@ MUTANTS = [
         '        records = json.loads((run_dir / "calls.json").read_bytes())\n    except ValueError:',  # noqa: E501
         "test_manifest",
         ["TestEntryPoints.test_odd_candidate_calls_are_no_usage_limit_and_never_raise"],
+    ),
+    (
+        "spec_eval.py",
+        "revision 13: the spend limit is granted for any outcome",
+        '    if shape == ("dialogue_ended", "terminal_error") and spent(run_dir):',
+        "    if spent(run_dir):",
+        "test_manifest",
+        ["TestEntryPoints.test_a_boundary_violation_is_never_re_run_whatever_its_cause"],
+    ),
+    (
+        "spec_eval.py",
+        "revision 13: the usage limit is granted from the raw events alone",
+        "    if usage_violation(run_dir, outcome):\n        return CANDIDATE_LIMIT\n",
+        "    if usage_limited(run_dir):\n        return CANDIDATE_LIMIT\n",
+        "test_manifest",
+        ["TestEntryPoints.test_a_boundary_violation_is_never_re_run_whatever_its_cause"],
+    ),
+    (
+        "spec_eval.py",
+        "revision 13: the usage limit's violation is waived for any outcome",
+        '    return shape == ("agent_failed", "model_mismatch", [last]) and usage_limited(run_dir)',
+        "    return shape[2] == [last] and usage_limited(run_dir)",
+        "test_manifest",
+        ["TestEntryPoints.test_a_boundary_violation_is_never_re_run_whatever_its_cause"],
+    ),
+    (
+        "spec_eval.py",
+        "revision 13: a run set aside is set aside though sealed in --out",
+        '            if run["run_id"] in aside and not (Path(out) / "runs" / run["run_id"]).exists():',  # noqa: E501
+        '            if run["run_id"] in aside:',
+        "test_manifest",
+        ["TestEntryPoints.test_a_boundary_violation_is_never_re_run_whatever_its_cause"],
     ),
     # ---- revision 12: the API key's spend limit, runs set aside (2026-12-30) ----
     (
@@ -6893,7 +6925,8 @@ MUTANTS = [
     (
         "spec_eval.py",
         "revision 12: a dialogue ended on the spend limit is not re-run",
-        "    if spent(run_dir):\n        return EVALUATOR_QUOTA\n",
+        '    if shape == ("dialogue_ended", "terminal_error") and spent(run_dir):\n'
+        "        return EVALUATOR_QUOTA\n",
         "",
         "test_manifest",
         ["TestEntryPoints.test_a_dialogue_ended_on_the_key_s_spend_limit_is_run_again_once"],
@@ -6941,16 +6974,16 @@ MUTANTS = [
     (
         "spec_eval.py",
         "revision 12: a run set aside is run again under its own id",
-        '            if run["run_id"] in aside:\n                why = OPERATOR_STOP',
-        "            if False:\n                why = OPERATOR_STOP",
+        '            if run["run_id"] in aside and not (Path(out) / "runs" / run["run_id"]).exists():',  # noqa: E501
+        "            if False:",
         "test_manifest",
         ["TestEntryPoints.test_a_run_set_aside_is_run_once_more_under_the_next_id"],
     ),
     (
         "spec_eval.py",
         "revision 12: a re-run set aside is run again under its own id",
-        '            if run["run_id"] in aside:\n                why = OPERATOR_STOP',
-        '            if run["run_id"] in aside and run is entry:\n                why = OPERATOR_STOP',  # noqa: E501
+        '            if run["run_id"] in aside and not (Path(out) / "runs" / run["run_id"]).exists():',  # noqa: E501
+        '            if run["run_id"] in aside and run is entry and not (Path(out) / "runs" / run["run_id"]).exists():',  # noqa: E501
         "test_manifest",
         ["TestEntryPoints.test_a_run_set_aside_is_run_once_more_under_the_next_id"],
     ),

@@ -462,8 +462,16 @@ The candidate's model never changed. The maintainer's ruling
   host's Docker network pool; and the operator's stop for one of these,
   with the attempt set aside unsealed. Each re-run is the next id (`r2`,
   `r3`, ...), and each is tied to the cause the attempt before it ended
-  on. An attempt that ends on a cause an earlier attempt of the same run
-  already ended on is not run again. An attempt that ends any other way
+  on. Each cause is granted only for the outcome its limit gives a run:
+  `infrastructure` (`QuotaExhausted`, `UsageLimit`, or a failed
+  `docker network create`), and the two shapes runs were sealed in before
+  a limit was known, `dialogue_ended` (`terminal_error`) on the spend
+  limit (run 20) and `agent_failed` (`model_mismatch`) whose only
+  violation is the usage-limit message (06-r3, 17-r3, 27, 28). A run set
+  aside counts only while its directory is out of `--out`. A boundary
+  violation, a blocked run or any other outcome is never re-run, whatever
+  its raw events hold. An attempt that ends on a cause an earlier attempt
+  of the same run already ended on is not run again. An attempt that ends any other way
   (completed, blocked, a timeout, an agent failure, an integrity
   violation, any other infrastructure failure) is never re-run, and ends
   the chain. This replaces revision 10's "a re-run is not run again". Run

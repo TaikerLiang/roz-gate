@@ -1222,8 +1222,11 @@ class TestEntryPoints(Case):
                 code, err = self.generate(self.ran)
                 self.assertEqual((code, self.ids()), (1, []))
                 self.assertIn("records an integrity violation: candidate model_mismatch", err)
-                given = {**files, "manifest.json": json.dumps({"candidate_model": self.MODEL})}
-                self.assertIs(self.limit_of(given), what == "a violation of another call")
+                sealed = json.loads((self.tmp / "out" / "runs" / schedule[0] / "outcome.json")
+                                    .read_text())  # fmt: skip
+                given = {**files, "manifest.json": json.dumps({"candidate_model": self.MODEL}),
+                         "outcome.json": json.dumps(sealed)}  # fmt: skip
+                self.assertIs(self.limit_of(given), False)
 
     SPENT = (
         "stream error: stream disconnected before completion: Your API key has reached "
@@ -1246,6 +1249,8 @@ class TestEntryPoints(Case):
             "dialogue/exchanges.jsonl": line(exchange),
             "dialogue/raw/002-01-call.jsonl": "".join(line(e) for e in events),
             "dialogue/raw/002-01-other.jsonl": "",
+            # the shape run 20 was sealed in (sealed() writes its own)
+            "outcome.json": json.dumps({"outcome": "dialogue_ended", "reason": "terminal_error"}),
         }
 
     def test_a_dialogue_ended_on_the_key_s_spend_limit_is_run_again_once(self):
@@ -1420,9 +1425,47 @@ class TestEntryPoints(Case):
         }  # fmt: skip
         for what, (given, expected) in cases.items():
             with self.subTest(what):
-                given = {k: v for k, v in {"calls.json": asked, **given}.items() if v is not None}
+                legacy = {"outcome": "agent_failed", "reason": "model_mismatch",
+                          "integrity_violations": [{"role": "candidate", "call": 1,
+                                                    "class": "model_mismatch"}]}  # fmt: skip
+                given = {"calls.json": asked, "outcome.json": json.dumps(legacy), **given}
+                given = {k: v for k, v in given.items() if v is not None}
                 self.assertIs(self.limit_of(given), expected)
                 self.assertIs(spec_eval.usage_limited(self.limit_dir), expected)
+
+    def test_a_boundary_violation_is_never_re_run_whatever_its_cause(self):
+        # Codex on #542: each outside cause is granted only for the outcome
+        # its limit gives a run; a boundary violation stands, whatever the
+        # raw events or the error hold
+        first = self.manifest["design"]["schedule"][0]
+        r2 = first[: -len("r1")] + "r2"
+        bounded = {"outcome": "boundary_violation", "reason": "workspace_changed"}
+        limited = {"raw/claude/001.jsonl": self.call_events(),
+                   "calls.json": json.dumps([{"requested_session_id": "sid-1"}])}  # fmt: skip
+        for what, kw, aside in (
+            ("the spend limit", {"files": self.ended_on(self.SPENT)}, False),
+            ("the usage limit", {"files": limited}, False),
+            ("the evaluator's quota", {"ended_as": "infrastructure"}, False),
+            ("the network pool", {"error": self.NETWORK, "ended_as": "infrastructure"}, False),
+            ("a run set aside", {}, True),
+        ):
+            with self.subTest(what):
+                self.setUp()
+                if aside:
+                    self.edit("manifest.json", lambda m: m["execution_freeze"].update(
+                        set_aside=[{"run_id": first}]))  # fmt: skip
+                self.sealed(first, belongs={"candidate_model": self.MODEL}, **bounded, **kw)
+                code, err = self.generate(self.ran)
+                self.assertEqual((code, err, r2 in self.ids()), (0, "", False))
+                self.assertIsNone(spec_eval.cause(self.tmp / "out" / "runs" / first))
+        # and the usage limit's violation is waived for its own shape only
+        self.setUp()
+        violation = [{"role": "candidate", "call": 1, "class": "model_mismatch"}]
+        self.sealed(first, belongs={"candidate_model": self.MODEL}, files=limited,
+                    integrity_violations=violation, **bounded)  # fmt: skip
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, self.ids()), (1, []))
+        self.assertIn("records an integrity violation", err)
 
     def test_a_run_set_aside_is_run_once_more_under_the_next_id(self):
         # revision 12: runs in flight when the operator stopped the driver, moved
