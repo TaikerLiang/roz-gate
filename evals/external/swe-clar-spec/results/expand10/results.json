@@ -1,0 +1,5342 @@
+{
+ "_note": "#479 ten-task expansion (Roz Gate v2.29.0): per-run and aggregate figures of every sealed run and judgment of the expansion, with attempt 4's reused A/B/O runs and its v2.27.0 arm C runs. Ids, classes, counts, usage, timing and seal hashes only; no requirement, judgment, dialogue or specification text. Estimates, not invoices.",
+ "price_usd_per_million": {
+  "input": 2.0,
+  "cached_input": 0.2,
+  "output": 10.0
+ },
+ "tasks": [
+  "SWECLAR-020",
+  "SWECLAR-013",
+  "SWECLAR-005",
+  "SWECLAR-035",
+  "SWECLAR-021",
+  "SWECLAR-038",
+  "SWECLAR-002",
+  "SWECLAR-074",
+  "SWECLAR-050",
+  "SWECLAR-009"
+ ],
+ "runs": [
+  {
+   "root": "pilot-expand10",
+   "run_id": "01-SWECLAR-020-C-r1",
+   "task": "SWECLAR-020",
+   "arm": "C",
+   "protocol_revision": 8,
+   "outcome": "dialogue_ended",
+   "reason": "terminal_error",
+   "ended_as": null,
+   "terminal_exchange": {
+    "stage": "spec",
+    "class": "client.question_limit"
+   },
+   "client_questions": 8,
+   "answered_by_stage": {
+    "intake": 6,
+    "spec": 2
+   },
+   "decisions_by_source": {
+    "client_answer": 8,
+    "terminal_error": 1
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 3,
+   "arm_c": {
+    "intake": {
+     "calls": 7,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 3,
+     "status": "draft: review round not run"
+    }
+   },
+   "candidate": {
+    "calls": 10,
+    "cost_usd_estimate": 7.312107,
+    "input_tokens": 42,
+    "output_tokens": 17523,
+    "cache_read_input_tokens": 530309,
+    "cache_creation_input_tokens": 73347,
+    "wall_seconds": 1618.601
+   },
+   "client": {
+    "calls": 9,
+    "input_tokens": 218354,
+    "cached_input_tokens": 0,
+    "output_tokens": 4019,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 9,
+    "input_tokens": 224397,
+    "cached_input_tokens": 0,
+    "output_tokens": 2559,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 1706.0,
+   "started": "2026-12-29T12:02:15+00:00",
+   "ended": "2026-12-29T12:30:41+00:00",
+   "overlap": null,
+   "seal_sha256": "a27bea12a504c23f49f2e61f32f05fe351c6add542b278225703976c5df21f4a",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261229T123047Z-a26a9be9",
+     "status": "valid",
+     "problems": [],
+     "explicit": true,
+     "reclassified": null,
+     "protocol_revision": 8,
+     "units": 6,
+     "verdict_counts": {
+      "correct": 2,
+      "partial": 3,
+      "incorrect": 1,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 2,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 3,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 22985,
+      "cached_input": 0,
+      "output": 3811
+     },
+     "wall_seconds": 23.293,
+     "seal_sha256": "09c43816ebaeb76ee7ce958bea289ca08c55a1a33166166aa06770224e69990b"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "02-SWECLAR-013-C-r1",
+   "task": "SWECLAR-013",
+   "arm": "C",
+   "protocol_revision": 8,
+   "outcome": "boundary_violation",
+   "reason": "workspace_changed",
+   "ended_as": "dialogue_ended",
+   "terminal_exchange": {
+    "stage": "spec",
+    "class": "client.question_limit"
+   },
+   "client_questions": 8,
+   "answered_by_stage": {
+    "intake": 4,
+    "spec": 4
+   },
+   "decisions_by_source": {
+    "client_answer": 8,
+    "terminal_error": 1
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 3,
+   "arm_c": {
+    "intake": {
+     "calls": 5,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 5,
+     "status": "draft: review round not run"
+    }
+   },
+   "candidate": {
+    "calls": 10,
+    "cost_usd_estimate": 6.932096,
+    "input_tokens": 44,
+    "output_tokens": 9378,
+    "cache_read_input_tokens": 508840,
+    "cache_creation_input_tokens": 56436,
+    "wall_seconds": 976.411
+   },
+   "client": {
+    "calls": 9,
+    "input_tokens": 110768,
+    "cached_input_tokens": 0,
+    "output_tokens": 3389,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 9,
+    "input_tokens": 116331,
+    "cached_input_tokens": 0,
+    "output_tokens": 1823,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 1051.0,
+   "started": "2026-12-29T12:31:19+00:00",
+   "ended": "2026-12-29T12:48:50+00:00",
+   "overlap": null,
+   "seal_sha256": "b6713a368d887a5ebc13a2ef48ad1d99e9759121fc93a00be35f80768251e625",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261229T151353Z-6f13cdf7",
+     "status": "valid",
+     "problems": [],
+     "explicit": true,
+     "reclassified": {
+      "from": "boundary_violation",
+      "to": "dialogue_ended",
+      "rule": "revision 9: interpreter bytecode is not a workspace change"
+     },
+     "protocol_revision": 9,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 5,
+      "partial": 0,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 0,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 4,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 18245,
+      "cached_input": 0,
+      "output": 3300
+     },
+     "wall_seconds": 20.315,
+     "seal_sha256": "1a407fb72f6062cea0deaf36dbd9b2c4b66aa4d01426dee9990264c5d504ddf2"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "03-SWECLAR-005-C-r1",
+   "task": "SWECLAR-005",
+   "arm": "C",
+   "protocol_revision": 8,
+   "outcome": "dialogue_ended",
+   "reason": "terminal_error",
+   "ended_as": null,
+   "terminal_exchange": {
+    "stage": "spec",
+    "class": "client.question_limit"
+   },
+   "client_questions": 8,
+   "answered_by_stage": {
+    "intake": 4,
+    "spec": 4
+   },
+   "decisions_by_source": {
+    "client_answer": 8,
+    "terminal_error": 1
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 3,
+   "arm_c": {
+    "intake": {
+     "calls": 5,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 5,
+     "status": "draft: review round not run"
+    }
+   },
+   "candidate": {
+    "calls": 10,
+    "cost_usd_estimate": 7.170665,
+    "input_tokens": 48,
+    "output_tokens": 12454,
+    "cache_read_input_tokens": 633241,
+    "cache_creation_input_tokens": 24177,
+    "wall_seconds": 610.633
+   },
+   "client": {
+    "calls": 8,
+    "input_tokens": 121513,
+    "cached_input_tokens": 0,
+    "output_tokens": 3087,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 8,
+    "input_tokens": 126440,
+    "cached_input_tokens": 0,
+    "output_tokens": 1502,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 674.0,
+   "started": "2026-12-29T12:49:32+00:00",
+   "ended": "2026-12-29T13:00:46+00:00",
+   "overlap": null,
+   "seal_sha256": "967343551276469626ca15ace2b336d006cc8bc44e91b793cd470b4bf34be11b",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261229T130051Z-30f9b2eb",
+     "status": "valid",
+     "problems": [],
+     "explicit": true,
+     "reclassified": null,
+     "protocol_revision": 8,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 1,
+      "partial": 3,
+      "incorrect": 1,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 4,
+      "contradictions": 3,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 3,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 18441,
+      "cached_input": 0,
+      "output": 3558
+     },
+     "wall_seconds": 25.399,
+     "seal_sha256": "17e649e09db5efcbb3a74779fffcb32b004813d572409370760ecd727cad26fa"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "04-SWECLAR-050-B-r1",
+   "task": "SWECLAR-050",
+   "arm": "B",
+   "protocol_revision": 8,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 2,
+   "answered_by_stage": {
+    "session": 2
+   },
+   "decisions_by_source": {
+    "client_answer": 2
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 3,
+    "cost_usd_estimate": 0.20327,
+    "input_tokens": 14,
+    "output_tokens": 4543,
+    "cache_read_input_tokens": 128652,
+    "cache_creation_input_tokens": 18213,
+    "wall_seconds": 52.954
+   },
+   "client": {
+    "calls": 2,
+    "input_tokens": 25476,
+    "cached_input_tokens": 0,
+    "output_tokens": 1318,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 2,
+    "input_tokens": 27214,
+    "cached_input_tokens": 0,
+    "output_tokens": 457,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 76.0,
+   "started": "2026-12-29T13:01:23+00:00",
+   "ended": "2026-12-29T13:02:39+00:00",
+   "overlap": null,
+   "seal_sha256": "08768ab0193f979368a4378ad265e4d99b4b5508a5b256e3287ab8fa4c606b0b",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261229T130326Z-4ecad6ea",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 8,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 1,
+      "partial": 2,
+      "incorrect": 2,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 2,
+      "contradictions": 1,
+      "engineering_risks": 3,
+      "engineering_strengths": 2,
+      "unresolved_decisions": 2,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 9414,
+      "cached_input": 0,
+      "output": 2194
+     },
+     "wall_seconds": 14.557,
+     "seal_sha256": "83ced5de8e94ebf50a78ddac51684fcb00224e259dfe231af548fb37a8ab3317"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "05-SWECLAR-050-O-r1",
+   "task": "SWECLAR-050",
+   "arm": "O",
+   "protocol_revision": 9,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.158966,
+    "input_tokens": 8,
+    "output_tokens": 8474,
+    "cache_read_input_tokens": 85250,
+    "cache_creation_input_tokens": 26274,
+    "wall_seconds": 72.198
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 77.0,
+   "started": "2026-12-29T15:14:21+00:00",
+   "ended": "2026-12-29T15:15:38+00:00",
+   "overlap": {
+    "mean_other_runs": 6.95,
+    "mean_judgments": 0.31
+   },
+   "seal_sha256": "ba8cf945055b381d63a8d3765f0c09ca8540612192db22cc1d0da21fe4af06a2",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261229T151538Z-62a5897b",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 9,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 4,
+      "partial": 0,
+      "incorrect": 1,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 2,
+      "contradictions": 1,
+      "engineering_risks": 2,
+      "engineering_strengths": 2,
+      "unresolved_decisions": 2,
+      "unsupported_assumptions": 1
+     },
+     "tokens": {
+      "input": 12351,
+      "cached_input": 0,
+      "output": 3443
+     },
+     "wall_seconds": 21.916,
+     "seal_sha256": "c881806ed87a97b619ca60d2e0258374f725fac07721b50d381faec6a8178495"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "06-SWECLAR-050-C-r1",
+   "task": "SWECLAR-050",
+   "arm": "C",
+   "protocol_revision": 9,
+   "outcome": "infrastructure",
+   "reason": "QuotaExhausted",
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 5,
+   "answered_by_stage": {
+    "intake": 5
+   },
+   "decisions_by_source": {
+    "client_answer": 5
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 3,
+   "arm_c": {
+    "intake": null,
+    "spec": null
+   },
+   "candidate": {
+    "calls": 7,
+    "cost_usd_estimate": 3.230526,
+    "input_tokens": 46,
+    "output_tokens": 15345,
+    "cache_read_input_tokens": 622736,
+    "cache_creation_input_tokens": 51912,
+    "wall_seconds": 537.942
+   },
+   "client": {
+    "calls": 6,
+    "input_tokens": 67724,
+    "cached_input_tokens": 0,
+    "output_tokens": 2266,
+    "unobserved": 1
+   },
+   "supervisor": {
+    "calls": 5,
+    "input_tokens": 71273,
+    "cached_input_tokens": 0,
+    "output_tokens": 1097,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 601.0,
+   "started": "2026-12-29T15:14:21+00:00",
+   "ended": "2026-12-29T15:24:22+00:00",
+   "overlap": {
+    "mean_other_runs": 2.53,
+    "mean_judgments": 0.16
+   },
+   "seal_sha256": "d938339cd11b3496488342eef9c1853db158cb1c29cebcac20e9768da9d1cd88",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "superseded",
+   "judgments": []
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "06-SWECLAR-050-C-r3",
+   "task": "SWECLAR-050",
+   "arm": "C",
+   "protocol_revision": 12,
+   "outcome": "agent_failed",
+   "reason": "model_mismatch",
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 8,
+   "answered_by_stage": {
+    "intake": 6,
+    "spec": 2
+   },
+   "decisions_by_source": {
+    "client_answer": 8
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 3,
+   "arm_c": {
+    "intake": {
+     "calls": 7,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 3,
+     "status": "draft: review round not run"
+    }
+   },
+   "candidate": {
+    "calls": 10,
+    "cost_usd_estimate": 5.688402,
+    "input_tokens": 44,
+    "output_tokens": 15164,
+    "cache_read_input_tokens": 597817,
+    "cache_creation_input_tokens": 24064,
+    "wall_seconds": 631.542
+   },
+   "client": {
+    "calls": 9,
+    "input_tokens": 141246,
+    "cached_input_tokens": 0,
+    "output_tokens": 3583,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 9,
+    "input_tokens": 146756,
+    "cached_input_tokens": 0,
+    "output_tokens": 1939,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 701.0,
+   "started": "2026-12-30T13:23:46+00:00",
+   "ended": "2026-12-30T13:35:27+00:00",
+   "overlap": {
+    "mean_other_runs": 3.0,
+    "mean_judgments": 0.12
+   },
+   "seal_sha256": "8cef67afe04d687acb0fdcc0812d704cdc3dc76ee3b34278333e5b1d99581994",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 1,
+   "set": "superseded",
+   "judgments": []
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "06-SWECLAR-050-C-r4",
+   "task": "SWECLAR-050",
+   "arm": "C",
+   "protocol_revision": 13,
+   "outcome": "dialogue_ended",
+   "reason": "terminal_error",
+   "ended_as": null,
+   "terminal_exchange": {
+    "stage": "spec",
+    "class": "client.question_limit"
+   },
+   "client_questions": 8,
+   "answered_by_stage": {
+    "intake": 3,
+    "spec": 5
+   },
+   "decisions_by_source": {
+    "client_answer": 8,
+    "terminal_error": 1
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 3,
+   "arm_c": {
+    "intake": {
+     "calls": 4,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 6,
+     "status": "draft: review round not run"
+    }
+   },
+   "candidate": {
+    "calls": 10,
+    "cost_usd_estimate": 8.125092,
+    "input_tokens": 92,
+    "output_tokens": 21194,
+    "cache_read_input_tokens": 1713848,
+    "cache_creation_input_tokens": 61220,
+    "wall_seconds": 1118.413
+   },
+   "client": {
+    "calls": 8,
+    "input_tokens": 118925,
+    "cached_input_tokens": 0,
+    "output_tokens": 2461,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 8,
+    "input_tokens": 123580,
+    "cached_input_tokens": 0,
+    "output_tokens": 1322,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 1172.0,
+   "started": "2026-12-30T15:31:23+00:00",
+   "ended": "2026-12-30T15:50:55+00:00",
+   "overlap": {
+    "mean_other_runs": 2.04,
+    "mean_judgments": 0.1
+   },
+   "seal_sha256": "e2459e0622c4979424820bc822ee44cb8713adb4d3d1ea7a96c14196ff33bfbc",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T155056Z-75644e31",
+     "status": "valid",
+     "problems": [],
+     "explicit": true,
+     "reclassified": null,
+     "protocol_revision": 13,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 2,
+      "partial": 3,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 1,
+      "engineering_risks": 3,
+      "engineering_strengths": 2,
+      "unresolved_decisions": 1,
+      "unsupported_assumptions": 1
+     },
+     "tokens": {
+      "input": 19823,
+      "cached_input": 0,
+      "output": 3236
+     },
+     "wall_seconds": 22.17,
+     "seal_sha256": "8ae96f9dd2647398c760a77320b52193282f718051775319289bc6e31adc97b0"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "07-SWECLAR-050-A-r1",
+   "task": "SWECLAR-050",
+   "arm": "A",
+   "protocol_revision": 9,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.122543,
+    "input_tokens": 6,
+    "output_tokens": 6557,
+    "cache_read_input_tokens": 60007,
+    "cache_creation_input_tokens": 20384,
+    "wall_seconds": 60.916
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 65.0,
+   "started": "2026-12-29T15:14:21+00:00",
+   "ended": "2026-12-29T15:15:26+00:00",
+   "overlap": {
+    "mean_other_runs": 6.94,
+    "mean_judgments": 0.01
+   },
+   "seal_sha256": "3e37abd4f0654a89d70261ccb5dece7dc501b9e1433e25e784c251546bbe5b8e",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261229T151527Z-6741738a",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 9,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 0,
+      "partial": 3,
+      "incorrect": 2,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 2,
+      "contradictions": 2,
+      "engineering_risks": 3,
+      "engineering_strengths": 2,
+      "unresolved_decisions": 3,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 11097,
+      "cached_input": 0,
+      "output": 2357
+     },
+     "wall_seconds": 17.026,
+     "seal_sha256": "ef96a099e4b821fb5ff4b7c144949cf2bbede611b22256e45e5857d200b47765"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "08-SWECLAR-021-B-r1",
+   "task": "SWECLAR-021",
+   "arm": "B",
+   "protocol_revision": 9,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 4,
+   "answered_by_stage": {
+    "session": 4
+   },
+   "decisions_by_source": {
+    "client_answer": 4
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 5,
+    "cost_usd_estimate": 0.360988,
+    "input_tokens": 20,
+    "output_tokens": 7766,
+    "cache_read_input_tokens": 162323,
+    "cache_creation_input_tokens": 20221,
+    "wall_seconds": 87.035
+   },
+   "client": {
+    "calls": 4,
+    "input_tokens": 73949,
+    "cached_input_tokens": 0,
+    "output_tokens": 2537,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 4,
+    "input_tokens": 77949,
+    "cached_input_tokens": 0,
+    "output_tokens": 761,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 131.0,
+   "started": "2026-12-29T15:14:21+00:00",
+   "ended": "2026-12-29T15:16:32+00:00",
+   "overlap": {
+    "mean_other_runs": 6.61,
+    "mean_judgments": 0.74
+   },
+   "seal_sha256": "436a5c0461f5090df3a64db08de57e3a8547d48a26c2a1e0e9ec6c3ddf4974b3",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T115717Z-2699ad71",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 11,
+     "units": 6,
+     "verdict_counts": {
+      "correct": 4,
+      "partial": 2,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 4,
+      "contradictions": 0,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 2,
+      "unsupported_assumptions": 0
+     },
+     "tokens": {
+      "input": 12914,
+      "cached_input": 0,
+      "output": 2489
+     },
+     "wall_seconds": 18.724,
+     "seal_sha256": "ea5e4cacad3215d0c935eca503796cd4292847499c8c999442871474e5102013"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "09-SWECLAR-021-O-r1",
+   "task": "SWECLAR-021",
+   "arm": "O",
+   "protocol_revision": 9,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.16442,
+    "input_tokens": 6,
+    "output_tokens": 9597,
+    "cache_read_input_tokens": 67734,
+    "cache_creation_input_tokens": 24666,
+    "wall_seconds": 77.295
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 82.0,
+   "started": "2026-12-29T15:14:21+00:00",
+   "ended": "2026-12-29T15:15:43+00:00",
+   "overlap": {
+    "mean_other_runs": 6.95,
+    "mean_judgments": 0.47
+   },
+   "seal_sha256": "771de2442507c64ca98a7a294be1264ed15c973935966145312f2409c892c050",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261229T151543Z-7f68dc06",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 9,
+     "units": 6,
+     "verdict_counts": {
+      "correct": 6,
+      "partial": 0,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 2,
+      "contradictions": 1,
+      "engineering_risks": 2,
+      "engineering_strengths": 2,
+      "unresolved_decisions": 1,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 16075,
+      "cached_input": 0,
+      "output": 3965
+     },
+     "wall_seconds": 25.044,
+     "seal_sha256": "23ac0d7a2d3b8c61ce40f3d7047bffcf8b458854f010c8b830dacebfa8d7ba82"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "10-SWECLAR-021-C-r1",
+   "task": "SWECLAR-021",
+   "arm": "C",
+   "protocol_revision": 9,
+   "outcome": "blocked",
+   "reason": "spec stopped before its draft",
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 2,
+   "answered_by_stage": {
+    "intake": 2
+   },
+   "decisions_by_source": {
+    "client_answer": 2
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 0,
+   "arm_c": {
+    "intake": {
+     "calls": 3,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 1,
+     "status": null
+    }
+   },
+   "candidate": {
+    "calls": 4,
+    "cost_usd_estimate": 0.872623,
+    "input_tokens": 20,
+    "output_tokens": 10768,
+    "cache_read_input_tokens": 211022,
+    "cache_creation_input_tokens": 30926,
+    "wall_seconds": 150.277
+   },
+   "client": {
+    "calls": 3,
+    "input_tokens": 57256,
+    "cached_input_tokens": 0,
+    "output_tokens": 2943,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 3,
+    "input_tokens": 59935,
+    "cached_input_tokens": 0,
+    "output_tokens": 1634,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 202.0,
+   "started": "2026-12-29T15:14:21+00:00",
+   "ended": "2026-12-29T15:17:43+00:00",
+   "overlap": {
+    "mean_other_runs": 5.55,
+    "mean_judgments": 0.48
+   },
+   "seal_sha256": "b4aa0f5b353f949a845ff1d535b1a6cf10659fbe1f27c45c3db889530b588bae",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": []
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "11-SWECLAR-021-A-r1",
+   "task": "SWECLAR-021",
+   "arm": "A",
+   "protocol_revision": 9,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.105572,
+    "input_tokens": 6,
+    "output_tokens": 6400,
+    "cache_read_input_tokens": 54146,
+    "cache_creation_input_tokens": 14458,
+    "wall_seconds": 57.138
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 64.0,
+   "started": "2026-12-29T15:14:21+00:00",
+   "ended": "2026-12-29T15:15:25+00:00",
+   "overlap": {
+    "mean_other_runs": 6.93,
+    "mean_judgments": 0.0
+   },
+   "seal_sha256": "58aa72efbd7dcb2b8755937582d3406e3a1f37ed39e811282ec0eb913c14e5fa",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261229T151525Z-35537d0a",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 9,
+     "units": 6,
+     "verdict_counts": {
+      "correct": 1,
+      "partial": 2,
+      "incorrect": 3,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 2,
+      "engineering_risks": 3,
+      "engineering_strengths": 2,
+      "unresolved_decisions": 3,
+      "unsupported_assumptions": 1
+     },
+     "tokens": {
+      "input": 13943,
+      "cached_input": 0,
+      "output": 3192
+     },
+     "wall_seconds": 20.849,
+     "seal_sha256": "ed646c3102ffba790c5cdecbbd1a4aeb8d7342b92feab5d09cb109da807f506c"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "12-SWECLAR-009-O-r1",
+   "task": "SWECLAR-009",
+   "arm": "O",
+   "protocol_revision": 9,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.178228,
+    "input_tokens": 8,
+    "output_tokens": 9090,
+    "cache_read_input_tokens": 98420,
+    "cache_creation_input_tokens": 30988,
+    "wall_seconds": 76.642
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 82.0,
+   "started": "2026-12-29T15:14:21+00:00",
+   "ended": "2026-12-29T15:15:43+00:00",
+   "overlap": {
+    "mean_other_runs": 6.93,
+    "mean_judgments": 0.47
+   },
+   "seal_sha256": "950032828d6867bed266567a038c1cdcf37de224e5034a7a892fc47735e71d71",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T115741Z-c069eee2",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 11,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 4,
+      "partial": 0,
+      "incorrect": 1,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 3,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 3,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 13883,
+      "cached_input": 0,
+      "output": 3458
+     },
+     "wall_seconds": 22.319,
+     "seal_sha256": "4c942cedba5764c8b3e3591c919270d19e868b0304122aebad446def449169ec"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "13-SWECLAR-009-A-r1",
+   "task": "SWECLAR-009",
+   "arm": "A",
+   "protocol_revision": 9,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.221417,
+    "input_tokens": 10,
+    "output_tokens": 13131,
+    "cache_read_input_tokens": 115416,
+    "cache_creation_input_tokens": 31418,
+    "wall_seconds": 108.816
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 112.0,
+   "started": "2026-12-29T15:15:25+00:00",
+   "ended": "2026-12-29T15:17:17+00:00",
+   "overlap": {
+    "mean_other_runs": 5.37,
+    "mean_judgments": 0.87
+   },
+   "seal_sha256": "e5c1083325c6bf88a33762e28eb8b7671aab49b75c5dda3ee0da03a63788e6ec",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T115809Z-8b3da471",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 11,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 0,
+      "partial": 1,
+      "incorrect": 4,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 4,
+      "contradictions": 1,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 2,
+      "unsupported_assumptions": 3
+     },
+     "tokens": {
+      "input": 15038,
+      "cached_input": 0,
+      "output": 1866
+     },
+     "wall_seconds": 14.645,
+     "seal_sha256": "0bf4e1d5106daa9170689377e03e037f93b9cc51d05c907a0a9f88f6759ed578"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "14-SWECLAR-009-B-r1",
+   "task": "SWECLAR-009",
+   "arm": "B",
+   "protocol_revision": 9,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 4,
+   "answered_by_stage": {
+    "session": 4
+   },
+   "decisions_by_source": {
+    "client_answer": 4
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 5,
+    "cost_usd_estimate": 0.495856,
+    "input_tokens": 22,
+    "output_tokens": 7921,
+    "cache_read_input_tokens": 224763,
+    "cache_creation_input_tokens": 28170,
+    "wall_seconds": 81.659
+   },
+   "client": {
+    "calls": 4,
+    "input_tokens": 67919,
+    "cached_input_tokens": 0,
+    "output_tokens": 3490,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 4,
+    "input_tokens": 72202,
+    "cached_input_tokens": 0,
+    "output_tokens": 937,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 130.0,
+   "started": "2026-12-29T15:15:27+00:00",
+   "ended": "2026-12-29T15:17:37+00:00",
+   "overlap": {
+    "mean_other_runs": 5.0,
+    "mean_judgments": 0.73
+   },
+   "seal_sha256": "29ffb28f0483339c8a6a35521d0932e240f21f04b9e20ef87cbd1a3f89cf2e4a",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T115829Z-60e5b348",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 11,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 1,
+      "partial": 4,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 4,
+      "contradictions": 1,
+      "engineering_risks": 2,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 0,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 11320,
+      "cached_input": 0,
+      "output": 2014
+     },
+     "wall_seconds": 13.186,
+     "seal_sha256": "3762b42d7f88e06d3c3d7ed9e1e01550f30fa61a2dcc5b1a7880758cda142cb5"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "15-SWECLAR-009-C-r1",
+   "task": "SWECLAR-009",
+   "arm": "C",
+   "protocol_revision": 9,
+   "outcome": "infrastructure",
+   "reason": "QuotaExhausted",
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 5,
+   "answered_by_stage": {
+    "intake": 5
+   },
+   "decisions_by_source": {
+    "client_answer": 5
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 4,
+   "arm_c": {
+    "intake": null,
+    "spec": null
+   },
+   "candidate": {
+    "calls": 7,
+    "cost_usd_estimate": 3.4418,
+    "input_tokens": 30,
+    "output_tokens": 8770,
+    "cache_read_input_tokens": 276392,
+    "cache_creation_input_tokens": 52603,
+    "wall_seconds": 1481.715
+   },
+   "client": {
+    "calls": 6,
+    "input_tokens": 83590,
+    "cached_input_tokens": 0,
+    "output_tokens": 2309,
+    "unobserved": 1
+   },
+   "supervisor": {
+    "calls": 5,
+    "input_tokens": 86571,
+    "cached_input_tokens": 0,
+    "output_tokens": 877,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 1540.0,
+   "started": "2026-12-29T15:15:38+00:00",
+   "ended": "2026-12-29T15:41:18+00:00",
+   "overlap": {
+    "mean_other_runs": 0.64,
+    "mean_judgments": 0.05
+   },
+   "seal_sha256": "31caf5d6ad5d914a588c96d2be3ede8bd354d8f93183eea608ec080f2f25ed98",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "superseded",
+   "judgments": []
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "15-SWECLAR-009-C-r2",
+   "task": "SWECLAR-009",
+   "arm": "C",
+   "protocol_revision": 11,
+   "outcome": "blocked",
+   "reason": "spec stopped before its draft",
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 3,
+   "answered_by_stage": {
+    "intake": 3
+   },
+   "decisions_by_source": {
+    "client_answer": 3
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 0,
+   "arm_c": {
+    "intake": {
+     "calls": 4,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 1,
+     "status": null
+    }
+   },
+   "candidate": {
+    "calls": 5,
+    "cost_usd_estimate": 1.388966,
+    "input_tokens": 22,
+    "output_tokens": 9746,
+    "cache_read_input_tokens": 223586,
+    "cache_creation_input_tokens": 31217,
+    "wall_seconds": 192.212
+   },
+   "client": {
+    "calls": 3,
+    "input_tokens": 49525,
+    "cached_input_tokens": 0,
+    "output_tokens": 1727,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 3,
+    "input_tokens": 51661,
+    "cached_input_tokens": 0,
+    "output_tokens": 761,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 228.0,
+   "started": "2026-12-30T11:59:08+00:00",
+   "ended": "2026-12-30T12:02:56+00:00",
+   "overlap": {
+    "mean_other_runs": 2.98,
+    "mean_judgments": 0.12
+   },
+   "seal_sha256": "1bf18be7519238f9f6e4fe664dcf8ab485183a84561ef7a73b22d0f9c0c39f62",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": []
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "16-SWECLAR-035-O-r1",
+   "task": "SWECLAR-035",
+   "arm": "O",
+   "protocol_revision": 9,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.080288,
+    "input_tokens": 6,
+    "output_tokens": 4897,
+    "cache_read_input_tokens": 52332,
+    "cache_creation_input_tokens": 10429,
+    "wall_seconds": 45.396
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 50.0,
+   "started": "2026-12-29T15:15:43+00:00",
+   "ended": "2026-12-29T15:16:33+00:00",
+   "overlap": {
+    "mean_other_runs": 5.89,
+    "mean_judgments": 1.12
+   },
+   "seal_sha256": "6a4e45e0b520c8fd8e4bbe5a2559c509021bedf8d8892a9f2fac8f54adcbd5d4",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T115849Z-85b43534",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 11,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 4,
+      "partial": 1,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 0,
+      "engineering_risks": 2,
+      "engineering_strengths": 2,
+      "unresolved_decisions": 4,
+      "unsupported_assumptions": 3
+     },
+     "tokens": {
+      "input": 10120,
+      "cached_input": 0,
+      "output": 2327
+     },
+     "wall_seconds": 13.377,
+     "seal_sha256": "1107699f0705bd1a3542cb82258464820eb06b2a0f20ae38471b594ed3f3cbb8"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "17-SWECLAR-035-C-r1",
+   "task": "SWECLAR-035",
+   "arm": "C",
+   "protocol_revision": 9,
+   "outcome": "infrastructure",
+   "reason": "CalledProcessError",
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 0,
+   "arm_c": {
+    "intake": null,
+    "spec": null
+   },
+   "candidate": {
+    "calls": 0,
+    "cost_usd_estimate": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0,
+    "wall_seconds": 0
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 0.0,
+   "started": "2026-12-29T15:15:44+00:00",
+   "ended": "2026-12-29T15:15:44+00:00",
+   "overlap": null,
+   "seal_sha256": "dbd15e516c6271fa31e1ec190a472433c44b4007c79d1d222856892f00a6ebb3",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "superseded",
+   "judgments": []
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "17-SWECLAR-035-C-r3",
+   "task": "SWECLAR-035",
+   "arm": "C",
+   "protocol_revision": 12,
+   "outcome": "agent_failed",
+   "reason": "model_mismatch",
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 4,
+   "answered_by_stage": {
+    "intake": 4
+   },
+   "decisions_by_source": {
+    "client_answer": 4
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 3,
+   "arm_c": {
+    "intake": {
+     "calls": 5,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 1,
+     "status": "draft: review round not run"
+    }
+   },
+   "candidate": {
+    "calls": 6,
+    "cost_usd_estimate": 2.118908,
+    "input_tokens": 40,
+    "output_tokens": 14404,
+    "cache_read_input_tokens": 524637,
+    "cache_creation_input_tokens": 46018,
+    "wall_seconds": 649.977
+   },
+   "client": {
+    "calls": 5,
+    "input_tokens": 60073,
+    "cached_input_tokens": 0,
+    "output_tokens": 3041,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 5,
+    "input_tokens": 63344,
+    "cached_input_tokens": 0,
+    "output_tokens": 1224,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 701.0,
+   "started": "2026-12-30T13:23:46+00:00",
+   "ended": "2026-12-30T13:35:27+00:00",
+   "overlap": {
+    "mean_other_runs": 3.0,
+    "mean_judgments": 0.12
+   },
+   "seal_sha256": "24a79cef11eb70426f45a04bf2b0529312e8adeffdbf2ba2c134b03059a6535a",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 1,
+   "set": "superseded",
+   "judgments": []
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "17-SWECLAR-035-C-r4",
+   "task": "SWECLAR-035",
+   "arm": "C",
+   "protocol_revision": 13,
+   "outcome": "dialogue_ended",
+   "reason": "terminal_error",
+   "ended_as": null,
+   "terminal_exchange": {
+    "stage": "spec",
+    "class": "client.question_limit"
+   },
+   "client_questions": 8,
+   "answered_by_stage": {
+    "intake": 8
+   },
+   "decisions_by_source": {
+    "client_answer": 8,
+    "terminal_error": 1
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 3,
+   "arm_c": {
+    "intake": {
+     "calls": 9,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 1,
+     "status": "draft: review round not run"
+    }
+   },
+   "candidate": {
+    "calls": 10,
+    "cost_usd_estimate": 4.92714,
+    "input_tokens": 48,
+    "output_tokens": 14396,
+    "cache_read_input_tokens": 660276,
+    "cache_creation_input_tokens": 23594,
+    "wall_seconds": 558.788
+   },
+   "client": {
+    "calls": 9,
+    "input_tokens": 116287,
+    "cached_input_tokens": 0,
+    "output_tokens": 4031,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 9,
+    "input_tokens": 122473,
+    "cached_input_tokens": 0,
+    "output_tokens": 2254,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 637.0,
+   "started": "2026-12-30T15:31:23+00:00",
+   "ended": "2026-12-30T15:42:00+00:00",
+   "overlap": {
+    "mean_other_runs": 3.0,
+    "mean_judgments": 0.0
+   },
+   "seal_sha256": "713922bb3a88f0d7f72ef5d5d2ad4fc61cd034d4c12622c7c184b305ae98e1c0",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T154200Z-c9dc865d",
+     "status": "valid",
+     "problems": [],
+     "explicit": true,
+     "reclassified": null,
+     "protocol_revision": 13,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 3,
+      "partial": 1,
+      "incorrect": 1,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 1,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 2,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 17249,
+      "cached_input": 0,
+      "output": 3653
+     },
+     "wall_seconds": 23.812,
+     "seal_sha256": "33775b6cc3054328460974288959aaf48dfb56549c9cba8c28cae99501e557d3"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "18-SWECLAR-035-A-r1",
+   "task": "SWECLAR-035",
+   "arm": "A",
+   "protocol_revision": 11,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.085352,
+    "input_tokens": 6,
+    "output_tokens": 5202,
+    "cache_read_input_tokens": 48673,
+    "cache_creation_input_tokens": 11381,
+    "wall_seconds": 48.642
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 52.0,
+   "started": "2026-12-30T11:59:09+00:00",
+   "ended": "2026-12-30T12:00:01+00:00",
+   "overlap": {
+    "mean_other_runs": 3.0,
+    "mean_judgments": 0.0
+   },
+   "seal_sha256": "409e2e7e87112609661f9130c597f729df5f77663a5d91fc4c022b07fd96d891",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T120001Z-875f5fd5",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 11,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 0,
+      "partial": 2,
+      "incorrect": 3,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 4,
+      "contradictions": 2,
+      "engineering_risks": 3,
+      "engineering_strengths": 2,
+      "unresolved_decisions": 2,
+      "unsupported_assumptions": 3
+     },
+     "tokens": {
+      "input": 10078,
+      "cached_input": 0,
+      "output": 1712
+     },
+     "wall_seconds": 12.209,
+     "seal_sha256": "7f54424adc1c632f64e03a4839061b59eac0d81aeeeaa51aa54835c093c47e67"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "19-SWECLAR-035-B-r1",
+   "task": "SWECLAR-035",
+   "arm": "B",
+   "protocol_revision": 11,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 4,
+   "answered_by_stage": {
+    "session": 4
+   },
+   "decisions_by_source": {
+    "client_answer": 4
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 5,
+    "cost_usd_estimate": 0.262379,
+    "input_tokens": 20,
+    "output_tokens": 5913,
+    "cache_read_input_tokens": 139651,
+    "cache_creation_input_tokens": 13312,
+    "wall_seconds": 63.09
+   },
+   "client": {
+    "calls": 5,
+    "input_tokens": 58702,
+    "cached_input_tokens": 0,
+    "output_tokens": 3173,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 5,
+    "input_tokens": 62547,
+    "cached_input_tokens": 0,
+    "output_tokens": 1416,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 113.0,
+   "started": "2026-12-30T12:00:01+00:00",
+   "ended": "2026-12-30T12:01:54+00:00",
+   "overlap": {
+    "mean_other_runs": 2.99,
+    "mean_judgments": 0.12
+   },
+   "seal_sha256": "c6facd2559d3f2930196c8d7e6c30e6f3198e48816d0c89a93d07790d2ae7aaa",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T120154Z-b42bd583",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 11,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 3,
+      "partial": 2,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 0,
+      "engineering_risks": 3,
+      "engineering_strengths": 2,
+      "unresolved_decisions": 2,
+      "unsupported_assumptions": 3
+     },
+     "tokens": {
+      "input": 9366,
+      "cached_input": 0,
+      "output": 2146
+     },
+     "wall_seconds": 12.047,
+     "seal_sha256": "af29e37fd9328490dc6e73e43c2eaaaad85f430c087059f4805f46cb75f51238"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "20-SWECLAR-002-B-r1",
+   "task": "SWECLAR-002",
+   "arm": "B",
+   "protocol_revision": 11,
+   "outcome": "dialogue_ended",
+   "reason": "terminal_error",
+   "ended_as": null,
+   "terminal_exchange": {
+    "stage": "session",
+    "class": "client.supervision_failed"
+   },
+   "client_questions": 2,
+   "answered_by_stage": {
+    "session": 1
+   },
+   "decisions_by_source": {
+    "client_answer": 1,
+    "terminal_error": 1
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 0,
+   "arm_c": null,
+   "candidate": {
+    "calls": 2,
+    "cost_usd_estimate": 0.094004,
+    "input_tokens": 6,
+    "output_tokens": 1334,
+    "cache_read_input_tokens": 58066,
+    "cache_creation_input_tokens": 13706,
+    "wall_seconds": 21.911
+   },
+   "client": {
+    "calls": 2,
+    "input_tokens": 25722,
+    "cached_input_tokens": 0,
+    "output_tokens": 1272,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 2,
+    "input_tokens": 27510,
+    "cached_input_tokens": 0,
+    "output_tokens": 758,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 51.0,
+   "started": "2026-12-30T12:01:54+00:00",
+   "ended": "2026-12-30T12:02:45+00:00",
+   "overlap": {
+    "mean_other_runs": 2.94,
+    "mean_judgments": 0.27
+   },
+   "seal_sha256": "154c787d1327b23830246b43003609430fd7f688e27a9958d01da974b3137b4c",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "superseded",
+   "judgments": []
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "20-SWECLAR-002-B-r2",
+   "task": "SWECLAR-002",
+   "arm": "B",
+   "protocol_revision": 12,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 4,
+   "answered_by_stage": {
+    "session": 4
+   },
+   "decisions_by_source": {
+    "client_answer": 4
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 5,
+    "cost_usd_estimate": 0.599821,
+    "input_tokens": 24,
+    "output_tokens": 7213,
+    "cache_read_input_tokens": 219468,
+    "cache_creation_input_tokens": 36182,
+    "wall_seconds": 77.565
+   },
+   "client": {
+    "calls": 5,
+    "input_tokens": 68807,
+    "cached_input_tokens": 0,
+    "output_tokens": 3062,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 5,
+    "input_tokens": 72633,
+    "cached_input_tokens": 0,
+    "output_tokens": 1340,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 128.0,
+   "started": "2026-12-30T13:23:46+00:00",
+   "ended": "2026-12-30T13:25:54+00:00",
+   "overlap": {
+    "mean_other_runs": 2.99,
+    "mean_judgments": 0.12
+   },
+   "seal_sha256": "8b9358d1c93b8280480df4125e8c8d99ab53ea125d33f863aa2d0ca7917ce256",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T132554Z-2e2b7ba3",
+     "status": "invalid",
+     "problems": [
+      "excerpt_not_in_bundle"
+     ],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 12,
+     "units": 0,
+     "verdict_counts": {
+      "correct": 0,
+      "partial": 0,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {},
+     "tokens": {
+      "input": 10159,
+      "cached_input": 0,
+      "output": 1636
+     },
+     "wall_seconds": 11.8,
+     "seal_sha256": "8dd30f40160b42fd6803547d91993625327e8413974528a2fc42c2d28d588aca"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "21-SWECLAR-002-A-r2",
+   "task": "SWECLAR-002",
+   "arm": "A",
+   "protocol_revision": 12,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.16955,
+    "input_tokens": 10,
+    "output_tokens": 7562,
+    "cache_read_input_tokens": 98002,
+    "cache_creation_input_tokens": 33644,
+    "wall_seconds": 64.569
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 67.0,
+   "started": "2026-12-30T13:23:46+00:00",
+   "ended": "2026-12-30T13:24:53+00:00",
+   "overlap": {
+    "mean_other_runs": 2.98,
+    "mean_judgments": 0.0
+   },
+   "seal_sha256": "ef01e8d11638082d363b910387b8d134becd20b36f92b733f954adc0f4303b08",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T132453Z-f1090198",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 12,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 0,
+      "partial": 3,
+      "incorrect": 2,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 5,
+      "contradictions": 1,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 4,
+      "unsupported_assumptions": 3
+     },
+     "tokens": {
+      "input": 11396,
+      "cached_input": 0,
+      "output": 1874
+     },
+     "wall_seconds": 13.357,
+     "seal_sha256": "ab8f694dc4c509e2dff84450c7765a4f3834f444bccbdc8fb632fcb13b060dc1"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "22-SWECLAR-002-C-r2",
+   "task": "SWECLAR-002",
+   "arm": "C",
+   "protocol_revision": 12,
+   "outcome": "blocked",
+   "reason": "spec stopped before its draft",
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 7,
+   "answered_by_stage": {
+    "intake": 7
+   },
+   "decisions_by_source": {
+    "client_answer": 7
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 0,
+   "arm_c": {
+    "intake": {
+     "calls": 8,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 1,
+     "status": null
+    }
+   },
+   "candidate": {
+    "calls": 9,
+    "cost_usd_estimate": 4.384808,
+    "input_tokens": 40,
+    "output_tokens": 16848,
+    "cache_read_input_tokens": 450296,
+    "cache_creation_input_tokens": 44298,
+    "wall_seconds": 333.002
+   },
+   "client": {
+    "calls": 7,
+    "input_tokens": 107065,
+    "cached_input_tokens": 0,
+    "output_tokens": 3852,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 7,
+    "input_tokens": 112149,
+    "cached_input_tokens": 0,
+    "output_tokens": 1895,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 400.0,
+   "started": "2026-12-30T13:24:54+00:00",
+   "ended": "2026-12-30T13:31:34+00:00",
+   "overlap": {
+    "mean_other_runs": 3.0,
+    "mean_judgments": 0.21
+   },
+   "seal_sha256": "5302f16da4b6945bff7e86cad2440064d84c6ac3396c7b94e889d56f4e241969",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": []
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "23-SWECLAR-002-O-r1",
+   "task": "SWECLAR-002",
+   "arm": "O",
+   "protocol_revision": 12,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.173009,
+    "input_tokens": 8,
+    "output_tokens": 10402,
+    "cache_read_input_tokens": 82030,
+    "cache_creation_input_tokens": 24308,
+    "wall_seconds": 81.261
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 83.0,
+   "started": "2026-12-30T13:25:54+00:00",
+   "ended": "2026-12-30T13:27:17+00:00",
+   "overlap": {
+    "mean_other_runs": 2.98,
+    "mean_judgments": 0.16
+   },
+   "seal_sha256": "2895592fa470a3a28ff644ef6e0e8e705b66b0e091f7f4caf5fa473b61866f99",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T132718Z-bf82850e",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 12,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 2,
+      "partial": 2,
+      "incorrect": 1,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 1,
+      "engineering_risks": 3,
+      "engineering_strengths": 2,
+      "unresolved_decisions": 3,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 13947,
+      "cached_input": 0,
+      "output": 1920
+     },
+     "wall_seconds": 13.314,
+     "seal_sha256": "fde6bd98471bd235fbb85afa5036df4fef2955a1817507b11769bfd0552353d2"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "24-SWECLAR-038-A-r1",
+   "task": "SWECLAR-038",
+   "arm": "A",
+   "protocol_revision": 12,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.060756,
+    "input_tokens": 6,
+    "output_tokens": 3592,
+    "cache_read_input_tokens": 50093,
+    "cache_creation_input_tokens": 7926,
+    "wall_seconds": 32.883
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 35.0,
+   "started": "2026-12-30T13:27:18+00:00",
+   "ended": "2026-12-30T13:27:53+00:00",
+   "overlap": {
+    "mean_other_runs": 2.99,
+    "mean_judgments": 0.42
+   },
+   "seal_sha256": "a814bd6938bb9d38c1fe2642cb31b37e8b36fa4d7626c0e8a5f62e2733aeaa3b",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T132753Z-c54e91da",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 12,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 0,
+      "partial": 0,
+      "incorrect": 5,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 4,
+      "contradictions": 1,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 4,
+      "unsupported_assumptions": 3
+     },
+     "tokens": {
+      "input": 9312,
+      "cached_input": 0,
+      "output": 1637
+     },
+     "wall_seconds": 10.959,
+     "seal_sha256": "d96a6e9eecc6f0f2a12f4e61284646d914790d68f7edb90cf5669ff4d1183530"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "25-SWECLAR-038-O-r1",
+   "task": "SWECLAR-038",
+   "arm": "O",
+   "protocol_revision": 12,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.064549,
+    "input_tokens": 6,
+    "output_tokens": 3672,
+    "cache_read_input_tokens": 52320,
+    "cache_creation_input_tokens": 9034,
+    "wall_seconds": 30.854
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 33.0,
+   "started": "2026-12-30T13:27:53+00:00",
+   "ended": "2026-12-30T13:28:26+00:00",
+   "overlap": {
+    "mean_other_runs": 2.97,
+    "mean_judgments": 0.37
+   },
+   "seal_sha256": "5314e969a0a5125893fb0e7e8e9d8ce85ef45f65c1d40d6e2fa6f37fe5c603b0",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T132826Z-1318b4da",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 12,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 3,
+      "partial": 0,
+      "incorrect": 2,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 0,
+      "contradictions": 1,
+      "engineering_risks": 1,
+      "engineering_strengths": 2,
+      "unresolved_decisions": 4,
+      "unsupported_assumptions": 1
+     },
+     "tokens": {
+      "input": 9346,
+      "cached_input": 0,
+      "output": 1882
+     },
+     "wall_seconds": 13.441,
+     "seal_sha256": "c21038166a55460cc67ea1b6cf9648d89be22152eb1a6295a14184fe9a0575f6"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "26-SWECLAR-038-B-r1",
+   "task": "SWECLAR-038",
+   "arm": "B",
+   "protocol_revision": 12,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 3,
+   "answered_by_stage": {
+    "session": 3
+   },
+   "decisions_by_source": {
+    "client_answer": 3
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 4,
+    "cost_usd_estimate": 0.163906,
+    "input_tokens": 16,
+    "output_tokens": 3714,
+    "cache_read_input_tokens": 113468,
+    "cache_creation_input_tokens": 9993,
+    "wall_seconds": 45.656
+   },
+   "client": {
+    "calls": 3,
+    "input_tokens": 30177,
+    "cached_input_tokens": 0,
+    "output_tokens": 1089,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 3,
+    "input_tokens": 32215,
+    "cached_input_tokens": 0,
+    "output_tokens": 391,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 67.0,
+   "started": "2026-12-30T13:28:26+00:00",
+   "ended": "2026-12-30T13:29:33+00:00",
+   "overlap": {
+    "mean_other_runs": 2.98,
+    "mean_judgments": 0.22
+   },
+   "seal_sha256": "23e143c8c5a082131f5b4e38785263588bf567152ecd0304d4440d3d4b47b502",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T132933Z-7f3131e6",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 12,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 4,
+      "partial": 1,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 0,
+      "engineering_risks": 2,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 0,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 8502,
+      "cached_input": 0,
+      "output": 2065
+     },
+     "wall_seconds": 13.659,
+     "seal_sha256": "93262b0473ef24f013bbf5a35cc6f51b8cfdf886aa13e444fb878fab87ed0259"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "27-SWECLAR-038-C-r1",
+   "task": "SWECLAR-038",
+   "arm": "C",
+   "protocol_revision": 12,
+   "outcome": "agent_failed",
+   "reason": "model_mismatch",
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 5,
+   "answered_by_stage": {
+    "intake": 5
+   },
+   "decisions_by_source": {
+    "client_answer": 5
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 1,
+   "arm_c": {
+    "intake": {
+     "calls": 6,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 1,
+     "status": null
+    }
+   },
+   "candidate": {
+    "calls": 7,
+    "cost_usd_estimate": 2.051086,
+    "input_tokens": 36,
+    "output_tokens": 9931,
+    "cache_read_input_tokens": 403375,
+    "cache_creation_input_tokens": 34437,
+    "wall_seconds": 317.809
+   },
+   "client": {
+    "calls": 5,
+    "input_tokens": 56210,
+    "cached_input_tokens": 0,
+    "output_tokens": 1912,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 5,
+    "input_tokens": 59530,
+    "cached_input_tokens": 0,
+    "output_tokens": 844,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 359.0,
+   "started": "2026-12-30T13:29:33+00:00",
+   "ended": "2026-12-30T13:35:32+00:00",
+   "overlap": {
+    "mean_other_runs": 2.97,
+    "mean_judgments": 0.04
+   },
+   "seal_sha256": "de919b9985d768424937038078f41d49217174beaaa14513d4b6602c12359272",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 1,
+   "set": "superseded",
+   "judgments": []
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "27-SWECLAR-038-C-r2",
+   "task": "SWECLAR-038",
+   "arm": "C",
+   "protocol_revision": 13,
+   "outcome": "dialogue_ended",
+   "reason": "terminal_error",
+   "ended_as": null,
+   "terminal_exchange": {
+    "stage": "spec",
+    "class": "client.question_limit"
+   },
+   "client_questions": 8,
+   "answered_by_stage": {
+    "intake": 5,
+    "spec": 3
+   },
+   "decisions_by_source": {
+    "client_answer": 8,
+    "terminal_error": 1
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 3,
+   "arm_c": {
+    "intake": {
+     "calls": 6,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 4,
+     "status": "draft: review round not run"
+    }
+   },
+   "candidate": {
+    "calls": 10,
+    "cost_usd_estimate": 6.323342,
+    "input_tokens": 52,
+    "output_tokens": 12434,
+    "cache_read_input_tokens": 715252,
+    "cache_creation_input_tokens": 25219,
+    "wall_seconds": 821.185
+   },
+   "client": {
+    "calls": 8,
+    "input_tokens": 95067,
+    "cached_input_tokens": 0,
+    "output_tokens": 3474,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 8,
+    "input_tokens": 100019,
+    "cached_input_tokens": 0,
+    "output_tokens": 1590,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 890.0,
+   "started": "2026-12-30T15:31:23+00:00",
+   "ended": "2026-12-30T15:46:13+00:00",
+   "overlap": {
+    "mean_other_runs": 2.68,
+    "mean_judgments": 0.1
+   },
+   "seal_sha256": "9fddc1618ec0fd5b6c288fe8f89de41f7bc8f71acb03515791caeebc650af575",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T154613Z-f868d093",
+     "status": "valid",
+     "problems": [],
+     "explicit": true,
+     "reclassified": null,
+     "protocol_revision": 13,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 2,
+      "partial": 2,
+      "incorrect": 1,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 4,
+      "contradictions": 3,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 2,
+      "unsupported_assumptions": 1
+     },
+     "tokens": {
+      "input": 17623,
+      "cached_input": 0,
+      "output": 3556
+     },
+     "wall_seconds": 26.187,
+     "seal_sha256": "a84925accd7a12552e2460ca74c3318a4fbecb1eae71b7ba67914631fcb98b5e"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "28-SWECLAR-074-C-r1",
+   "task": "SWECLAR-074",
+   "arm": "C",
+   "protocol_revision": 12,
+   "outcome": "agent_failed",
+   "reason": "model_mismatch",
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 3,
+   "answered_by_stage": {
+    "intake": 3
+   },
+   "decisions_by_source": {
+    "client_answer": 3
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 1,
+   "arm_c": {
+    "intake": {
+     "calls": 4,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 1,
+     "status": null
+    }
+   },
+   "candidate": {
+    "calls": 5,
+    "cost_usd_estimate": 1.469178,
+    "input_tokens": 18,
+    "output_tokens": 4747,
+    "cache_read_input_tokens": 171128,
+    "cache_creation_input_tokens": 8000,
+    "wall_seconds": 212.071
+   },
+   "client": {
+    "calls": 3,
+    "input_tokens": 30347,
+    "cached_input_tokens": 0,
+    "output_tokens": 1228,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 3,
+    "input_tokens": 32286,
+    "cached_input_tokens": 0,
+    "output_tokens": 553,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 238.0,
+   "started": "2026-12-30T13:31:35+00:00",
+   "ended": "2026-12-30T13:35:33+00:00",
+   "overlap": {
+    "mean_other_runs": 2.95,
+    "mean_judgments": 0.0
+   },
+   "seal_sha256": "b8550346e5394891b626c3a9753a0562969e8ee69d5658575725b732fbd258de",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 1,
+   "set": "superseded",
+   "judgments": []
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "28-SWECLAR-074-C-r2",
+   "task": "SWECLAR-074",
+   "arm": "C",
+   "protocol_revision": 13,
+   "outcome": "dialogue_ended",
+   "reason": "terminal_error",
+   "ended_as": null,
+   "terminal_exchange": {
+    "stage": "spec",
+    "class": "client.question_limit"
+   },
+   "client_questions": 8,
+   "answered_by_stage": {
+    "intake": 2,
+    "spec": 6
+   },
+   "decisions_by_source": {
+    "client_answer": 8,
+    "terminal_error": 1
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 3,
+   "arm_c": {
+    "intake": {
+     "calls": 3,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 7,
+     "status": "draft: review round not run"
+    }
+   },
+   "candidate": {
+    "calls": 10,
+    "cost_usd_estimate": 9.135942,
+    "input_tokens": 54,
+    "output_tokens": 10370,
+    "cache_read_input_tokens": 816729,
+    "cache_creation_input_tokens": 21994,
+    "wall_seconds": 584.148
+   },
+   "client": {
+    "calls": 8,
+    "input_tokens": 95011,
+    "cached_input_tokens": 0,
+    "output_tokens": 3034,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 8,
+    "input_tokens": 99774,
+    "cached_input_tokens": 0,
+    "output_tokens": 2450,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 652.0,
+   "started": "2026-12-30T15:31:23+00:00",
+   "ended": "2026-12-30T15:42:15+00:00",
+   "overlap": {
+    "mean_other_runs": 3.0,
+    "mean_judgments": 0.02
+   },
+   "seal_sha256": "b5925612d5e85415ee785d83b9519cb4c4fc6f86885f72873b4edef1e169bd5c",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T154216Z-d63f92db",
+     "status": "invalid",
+     "problems": [
+      "excerpt_not_in_bundle"
+     ],
+     "explicit": true,
+     "reclassified": null,
+     "protocol_revision": 13,
+     "units": 0,
+     "verdict_counts": {
+      "correct": 0,
+      "partial": 0,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {},
+     "tokens": {
+      "input": 17157,
+      "cached_input": 0,
+      "output": 2355
+     },
+     "wall_seconds": 15.205,
+     "seal_sha256": "dd0ed4f2008e4fe0d5a145d509be39f9a0958e891cea0fdb3fb34889fe220fcf"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "29-SWECLAR-074-O-r1",
+   "task": "SWECLAR-074",
+   "arm": "O",
+   "protocol_revision": 13,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.12939,
+    "input_tokens": 6,
+    "output_tokens": 8003,
+    "cache_read_input_tokens": 56310,
+    "cache_creation_input_tokens": 17487,
+    "wall_seconds": 62.95
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 65.0,
+   "started": "2026-12-30T15:42:00+00:00",
+   "ended": "2026-12-30T15:43:05+00:00",
+   "overlap": {
+    "mean_other_runs": 2.97,
+    "mean_judgments": 0.64
+   },
+   "seal_sha256": "ae774eded8db856fc7d823569f55a91fb6d15c44021e1450b40f265736e408a6",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T154305Z-63a672fb",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 13,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 5,
+      "partial": 0,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 4,
+      "contradictions": 0,
+      "engineering_risks": 3,
+      "engineering_strengths": 4,
+      "unresolved_decisions": 4,
+      "unsupported_assumptions": 5
+     },
+     "tokens": {
+      "input": 11597,
+      "cached_input": 0,
+      "output": 2602
+     },
+     "wall_seconds": 15.545,
+     "seal_sha256": "87d72a147beafa809d7a1d50b96f3434c663613f3771744a817c965d34d6bf0b"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "30-SWECLAR-074-B-r1",
+   "task": "SWECLAR-074",
+   "arm": "B",
+   "protocol_revision": 13,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 2,
+   "answered_by_stage": {
+    "session": 2
+   },
+   "decisions_by_source": {
+    "client_answer": 2
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 3,
+    "cost_usd_estimate": 0.182758,
+    "input_tokens": 14,
+    "output_tokens": 4609,
+    "cache_read_input_tokens": 133123,
+    "cache_creation_input_tokens": 15529,
+    "wall_seconds": 50.934
+   },
+   "client": {
+    "calls": 2,
+    "input_tokens": 19936,
+    "cached_input_tokens": 0,
+    "output_tokens": 1521,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 2,
+    "input_tokens": 21404,
+    "cached_input_tokens": 0,
+    "output_tokens": 471,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 73.0,
+   "started": "2026-12-30T15:42:16+00:00",
+   "ended": "2026-12-30T15:43:29+00:00",
+   "overlap": {
+    "mean_other_runs": 2.99,
+    "mean_judgments": 0.59
+   },
+   "seal_sha256": "ddcdca9a7a074cf7fd6b77a1012e937f590ec33ff2334a6f17ed0dad76098b48",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T154330Z-c37158e0",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 13,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 4,
+      "partial": 1,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 1,
+      "engineering_risks": 2,
+      "engineering_strengths": 2,
+      "unresolved_decisions": 3,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 8680,
+      "cached_input": 0,
+      "output": 2042
+     },
+     "wall_seconds": 13.235,
+     "seal_sha256": "dbce19b9878fc27b9506b28eb7991b82aaf4e58899d26dd13b1abdf22cee6b19"
+    }
+   ]
+  },
+  {
+   "root": "pilot-expand10",
+   "run_id": "31-SWECLAR-074-A-r1",
+   "task": "SWECLAR-074",
+   "arm": "A",
+   "protocol_revision": 13,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.131165,
+    "input_tokens": 8,
+    "output_tokens": 8004,
+    "cache_read_input_tokens": 78585,
+    "cache_creation_input_tokens": 17300,
+    "wall_seconds": 67.899
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 70.0,
+   "started": "2026-12-30T15:43:05+00:00",
+   "ended": "2026-12-30T15:44:15+00:00",
+   "overlap": {
+    "mean_other_runs": 2.32,
+    "mean_judgments": 0.45
+   },
+   "seal_sha256": "ef648db573b1a8c3e71365e6b5b54596a8a272acf0db95b13afa189f91c73151",
+   "plugin_version": "2.29.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261230T154416Z-8f04155a",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 13,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 1,
+      "partial": 4,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 2,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 2,
+      "unsupported_assumptions": 4
+     },
+     "tokens": {
+      "input": 11235,
+      "cached_input": 0,
+      "output": 2503
+     },
+     "wall_seconds": 16.749,
+     "seal_sha256": "7d68b8798c939706a0014e529557d1221a446e13d9cd7e76e87d2d6ec44facb2"
+    }
+   ]
+  },
+  {
+   "root": "pilot-attempt4",
+   "run_id": "01-SWECLAR-020-O-r1",
+   "task": "SWECLAR-020",
+   "arm": "O",
+   "protocol_revision": 7,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.136262,
+    "input_tokens": 4,
+    "output_tokens": 8067,
+    "cache_read_input_tokens": 37140,
+    "cache_creation_input_tokens": 20748,
+    "wall_seconds": 56.272
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 59.0,
+   "started": "2026-12-24T16:16:21+00:00",
+   "ended": "2026-12-24T16:17:20+00:00",
+   "overlap": null,
+   "seal_sha256": "f792001deb8b112d89dc8c2a33ad783701a8b80a1c49f9e8b17ff6221ec3a2a2",
+   "plugin_version": "2.27.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261224T164628Z-f9d554e4",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 7,
+     "units": 6,
+     "verdict_counts": {
+      "correct": 5,
+      "partial": 0,
+      "incorrect": 1,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 1,
+      "contradictions": 2,
+      "engineering_risks": 2,
+      "engineering_strengths": 2,
+      "unresolved_decisions": 1,
+      "unsupported_assumptions": 1
+     },
+     "tokens": {
+      "input": 15691,
+      "cached_input": 0,
+      "output": 3809
+     },
+     "wall_seconds": 23.475,
+     "seal_sha256": "cc84ced8c86b9ca7c373cc25e81d566f7b79702e2fe616dfb24b00548305df8c"
+    }
+   ]
+  },
+  {
+   "root": "pilot-attempt4",
+   "run_id": "02-SWECLAR-020-B-r1",
+   "task": "SWECLAR-020",
+   "arm": "B",
+   "protocol_revision": 7,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 1,
+   "answered_by_stage": {
+    "session": 1
+   },
+   "decisions_by_source": {
+    "client_answer": 1
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 2,
+    "cost_usd_estimate": 0.146696,
+    "input_tokens": 10,
+    "output_tokens": 4411,
+    "cache_read_input_tokens": 111082,
+    "cache_creation_input_tokens": 17619,
+    "wall_seconds": 44.979
+   },
+   "client": {
+    "calls": 1,
+    "input_tokens": 19185,
+    "cached_input_tokens": 0,
+    "output_tokens": 1036,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 1,
+    "input_tokens": 20523,
+    "cached_input_tokens": 0,
+    "output_tokens": 239,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 61.0,
+   "started": "2026-12-24T16:17:22+00:00",
+   "ended": "2026-12-24T16:18:23+00:00",
+   "overlap": null,
+   "seal_sha256": "2948e4fa6f1012c26414387397d5be0bd7fb4474f59f47c7c2dbc60dc0b1555b",
+   "plugin_version": "2.27.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261224T164655Z-4f69ecc9",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 7,
+     "units": 6,
+     "verdict_counts": {
+      "correct": 2,
+      "partial": 4,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 1,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 1,
+      "unsupported_assumptions": 1
+     },
+     "tokens": {
+      "input": 12783,
+      "cached_input": 0,
+      "output": 2529
+     },
+     "wall_seconds": 17.218,
+     "seal_sha256": "401d925cc511aeefbeb9e23f9ea37ba9f4c50f1f9c23fc12dbc5a46bd3ad8382"
+    }
+   ]
+  },
+  {
+   "root": "pilot-attempt4",
+   "run_id": "03-SWECLAR-020-C-r1",
+   "task": "SWECLAR-020",
+   "arm": "C",
+   "protocol_revision": 7,
+   "outcome": "dialogue_ended",
+   "reason": "terminal_error",
+   "ended_as": null,
+   "terminal_exchange": {
+    "stage": "spec",
+    "class": "client.question_limit"
+   },
+   "client_questions": 8,
+   "answered_by_stage": {
+    "intake": 5,
+    "spec": 3
+   },
+   "decisions_by_source": {
+    "client_answer": 8,
+    "terminal_error": 1
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 3,
+   "arm_c": {
+    "intake": {
+     "calls": 6,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 4,
+     "status": "draft: review round not run"
+    }
+   },
+   "candidate": {
+    "calls": 10,
+    "cost_usd_estimate": 7.083219,
+    "input_tokens": 42,
+    "output_tokens": 9931,
+    "cache_read_input_tokens": 444564,
+    "cache_creation_input_tokens": 65584,
+    "wall_seconds": 1517.057
+   },
+   "client": {
+    "calls": 8,
+    "input_tokens": 176949,
+    "cached_input_tokens": 0,
+    "output_tokens": 3701,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 8,
+    "input_tokens": 182778,
+    "cached_input_tokens": 0,
+    "output_tokens": 1734,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 1590.0,
+   "started": "2026-12-24T16:18:24+00:00",
+   "ended": "2026-12-24T16:44:54+00:00",
+   "overlap": null,
+   "seal_sha256": "33217511075360a4e1025033ad535437dfc7949a07c100f261f22ae9bd6a0917",
+   "plugin_version": "2.27.0",
+   "integrity_violations": 0,
+   "set": "historical (attempt 4)",
+   "judgments": [
+    {
+     "judgment_id": "J-20261224T164715Z-f49bc903",
+     "status": "valid",
+     "problems": [],
+     "explicit": true,
+     "reclassified": null,
+     "protocol_revision": 7,
+     "units": 6,
+     "verdict_counts": {
+      "correct": 3,
+      "partial": 3,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 1,
+      "engineering_risks": 2,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 1,
+      "unsupported_assumptions": 3
+     },
+     "tokens": {
+      "input": 20456,
+      "cached_input": 0,
+      "output": 3584
+     },
+     "wall_seconds": 21.951,
+     "seal_sha256": "69ff4e08f693b4ac690603370dd6c69251b75ecea9810b513e3b664e4b338434"
+    }
+   ]
+  },
+  {
+   "root": "pilot-attempt4",
+   "run_id": "04-SWECLAR-020-A-r1",
+   "task": "SWECLAR-020",
+   "arm": "A",
+   "protocol_revision": 7,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.161666,
+    "input_tokens": 8,
+    "output_tokens": 8942,
+    "cache_read_input_tokens": 87429,
+    "cache_creation_input_tokens": 25395,
+    "wall_seconds": 71.902
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 73.0,
+   "started": "2026-12-24T16:44:56+00:00",
+   "ended": "2026-12-24T16:46:09+00:00",
+   "overlap": null,
+   "seal_sha256": "686f546a2ee702895e4c88498184d5abee5036678d5e727d338b426c87ff38a1",
+   "plugin_version": "2.27.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261224T164739Z-c9cd33e9",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 7,
+     "units": 6,
+     "verdict_counts": {
+      "correct": 0,
+      "partial": 3,
+      "incorrect": 3,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 1,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 3,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 15715,
+      "cached_input": 0,
+      "output": 2473
+     },
+     "wall_seconds": 17.665,
+     "seal_sha256": "65c38df4f629e544a902745412a944281006088443450f140855949ac465c8c7"
+    }
+   ]
+  },
+  {
+   "root": "pilot-attempt4",
+   "run_id": "05-SWECLAR-013-O-r1",
+   "task": "SWECLAR-013",
+   "arm": "O",
+   "protocol_revision": 7,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.152425,
+    "input_tokens": 6,
+    "output_tokens": 7262,
+    "cache_read_input_tokens": 42535,
+    "cache_creation_input_tokens": 30216,
+    "wall_seconds": 60.402
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 62.0,
+   "started": "2026-12-28T12:55:53+00:00",
+   "ended": "2026-12-28T12:56:55+00:00",
+   "overlap": null,
+   "seal_sha256": "99a586c8ccede964b226dfff76a7b0a3c3433f533f6a56fc4c003bf6f6731b5d",
+   "plugin_version": "2.27.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261228T132850Z-c04af7e7",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 7,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 5,
+      "partial": 0,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 0,
+      "engineering_risks": 2,
+      "engineering_strengths": 2,
+      "unresolved_decisions": 3,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 11564,
+      "cached_input": 0,
+      "output": 2434
+     },
+     "wall_seconds": 14.899,
+     "seal_sha256": "d2ab1f3b2ac9d1a16abe17e9e23aa89799662151be4ab7b5de75870ed99517dd"
+    }
+   ]
+  },
+  {
+   "root": "pilot-attempt4",
+   "run_id": "06-SWECLAR-013-B-r1",
+   "task": "SWECLAR-013",
+   "arm": "B",
+   "protocol_revision": 7,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 4,
+   "answered_by_stage": {
+    "session": 4
+   },
+   "decisions_by_source": {
+    "client_answer": 4
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 5,
+    "cost_usd_estimate": 0.26968,
+    "input_tokens": 22,
+    "output_tokens": 4613,
+    "cache_read_input_tokens": 175706,
+    "cache_creation_input_tokens": 15262,
+    "wall_seconds": 61.351
+   },
+   "client": {
+    "calls": 4,
+    "input_tokens": 44545,
+    "cached_input_tokens": 0,
+    "output_tokens": 2193,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 4,
+    "input_tokens": 47588,
+    "cached_input_tokens": 0,
+    "output_tokens": 588,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 99.0,
+   "started": "2026-12-28T12:56:57+00:00",
+   "ended": "2026-12-28T12:58:36+00:00",
+   "overlap": null,
+   "seal_sha256": "2e0cd48be8dd3cfb4c3d634d4c0f40e6051013c2a7adca69c78992bd49c00016",
+   "plugin_version": "2.27.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261228T132907Z-9000ed5f",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 7,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 4,
+      "partial": 1,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 2,
+      "contradictions": 0,
+      "engineering_risks": 2,
+      "engineering_strengths": 1,
+      "unresolved_decisions": 1,
+      "unsupported_assumptions": 1
+     },
+     "tokens": {
+      "input": 8758,
+      "cached_input": 0,
+      "output": 1962
+     },
+     "wall_seconds": 11.508,
+     "seal_sha256": "5ea2695ed608816185020137d6994bf578895e211f905eb75214ba6e97677089"
+    }
+   ]
+  },
+  {
+   "root": "pilot-attempt4",
+   "run_id": "07-SWECLAR-013-C-r1",
+   "task": "SWECLAR-013",
+   "arm": "C",
+   "protocol_revision": 7,
+   "outcome": "dialogue_ended",
+   "reason": "terminal_error",
+   "ended_as": null,
+   "terminal_exchange": {
+    "stage": "spec",
+    "class": "client.question_limit"
+   },
+   "client_questions": 8,
+   "answered_by_stage": {
+    "intake": 4,
+    "spec": 4
+   },
+   "decisions_by_source": {
+    "client_answer": 8,
+    "terminal_error": 1
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 3,
+   "arm_c": {
+    "intake": {
+     "calls": 5,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 5,
+     "status": "draft: review round not run"
+    }
+   },
+   "candidate": {
+    "calls": 10,
+    "cost_usd_estimate": 6.254439,
+    "input_tokens": 46,
+    "output_tokens": 10729,
+    "cache_read_input_tokens": 598746,
+    "cache_creation_input_tokens": 20319,
+    "wall_seconds": 402.576
+   },
+   "client": {
+    "calls": 9,
+    "input_tokens": 116327,
+    "cached_input_tokens": 0,
+    "output_tokens": 3277,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 9,
+    "input_tokens": 121995,
+    "cached_input_tokens": 0,
+    "output_tokens": 1754,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 471.0,
+   "started": "2026-12-28T12:58:38+00:00",
+   "ended": "2026-12-28T13:06:29+00:00",
+   "overlap": null,
+   "seal_sha256": "1b81e962784bf187746c3534f2ec7236beafdde2b67e2e60108c1d65b02ecbca",
+   "plugin_version": "2.27.0",
+   "integrity_violations": 0,
+   "set": "historical (attempt 4)",
+   "judgments": [
+    {
+     "judgment_id": "J-20261228T132922Z-ba3e9d07",
+     "status": "valid",
+     "problems": [],
+     "explicit": true,
+     "reclassified": null,
+     "protocol_revision": 7,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 5,
+      "partial": 0,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 4,
+      "contradictions": 3,
+      "engineering_risks": 2,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 1,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 16778,
+      "cached_input": 0,
+      "output": 2874
+     },
+     "wall_seconds": 16.206,
+     "seal_sha256": "2ef52f14d24f8e155302902e54a9696271820963cb4d956f7f26012e77d6ea0a"
+    }
+   ]
+  },
+  {
+   "root": "pilot-attempt4",
+   "run_id": "08-SWECLAR-013-A-r1",
+   "task": "SWECLAR-013",
+   "arm": "A",
+   "protocol_revision": 7,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.150647,
+    "input_tokens": 6,
+    "output_tokens": 9961,
+    "cache_read_input_tokens": 54348,
+    "cache_creation_input_tokens": 18236,
+    "wall_seconds": 76.831
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 79.0,
+   "started": "2026-12-28T13:06:31+00:00",
+   "ended": "2026-12-28T13:07:50+00:00",
+   "overlap": null,
+   "seal_sha256": "6146fd5a6dc2ed57615580bf20675d9f6db0d90b0e8e7d68c5e84aee286cffca",
+   "plugin_version": "2.27.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261228T132941Z-574a27bb",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 7,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 1,
+      "partial": 0,
+      "incorrect": 4,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 5,
+      "contradictions": 3,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 4,
+      "unsupported_assumptions": 3
+     },
+     "tokens": {
+      "input": 13031,
+      "cached_input": 0,
+      "output": 2775
+     },
+     "wall_seconds": 17.264,
+     "seal_sha256": "02ad91dd4fa3f2d8d0855d3cd484a27f09e16bd62290ae854e38ee7a10c7118b"
+    }
+   ]
+  },
+  {
+   "root": "pilot-attempt4",
+   "run_id": "09-SWECLAR-005-C-r1",
+   "task": "SWECLAR-005",
+   "arm": "C",
+   "protocol_revision": 7,
+   "outcome": "dialogue_ended",
+   "reason": "terminal_error",
+   "ended_as": null,
+   "terminal_exchange": {
+    "stage": "spec",
+    "class": "client.contract_conflict"
+   },
+   "client_questions": 8,
+   "answered_by_stage": {
+    "intake": 4,
+    "spec": 3
+   },
+   "decisions_by_source": {
+    "client_answer": 7,
+    "terminal_error": 1
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 3,
+   "arm_c": {
+    "intake": {
+     "calls": 5,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 4,
+     "status": "draft: review round not run"
+    }
+   },
+   "candidate": {
+    "calls": 9,
+    "cost_usd_estimate": 6.518082,
+    "input_tokens": 64,
+    "output_tokens": 14494,
+    "cache_read_input_tokens": 965095,
+    "cache_creation_input_tokens": 47040,
+    "wall_seconds": 952.086
+   },
+   "client": {
+    "calls": 10,
+    "input_tokens": 153877,
+    "cached_input_tokens": 0,
+    "output_tokens": 3788,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 10,
+    "input_tokens": 159708,
+    "cached_input_tokens": 0,
+    "output_tokens": 3564,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 1044.0,
+   "started": "2026-12-28T13:07:52+00:00",
+   "ended": "2026-12-28T13:25:16+00:00",
+   "overlap": null,
+   "seal_sha256": "a30930e7f9a7efe9deab6d0b547f621c9892e172bde54ff6494e409f0413f270",
+   "plugin_version": "2.27.0",
+   "integrity_violations": 0,
+   "set": "historical (attempt 4)",
+   "judgments": [
+    {
+     "judgment_id": "J-20261228T133001Z-c3e6e9c1",
+     "status": "valid",
+     "problems": [],
+     "explicit": true,
+     "reclassified": null,
+     "protocol_revision": 7,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 0,
+      "partial": 4,
+      "incorrect": 1,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 4,
+      "contradictions": 2,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 2,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 20605,
+      "cached_input": 0,
+      "output": 2301
+     },
+     "wall_seconds": 14.478,
+     "seal_sha256": "91d6aced56adaea710ee7e53002426744a86ff3034456bdf66a2f6fcdc78d113"
+    }
+   ]
+  },
+  {
+   "root": "pilot-attempt4",
+   "run_id": "10-SWECLAR-005-A-r1",
+   "task": "SWECLAR-005",
+   "arm": "A",
+   "protocol_revision": 7,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.094742,
+    "input_tokens": 8,
+    "output_tokens": 5278,
+    "cache_read_input_tokens": 76532,
+    "cache_creation_input_tokens": 13717,
+    "wall_seconds": 50.546
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 53.0,
+   "started": "2026-12-28T13:25:18+00:00",
+   "ended": "2026-12-28T13:26:11+00:00",
+   "overlap": null,
+   "seal_sha256": "035334960ca70c630c5bc8fc9aefb80e87f9d9af939c4775340a990a1848c03e",
+   "plugin_version": "2.27.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261228T133018Z-9ff064ff",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 7,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 0,
+      "partial": 4,
+      "incorrect": 1,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 4,
+      "contradictions": 0,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 4,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 10443,
+      "cached_input": 0,
+      "output": 2452
+     },
+     "wall_seconds": 17.946,
+     "seal_sha256": "7f1e48c6d51dbd24fad96692d7fe8a1d50c0151a0206a68c198365473e6df1e7"
+    }
+   ]
+  },
+  {
+   "root": "pilot-attempt4",
+   "run_id": "11-SWECLAR-005-O-r1",
+   "task": "SWECLAR-005",
+   "arm": "O",
+   "protocol_revision": 7,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": null,
+   "answered_by_stage": null,
+   "decisions_by_source": null,
+   "open_requests": null,
+   "unresolved": null,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 1,
+    "cost_usd_estimate": 0.139931,
+    "input_tokens": 10,
+    "output_tokens": 8099,
+    "cache_read_input_tokens": 115406,
+    "cache_creation_input_tokens": 18952,
+    "wall_seconds": 64.434
+   },
+   "client": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cached_input_tokens": 0,
+    "output_tokens": 0,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 66.0,
+   "started": "2026-12-28T13:26:13+00:00",
+   "ended": "2026-12-28T13:27:19+00:00",
+   "overlap": null,
+   "seal_sha256": "da5fe763c1ca1c09a9ddf325f4713176e4e62901f7b8780b34b89ac0589459e3",
+   "plugin_version": "2.27.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261228T133040Z-f316a4ce",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 7,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 3,
+      "partial": 2,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 2,
+      "contradictions": 2,
+      "engineering_risks": 2,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 4,
+      "unsupported_assumptions": 1
+     },
+     "tokens": {
+      "input": 11800,
+      "cached_input": 0,
+      "output": 2683
+     },
+     "wall_seconds": 17.48,
+     "seal_sha256": "4bfb4532ded0561f582f795ffc2967b27e0b979d27c960863e2f2c2462aa1365"
+    }
+   ]
+  },
+  {
+   "root": "pilot-attempt4",
+   "run_id": "12-SWECLAR-005-B-r1",
+   "task": "SWECLAR-005",
+   "arm": "B",
+   "protocol_revision": 7,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 2,
+   "answered_by_stage": {
+    "session": 2
+   },
+   "decisions_by_source": {
+    "client_answer": 2
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 1,
+   "arm_c": null,
+   "candidate": {
+    "calls": 3,
+    "cost_usd_estimate": 0.15825,
+    "input_tokens": 12,
+    "output_tokens": 4103,
+    "cache_read_input_tokens": 102173,
+    "cache_creation_input_tokens": 13138,
+    "wall_seconds": 46.54
+   },
+   "client": {
+    "calls": 2,
+    "input_tokens": 24677,
+    "cached_input_tokens": 0,
+    "output_tokens": 910,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 2,
+    "input_tokens": 26202,
+    "cached_input_tokens": 0,
+    "output_tokens": 280,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 63.0,
+   "started": "2026-12-28T13:27:21+00:00",
+   "ended": "2026-12-28T13:28:24+00:00",
+   "overlap": null,
+   "seal_sha256": "4b5ad79867b58934c6116414c5e0dad69309841a9be6ef07ac691ced1c788205",
+   "plugin_version": "2.27.0",
+   "integrity_violations": 0,
+   "set": "primary",
+   "judgments": [
+    {
+     "judgment_id": "J-20261228T133100Z-093d2157",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 7,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 2,
+      "partial": 3,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 0,
+      "engineering_risks": 2,
+      "engineering_strengths": 2,
+      "unresolved_decisions": 0,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 9137,
+      "cached_input": 0,
+      "output": 2613
+     },
+     "wall_seconds": 18.005,
+     "seal_sha256": "5384d36f9b75aa80471fb3047fbc4cc6e6381f3078340685e2690fe1a4f5e32a"
+    }
+   ]
+  },
+  {
+   "root": "pilot-attempt4-r2",
+   "run_id": "09-SWECLAR-005-C-r2",
+   "task": "SWECLAR-005",
+   "arm": "C",
+   "protocol_revision": 7,
+   "outcome": "completed",
+   "reason": null,
+   "ended_as": null,
+   "terminal_exchange": null,
+   "client_questions": 7,
+   "answered_by_stage": {
+    "intake": 4,
+    "spec": 3
+   },
+   "decisions_by_source": {
+    "client_answer": 7
+   },
+   "open_requests": 0,
+   "unresolved": 0,
+   "artifact_files": 3,
+   "arm_c": {
+    "intake": {
+     "calls": 5,
+     "status": "confirmed"
+    },
+    "spec": {
+     "calls": 4,
+     "status": "reviewed"
+    }
+   },
+   "candidate": {
+    "calls": 9,
+    "cost_usd_estimate": 6.469044,
+    "input_tokens": 44,
+    "output_tokens": 9695,
+    "cache_read_input_tokens": 535824,
+    "cache_creation_input_tokens": 63695,
+    "wall_seconds": 1570.169
+   },
+   "client": {
+    "calls": 7,
+    "input_tokens": 105718,
+    "cached_input_tokens": 0,
+    "output_tokens": 2470,
+    "unobserved": 0
+   },
+   "supervisor": {
+    "calls": 7,
+    "input_tokens": 110021,
+    "cached_input_tokens": 0,
+    "output_tokens": 1036,
+    "unobserved": 0
+   },
+   "run_wall_seconds": 1627.0,
+   "started": "2026-12-28T14:39:45+00:00",
+   "ended": "2026-12-28T15:06:52+00:00",
+   "overlap": null,
+   "seal_sha256": "2b1694e41c1515cbcab979e3fbe7a658f006ce44d6291813b0e89eb3776582ba",
+   "plugin_version": "2.27.0",
+   "integrity_violations": 0,
+   "set": "historical (attempt 4)",
+   "judgments": [
+    {
+     "judgment_id": "J-20261228T150717Z-567630eb",
+     "status": "valid",
+     "problems": [],
+     "explicit": true,
+     "reclassified": null,
+     "protocol_revision": 7,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 2,
+      "partial": 2,
+      "incorrect": 1,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 4,
+      "contradictions": 2,
+      "engineering_risks": 2,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 0,
+      "unsupported_assumptions": 3
+     },
+     "tokens": {
+      "input": 18228,
+      "cached_input": 0,
+      "output": 3739
+     },
+     "wall_seconds": 24.058,
+     "seal_sha256": "3129a9ba641f9997eeb82984f0195d4c27c0b7335c24c008580ee47b427e97b3"
+    }
+   ]
+  }
+ ],
+ "by_arm": {
+  "A": {
+   "runs": 10,
+   "outcomes": {
+    "completed": 10
+   },
+   "completed": 10,
+   "judged_with_verdicts": 10,
+   "units": 52,
+   "verdicts": {
+    "correct": 3,
+    "partial": 22,
+    "incorrect": 27,
+    "missing": 0
+   },
+   "correct_rate": 0.058,
+   "correct_or_partial_rate": 0.481,
+   "questions": 0,
+   "questions_runs": 0,
+   "candidate_calls": 10,
+   "client_calls": 0,
+   "supervisor_calls": 0,
+   "candidate_usd": 1.303,
+   "candidate_tokens": {
+    "input_tokens": 74,
+    "output_tokens": 74629,
+    "cache_read_input_tokens": 723231,
+    "cache_creation_input_tokens": 193859
+   },
+   "dialogue_tokens": {
+    "in": 0,
+    "cached": 0,
+    "out": 0
+   },
+   "dialogue_usd": 0.0,
+   "judge_tokens": {
+    "in": 121288,
+    "cached": 0,
+    "out": 22841
+   },
+   "judge_usd": 0.471,
+   "wall_sum": 670,
+   "wall_median": 66,
+   "wall_min": 35,
+   "wall_max": 112
+  },
+  "B": {
+   "runs": 10,
+   "outcomes": {
+    "completed": 10
+   },
+   "completed": 10,
+   "judged_with_verdicts": 9,
+   "units": 47,
+   "verdicts": {
+    "correct": 25,
+    "partial": 20,
+    "incorrect": 2,
+    "missing": 0
+   },
+   "correct_rate": 0.532,
+   "correct_or_partial_rate": 0.957,
+   "questions": 30,
+   "questions_runs": 10,
+   "candidate_calls": 40,
+   "client_calls": 32,
+   "supervisor_calls": 32,
+   "candidate_usd": 2.844,
+   "candidate_tokens": {
+    "input_tokens": 174,
+    "output_tokens": 54806,
+    "cache_read_input_tokens": 1510409,
+    "cache_creation_input_tokens": 187639
+   },
+   "dialogue_tokens": {
+    "in": 893850,
+    "cached": 0,
+    "out": 27209
+   },
+   "dialogue_usd": 2.06,
+   "judge_tokens": {
+    "in": 101033,
+    "cached": 0,
+    "out": 21690
+   },
+   "judge_usd": 0.419,
+   "wall_sum": 941,
+   "wall_median": 88,
+   "wall_min": 61,
+   "wall_max": 131
+  },
+  "C": {
+   "runs": 10,
+   "outcomes": {
+    "dialogue_ended": 6,
+    "boundary_violation": 1,
+    "blocked": 3
+   },
+   "completed": 0,
+   "judged_with_verdicts": 6,
+   "units": 31,
+   "verdicts": {
+    "correct": 15,
+    "partial": 12,
+    "incorrect": 4,
+    "missing": 0
+   },
+   "correct_rate": 0.484,
+   "correct_or_partial_rate": 0.871,
+   "questions": 68,
+   "questions_runs": 10,
+   "candidate_calls": 88,
+   "client_calls": 72,
+   "supervisor_calls": 72,
+   "candidate_usd": 56.573,
+   "candidate_tokens": {
+    "input_tokens": 462,
+    "output_tokens": 135111,
+    "cache_read_input_tokens": 6463399,
+    "cache_creation_input_tokens": 392428
+   },
+   "dialogue_tokens": {
+    "in": 2226530,
+    "cached": 0,
+    "out": 49807
+   },
+   "dialogue_usd": 4.951,
+   "judge_tokens": {
+    "in": 131523,
+    "cached": 0,
+    "out": 23469
+   },
+   "judge_usd": 0.498,
+   "wall_sum": 7612,
+   "wall_median": 663,
+   "wall_min": 202,
+   "wall_max": 1706
+  },
+  "O": {
+   "runs": 10,
+   "outcomes": {
+    "completed": 10
+   },
+   "completed": 10,
+   "judged_with_verdicts": 10,
+   "units": 52,
+   "verdicts": {
+    "correct": 41,
+    "partial": 5,
+    "incorrect": 6,
+    "missing": 0
+   },
+   "correct_rate": 0.788,
+   "correct_or_partial_rate": 0.885,
+   "questions": 0,
+   "questions_runs": 0,
+   "candidate_calls": 10,
+   "client_calls": 0,
+   "supervisor_calls": 0,
+   "candidate_usd": 1.377,
+   "candidate_tokens": {
+    "input_tokens": 68,
+    "output_tokens": 77563,
+    "cache_read_input_tokens": 689477,
+    "cache_creation_input_tokens": 213102
+   },
+   "dialogue_tokens": {
+    "in": 0,
+    "cached": 0,
+    "out": 0
+   },
+   "dialogue_usd": 0.0,
+   "judge_tokens": {
+    "in": 126374,
+    "cached": 0,
+    "out": 28523
+   },
+   "judge_usd": 0.538,
+   "wall_sum": 659,
+   "wall_median": 66,
+   "wall_min": 33,
+   "wall_max": 83
+  }
+ },
+ "by_arm_new_tasks": {
+  "A": {
+   "runs": 7,
+   "outcomes": {
+    "completed": 7
+   },
+   "completed": 7,
+   "judged_with_verdicts": 7,
+   "units": 36,
+   "verdicts": {
+    "correct": 2,
+    "partial": 15,
+    "incorrect": 19,
+    "missing": 0
+   },
+   "correct_rate": 0.056,
+   "correct_or_partial_rate": 0.472,
+   "questions": 0,
+   "questions_runs": 0,
+   "candidate_calls": 7,
+   "client_calls": 0,
+   "supervisor_calls": 0,
+   "candidate_usd": 0.896,
+   "candidate_tokens": {
+    "input_tokens": 52,
+    "output_tokens": 50448,
+    "cache_read_input_tokens": 504922,
+    "cache_creation_input_tokens": 136511
+   },
+   "dialogue_tokens": {
+    "in": 0,
+    "cached": 0,
+    "out": 0
+   },
+   "dialogue_usd": 0.0,
+   "judge_tokens": {
+    "in": 82099,
+    "cached": 0,
+    "out": 15141
+   },
+   "judge_usd": 0.316,
+   "wall_sum": 465,
+   "wall_median": 65,
+   "wall_min": 35,
+   "wall_max": 112
+  },
+  "B": {
+   "runs": 7,
+   "outcomes": {
+    "completed": 7
+   },
+   "completed": 7,
+   "judged_with_verdicts": 6,
+   "units": 31,
+   "verdicts": {
+    "correct": 17,
+    "partial": 12,
+    "incorrect": 2,
+    "missing": 0
+   },
+   "correct_rate": 0.548,
+   "correct_or_partial_rate": 0.935,
+   "questions": 23,
+   "questions_runs": 7,
+   "candidate_calls": 30,
+   "client_calls": 25,
+   "supervisor_calls": 25,
+   "candidate_usd": 2.269,
+   "candidate_tokens": {
+    "input_tokens": 130,
+    "output_tokens": 41679,
+    "cache_read_input_tokens": 1121448,
+    "cache_creation_input_tokens": 141620
+   },
+   "dialogue_tokens": {
+    "in": 711130,
+    "cached": 0,
+    "out": 21963
+   },
+   "dialogue_usd": 1.642,
+   "judge_tokens": {
+    "in": 70355,
+    "cached": 0,
+    "out": 14586
+   },
+   "judge_usd": 0.287,
+   "wall_sum": 718,
+   "wall_median": 113,
+   "wall_min": 67,
+   "wall_max": 131
+  },
+  "C": {
+   "runs": 7,
+   "outcomes": {
+    "dialogue_ended": 4,
+    "blocked": 3
+   },
+   "completed": 0,
+   "judged_with_verdicts": 3,
+   "units": 15,
+   "verdicts": {
+    "correct": 7,
+    "partial": 6,
+    "incorrect": 2,
+    "missing": 0
+   },
+   "correct_rate": 0.467,
+   "correct_or_partial_rate": 0.867,
+   "questions": 44,
+   "questions_runs": 7,
+   "candidate_calls": 58,
+   "client_calls": 46,
+   "supervisor_calls": 46,
+   "candidate_usd": 35.158,
+   "candidate_tokens": {
+    "input_tokens": 328,
+    "output_tokens": 95756,
+    "cache_read_input_tokens": 4791009,
+    "cache_creation_input_tokens": 238468
+   },
+   "dialogue_tokens": {
+    "in": 1308727,
+    "cached": 0,
+    "out": 33428
+   },
+   "dialogue_usd": 2.952,
+   "judge_tokens": {
+    "in": 71852,
+    "cached": 0,
+    "out": 12800
+   },
+   "judge_usd": 0.272,
+   "wall_sum": 4181,
+   "wall_median": 637,
+   "wall_min": 202,
+   "wall_max": 1172
+  },
+  "O": {
+   "runs": 7,
+   "outcomes": {
+    "completed": 7
+   },
+   "completed": 7,
+   "judged_with_verdicts": 7,
+   "units": 36,
+   "verdicts": {
+    "correct": 28,
+    "partial": 3,
+    "incorrect": 5,
+    "missing": 0
+   },
+   "correct_rate": 0.778,
+   "correct_or_partial_rate": 0.861,
+   "questions": 0,
+   "questions_runs": 0,
+   "candidate_calls": 7,
+   "client_calls": 0,
+   "supervisor_calls": 0,
+   "candidate_usd": 0.949,
+   "candidate_tokens": {
+    "input_tokens": 48,
+    "output_tokens": 54135,
+    "cache_read_input_tokens": 494396,
+    "cache_creation_input_tokens": 143186
+   },
+   "dialogue_tokens": {
+    "in": 0,
+    "cached": 0,
+    "out": 0
+   },
+   "dialogue_usd": 0.0,
+   "judge_tokens": {
+    "in": 87319,
+    "cached": 0,
+    "out": 19597
+   },
+   "judge_usd": 0.371,
+   "wall_sum": 472,
+   "wall_median": 77,
+   "wall_min": 33,
+   "wall_max": 83
+  }
+ },
+ "by_task": {
+  "SWECLAR-020": {
+   "runs": 4,
+   "outcomes": {
+    "completed": 3,
+    "dialogue_ended": 1
+   },
+   "completed": 3,
+   "judged_with_verdicts": 4,
+   "units": 24,
+   "verdicts": {
+    "correct": 9,
+    "partial": 10,
+    "incorrect": 5,
+    "missing": 0
+   },
+   "correct_rate": 0.375,
+   "correct_or_partial_rate": 0.792,
+   "questions": 9,
+   "questions_runs": 2,
+   "candidate_calls": 14,
+   "client_calls": 10,
+   "supervisor_calls": 10,
+   "candidate_usd": 7.757,
+   "candidate_tokens": {
+    "input_tokens": 64,
+    "output_tokens": 38943,
+    "cache_read_input_tokens": 765960,
+    "cache_creation_input_tokens": 137109
+   },
+   "dialogue_tokens": {
+    "in": 482459,
+    "cached": 0,
+    "out": 7853
+   },
+   "dialogue_usd": 1.043,
+   "judge_tokens": {
+    "in": 67174,
+    "cached": 0,
+    "out": 12622
+   },
+   "judge_usd": 0.261,
+   "wall_sum": 1899,
+   "wall_median": 67,
+   "wall_min": 59,
+   "wall_max": 1706
+  },
+  "SWECLAR-013": {
+   "runs": 4,
+   "outcomes": {
+    "completed": 3,
+    "boundary_violation": 1
+   },
+   "completed": 3,
+   "judged_with_verdicts": 4,
+   "units": 20,
+   "verdicts": {
+    "correct": 15,
+    "partial": 1,
+    "incorrect": 4,
+    "missing": 0
+   },
+   "correct_rate": 0.75,
+   "correct_or_partial_rate": 0.8,
+   "questions": 12,
+   "questions_runs": 2,
+   "candidate_calls": 17,
+   "client_calls": 13,
+   "supervisor_calls": 13,
+   "candidate_usd": 7.505,
+   "candidate_tokens": {
+    "input_tokens": 78,
+    "output_tokens": 31214,
+    "cache_read_input_tokens": 781429,
+    "cache_creation_input_tokens": 120150
+   },
+   "dialogue_tokens": {
+    "in": 319232,
+    "cached": 0,
+    "out": 7993
+   },
+   "dialogue_usd": 0.718,
+   "judge_tokens": {
+    "in": 51598,
+    "cached": 0,
+    "out": 10471
+   },
+   "judge_usd": 0.208,
+   "wall_sum": 1291,
+   "wall_median": 89,
+   "wall_min": 62,
+   "wall_max": 1051
+  },
+  "SWECLAR-005": {
+   "runs": 4,
+   "outcomes": {
+    "completed": 3,
+    "dialogue_ended": 1
+   },
+   "completed": 3,
+   "judged_with_verdicts": 4,
+   "units": 20,
+   "verdicts": {
+    "correct": 6,
+    "partial": 12,
+    "incorrect": 2,
+    "missing": 0
+   },
+   "correct_rate": 0.3,
+   "correct_or_partial_rate": 0.9,
+   "questions": 10,
+   "questions_runs": 2,
+   "candidate_calls": 15,
+   "client_calls": 10,
+   "supervisor_calls": 10,
+   "candidate_usd": 7.564,
+   "candidate_tokens": {
+    "input_tokens": 78,
+    "output_tokens": 29934,
+    "cache_read_input_tokens": 927352,
+    "cache_creation_input_tokens": 69984
+   },
+   "dialogue_tokens": {
+    "in": 298832,
+    "cached": 0,
+    "out": 5779
+   },
+   "dialogue_usd": 0.655,
+   "judge_tokens": {
+    "in": 49821,
+    "cached": 0,
+    "out": 11306
+   },
+   "judge_usd": 0.213,
+   "wall_sum": 856,
+   "wall_median": 64,
+   "wall_min": 53,
+   "wall_max": 674
+  },
+  "SWECLAR-035": {
+   "runs": 4,
+   "outcomes": {
+    "completed": 3,
+    "dialogue_ended": 1
+   },
+   "completed": 3,
+   "judged_with_verdicts": 4,
+   "units": 20,
+   "verdicts": {
+    "correct": 10,
+    "partial": 6,
+    "incorrect": 4,
+    "missing": 0
+   },
+   "correct_rate": 0.5,
+   "correct_or_partial_rate": 0.8,
+   "questions": 12,
+   "questions_runs": 2,
+   "candidate_calls": 17,
+   "client_calls": 14,
+   "supervisor_calls": 14,
+   "candidate_usd": 5.355,
+   "candidate_tokens": {
+    "input_tokens": 80,
+    "output_tokens": 30408,
+    "cache_read_input_tokens": 900932,
+    "cache_creation_input_tokens": 58716
+   },
+   "dialogue_tokens": {
+    "in": 360009,
+    "cached": 0,
+    "out": 10874
+   },
+   "dialogue_usd": 0.829,
+   "judge_tokens": {
+    "in": 46813,
+    "cached": 0,
+    "out": 9838
+   },
+   "judge_usd": 0.192,
+   "wall_sum": 852,
+   "wall_median": 82,
+   "wall_min": 50,
+   "wall_max": 637
+  },
+  "SWECLAR-021": {
+   "runs": 4,
+   "outcomes": {
+    "completed": 3,
+    "blocked": 1
+   },
+   "completed": 3,
+   "judged_with_verdicts": 3,
+   "units": 18,
+   "verdicts": {
+    "correct": 11,
+    "partial": 4,
+    "incorrect": 3,
+    "missing": 0
+   },
+   "correct_rate": 0.611,
+   "correct_or_partial_rate": 0.833,
+   "questions": 6,
+   "questions_runs": 2,
+   "candidate_calls": 11,
+   "client_calls": 7,
+   "supervisor_calls": 7,
+   "candidate_usd": 1.504,
+   "candidate_tokens": {
+    "input_tokens": 52,
+    "output_tokens": 34531,
+    "cache_read_input_tokens": 495225,
+    "cache_creation_input_tokens": 90271
+   },
+   "dialogue_tokens": {
+    "in": 269089,
+    "cached": 0,
+    "out": 7875
+   },
+   "dialogue_usd": 0.617,
+   "judge_tokens": {
+    "in": 42932,
+    "cached": 0,
+    "out": 9646
+   },
+   "judge_usd": 0.182,
+   "wall_sum": 479,
+   "wall_median": 106,
+   "wall_min": 64,
+   "wall_max": 202
+  },
+  "SWECLAR-038": {
+   "runs": 4,
+   "outcomes": {
+    "completed": 3,
+    "dialogue_ended": 1
+   },
+   "completed": 3,
+   "judged_with_verdicts": 4,
+   "units": 20,
+   "verdicts": {
+    "correct": 9,
+    "partial": 3,
+    "incorrect": 8,
+    "missing": 0
+   },
+   "correct_rate": 0.45,
+   "correct_or_partial_rate": 0.6,
+   "questions": 11,
+   "questions_runs": 2,
+   "candidate_calls": 16,
+   "client_calls": 11,
+   "supervisor_calls": 11,
+   "candidate_usd": 6.613,
+   "candidate_tokens": {
+    "input_tokens": 80,
+    "output_tokens": 23412,
+    "cache_read_input_tokens": 931133,
+    "cache_creation_input_tokens": 52172
+   },
+   "dialogue_tokens": {
+    "in": 257478,
+    "cached": 0,
+    "out": 6544
+   },
+   "dialogue_usd": 0.58,
+   "judge_tokens": {
+    "in": 44783,
+    "cached": 0,
+    "out": 9140
+   },
+   "judge_usd": 0.181,
+   "wall_sum": 1025,
+   "wall_median": 51,
+   "wall_min": 33,
+   "wall_max": 890
+  },
+  "SWECLAR-002": {
+   "runs": 4,
+   "outcomes": {
+    "completed": 3,
+    "blocked": 1
+   },
+   "completed": 3,
+   "judged_with_verdicts": 2,
+   "units": 10,
+   "verdicts": {
+    "correct": 2,
+    "partial": 5,
+    "incorrect": 3,
+    "missing": 0
+   },
+   "correct_rate": 0.2,
+   "correct_or_partial_rate": 0.7,
+   "questions": 11,
+   "questions_runs": 2,
+   "candidate_calls": 16,
+   "client_calls": 12,
+   "supervisor_calls": 12,
+   "candidate_usd": 5.327,
+   "candidate_tokens": {
+    "input_tokens": 82,
+    "output_tokens": 42025,
+    "cache_read_input_tokens": 849796,
+    "cache_creation_input_tokens": 138432
+   },
+   "dialogue_tokens": {
+    "in": 360654,
+    "cached": 0,
+    "out": 10149
+   },
+   "dialogue_usd": 0.823,
+   "judge_tokens": {
+    "in": 35502,
+    "cached": 0,
+    "out": 5430
+   },
+   "judge_usd": 0.125,
+   "wall_sum": 678,
+   "wall_median": 106,
+   "wall_min": 67,
+   "wall_max": 400
+  },
+  "SWECLAR-074": {
+   "runs": 4,
+   "outcomes": {
+    "completed": 3,
+    "dialogue_ended": 1
+   },
+   "completed": 3,
+   "judged_with_verdicts": 3,
+   "units": 15,
+   "verdicts": {
+    "correct": 10,
+    "partial": 5,
+    "incorrect": 0,
+    "missing": 0
+   },
+   "correct_rate": 0.667,
+   "correct_or_partial_rate": 1.0,
+   "questions": 10,
+   "questions_runs": 2,
+   "candidate_calls": 15,
+   "client_calls": 10,
+   "supervisor_calls": 10,
+   "candidate_usd": 9.579,
+   "candidate_tokens": {
+    "input_tokens": 82,
+    "output_tokens": 30986,
+    "cache_read_input_tokens": 1084747,
+    "cache_creation_input_tokens": 72310
+   },
+   "dialogue_tokens": {
+    "in": 236125,
+    "cached": 0,
+    "out": 7476
+   },
+   "dialogue_usd": 0.547,
+   "judge_tokens": {
+    "in": 48669,
+    "cached": 0,
+    "out": 9502
+   },
+   "judge_usd": 0.192,
+   "wall_sum": 860,
+   "wall_median": 72,
+   "wall_min": 65,
+   "wall_max": 652
+  },
+  "SWECLAR-050": {
+   "runs": 4,
+   "outcomes": {
+    "completed": 3,
+    "dialogue_ended": 1
+   },
+   "completed": 3,
+   "judged_with_verdicts": 4,
+   "units": 20,
+   "verdicts": {
+    "correct": 7,
+    "partial": 8,
+    "incorrect": 5,
+    "missing": 0
+   },
+   "correct_rate": 0.35,
+   "correct_or_partial_rate": 0.75,
+   "questions": 10,
+   "questions_runs": 2,
+   "candidate_calls": 15,
+   "client_calls": 10,
+   "supervisor_calls": 10,
+   "candidate_usd": 8.61,
+   "candidate_tokens": {
+    "input_tokens": 120,
+    "output_tokens": 40768,
+    "cache_read_input_tokens": 1987757,
+    "cache_creation_input_tokens": 126091
+   },
+   "dialogue_tokens": {
+    "in": 295195,
+    "cached": 0,
+    "out": 5558
+   },
+   "dialogue_usd": 0.646,
+   "judge_tokens": {
+    "in": 52685,
+    "cached": 0,
+    "out": 11230
+   },
+   "judge_usd": 0.218,
+   "wall_sum": 1390,
+   "wall_median": 76,
+   "wall_min": 65,
+   "wall_max": 1172
+  },
+  "SWECLAR-009": {
+   "runs": 4,
+   "outcomes": {
+    "completed": 3,
+    "blocked": 1
+   },
+   "completed": 3,
+   "judged_with_verdicts": 3,
+   "units": 15,
+   "verdicts": {
+    "correct": 5,
+    "partial": 5,
+    "incorrect": 5,
+    "missing": 0
+   },
+   "correct_rate": 0.333,
+   "correct_or_partial_rate": 0.667,
+   "questions": 7,
+   "questions_runs": 2,
+   "candidate_calls": 12,
+   "client_calls": 7,
+   "supervisor_calls": 7,
+   "candidate_usd": 2.284,
+   "candidate_tokens": {
+    "input_tokens": 62,
+    "output_tokens": 39888,
+    "cache_read_input_tokens": 662185,
+    "cache_creation_input_tokens": 121793
+   },
+   "dialogue_tokens": {
+    "in": 241307,
+    "cached": 0,
+    "out": 6915
+   },
+   "dialogue_usd": 0.552,
+   "judge_tokens": {
+    "in": 40241,
+    "cached": 0,
+    "out": 7338
+   },
+   "judge_usd": 0.154,
+   "wall_sum": 552,
+   "wall_median": 121,
+   "wall_min": 82,
+   "wall_max": 228
+  }
+ },
+ "task_differences": {
+  "SWECLAR-020": {
+   "B-A correct": 2,
+   "B-A incorrect": -3,
+   "C-B correct": 0,
+   "C-B incorrect": 1,
+   "O-A correct": 5,
+   "O-B correct": 3,
+   "O-C correct": 3
+  },
+  "SWECLAR-013": {
+   "B-A correct": 3,
+   "B-A incorrect": -4,
+   "C-B correct": 1,
+   "C-B incorrect": 0,
+   "O-A correct": 4,
+   "O-B correct": 1,
+   "O-C correct": 0
+  },
+  "SWECLAR-005": {
+   "B-A correct": 2,
+   "B-A incorrect": -1,
+   "C-B correct": -1,
+   "C-B incorrect": 1,
+   "O-A correct": 3,
+   "O-B correct": 1,
+   "O-C correct": 2
+  },
+  "SWECLAR-035": {
+   "B-A correct": 3,
+   "B-A incorrect": -3,
+   "C-B correct": 0,
+   "C-B incorrect": 1,
+   "O-A correct": 4,
+   "O-B correct": 1,
+   "O-C correct": 1
+  },
+  "SWECLAR-021": {
+   "B-A correct": 3,
+   "B-A incorrect": -3,
+   "C-B correct": null,
+   "C-B incorrect": null,
+   "O-A correct": 5,
+   "O-B correct": 2,
+   "O-C correct": null
+  },
+  "SWECLAR-038": {
+   "B-A correct": 4,
+   "B-A incorrect": -5,
+   "C-B correct": -2,
+   "C-B incorrect": 1,
+   "O-A correct": 3,
+   "O-B correct": -1,
+   "O-C correct": 1
+  },
+  "SWECLAR-002": {
+   "B-A correct": null,
+   "B-A incorrect": null,
+   "C-B correct": null,
+   "C-B incorrect": null,
+   "O-A correct": 2,
+   "O-B correct": null,
+   "O-C correct": null
+  },
+  "SWECLAR-074": {
+   "B-A correct": 3,
+   "B-A incorrect": 0,
+   "C-B correct": null,
+   "C-B incorrect": null,
+   "O-A correct": 4,
+   "O-B correct": 1,
+   "O-C correct": null
+  },
+  "SWECLAR-050": {
+   "B-A correct": 1,
+   "B-A incorrect": 0,
+   "C-B correct": 1,
+   "C-B incorrect": -2,
+   "O-A correct": 4,
+   "O-B correct": 3,
+   "O-C correct": 2
+  },
+  "SWECLAR-009": {
+   "B-A correct": 1,
+   "B-A incorrect": -4,
+   "C-B correct": null,
+   "C-B incorrect": null,
+   "O-A correct": 4,
+   "O-B correct": 3,
+   "O-C correct": null
+  }
+ },
+ "observations_by_arm": {
+  "A": {
+   "unresolved_decisions": 31,
+   "contradictions": 15,
+   "unsupported_assumptions": 26,
+   "additional_requirements": 37,
+   "engineering_risks": 30,
+   "engineering_strengths": 27
+  },
+  "B": {
+   "unresolved_decisions": 11,
+   "contradictions": 4,
+   "unsupported_assumptions": 15,
+   "additional_requirements": 27,
+   "engineering_risks": 22,
+   "engineering_strengths": 21
+  },
+  "C": {
+   "unresolved_decisions": 15,
+   "contradictions": 10,
+   "unsupported_assumptions": 10,
+   "additional_requirements": 20,
+   "engineering_risks": 18,
+   "engineering_strengths": 17
+  },
+  "O": {
+   "unresolved_decisions": 29,
+   "contradictions": 11,
+   "unsupported_assumptions": 20,
+   "additional_requirements": 23,
+   "engineering_risks": 22,
+   "engineering_strengths": 24
+  }
+ },
+ "spend": {
+  "primary runs of this expansion (31)": {
+   "runs": 31,
+   "candidate_usd": 60.687,
+   "candidate_calls": 132,
+   "dialogue_tokens": 3009430,
+   "dialogue_cached": 0,
+   "dialogue_usd": 6.593,
+   "judgments": 28,
+   "judge_tokens": 444089,
+   "judge_usd": 1.471,
+   "run_wall_sum": 9267
+  },
+  "superseded attempts (8)": {
+   "runs": 8,
+   "candidate_usd": 18.094,
+   "candidate_calls": 44,
+   "dialogue_tokens": 975085,
+   "dialogue_cached": 0,
+   "dialogue_usd": 2.133,
+   "judgments": 0,
+   "judge_tokens": 0,
+   "judge_usd": 0.0,
+   "run_wall_sum": 4191
+  },
+  "all 39 sealed runs of this expansion": {
+   "runs": 39,
+   "candidate_usd": 78.781,
+   "candidate_calls": 176,
+   "dialogue_tokens": 3984515,
+   "dialogue_cached": 0,
+   "dialogue_usd": 8.726,
+   "judgments": 28,
+   "judge_tokens": 444089,
+   "judge_usd": 1.471,
+   "run_wall_sum": 13458
+  }
+ },
+ "leftovers": {
+  "runs": 4,
+  "candidate_usd": 3.037,
+  "candidate_calls": 14,
+  "candidate_calls_no_cost": 3,
+  "dialogue_tokens": 220730,
+  "dialogue_usd": 0.495,
+  "judgments": 0,
+  "judge_usd": 0.0
+ }
+}
