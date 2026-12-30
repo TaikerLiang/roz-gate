@@ -530,6 +530,13 @@ class TestErrors(Case):
              {"emit": RESULT}],
             [{"emit": INIT}, {"emit": self.synthetic(content=[{"text": 5}, 7, None])},
              {"emit": RESULT}],
+            # Codex on #542: every synthetic message must be the limit, and
+            # there must be one
+            [{"emit": INIT}, {"emit": {**RESULT, "modelUsage": {MODEL: {}, "<synthetic>": {}}}}],
+            [{"emit": INIT}, {"emit": self.synthetic("API Error: 500 overloaded")},
+             {"emit": self.synthetic()}, {"emit": RESULT}],
+            [{"emit": INIT}, {"emit": self.synthetic()},
+             {"emit": self.synthetic("API Error: 500 overloaded")}, {"emit": RESULT}],
         ):  # fmt: skip
             r = self.claude(steps)
             self.assertEqual(r["error"], "model_mismatch")

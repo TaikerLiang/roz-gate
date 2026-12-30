@@ -772,13 +772,33 @@ def usage_limited(run_dir):
     candidate's (`cli_claude.usage_limited`), read from the call's sealed raw
     events, whatever the outcome reads. Runs 06-r3, 17-r3, 27 and 28 of the
     ten-task expansion were sealed `model_mismatch` before the message was a
-    limit. Anything missing or odd is no such limit, and nothing here raises."""
+    limit. As the adapter ranks it, a call that names a session other than
+    the one asked for (`calls.json`'s `requested_session_id`) is a session
+    mismatch, never this. Anything missing or odd is no such limit, and
+    nothing here raises."""
     model = sealed_object(run_dir / "manifest.json").get("candidate_model")
     calls = candidate_calls(run_dir)
-    if not isinstance(model, str) or not calls:
+    asked = requested_session(run_dir, len(calls))
+    if not isinstance(model, str) or not calls or asked is None:
         return False
     events, _ = proc.read_events(calls[-1])
-    return cli_claude.usage_limited(events, model)
+    named = {e["session_id"] for e in events if cli_claude.name(e.get("session_id"))}
+    return named <= {asked} and cli_claude.usage_limited(events, model)
+
+
+def requested_session(run_dir, count):
+    """The session a sealed run's last candidate call asked for, from
+    `calls.json` when it records `count` calls; None when it does not, or
+    the file is missing or odd."""
+    try:
+        records = json.loads((run_dir / "calls.json").read_bytes())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(records, list) or len(records) != count or not count:
+        return None
+    last = records[-1]
+    asked = last.get("requested_session_id") if isinstance(last, dict) else None
+    return cli_claude.name(asked)
 
 
 def candidate_calls(run_dir):

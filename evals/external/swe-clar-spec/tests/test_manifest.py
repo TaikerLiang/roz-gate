@@ -1165,14 +1165,16 @@ class TestEntryPoints(Case):
     MODEL = "the-candidate"
     LIMITED = "API Error: 400 You have reached your specified workspace API usage limits."
 
-    def call_events(self, *models, text=LIMITED):
-        """A candidate call's raw events: the candidate's init, a message of
-        each of `models`, a synthetic one saying `text`."""
-        events = [{"type": "system", "subtype": "init", "model": self.MODEL}]
+    def call_events(self, *models, text=LIMITED, also=(), session="sid-1"):
+        """A candidate call's raw events: the candidate's init in `session`,
+        a message of each of `models`, a synthetic one saying `text`, and one
+        saying each of `also`."""
+        init = {"type": "system", "subtype": "init", "model": self.MODEL}
+        events = [{**init, **({"session_id": session} if session else {})}]
         events += [{"type": "assistant", "message": {"model": m}} for m in models]
-        if text is not None:
+        for said in ([text] if text is not None else []) + list(also):
             events.append({"type": "assistant", "message": {
-                "model": "<synthetic>", "content": [{"type": "text", "text": text}]}})  # fmt: skip
+                "model": "<synthetic>", "content": [{"type": "text", "text": said}]}})  # fmt: skip
         return "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events)
 
     def limited_run(self, name, calls, violation=None):
@@ -1182,6 +1184,7 @@ class TestEntryPoints(Case):
                   "integrity_violations": [{"role": "candidate", "call": violation or len(calls),
                                             "class": "model_mismatch"}]}  # fmt: skip
         files = {f"raw/claude/{n:03d}.jsonl": c for n, c in enumerate(calls, 1)}
+        files["calls.json"] = json.dumps([{"requested_session_id": "sid-1"}] * len(calls))
         self.sealed(name, belongs={"candidate_model": self.MODEL}, files=files, **failed)
         return files
 
@@ -1206,7 +1209,13 @@ class TestEntryPoints(Case):
             ("another synthetic message", [ok, self.call_events(text="API Error: 500")], None),
             ("the limit in an earlier call", [self.call_events(), ok], None),
             ("a violation of another call", [ok, self.call_events()], 1),
-        ):
+            # Codex on #542: every synthetic message must be the limit, and
+            # the session the one asked for
+            ("another synthetic message beside the limit",
+             [ok, self.call_events(also=["API Error: 500 overloaded"])], None),
+            ("a session not the one asked for", [ok, self.call_events(session="sid-other")],
+             None),
+        ):  # fmt: skip
             with self.subTest(what):
                 self.setUp()
                 files = self.limited_run(schedule[0], calls, violation)
@@ -1353,8 +1362,35 @@ class TestEntryPoints(Case):
         line = lambda e: json.dumps(e) + "\n"  # noqa: E731
         synthetic = lambda c: line({"type": "assistant", "message": {  # noqa: E731
             "model": "<synthetic>", "content": c}})  # fmt: skip
+        asked = json.dumps([{"requested_session_id": "sid-1"}])
         cases = {
             "the usage limit itself": ({"manifest.json": model, raw: limited}, True),
+            "no session in the events": (
+                {"manifest.json": model, raw: self.call_events(session=None)}, True),
+            "another session in the events": (
+                {"manifest.json": model, raw: self.call_events(session="sid-other")}, False),
+            "another synthetic message beside it": (
+                {"manifest.json": model, raw: self.call_events(also=["API Error: 500"])},
+                False),
+            "no calls record": ({"manifest.json": model, raw: limited, "calls.json": None},
+                                False),
+            "a calls record not JSON": (
+                {"manifest.json": model, raw: limited, "calls.json": "{"}, False),
+            "a calls record no list": (
+                {"manifest.json": model, raw: limited, "calls.json": "{}"}, False),
+            "a calls record of another count": (
+                {"manifest.json": model, raw: limited,
+                 "calls.json": json.dumps([{"requested_session_id": "sid-1"}] * 2)}, False),
+            "no session asked, none named": (
+                {"manifest.json": model, raw: self.call_events(session=None),
+                 "calls.json": "[{}]"}, False),
+            "a call record no object": (
+                {"manifest.json": model, raw: limited, "calls.json": "[5]"}, False),
+            "no session asked": ({"manifest.json": model, raw: limited, "calls.json": "[{}]"},
+                                 False),
+            "a session asked no string": (
+                {"manifest.json": model, raw: limited,
+                 "calls.json": json.dumps([{"requested_session_id": 5}])}, False),
             "malformed lines beside it": ({"manifest.json": model, raw: "{\n[1]\n" + limited},
                                           True),
             "a message no object beside it": (
@@ -1384,6 +1420,7 @@ class TestEntryPoints(Case):
         }  # fmt: skip
         for what, (given, expected) in cases.items():
             with self.subTest(what):
+                given = {k: v for k, v in {"calls.json": asked, **given}.items() if v is not None}
                 self.assertIs(self.limit_of(given), expected)
                 self.assertIs(spec_eval.usage_limited(self.limit_dir), expected)
 

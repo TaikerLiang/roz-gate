@@ -103,10 +103,12 @@ def models_in(events):
 
 def usage_limited(events, model):
     """Revision 13: whether the only model the events name besides `model`
-    is `SYNTHETIC`, and a synthetic message says `USAGE_LIMIT`. A real other
-    model is never this: it stays `model_mismatch`."""
+    is `SYNTHETIC`, and every synthetic message says `USAGE_LIMIT`. A real
+    other model, or any other synthetic message, is never this: it stays
+    `model_mismatch`."""
     if models_in(events) - {model} != {SYNTHETIC}:
         return False
+    said = []
     for e in events:
         message = e.get("message")
         if not isinstance(message, dict) or message.get("model") != SYNTHETIC:
@@ -114,9 +116,8 @@ def usage_limited(events, model):
         content = message.get("content")
         blocks = content if isinstance(content, list) else [content]
         texts = [b.get("text") if isinstance(b, dict) else b for b in blocks]
-        if any(isinstance(t, str) and USAGE_LIMIT in t for t in texts):
-            return True
-    return False
+        said.append(any(isinstance(t, str) and USAGE_LIMIT in t for t in texts))
+    return bool(said) and all(said)
 
 
 def summarize(events, malformed, done, model, session_id, stderr_text):
