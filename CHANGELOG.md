@@ -2,6 +2,32 @@
 
 Generated from the GitHub releases (`gh release list`, `gh release view <tag>`), newest first, one entry per tag with its title and body verbatim. **The release note is canonical**; this file is a convenience copy — regenerate it, never edit it by hand. It exists because "why does this rule exist" is answered by the release that introduced it better than by any other document here.
 
+## v2.30.0 — Gate kit drops attention list — 2026-12-30
+
+<https://github.com/TaikerLiang/roz-gate/releases/tag/v2.30.0>
+
+**Behavior:** The gate kit no longer has an attention list; what you must see before approving now opens its issue-delta. The catch-up's review check and the five-question cap in a live intake also change.
+
+### Behavior
+- **The gate kit's attention list is gone** (#534): `references/gate-kit.md` drops section 1 from the spec-gate kit and the final-gate kit. The issue-delta, now section 1, opens with "what you must see before approving", sorted and never filtered. `commands/spec-answers.md` § 6b refreshes those items after a fold.
+- **B2.9 step 3 names the review check** (#527 (a)): `references/next-stage-path-b2.md` now says "First the catch-up **and its review check**". A catch-up that changes no code is routed to the one top-level `**[review] · question**` CR comment, not spec review (#527 (b)).
+- **The five-question cap binds a live intake** (#527 (c)): `references/intake-brief.md` counts questions across a live intake, not per batch.
+
+### Evals
+- **swe-clar-spec #479 expansion**: attempt-4 pilot results (#526); protocol revisions 8 to 13 (#532, #536, #537, #539, #540, #542); ten-task expansion results (#543).
+- **Checker fixes** (#531): C39, E17 and D7 checkers corrected for the #527 wording.
+- **Baselines** (#533): C39 marks the #508 exit INVALID; the #521/#527 re-runs recorded as haiku55 baselines.
+- **Lint** (#529): C39 pins both step-3 sentences; C48 pins the conforms route.
+
+### Tooling
+- **CI parallel jobs** (#541): `suites` is split into parallel jobs, the replay red-proofs are path-scoped, and the #479 red-proof is sharded three ways.
+
+### Docs
+- **Gate-kit descriptions** (#538): `docs/index.html` (EN and zh-TW) no longer lists an attention list.
+
+### Checks
+Hook tests 2033/2033 · lint 2363/2363 · red-proofs 75/75 · ruff · naming · judgment `--check` · ledger `--check` current · prose 58,003 words
+
 ## v2.29.0 — QA resume merge-conflict resume line — 2026-12-28
 
 <https://github.com/TaikerLiang/roz-gate/releases/tag/v2.29.0>
