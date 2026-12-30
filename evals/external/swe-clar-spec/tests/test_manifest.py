@@ -1172,6 +1172,90 @@ class TestEntryPoints(Case):
         again = [n[: -len("r1")] + "r2" for n, (_, a) in zip(schedule, cases) if a]
         self.assertEqual(self.ids(), [*again, *schedule[len(cases) :]])
 
+    def limit_of(self, files, seal=True):
+        """`outside_limit` of a run directory holding `files` (path to text or
+        bytes), with a seal file unless `seal` is false (revision 12)."""
+        run_dir = Path(tempfile.mkdtemp(dir=self.tmp))
+        for rel, data in {**files, **({spec_eval.bundle.SEAL: "{}"} if seal else {})}.items():
+            (run_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+            write = (
+                (run_dir / rel).write_bytes
+                if isinstance(data, bytes)
+                else (run_dir / rel).write_text
+            )
+            write(data)
+        return spec_eval.outside_limit(run_dir)
+
+    def exchange(self, change):
+        """`ended_on(SPENT)` with its exchange changed by `change`."""
+        files = self.ended_on(self.SPENT)
+        record = json.loads(files["dialogue/exchanges.jsonl"])
+        change(record)
+        return {**files, "dialogue/exchanges.jsonl": json.dumps(record) + "\n"}
+
+    def test_a_raw_event_line_that_is_no_json_object_is_skipped(self):
+        # revision 12: the adapter keeps a malformed line in the raw events;
+        # it is skipped, as `proc.read_events` skips it, and the rest is read
+        files = self.ended_on(self.SPENT)
+        raw = "dialogue/raw/002-01-call.jsonl"
+        for odd, spent in (
+            ("not json\n{\n", True),
+            ('[1]\n"x"\n7\nnull\n', True),  # JSON, but no object
+        ):
+            with self.subTest(odd=odd):
+                self.assertIs(self.limit_of({**files, raw: odd + files[raw]}), spent)
+        self.assertIs(self.limit_of({**files, raw: "not json\n[1]\n"}), False)
+
+    def test_odd_sealed_content_is_no_outside_limit_and_never_raises(self):
+        # revision 12: whatever a sealed run holds, the walk reads it without
+        # raising; anything missing or odd is no limit outside the run
+        files = self.ended_on(self.SPENT)
+        log, raw = "dialogue/exchanges.jsonl", "dialogue/raw/002-01-call.jsonl"
+        call = lambda change: self.exchange(  # noqa: E731
+            lambda r: change(r["attempts"][-1]["supervisor_call"])
+        )
+        infra = lambda **o: json.dumps({"outcome": "infrastructure", **o})  # noqa: E731
+        cases = {
+            "the spent run itself": (files, True),
+            "no seal": (files, None),
+            "no exchange log": ({raw: files[raw]}, False),
+            "an empty exchange log": ({**files, log: ""}, False),
+            "an exchange log of blank lines": ({**files, log: "\n\n"}, False),
+            "an exchange log with a malformed line": ({**files, log: files[log] + "{\n"}, False),
+            "an exchange log with a line no object": ({**files, log: files[log] + "[]\n"}, False),
+            "no client": (self.exchange(lambda r: r.pop("client")), False),
+            "a client no object": (self.exchange(lambda r: r.update(client="terminal")), False),
+            "no attempts": (self.exchange(lambda r: r.pop("attempts")), False),
+            "no attempt": (self.exchange(lambda r: r.update(attempts=[])), False),
+            "attempts no list": (self.exchange(lambda r: r.update(attempts="x")), False),
+            "an attempt no object": (self.exchange(lambda r: r.update(attempts=[5])), False),
+            "a call no object": (
+                self.exchange(lambda r: r["attempts"][-1].update(supervisor_call="x")),
+                False,
+            ),
+            "no raw events named": (call(lambda c: c.pop("raw_events")), False),
+            "raw events no path": (call(lambda c: c.update(raw_events=5)), False),
+            "no raw file": ({k: v for k, v in files.items() if k != raw}, False),
+            "an empty raw file": ({**files, raw: ""}, False),
+            "no outcome": ({}, False),
+            "an outcome not JSON": ({"outcome.json": "{"}, False),
+            "an outcome not UTF-8": ({"outcome.json": b"\xff\xfe"}, False),
+            "an outcome no object": ({"outcome.json": "[]"}, False),
+            "an outcome without keys": ({"outcome.json": "{}"}, False),
+            "infrastructure without a reason": ({"outcome.json": infra()}, False),
+            "an empty error": (
+                {"outcome.json": infra(reason="CalledProcessError"), "error.txt": ""},
+                False,
+            ),
+            "an error of blank lines": (
+                {"outcome.json": infra(reason="CalledProcessError"), "error.txt": "\n\n"},
+                False,
+            ),
+        }
+        for what, (given, expected) in cases.items():
+            with self.subTest(what):
+                self.assertIs(self.limit_of(given, seal=expected is not None), bool(expected))
+
     def test_a_run_set_aside_is_run_once_more_under_the_next_id(self):
         # revision 12: runs in flight when the operator stopped the driver, moved
         # out of --out unsealed: an r1 and the r2 of a run ended on an outside limit

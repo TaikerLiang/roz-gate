@@ -722,22 +722,41 @@ def live(args, entry, manifest, limits, digest, selection, texts):
 NETWORK_CREATE = "['docker', 'network', 'create'"
 
 
+def sealed_object(path):
+    """A sealed JSON file's object, or {} when the file is missing or holds
+    no JSON object (revision 12: the walk never stops on a sealed file)."""
+    try:
+        value = json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
 def spent(run_dir):
     """Revision 12: whether a sealed run's dialogue ended on an evaluator call
     the provider refused because the API key reached its configured spend
     limit (`cli_codex.SPEND_LIMIT` in an error event of that call's sealed raw
     events), whatever its outcome reads. Run 20 of the ten-task expansion was
-    sealed `dialogue_ended` before that message was a quota error."""
+    sealed `dialogue_ended` before that message was a quota error. Lines are
+    read as the adapter reads them (`proc.read_events`: at newlines only, a
+    line that is no JSON object skipped); an exchange log with such a line,
+    or anything else missing or odd, is not spent, and nothing here raises."""
     path = run_dir / "dialogue" / "exchanges.jsonl"
-    # not splitlines(): a message may hold U+2028, which JSON leaves as it is
-    rows = [json.loads(x) for x in path.read_text().split("\n") if x] if path.is_file() else []
-    if not rows or rows[-1]["client"]["status"] != "terminal" or not rows[-1]["attempts"]:
+    rows, malformed = proc.read_events(path) if path.is_file() else ([], 0)
+    last = rows[-1] if rows and not malformed else {}
+    client = last.get("client")
+    if not isinstance(client, dict) or client.get("status") != "terminal":
+        return False
+    attempts = last.get("attempts")
+    if not isinstance(attempts, list) or not attempts or not isinstance(attempts[-1], dict):
         return False
     for role in ("client_call", "supervisor_call"):
-        made = rows[-1]["attempts"][-1].get(role) or {}
-        raw = run_dir / "dialogue" / "raw" / Path(made.get("raw_events", "-")).name
+        made = attempts[-1].get(role)
+        if not isinstance(made, dict) or not isinstance(made.get("raw_events"), str):
+            continue
+        raw = run_dir / "dialogue" / "raw" / Path(made["raw_events"]).name
         if made.get("error") and raw.is_file():
-            events = [json.loads(x) for x in raw.read_text().split("\n") if x.strip()]
+            events, _ = proc.read_events(raw)
             return any(
                 e.get("type") in ("error", "turn.failed") and cli_codex.SPEND_LIMIT in json.dumps(e)
                 for e in events
@@ -751,19 +770,21 @@ def outside_limit(run_dir):
     (`QuotaExhausted`), or a container's Docker network not created (the
     exception `error.txt` ends on is `docker network create`'s, the host's
     address pools); or, revision 12, its dialogue ended on the API key's
-    spend limit (`spent`)."""
+    spend limit (`spent`). A sealed file missing or odd is no such limit."""
     if not (run_dir / bundle.SEAL).is_file():
         return False
     if spent(run_dir):
         return True
-    outcome = json.loads((run_dir / "outcome.json").read_text())
-    if outcome["outcome"] != "infrastructure":
+    outcome = sealed_object(run_dir / "outcome.json")
+    if outcome.get("outcome") != "infrastructure":
         return False
-    if outcome["reason"] == "QuotaExhausted":
+    if outcome.get("reason") == "QuotaExhausted":
         return True
     error = run_dir / arms.ERROR
-    last = error.read_text().strip().splitlines()[-1] if error.is_file() else ""
-    return outcome["reason"] == "CalledProcessError" and NETWORK_CREATE in last
+    text = error.read_bytes().decode(errors="replace") if error.is_file() else ""
+    lines = text.strip().splitlines()
+    last = lines[-1] if lines else ""
+    return outcome.get("reason") == "CalledProcessError" and NETWORK_CREATE in last
 
 
 def set_aside(manifest):
