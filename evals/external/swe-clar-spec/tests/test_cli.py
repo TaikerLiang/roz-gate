@@ -454,6 +454,29 @@ class TestErrors(Case):
             self.assertEqual(r["error"], "quota")
             self.assertNotIn(r["error"], proc.INTEGRITY)
 
+    def test_codex_spend_limit_is_quota(self):
+        # revision 12: run 20 of the ten-task expansion (2026-12-30), the API
+        # key at its configured spend limit, in error events codex retried
+        # past and then completed its turn (was error_result)
+        said = ("stream error: stream disconnected before completion: Your API key has reached "
+                "its configured spend limit. Update your limit at https://platform.openai.com/"
+                "goto/api-keys/.; retrying 1/5 in 195ms")  # fmt: skip
+        error = {"type": "error", "message": said}
+        start = [{"emit": THREAD}, {"emit": {"type": "turn.started"}}]
+        done = [{"emit": {"type": "item.completed"}}, {"emit": TURN}, {"last_message": "x"}]
+        for steps in (
+            [*start, *[{"emit": error}] * 4, *done],
+            [
+                *start,
+                {"emit": error},
+                {"emit": {"type": "turn.failed", "error": error}},
+                {"exit": 1},
+            ],
+        ):
+            r = self.codex(steps)
+            self.assertEqual(r["error"], "quota")
+            self.assertNotIn(r["error"], proc.INTEGRITY)
+
     def test_error_result(self):
         failed = {**RESULT, "is_error": True, "subtype": "error_during_execution"}
         r = self.claude([{"emit": INIT}, {"emit": failed}])

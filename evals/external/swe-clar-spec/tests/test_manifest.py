@@ -703,6 +703,12 @@ class TestApprovalDoesNotSurviveAChange(Case):
                 )
                 self.assertNotEqual(self.digest(), before)
 
+    def test_the_digest_moves_with_a_run_set_aside(self):
+        before = self.digest()
+        aside = [{"run_id": "01-FIXTURE-2-A-r1"}]
+        self.edit("manifest.json", lambda m: m["execution_freeze"].update(set_aside=aside))
+        self.assertNotEqual(self.digest(), before)
+
     def test_the_digest_does_not_move_with_an_approval(self):
         before = self.digest()
         self.withdraw()
@@ -1003,11 +1009,15 @@ class TestEntryPoints(Case):
             {"left": [f"container {door} still exists"]},
         )
 
-    def sealed(self, name, belongs=None, error=None, **outcome):
+    def sealed(self, name, belongs=None, error=None, files=None, **outcome):
         """A sealed run of the schedule, as an earlier invocation left it:
-        under the configuration `generate` is called with, or `belongs`."""
+        under the configuration `generate` is called with, or `belongs`;
+        `files` (path under the run to text) sealed with it."""
         run_id, run_dir = name, self.tmp / "out" / "runs" / name
         run_dir.mkdir(parents=True)
+        for rel, text in (files or {}).items():
+            (run_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+            (run_dir / rel).write_text(text)
         current = spec_eval.meta(self.manifest, "DIGEST")
         (run_dir / "manifest.json").write_text(json.dumps({**current, **(belongs or {})}))
         record = {"run_id": run_id, "outcome": "completed", "integrity_violations": [], **outcome}
@@ -1116,6 +1126,65 @@ class TestEntryPoints(Case):
             self.sealed(name, **infra, reason="QuotaExhausted")
         code, err = self.generate(self.ran)
         self.assertEqual((code, self.ids()), (0, schedule[len(cases) :]))
+
+    SPENT = (
+        "stream error: stream disconnected before completion: Your API key has reached "
+        "its configured spend limit. Update your limit at https://example.invalid/."
+    )
+
+    def ended_on(self, said, kind="error", status="terminal", role="supervisor_call"):
+        """A run's sealed dialogue whose last call's raw events hold `said` in
+        an event of `kind`, the exchange ended `status` (revision 12)."""
+        call = {"error": "error_result", "raw_events": "/x/dialogue/raw/002-01-call.jsonl"}
+        other = {"error": None, "raw_events": "/x/dialogue/raw/002-01-other.jsonl"}
+        attempt = {"attempt": 1, role: call,
+                   ({"client_call", "supervisor_call"} - {role}).pop(): other}  # fmt: skip
+        events = [{"type": "thread.started"}, {"type": kind, "message": said}]
+        exchange = {"question_id": "B002", "client": {"status": status}, "attempts": [attempt]}
+        return {
+            "dialogue/exchanges.jsonl": json.dumps(exchange) + "\n",
+            "dialogue/raw/002-01-call.jsonl": "".join(json.dumps(e) + "\n" for e in events),
+            "dialogue/raw/002-01-other.jsonl": "",
+        }
+
+    def test_a_dialogue_ended_on_the_key_s_spend_limit_is_run_again_once(self):
+        # revision 12: run 20 of the ten-task expansion, sealed dialogue_ended
+        # under revision 11; its raw events, not its outcome, say the cause
+        schedule = self.manifest["design"]["schedule"]
+        ended = {"outcome": "dialogue_ended", "reason": "terminal_error"}
+        cases = (
+            (self.ended_on(self.SPENT), True),  # the Supervisor's call
+            (self.ended_on(self.SPENT, role="client_call"), True),  # the Client's
+            (self.ended_on(self.SPENT, kind="turn.failed"), True),
+            (self.ended_on("stream error: 500 internal server error"), False),
+            (self.ended_on(self.SPENT, kind="agent_message"), False),  # not an error
+            (self.ended_on(self.SPENT, status="answered"), False),  # not how it ended
+        )
+        for name, (files, _again) in zip(schedule, cases):
+            self.sealed(name, files=files, **ended)
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, err), (0, ""))
+        again = [n[: -len("r1")] + "r2" for n, (_, a) in zip(schedule, cases) if a]
+        self.assertEqual(self.ids(), [*again, *schedule[len(cases) :]])
+
+    def test_a_run_set_aside_is_run_once_more_under_the_next_id(self):
+        # revision 12: runs in flight when the operator stopped the driver, moved
+        # out of --out unsealed: an r1 and the r2 of a run ended on an outside limit
+        schedule = self.manifest["design"]["schedule"]
+        self.sealed(schedule[0], outcome="infrastructure", reason="QuotaExhausted")
+        r2 = schedule[0][: -len("r1")] + "r2"
+        aside = [{"run_id": r2}, {"run_id": schedule[2]}]
+        self.edit("manifest.json", lambda m: m["execution_freeze"].update(set_aside=aside))
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, err), (0, ""))
+        r3 = schedule[0][: -len("r1")] + "r3"
+        again = schedule[2][: -len("r1")] + "r2"
+        self.assertEqual(self.ids(), [r3, schedule[1], again, *schedule[3:]])
+        # each is run once more, and no further, whatever it ends on
+        for name in (r3, again):
+            self.sealed(name, outcome="infrastructure", reason="QuotaExhausted")
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, self.ids()), (0, [schedule[1], *schedule[3:]]))
 
     PARALLEL = {"workers": 2, "disk_floor_gib": 30, "judgments_in_flight": 2}
 
@@ -1796,7 +1865,7 @@ class TestCommittedManifest(unittest.TestCase):
 
     def test_the_execution_freeze_is_established_and_approved(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
-        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 11)
+        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 12)
         execution = self.manifest["execution_freeze"]
         self.assertEqual(
             (
@@ -1809,13 +1878,14 @@ class TestCommittedManifest(unittest.TestCase):
             (
                 "established",
                 True,
-                11,
+                12,
                 spec_eval.protocol_digest(self.manifest, CODE),
                 spec_eval.runtime_digest(self.manifest),
             ),
         )
-        # revision 11 carries revision 8's four sealed runs and revision 9's
-        # thirteen, each by the digests they were generated under
+        # revision 12 carries revision 8's four sealed runs, revision 9's
+        # thirteen and revision 11's four, each by the digests they were
+        # generated under, and sets aside the four the operator's stop left
         self.assertEqual(
             execution["carries"],
             [
@@ -1835,6 +1905,25 @@ class TestCommittedManifest(unittest.TestCase):
                     "96d265ddf70090536f463cce",
                     "runs": self.manifest["design"]["schedule"][4:17],
                 },
+                {
+                    "protocol_revision": 11,
+                    "protocol_digest": "ec524c788129115f925b40788b650f209bcd4cac"
+                    "8f0c4c09956b1f9ab4133327",
+                    "runtime_digest": "aaa42b9a6109f4cb3a16b45569b780e8f86eaab6"
+                    "96d265ddf70090536f463cce",
+                    "runs": [
+                        "15-SWECLAR-009-C-r2",
+                        *self.manifest["design"]["schedule"][17:20],
+                    ],
+                },
+            ],
+        )
+        self.assertEqual(
+            spec_eval.set_aside(self.manifest),
+            [
+                "06-SWECLAR-050-C-r2",
+                "17-SWECLAR-035-C-r2",
+                *self.manifest["design"]["schedule"][20:22],
             ],
         )
 

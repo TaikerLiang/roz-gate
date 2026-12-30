@@ -40,8 +40,14 @@ AUTH = re.compile(r"(?i)not logged in|unauthorized|invalid api key|codex login")
 # the evaluator's account out of credit or quota (attempt 1 of the pilot,
 # 2026-12-20: "You have no credits remaining" in the error and turn.failed
 # events): not the candidate's doing, so the run ends `infrastructure`
-# (`client_adapter.QuotaExhausted`)
-QUOTA = re.compile(r"(?i)no credits remaining|insufficient_quota|exceeded your current quota")
+# (`client_adapter.QuotaExhausted`). Revision 12 (the maintainer's ruling of
+# 2026-12-30): the API key at its configured spend limit too (run 20 of the
+# ten-task expansion, 2026-12-30, in the error events of a call that retried)
+SPEND_LIMIT = "API key has reached its configured spend limit"
+QUOTA = re.compile(
+    r"(?i)no credits remaining|insufficient_quota|exceeded your current quota|"
+    + re.escape(SPEND_LIMIT)
+)
 USAGE = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
 
 
