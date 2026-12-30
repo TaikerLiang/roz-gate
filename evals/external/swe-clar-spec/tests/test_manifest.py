@@ -1112,6 +1112,7 @@ class TestEntryPoints(Case):
             ({"reason": "nonzero_exit"}, None, False),
             ({"reason": "timeout"}, None, False),
             ({"reason": "CalledProcessError"}, other, False),  # another docker command
+            ({"reason": "UsageLimit"}, None, True),  # the candidate's usage limit (rev 13)
         )
         for name, (reason, error, _again) in zip(schedule, cases):
             self.sealed(name, error=error, **infra, **reason)
@@ -1122,10 +1123,110 @@ class TestEntryPoints(Case):
         for name in schedule[: len(cases)]:  # every r1 record stays
             self.assertTrue((self.tmp / "out" / "runs" / name / "seal.json").is_file())
         # a re-run that fails the same way is not run again
-        for name in again:
-            self.sealed(name, **infra, reason="QuotaExhausted")
+        for name, (reason, error, _) in zip(again, [c for c in cases if c[2]]):
+            self.sealed(name, error=error, **infra, **reason)
         code, err = self.generate(self.ran)
         self.assertEqual((code, self.ids()), (0, schedule[len(cases) :]))
+
+    def test_each_attempt_is_run_once_more_for_each_outside_cause_and_no_other(self):
+        # revision 13: a re-run is tied to the outside limit the attempt before
+        # it ended on; one per cause, and any other ending ends the chain
+        first = self.manifest["design"]["schedule"][0]
+        attempt = lambda n: first[: -len("r1")] + f"r{n}"  # noqa: E731
+        infra = {"outcome": "infrastructure"}
+        endings = (
+            {"reason": "QuotaExhausted"},
+            {"reason": "UsageLimit"},
+            {"reason": "CalledProcessError", "error": self.NETWORK},
+        )
+        for n, ending in enumerate(endings, 1):
+            self.sealed(attempt(n), **infra, **ending)
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, err, self.ids()[0]), (0, "", attempt(4)))
+        for last, more in (
+            ({"reason": "QuotaExhausted"}, False),  # a cause already re-run once
+            ({"reason": "nonzero_exit"}, False),  # no limit outside the run
+            ({"outcome": "completed", "reason": None}, False),
+        ):
+            with self.subTest(last=last):
+                self.setUp()
+                for n, ending in enumerate(endings, 1):
+                    self.sealed(attempt(n), **infra, **ending)
+                self.sealed(attempt(4), **{**infra, **last})
+                code, err = self.generate(self.ran)
+                self.assertEqual((code, attempt(5) in self.ids()), (0, more))
+        # an attempt that failed any other way is never run again
+        self.setUp()
+        self.sealed(attempt(1), **infra, reason="QuotaExhausted")
+        self.sealed(attempt(2), outcome="agent_failed", reason="nonzero_exit")
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, attempt(3) in self.ids()), (0, False))
+
+    MODEL = "the-candidate"
+    LIMITED = "API Error: 400 You have reached your specified workspace API usage limits."
+
+    def call_events(self, *models, text=LIMITED, also=(), session="sid-1"):
+        """A candidate call's raw events: the candidate's init in `session`,
+        a message of each of `models`, a synthetic one saying `text`, and one
+        saying each of `also`."""
+        init = {"type": "system", "subtype": "init", "model": self.MODEL}
+        events = [{**init, **({"session_id": session} if session else {})}]
+        events += [{"type": "assistant", "message": {"model": m}} for m in models]
+        for said in ([text] if text is not None else []) + list(also):
+            events.append({"type": "assistant", "message": {
+                "model": "<synthetic>", "content": [{"type": "text", "text": said}]}})  # fmt: skip
+        return "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events)
+
+    def limited_run(self, name, calls, violation=None):
+        """A run sealed `model_mismatch` on candidate call `violation` (default
+        its last), with `calls` as its raw events (revision 13)."""
+        failed = {"outcome": "agent_failed", "reason": "model_mismatch",
+                  "integrity_violations": [{"role": "candidate", "call": violation or len(calls),
+                                            "class": "model_mismatch"}]}  # fmt: skip
+        files = {f"raw/claude/{n:03d}.jsonl": c for n, c in enumerate(calls, 1)}
+        files["calls.json"] = json.dumps([{"requested_session_id": "sid-1"}] * len(calls))
+        self.sealed(name, belongs={"candidate_model": self.MODEL}, files=files, **failed)
+        return files
+
+    def test_a_run_whose_last_call_hit_the_usage_limit_is_run_again_once(self):
+        # revision 13: runs 06-r3, 17-r3, 27 and 28, sealed model_mismatch;
+        # their sealed raw events, not their outcome, say the cause, and the
+        # violation the synthetic message made stops nothing
+        schedule = self.manifest["design"]["schedule"]
+        ok = self.call_events(self.MODEL, text=None)
+        self.limited_run(schedule[0], [ok, self.call_events(self.MODEL)])
+        self.limited_run(schedule[1], [self.call_events()])
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, err), (0, ""))
+        again = [n[: -len("r1")] + "r2" for n in schedule[:2]]
+        self.assertEqual(self.ids(), [again[0], again[1], *schedule[2:]])
+
+    def test_a_real_second_model_beside_the_usage_limit_still_stops_the_schedule(self):
+        schedule = self.manifest["design"]["schedule"]
+        ok = self.call_events(self.MODEL, text=None)
+        for what, calls, violation in (
+            ("a real second model", [ok, self.call_events("another-model")], None),
+            ("another synthetic message", [ok, self.call_events(text="API Error: 500")], None),
+            ("the limit in an earlier call", [self.call_events(), ok], None),
+            ("a violation of another call", [ok, self.call_events()], 1),
+            # Codex on #542: every synthetic message must be the limit, and
+            # the session the one asked for
+            ("another synthetic message beside the limit",
+             [ok, self.call_events(also=["API Error: 500 overloaded"])], None),
+            ("a session not the one asked for", [ok, self.call_events(session="sid-other")],
+             None),
+        ):  # fmt: skip
+            with self.subTest(what):
+                self.setUp()
+                files = self.limited_run(schedule[0], calls, violation)
+                code, err = self.generate(self.ran)
+                self.assertEqual((code, self.ids()), (1, []))
+                self.assertIn("records an integrity violation: candidate model_mismatch", err)
+                sealed = json.loads((self.tmp / "out" / "runs" / schedule[0] / "outcome.json")
+                                    .read_text())  # fmt: skip
+                given = {**files, "manifest.json": json.dumps({"candidate_model": self.MODEL}),
+                         "outcome.json": json.dumps(sealed)}  # fmt: skip
+                self.assertIs(self.limit_of(given), False)
 
     SPENT = (
         "stream error: stream disconnected before completion: Your API key has reached "
@@ -1148,6 +1249,8 @@ class TestEntryPoints(Case):
             "dialogue/exchanges.jsonl": line(exchange),
             "dialogue/raw/002-01-call.jsonl": "".join(line(e) for e in events),
             "dialogue/raw/002-01-other.jsonl": "",
+            # the shape run 20 was sealed in (sealed() writes its own)
+            "outcome.json": json.dumps({"outcome": "dialogue_ended", "reason": "terminal_error"}),
         }
 
     def test_a_dialogue_ended_on_the_key_s_spend_limit_is_run_again_once(self):
@@ -1175,7 +1278,7 @@ class TestEntryPoints(Case):
     def limit_of(self, files, seal=True):
         """`outside_limit` of a run directory holding `files` (path to text or
         bytes), with a seal file unless `seal` is false (revision 12)."""
-        run_dir = Path(tempfile.mkdtemp(dir=self.tmp))
+        run_dir = self.limit_dir = Path(tempfile.mkdtemp(dir=self.tmp))
         for rel, data in {**files, **({spec_eval.bundle.SEAL: "{}"} if seal else {})}.items():
             (run_dir / rel).parent.mkdir(parents=True, exist_ok=True)
             write = (
@@ -1256,6 +1359,114 @@ class TestEntryPoints(Case):
             with self.subTest(what):
                 self.assertIs(self.limit_of(given, seal=expected is not None), bool(expected))
 
+    def test_odd_candidate_calls_are_no_usage_limit_and_never_raise(self):
+        # revision 13: the usage-limit rule reads sealed raw events as the
+        # adapter does; whatever they hold, it does not raise
+        raw, model = "raw/claude/001.jsonl", json.dumps({"candidate_model": self.MODEL})
+        limited = self.call_events()
+        line = lambda e: json.dumps(e) + "\n"  # noqa: E731
+        synthetic = lambda c: line({"type": "assistant", "message": {  # noqa: E731
+            "model": "<synthetic>", "content": c}})  # fmt: skip
+        asked = json.dumps([{"requested_session_id": "sid-1"}])
+        cases = {
+            "the usage limit itself": ({"manifest.json": model, raw: limited}, True),
+            "no session in the events": (
+                {"manifest.json": model, raw: self.call_events(session=None)}, True),
+            "another session in the events": (
+                {"manifest.json": model, raw: self.call_events(session="sid-other")}, False),
+            "another synthetic message beside it": (
+                {"manifest.json": model, raw: self.call_events(also=["API Error: 500"])},
+                False),
+            "no calls record": ({"manifest.json": model, raw: limited, "calls.json": None},
+                                False),
+            "a calls record not JSON": (
+                {"manifest.json": model, raw: limited, "calls.json": "{"}, False),
+            "a calls record no list": (
+                {"manifest.json": model, raw: limited, "calls.json": "{}"}, False),
+            "a calls record of another count": (
+                {"manifest.json": model, raw: limited,
+                 "calls.json": json.dumps([{"requested_session_id": "sid-1"}] * 2)}, False),
+            "no session asked, none named": (
+                {"manifest.json": model, raw: self.call_events(session=None),
+                 "calls.json": "[{}]"}, False),
+            "a call record no object": (
+                {"manifest.json": model, raw: limited, "calls.json": "[5]"}, False),
+            "no session asked": ({"manifest.json": model, raw: limited, "calls.json": "[{}]"},
+                                 False),
+            "a session asked no string": (
+                {"manifest.json": model, raw: limited,
+                 "calls.json": json.dumps([{"requested_session_id": 5}])}, False),
+            "malformed lines beside it": ({"manifest.json": model, raw: "{\n[1]\n" + limited},
+                                          True),
+            "a message no object beside it": (
+                {"manifest.json": model, raw: line({"message": "x"}) + limited}, True),
+            "an odd modelUsage beside it": (
+                {"manifest.json": model, raw: limited + line({"type": "result",
+                                                               "modelUsage": 5})}, True),
+            "a real model in modelUsage": (
+                {"manifest.json": model, raw: limited + line({"type": "result",
+                                                               "modelUsage": ["x-model"]})},
+                False),
+            "no manifest": ({raw: limited}, False),
+            "a manifest no object": ({"manifest.json": "[]", raw: limited}, False),
+            "a manifest not JSON": ({"manifest.json": "{", raw: limited}, False),
+            "a candidate model no string": (
+                {"manifest.json": json.dumps({"candidate_model": 5}), raw: limited}, False),
+            "a candidate model a list": (
+                {"manifest.json": json.dumps({"candidate_model": []}), raw: limited}, False),
+            "no candidate call": ({"manifest.json": model}, False),
+            "an empty call": ({"manifest.json": model, raw: ""}, False),
+            "a call of malformed lines": ({"manifest.json": model, raw: "{\n[1]\nnull\n"},
+                                          False),
+            "a call not UTF-8": ({"manifest.json": model, raw: b"\xff\xfe\n"}, False),
+            "synthetic content no list": ({"manifest.json": model, raw: synthetic(5)}, False),
+            "synthetic content of odd blocks": (
+                {"manifest.json": model, raw: synthetic([None, 5, {"text": 7}])}, False),
+        }  # fmt: skip
+        for what, (given, expected) in cases.items():
+            with self.subTest(what):
+                legacy = {"outcome": "agent_failed", "reason": "model_mismatch",
+                          "integrity_violations": [{"role": "candidate", "call": 1,
+                                                    "class": "model_mismatch"}]}  # fmt: skip
+                given = {"calls.json": asked, "outcome.json": json.dumps(legacy), **given}
+                given = {k: v for k, v in given.items() if v is not None}
+                self.assertIs(self.limit_of(given), expected)
+                self.assertIs(spec_eval.usage_limited(self.limit_dir), expected)
+
+    def test_a_boundary_violation_is_never_re_run_whatever_its_cause(self):
+        # Codex on #542: each outside cause is granted only for the outcome
+        # its limit gives a run; a boundary violation stands, whatever the
+        # raw events or the error hold
+        first = self.manifest["design"]["schedule"][0]
+        r2 = first[: -len("r1")] + "r2"
+        bounded = {"outcome": "boundary_violation", "reason": "workspace_changed"}
+        limited = {"raw/claude/001.jsonl": self.call_events(),
+                   "calls.json": json.dumps([{"requested_session_id": "sid-1"}])}  # fmt: skip
+        for what, kw, aside in (
+            ("the spend limit", {"files": self.ended_on(self.SPENT)}, False),
+            ("the usage limit", {"files": limited}, False),
+            ("the evaluator's quota", {"ended_as": "infrastructure"}, False),
+            ("the network pool", {"error": self.NETWORK, "ended_as": "infrastructure"}, False),
+            ("a run set aside", {}, True),
+        ):
+            with self.subTest(what):
+                self.setUp()
+                if aside:
+                    self.edit("manifest.json", lambda m: m["execution_freeze"].update(
+                        set_aside=[{"run_id": first}]))  # fmt: skip
+                self.sealed(first, belongs={"candidate_model": self.MODEL}, **bounded, **kw)
+                code, err = self.generate(self.ran)
+                self.assertEqual((code, err, r2 in self.ids()), (0, "", False))
+                self.assertIsNone(spec_eval.cause(self.tmp / "out" / "runs" / first))
+        # and the usage limit's violation is waived for its own shape only
+        self.setUp()
+        violation = [{"role": "candidate", "call": 1, "class": "model_mismatch"}]
+        self.sealed(first, belongs={"candidate_model": self.MODEL}, files=limited,
+                    integrity_violations=violation, **bounded)  # fmt: skip
+        code, err = self.generate(self.ran)
+        self.assertEqual((code, self.ids()), (1, []))
+        self.assertIn("records an integrity violation", err)
+
     def test_a_run_set_aside_is_run_once_more_under_the_next_id(self):
         # revision 12: runs in flight when the operator stopped the driver, moved
         # out of --out unsealed: an r1 and the r2 of a run ended on an outside limit
@@ -1269,11 +1480,13 @@ class TestEntryPoints(Case):
         r3 = schedule[0][: -len("r1")] + "r3"
         again = schedule[2][: -len("r1")] + "r2"
         self.assertEqual(self.ids(), [r3, schedule[1], again, *schedule[3:]])
-        # each is run once more, and no further, whatever it ends on
+        # revision 13: once for each cause. r3 ends on the cause r1 ended on,
+        # and is not run again; the other's r2 on a new one, and it is
         for name in (r3, again):
             self.sealed(name, outcome="infrastructure", reason="QuotaExhausted")
         code, err = self.generate(self.ran)
-        self.assertEqual((code, self.ids()), (0, [schedule[1], *schedule[3:]]))
+        r3_other = schedule[2][: -len("r1")] + "r3"
+        self.assertEqual((code, self.ids()), (0, [schedule[1], r3_other, *schedule[3:]]))
 
     PARALLEL = {"workers": 2, "disk_floor_gib": 30, "judgments_in_flight": 2}
 
@@ -1954,7 +2167,7 @@ class TestCommittedManifest(unittest.TestCase):
 
     def test_the_execution_freeze_is_established_and_approved(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
-        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 12)
+        self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 13)
         execution = self.manifest["execution_freeze"]
         self.assertEqual(
             (
@@ -1967,14 +2180,15 @@ class TestCommittedManifest(unittest.TestCase):
             (
                 "established",
                 True,
-                12,
+                13,
                 spec_eval.protocol_digest(self.manifest, CODE),
                 spec_eval.runtime_digest(self.manifest),
             ),
         )
-        # revision 12 carries revision 8's four sealed runs, revision 9's
-        # thirteen and revision 11's four, each by the digests they were
-        # generated under, and sets aside the four the operator's stop left
+        # revision 13 carries revision 8's four sealed runs, revision 9's
+        # thirteen, revision 11's four and revision 12's eleven, each by the
+        # digests they were generated under, and sets aside the four the
+        # operator's stop left
         self.assertEqual(
             execution["carries"],
             [
@@ -2003,6 +2217,21 @@ class TestCommittedManifest(unittest.TestCase):
                     "runs": [
                         "15-SWECLAR-009-C-r2",
                         *self.manifest["design"]["schedule"][17:20],
+                    ],
+                },
+                {
+                    "protocol_revision": 12,
+                    "protocol_digest": "3312317190f41d4cdd127e16ab90c114c87382a3"
+                    "7c93319fe409fc9764c5de03",
+                    "runtime_digest": "aaa42b9a6109f4cb3a16b45569b780e8f86eaab6"
+                    "96d265ddf70090536f463cce",
+                    "runs": [
+                        "06-SWECLAR-050-C-r3",
+                        "17-SWECLAR-035-C-r3",
+                        "20-SWECLAR-002-B-r2",
+                        "21-SWECLAR-002-A-r2",
+                        "22-SWECLAR-002-C-r2",
+                        *self.manifest["design"]["schedule"][22:28],
                     ],
                 },
             ],

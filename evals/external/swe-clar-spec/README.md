@@ -5,7 +5,7 @@ third-party task four ways, and an independent evaluator reads each one
 against the task's reference requirements. Nothing is implemented and no
 acceptance test is run.
 
-**Revision 12 is not approved.** Attempt 4, on revision 7, ran the 12-run
+**Revision 13 is not approved.** Attempt 4, on revision 7, ran the 12-run
 pilot and one supplementary run; its results are in `results/`. The
 protocol is frozen at revision 8, the ten-task expansion on Roz Gate
 v2.29.0 (§ Revision 8), ran runs 01 to 04 and paused; revision 9 stops
@@ -15,8 +15,11 @@ network pool; revision 10 runs four at once (§ Revision 10), and revision
 11 counts no tokens for an evaluator call the provider refused for credit
 (§ Revision 11); revision 11's run stopped on the evaluator's API key
 spend limit, which revision 12 takes for a quota error, and the runs it
-left are run once more (§ Revision 12). The
-protocol is frozen at revision 12; the execution manifest freeze is
+left are run once more (§ Revision 12); revision 12's run stopped on the
+candidate's API usage limit, which revision 13 takes for a limit outside
+the run, and each attempt is now re-run once for each such cause
+(§ Revision 13). The
+protocol is frozen at revision 13; the execution manifest freeze is
 established and not approved (§ Two freezes). Attempt 1, on revision 4, was
 aborted (§ Attempt 1); attempts 2 and 3, on revision 5, did not complete
 (§ Attempt 2, § Attempt 3). Revision 6 runs arm C on the plugin's
@@ -62,7 +65,7 @@ frozen `../hil-bench/` (#439) and `../swe-clar/` (#464).
 | freeze | state | what it fixes | who makes it |
 |---|---|---|---|
 | **protocol freeze** | established, `protocol_revision` 9 | the pins (the plugin at `v2.29.0` among them), the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the arms and arm C's driver, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, the ledger, history, report and payload modules, the version check's CLIs), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision. Since revision 6 the holder, `arm_c_config.json`, #439's holder, forge server and client, `submit.py`, `askhuman.py` and the replay forge stub are not frozen: arm C runs none of them | `spec_eval.py freeze` writes the hashes; `check` verifies them |
-| **execution manifest freeze** | **established, not approved**: it names revision 12's protocol digest and runtime digest (the candidate `claude-sonnet-5-5`), carries revision 8's four sealed runs, revision 9's thirteen and revision 11's four (`carries`), and sets aside four runs (`set_aside`); its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
+| **execution manifest freeze** | **established, not approved**: it names revision 13's protocol digest and runtime digest (the candidate `claude-sonnet-5-5`), carries the sealed runs of revisions 8, 9, 11 and 12 (`carries`), and sets aside four runs (`set_aside`); its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
 
 The protocol freeze says what would be run. It authorizes nothing. A later PR
 that changes a frozen file, the selection or the limits raises
@@ -94,7 +97,7 @@ complete (all four PRs); a live preflight, itself separately approved, has
 verified the models and both CLIs; every limit has a value and is approved;
 and the maintainer formally approves the manifest at a named protocol
 revision, protocol digest and runtime digest. Until then `generate` and
-`judge` refuse. It is established with revision 12's digests and an
+`judge` refuse. It is established with revision 13's digests and an
 empty `approved_by`, as are the limits': `generate` refuses on those two
 (`execution manifest freeze is not approved`, `limits are proposed`) and,
 until a live call confirms it, on the candidate model (`candidate model is
@@ -218,6 +221,9 @@ checked.
 - **The API key's spend limit is a quota error, and the runs it left run
   once more** (2026-12-30, `spend_limit_2026_12_30`, revision 12):
   § Revision 12.
+- **The candidate's API usage limit is a limit outside the run, and an
+  attempt is re-run once for each outside cause** (2026-12-30,
+  `usage_limit_2026_12_30`, revision 13): § Revision 13.
 
 ## Revision 8: the ten-task expansion (2026-12-29)
 
@@ -423,6 +429,59 @@ ruling `spend_limit_2026_12_30`:
 - Run 20's failed Supervisor call reported its tokens, so the ledger has no
   call without a figure. Nothing else changes: revision 10's limits and
   revision 11's inference stand.
+
+## Revision 13: the candidate's usage limit (2026-12-30)
+
+Revision 12's `go` at 1bb1d0c sealed 20-r2, 21-r2, 22-r2 and runs 23 to 26.
+Then, within seconds of each other, the four arm C runs in flight (06-r3,
+17-r3, 27 and 28) each ended on the same candidate call failure: the
+candidate's workspace had reached its API usage limit. Claude Code reports
+that as a message of its own, under the model name `<synthetic>`, so
+`cli_claude` read a second model: each run sealed `agent_failed`
+(`model_mismatch`) with an integrity violation, and the driver stopped.
+The candidate's model never changed. The maintainer's ruling
+`usage_limit_2026_12_30`:
+
+- **The usage limit is a limit outside the run.** A candidate call whose
+  only model besides the candidate's is `<synthetic>`, and whose synthetic
+  message is the API usage-limit error ("You have reached your specified
+  workspace API usage limits"), is the error `usage_limit`
+  (`cli_claude.usage_limited`): the run ends `infrastructure`
+  (`UsageLimit`), with no integrity violation, and the driver admits
+  nothing more. A real second model, any other synthetic message, or a
+  session that is not the one asked for is what it was: `model_mismatch`
+  or `session_mismatch`, an integrity violation that stops the schedule.
+- **A sealed run is read the same way** (`spec_eval.usage_limited`): its
+  last candidate call's sealed raw events, not its outcome. For 06-r3,
+  17-r3, 27 and 28 the rule holds; each one's only violation is the one
+  that message made, which then stops nothing (`usage_violation`), and
+  each is run once more: 06-r4, 17-r4, 27-r2, 28-r2. Then 29 to 31.
+- **An attempt is re-run only for a limit outside it, once for each
+  cause** (`spec_eval.walked`, `cause`). The causes are the evaluator's
+  credit, quota or spend limit; the candidate's API usage limit; the
+  host's Docker network pool; and the operator's stop for one of these,
+  with the attempt set aside unsealed. Each re-run is the next id (`r2`,
+  `r3`, ...), and each is tied to the cause the attempt before it ended
+  on. Each cause is granted only for the outcome its limit gives a run:
+  `infrastructure` (`QuotaExhausted`, `UsageLimit`, or a failed
+  `docker network create`), and the two shapes runs were sealed in before
+  a limit was known, `dialogue_ended` (`terminal_error`) on the spend
+  limit (run 20) and `agent_failed` (`model_mismatch`) whose only
+  violation is the usage-limit message (06-r3, 17-r3, 27, 28). A run set
+  aside counts only while its directory is out of `--out`. A boundary
+  violation, a blocked run or any other outcome is never re-run, whatever
+  its raw events hold. An attempt that ends on a cause an earlier attempt
+  of the same run already ended on is not run again. An attempt that ends any other way
+  (completed, blocked, a timeout, an agent failure, an integrity
+  violation, any other infrastructure failure) is never re-run, and ends
+  the chain. This replaces revision 10's "a re-run is not run again". Run
+  06 so far: r1 the evaluator's credit, r2 set aside by the operator's
+  stop, r3 the candidate's usage limit, r4 next; run 17: r1 the network
+  pool, r2 set aside, r3 the usage limit, r4 next.
+- **Every sealed run is carried** (`carries`): revision 12's eleven by
+  revision 12's digests. 22-r2 stands as `blocked`, and 20-r2's judgment
+  as `invalid`.
+- Nothing else changes.
 
 ## Attempt 1 (2026-12-20, aborted)
 

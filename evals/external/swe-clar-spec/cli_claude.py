@@ -11,7 +11,10 @@ is never passed, and a model the CLI reports that is not the requested one, in
 any `system/init` event, any message or the result's `modelUsage`, is the
 error `model_mismatch` (`models_seen` lists them all): there is no fallback
 path and no list of tolerated models. A call whose init events do not all
-carry a model identity is the error `model_unreported`.
+carry a model identity is the error `model_unreported`. Revision 13 (the
+maintainer's ruling of 2026-12-30): a call whose only other model is the
+CLI's `<synthetic>` one, its message the API usage-limit error, is the
+error `usage_limit`, a limit outside the run (`usage_limited`).
 
 The event fields read here (`system/init`: model, session_id; `assistant`:
 message.id, message.model, message.usage; `result`: subtype, is_error, result,
@@ -28,6 +31,11 @@ from pathlib import Path
 import proc
 
 AUTH = re.compile(r"(?i)invalid api key|not logged in|please run /login|authentication_error")
+# the CLI's own stand-in for a model reply it never got (an API error), and
+# the error that ended four arm C runs of the ten-task expansion on
+# 2026-12-30: the candidate's workspace at its API usage limit
+SYNTHETIC = "<synthetic>"
+USAGE_LIMIT = "You have reached your specified workspace API usage limits"
 USAGE = (
     "input_tokens",
     "output_tokens",
@@ -81,11 +89,42 @@ def name(value):
     return value if isinstance(value, str) and value else None
 
 
+def models_in(events):
+    """Every model the events name: the init events', the messages' and the
+    result's `modelUsage`'s."""
+    inits = [e for e in events if (e.get("type"), e.get("subtype")) == ("system", "init")]
+    result = next((e for e in reversed(events) if e.get("type") == "result"), None)
+    messages = [e["message"] for e in events if isinstance(e.get("message"), dict)]
+    models = {e["model"] for e in inits if name(e.get("model"))}
+    models |= {m["model"] for m in messages if name(m.get("model"))}
+    usage = (result or {}).get("modelUsage")
+    return models | {k for k in usage if name(k)} if isinstance(usage, (dict, list)) else models
+
+
+def usage_limited(events, model):
+    """Revision 13: whether the only model the events name besides `model`
+    is `SYNTHETIC`, and every synthetic message says `USAGE_LIMIT`. A real
+    other model, or any other synthetic message, is never this: it stays
+    `model_mismatch`."""
+    if models_in(events) - {model} != {SYNTHETIC}:
+        return False
+    said = []
+    for e in events:
+        message = e.get("message")
+        if not isinstance(message, dict) or message.get("model") != SYNTHETIC:
+            continue
+        content = message.get("content")
+        blocks = content if isinstance(content, list) else [content]
+        texts = [b.get("text") if isinstance(b, dict) else b for b in blocks]
+        said.append(any(isinstance(t, str) and USAGE_LIMIT in t for t in texts))
+    return bool(said) and all(said)
+
+
 def summarize(events, malformed, done, model, session_id, stderr_text):
     """What one call's events say, and the call's error class (None when it
     ended well). The classes, first match wins: cli_missing, model_mismatch,
-    session_mismatch, timeout, auth, nonzero_exit, malformed_output,
-    model_unreported, error_result.
+    session_mismatch, usage_limit (revision 13), timeout, auth, nonzero_exit,
+    malformed_output, model_unreported, error_result.
 
     `model_mismatch` is a reported identity that conflicts with the requested
     one. `session_mismatch` is any event naming a session other than
@@ -98,19 +137,20 @@ def summarize(events, malformed, done, model, session_id, stderr_text):
     init = inits[0] if inits else {}
     result = next((e for e in reversed(events) if e.get("type") == "result"), None)
     text = result.get("result") if result else None
-    messages = [e["message"] for e in events if isinstance(e.get("message"), dict)]
-    # every place the events name a model; one that is not the requested is a mismatch
+    # every place the events name a model; one that is not the requested is
+    # a mismatch, but for the CLI's synthetic usage-limit message (revision 13)
     identified = bool(inits) and all(name(e.get("model")) for e in inits)
-    models = {e["model"] for e in inits if name(e.get("model"))}
-    models |= {m["model"] for m in messages if name(m.get("model"))}
-    models |= set((result or {}).get("modelUsage") or {})
+    models = models_in(events)
+    limited = usage_limited(events, model)
     sessions = list(dict.fromkeys(e["session_id"] for e in events if name(e.get("session_id"))))
     if done["missing"]:
         error = "cli_missing"
-    elif models - {model}:
+    elif models - {model} and not limited:
         error = "model_mismatch"
     elif set(sessions) - {session_id}:
         error = "session_mismatch"
+    elif limited:
+        error = "usage_limit"
     elif done["timed_out"]:
         error = "timeout"
     elif (result or {}).get("api_error_status") in (401, 403) or AUTH.search(

@@ -142,6 +142,9 @@ def failure(record):
     """(outcome, reason) of a call that did not end well; None when it did."""
     if record["error"] == "timeout":
         return "timeout", "process_timeout_seconds"
+    if record["error"] == "usage_limit":
+        # revision 13: the candidate's API usage limit, outside the run
+        return "infrastructure", "UsageLimit"
     if record["error"]:
         return "agent_failed", record["error"]
 

@@ -68,6 +68,7 @@ from pathlib import Path
 
 import arms
 import bundle
+import cli_claude
 import cli_codex
 import client_adapter
 import history
@@ -521,8 +522,9 @@ def standing(run_dir, run_id, current, carried=()):
             f"generate stopped: {run_id} was generated under another protocol or "
             "runtime configuration"
         )
-    if outcome["integrity_violations"]:
-        return stopped(run_id, outcome["integrity_violations"])
+    found = outcome["integrity_violations"]
+    if found and not usage_violation(run_dir, outcome):
+        return stopped(run_id, found)
 
 
 def uncleaned(out, running=()):
@@ -764,27 +766,105 @@ def spent(run_dir):
     return False
 
 
-def outside_limit(run_dir):
-    """Whether a sealed run ended `infrastructure` on a host or account limit
-    outside the run (revision 10): the provider out of credit or quota
-    (`QuotaExhausted`), or a container's Docker network not created (the
+def usage_limited(run_dir):
+    """Revision 13: whether a sealed run's last candidate call ended on the
+    CLI's synthetic API usage-limit message, its only model besides the
+    candidate's (`cli_claude.usage_limited`), read from the call's sealed raw
+    events, whatever the outcome reads. Runs 06-r3, 17-r3, 27 and 28 of the
+    ten-task expansion were sealed `model_mismatch` before the message was a
+    limit. As the adapter ranks it, a call that names a session other than
+    the one asked for (`calls.json`'s `requested_session_id`) is a session
+    mismatch, never this. Anything missing or odd is no such limit, and
+    nothing here raises."""
+    model = sealed_object(run_dir / "manifest.json").get("candidate_model")
+    calls = candidate_calls(run_dir)
+    asked = requested_session(run_dir, len(calls))
+    if not isinstance(model, str) or not calls or asked is None:
+        return False
+    events, _ = proc.read_events(calls[-1])
+    named = {e["session_id"] for e in events if cli_claude.name(e.get("session_id"))}
+    return named <= {asked} and cli_claude.usage_limited(events, model)
+
+
+def requested_session(run_dir, count):
+    """The session a sealed run's last candidate call asked for, from
+    `calls.json` when it records `count` calls; None when it does not, or
+    the file is missing or odd."""
+    try:
+        records = json.loads((run_dir / "calls.json").read_bytes())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(records, list) or len(records) != count or not count:
+        return None
+    last = records[-1]
+    asked = last.get("requested_session_id") if isinstance(last, dict) else None
+    return cli_claude.name(asked)
+
+
+def candidate_calls(run_dir):
+    """A sealed run's candidate calls' raw event files, in order."""
+    found = (run_dir / "raw" / "claude").glob("[0-9][0-9][0-9].jsonl")
+    return sorted(p for p in found if p.is_file())
+
+
+def usage_violation(run_dir, outcome):
+    """Revision 13: whether a sealed run (its `outcome` record) ended
+    `agent_failed` (`model_mismatch`), the one shape the adapter gave the
+    usage limit before revision 13, with exactly the violation its last
+    candidate call's synthetic usage-limit message made (`usage_limited`):
+    a limit outside the run, not a second model, which stops nothing. Any
+    other violation, or any other outcome, still does."""
+    last = {"role": "candidate", "call": len(candidate_calls(run_dir)), "class": "model_mismatch"}
+    shape = (outcome.get("outcome"), outcome.get("reason"), outcome.get("integrity_violations"))
+    return shape == ("agent_failed", "model_mismatch", [last]) and usage_limited(run_dir)
+
+
+EVALUATOR_QUOTA = "the evaluator's credit, quota or spend limit"
+CANDIDATE_LIMIT = "the candidate's API usage limit"
+NETWORK_POOL = "the host's Docker network pool"
+OPERATOR_STOP = "the operator's stop for a limit outside the run"
+
+
+def cause(run_dir):
+    """The limit outside a sealed run that it ended on, or None (revision
+    13). Each cause is granted only for the outcome that limit gives a run:
+    `infrastructure` with the evaluator out of credit, quota or spend
+    (`QuotaExhausted`, revisions 10 and 12), the candidate at its API usage
+    limit (`UsageLimit`) or a container's Docker network not created (the
     exception `error.txt` ends on is `docker network create`'s, the host's
-    address pools); or, revision 12, its dialogue ended on the API key's
-    spend limit (`spent`). A sealed file missing or odd is no such limit."""
+    address pools); and the two shapes runs were sealed in before a limit
+    was known: `dialogue_ended` (`terminal_error`) on the key's spend limit
+    (`spent`, run 20), and `agent_failed` (`model_mismatch`) whose sole
+    violation is the synthetic usage-limit message (`usage_violation`, runs
+    06-r3, 17-r3, 27, 28). Any other outcome (a boundary violation, blocked,
+    a dialogue that ended otherwise) is no such limit, whatever the raw
+    events hold; so is a sealed file missing or odd."""
     if not (run_dir / bundle.SEAL).is_file():
-        return False
-    if spent(run_dir):
-        return True
+        return None
     outcome = sealed_object(run_dir / "outcome.json")
+    shape = (outcome.get("outcome"), outcome.get("reason"))
+    if shape == ("dialogue_ended", "terminal_error") and spent(run_dir):
+        return EVALUATOR_QUOTA
+    if usage_violation(run_dir, outcome):
+        return CANDIDATE_LIMIT
     if outcome.get("outcome") != "infrastructure":
-        return False
+        return None
     if outcome.get("reason") == "QuotaExhausted":
-        return True
+        return EVALUATOR_QUOTA
+    if outcome.get("reason") == "UsageLimit":
+        return CANDIDATE_LIMIT
     error = run_dir / arms.ERROR
     text = error.read_bytes().decode(errors="replace") if error.is_file() else ""
     lines = text.strip().splitlines()
     last = lines[-1] if lines else ""
-    return outcome.get("reason") == "CalledProcessError" and NETWORK_CREATE in last
+    if outcome.get("reason") == "CalledProcessError" and NETWORK_CREATE in last:
+        return NETWORK_POOL
+    return None
+
+
+def outside_limit(run_dir):
+    """Whether a sealed run ended on a limit outside it (`cause`)."""
+    return cause(run_dir) is not None
 
 
 def set_aside(manifest):
@@ -801,22 +881,29 @@ def again(run_id):
 
 
 def walked(manifest, selection, out):
-    """The schedule's runs in its order, each followed, revision 10 (the
-    maintainer's ruling of 2026-12-29/30), by its one re-run when it is
-    sealed on a limit outside the run (`outside_limit`): the same task and
-    arm, its run id ending `r2`; the `r1` record stays. No other run is
-    re-run, and a re-run is not re-run. Revision 12 (2026-12-30): a run set
-    aside (`set_aside`) is run once more in its place, under the next id."""
+    """The schedule's runs in its order, each followed by its re-runs
+    (revision 13, the maintainer's ruling of 2026-12-30): an attempt is run
+    once more, under the next id (`r1`, `r2`, ...), only when it ended on a
+    limit outside the run (`cause`), or was set aside unsealed after the
+    operator stopped the driver for one (`set_aside`, revision 12), and only
+    once for each cause: an attempt that ends on a cause an earlier attempt
+    of the same run already ended on is not run again. An attempt that ended
+    any other way ends the chain; every attempt's record stays."""
     aside = set(set_aside(manifest))
-
-    def placed(run):
-        return {**run, "run_id": again(run["run_id"])} if run["run_id"] in aside else run
-
     for entry in planned(manifest, selection):
-        yield placed(entry)
-        run_dir = Path(out).resolve() / "runs" / entry["run_id"]
-        if entry["run_id"].endswith("-r1") and outside_limit(run_dir):
-            yield placed({**entry, "run_id": again(entry["run_id"])})
+        run, seen = entry, set()
+        while True:
+            # set aside only while its directory is out of --out: a run
+            # sealed there under that id is read for its own outcome
+            if run["run_id"] in aside and not (Path(out) / "runs" / run["run_id"]).exists():
+                why = OPERATOR_STOP
+            else:
+                yield run
+                why = cause(Path(out).resolve() / "runs" / run["run_id"])
+            if why is None or why in seen:
+                break
+            seen.add(why)
+            run = {**run, "run_id": again(run["run_id"])}
 
 
 def generate(args, manifest, limits, digest):
