@@ -2122,6 +2122,36 @@
      },
      "wall_seconds": 11.8,
      "seal_sha256": "8dd30f40160b42fd6803547d91993625327e8413974528a2fc42c2d28d588aca"
+    },
+    {
+     "judgment_id": "J-20261230T160950Z-fb7582a2",
+     "status": "valid",
+     "problems": [],
+     "explicit": false,
+     "reclassified": null,
+     "protocol_revision": 13,
+     "units": 5,
+     "verdict_counts": {
+      "correct": 2,
+      "partial": 3,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {
+      "additional_requirements": 3,
+      "contradictions": 0,
+      "engineering_risks": 3,
+      "engineering_strengths": 3,
+      "unresolved_decisions": 2,
+      "unsupported_assumptions": 2
+     },
+     "tokens": {
+      "input": 10177,
+      "cached_input": 0,
+      "output": 1987
+     },
+     "wall_seconds": 15.14,
+     "seal_sha256": "0b0531718cc22dcdda50842eaab4904f7bbbcfbded5d46b0b19087f18b192093"
     }
    ]
   },
@@ -2943,6 +2973,31 @@
      },
      "wall_seconds": 15.205,
      "seal_sha256": "dd0ed4f2008e4fe0d5a145d509be39f9a0958e891cea0fdb3fb34889fe220fcf"
+    },
+    {
+     "judgment_id": "J-20261230T161021Z-eca14b1b",
+     "status": "invalid",
+     "problems": [
+      "excerpt_not_in_bundle"
+     ],
+     "explicit": true,
+     "reclassified": null,
+     "protocol_revision": 13,
+     "units": 0,
+     "verdict_counts": {
+      "correct": 0,
+      "partial": 0,
+      "incorrect": 0,
+      "missing": 0
+     },
+     "observation_counts": {},
+     "tokens": {
+      "input": 17136,
+      "cached_input": 0,
+      "output": 2724
+     },
+     "wall_seconds": 19.433,
+     "seal_sha256": "9de6961862ab0e148e2c1fe8a096e15f110ca4d300cf2363e12f921bd58876cb"
     }
    ]
   },
@@ -4388,16 +4443,16 @@
     "completed": 10
    },
    "completed": 10,
-   "judged_with_verdicts": 9,
-   "units": 47,
+   "judged_with_verdicts": 10,
+   "units": 52,
    "verdicts": {
-    "correct": 25,
-    "partial": 20,
+    "correct": 27,
+    "partial": 23,
     "incorrect": 2,
     "missing": 0
    },
-   "correct_rate": 0.532,
-   "correct_or_partial_rate": 0.957,
+   "correct_rate": 0.519,
+   "correct_or_partial_rate": 0.962,
    "questions": 30,
    "questions_runs": 10,
    "candidate_calls": 40,
@@ -4417,11 +4472,11 @@
    },
    "dialogue_usd": 2.06,
    "judge_tokens": {
-    "in": 101033,
+    "in": 111210,
     "cached": 0,
-    "out": 21690
+    "out": 23677
    },
-   "judge_usd": 0.419,
+   "judge_usd": 0.459,
    "wall_sum": 941,
    "wall_median": 88,
    "wall_min": 61,
@@ -4464,11 +4519,11 @@
    },
    "dialogue_usd": 4.951,
    "judge_tokens": {
-    "in": 131523,
+    "in": 148659,
     "cached": 0,
-    "out": 23469
+    "out": 26193
    },
-   "judge_usd": 0.498,
+   "judge_usd": 0.559,
    "wall_sum": 7612,
    "wall_median": 663,
    "wall_min": 202,
@@ -4572,16 +4627,16 @@
     "completed": 7
    },
    "completed": 7,
-   "judged_with_verdicts": 6,
-   "units": 31,
+   "judged_with_verdicts": 7,
+   "units": 36,
    "verdicts": {
-    "correct": 17,
-    "partial": 12,
+    "correct": 19,
+    "partial": 15,
     "incorrect": 2,
     "missing": 0
    },
-   "correct_rate": 0.548,
-   "correct_or_partial_rate": 0.935,
+   "correct_rate": 0.528,
+   "correct_or_partial_rate": 0.944,
    "questions": 23,
    "questions_runs": 7,
    "candidate_calls": 30,
@@ -4601,11 +4656,11 @@
    },
    "dialogue_usd": 1.642,
    "judge_tokens": {
-    "in": 70355,
+    "in": 80532,
     "cached": 0,
-    "out": 14586
+    "out": 16573
    },
-   "judge_usd": 0.287,
+   "judge_usd": 0.327,
    "wall_sum": 718,
    "wall_median": 113,
    "wall_min": 67,
@@ -4647,11 +4702,11 @@
    },
    "dialogue_usd": 2.952,
    "judge_tokens": {
-    "in": 71852,
+    "in": 88988,
     "cached": 0,
-    "out": 12800
+    "out": 15524
    },
-   "judge_usd": 0.272,
+   "judge_usd": 0.333,
    "wall_sum": 4181,
    "wall_median": 637,
    "wall_min": 202,
@@ -4987,16 +5042,16 @@
     "blocked": 1
    },
    "completed": 3,
-   "judged_with_verdicts": 2,
-   "units": 10,
+   "judged_with_verdicts": 3,
+   "units": 15,
    "verdicts": {
-    "correct": 2,
-    "partial": 5,
+    "correct": 4,
+    "partial": 8,
     "incorrect": 3,
     "missing": 0
    },
-   "correct_rate": 0.2,
-   "correct_or_partial_rate": 0.7,
+   "correct_rate": 0.267,
+   "correct_or_partial_rate": 0.8,
    "questions": 11,
    "questions_runs": 2,
    "candidate_calls": 16,
@@ -5016,11 +5071,11 @@
    },
    "dialogue_usd": 0.823,
    "judge_tokens": {
-    "in": 35502,
+    "in": 45679,
     "cached": 0,
-    "out": 5430
+    "out": 7417
    },
-   "judge_usd": 0.125,
+   "judge_usd": 0.166,
    "wall_sum": 678,
    "wall_median": 106,
    "wall_min": 67,
@@ -5062,11 +5117,11 @@
    },
    "dialogue_usd": 0.547,
    "judge_tokens": {
-    "in": 48669,
+    "in": 65805,
     "cached": 0,
-    "out": 9502
+    "out": 12226
    },
-   "judge_usd": 0.192,
+   "judge_usd": 0.254,
    "wall_sum": 860,
    "wall_median": 72,
    "wall_min": 65,
@@ -5221,12 +5276,12 @@
    "O-C correct": 1
   },
   "SWECLAR-002": {
-   "B-A correct": null,
-   "B-A incorrect": null,
+   "B-A correct": 2,
+   "B-A incorrect": -2,
    "C-B correct": null,
    "C-B incorrect": null,
    "O-A correct": 2,
-   "O-B correct": null,
+   "O-B correct": 0,
    "O-C correct": null
   },
   "SWECLAR-074": {
@@ -5267,12 +5322,12 @@
    "engineering_strengths": 27
   },
   "B": {
-   "unresolved_decisions": 11,
+   "unresolved_decisions": 13,
    "contradictions": 4,
-   "unsupported_assumptions": 15,
-   "additional_requirements": 27,
-   "engineering_risks": 22,
-   "engineering_strengths": 21
+   "unsupported_assumptions": 17,
+   "additional_requirements": 30,
+   "engineering_risks": 25,
+   "engineering_strengths": 24
   },
   "C": {
    "unresolved_decisions": 15,
@@ -5299,9 +5354,9 @@
    "dialogue_tokens": 3009430,
    "dialogue_cached": 0,
    "dialogue_usd": 6.593,
-   "judgments": 28,
-   "judge_tokens": 444089,
-   "judge_usd": 1.471,
+   "judgments": 30,
+   "judge_tokens": 476113,
+   "judge_usd": 1.572,
    "run_wall_sum": 9267
   },
   "superseded attempts (8)": {
@@ -5323,9 +5378,9 @@
    "dialogue_tokens": 3984515,
    "dialogue_cached": 0,
    "dialogue_usd": 8.726,
-   "judgments": 28,
-   "judge_tokens": 444089,
-   "judge_usd": 1.471,
+   "judgments": 30,
+   "judge_tokens": 476113,
+   "judge_usd": 1.572,
    "run_wall_sum": 13458
   }
  },
