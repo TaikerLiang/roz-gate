@@ -190,7 +190,9 @@ MUTANTS = [
         "cli_claude.py",
         "session_mismatch: ranked below timeout",
         '    elif set(sessions) - {session_id}:\n        error = "session_mismatch"\n'
+        '    elif limited:\n        error = "usage_limit"\n'
         '    elif done["timed_out"]:\n        error = "timeout"\n',
+        '    elif limited:\n        error = "usage_limit"\n'
         '    elif done["timed_out"]:\n        error = "timeout"\n'
         '    elif set(sessions) - {session_id}:\n        error = "session_mismatch"\n',
         "test_cli",
@@ -348,8 +350,8 @@ MUTANTS = [
     (
         "cli_claude.py",
         "model_mismatch: another model in the result's modelUsage is accepted",
-        'models |= set((result or {}).get("modelUsage") or {})',
-        "pass",
+        "{k for k in usage if name(k)} if isinstance(usage, (dict, list)) else models",
+        "set() if isinstance(usage, (dict, list)) else models",
         "test_cli",
         ["TestErrors.test_claude_model_mismatch_in_the_result_s_model_usage"],
     ),
@@ -3161,8 +3163,8 @@ MUTANTS = [
     (
         "spec_eval.py",
         "the schedule is run sorted",
-        "    for entry in planned(manifest, selection):\n        yield placed(entry)",
-        '    for entry in sorted(planned(manifest, selection), key=lambda e: e["arm"]):\n        yield placed(entry)',  # noqa: E501
+        "    for entry in planned(manifest, selection):\n        run, seen = entry, set()",
+        '    for entry in sorted(planned(manifest, selection), key=lambda e: e["arm"]):\n        run, seen = entry, set()',  # noqa: E501
         "test_manifest",
         ["TestEntryPoints.test_generate_runs_the_schedule_in_its_order"],
     ),
@@ -3561,7 +3563,7 @@ MUTANTS = [
     (
         "spec_eval.py",
         "a sealed run with an integrity violation is passed over",
-        '    if outcome["integrity_violations"]:\n        return stopped',
+        "    if found and not usage_violation(run_dir, found):\n        return stopped",
         "    if False:\n        return stopped",
         "test_manifest",
         ["TestEntryPoints.test_a_sealed_run_with_an_integrity_violation_still_stops_the_schedule"],
@@ -4247,7 +4249,7 @@ MUTANTS = [
     (
         "spec_eval.py",
         "a sealed integrity violation is passed over (end to end)",
-        '    if outcome["integrity_violations"]:\n        return stopped(',
+        "    if found and not usage_violation(run_dir, found):\n        return stopped(",
         "    if False:\n        return stopped(",
         "test_e2e",
         ["TestEntryPoints.test_an_integrity_violation_stops_the_schedule_now_and_later"],
@@ -6496,8 +6498,8 @@ MUTANTS = [
     (
         "spec_eval.py",
         "revision 10: a run failed by a limit outside it is not re-run",
-        '        if entry["run_id"].endswith("-r1") and outside_limit(run_dir):',
-        "        if False:",
+        '                why = cause(Path(out).resolve() / "runs" / run["run_id"])',
+        "                why = None",
         "test_manifest",
         ["TestEntryPoints.test_a_run_ended_on_a_limit_outside_it_is_run_again_once_and_no_other"],
     ),
@@ -6512,7 +6514,7 @@ MUTANTS = [
     (
         "spec_eval.py",
         "revision 10: a provider out of credit is no limit outside the run",
-        '    if outcome.get("reason") == "QuotaExhausted":\n        return True\n',
+        '    if outcome.get("reason") == "QuotaExhausted":\n        return EVALUATOR_QUOTA\n',
         "",
         "test_manifest",
         ["TestEntryPoints.test_a_run_ended_on_a_limit_outside_it_is_run_again_once_and_no_other"],
@@ -6520,16 +6522,17 @@ MUTANTS = [
     (
         "spec_eval.py",
         "revision 10: any failed docker command is taken for the network pool",
-        '    return outcome.get("reason") == "CalledProcessError" and NETWORK_CREATE in last',
-        '    return outcome.get("reason") == "CalledProcessError"',
+        '    if outcome.get("reason") == "CalledProcessError" and NETWORK_CREATE in last:',
+        '    if outcome.get("reason") == "CalledProcessError":',
         "test_manifest",
         ["TestEntryPoints.test_a_run_ended_on_a_limit_outside_it_is_run_again_once_and_no_other"],
     ),
     (
         "spec_eval.py",
         "revision 10: the network pool is no limit outside the run",
-        '    return outcome.get("reason") == "CalledProcessError" and NETWORK_CREATE in last',
-        "    return False",
+        '    if outcome.get("reason") == "CalledProcessError" and NETWORK_CREATE in last:\n'
+        "        return NETWORK_POOL\n",
+        "",
         "test_manifest",
         ["TestEntryPoints.test_a_run_ended_on_a_limit_outside_it_is_run_again_once_and_no_other"],
     ),
@@ -6596,6 +6599,132 @@ MUTANTS = [
         'if r["role"] == role and r["call"] == where:',
         "test_ledger",
         ["TestTally.test_a_call_refused_for_credit_is_inferred_to_use_no_tokens"],
+    ),
+    # ---- revision 13: the candidate's usage limit, one re-run per cause (2026-12-30) ----
+    (
+        "cli_claude.py",
+        "revision 13: the usage limit is never recognised",
+        "    limited = usage_limited(events, model)",
+        "    limited = False",
+        "test_cli",
+        ["TestErrors.test_claude_usage_limit_is_a_limit_outside_the_run_not_a_mismatch"],
+    ),
+    (
+        "cli_claude.py",
+        "revision 13: the usage limit is taken beside a real other model",
+        "if models_in(events) - {model} != {SYNTHETIC}:",
+        "if SYNTHETIC not in models_in(events):",
+        "test_cli",
+        ["TestErrors.test_claude_usage_limit_beside_a_real_other_model_is_a_mismatch"],
+    ),
+    (
+        "cli_claude.py",
+        "revision 13: any synthetic message is taken for the usage limit",
+        "if any(isinstance(t, str) and USAGE_LIMIT in t for t in texts):",
+        "if True:",
+        "test_cli",
+        ["TestErrors.test_claude_usage_limit_beside_a_real_other_model_is_a_mismatch"],
+    ),
+    (
+        "cli_claude.py",
+        "revision 13: the usage limit hides a session mismatch",
+        '    elif models - {model} and not limited:\n        error = "model_mismatch"\n    elif set(sessions) - {session_id}:\n        error = "session_mismatch"\n    elif limited:\n        error = "usage_limit"\n',  # noqa: E501
+        '    elif limited:\n        error = "usage_limit"\n    elif models - {model}:\n        error = "model_mismatch"\n    elif set(sessions) - {session_id}:\n        error = "session_mismatch"\n',  # noqa: E501
+        "test_cli",
+        ["TestErrors.test_claude_usage_limit_beside_a_real_other_model_is_a_mismatch"],
+    ),
+    (
+        "cli_claude.py",
+        "revision 13: a synthetic message whose content is a string is not read",
+        "blocks = content if isinstance(content, list) else [content]",
+        "blocks = content if isinstance(content, list) else []",
+        "test_cli",
+        ["TestErrors.test_claude_usage_limit_is_a_limit_outside_the_run_not_a_mismatch"],
+    ),
+    (
+        "cli_claude.py",
+        "revision 13: a modelUsage list is not read",
+        "if isinstance(usage, (dict, list)) else models",
+        "if isinstance(usage, dict) else models",
+        "test_manifest",
+        ["TestEntryPoints.test_odd_candidate_calls_are_no_usage_limit_and_never_raise"],
+    ),
+    (
+        "arms.py",
+        "revision 13: a candidate at its usage limit is an agent failure",
+        '    if record["error"] == "usage_limit":\n',
+        "    if False:\n",
+        "test_arms",
+        ["TestOutcomes.test_a_candidate_at_its_usage_limit_ends_infrastructure_with_no_violation"],
+    ),
+    (
+        "spec_eval.py",
+        "revision 13: a sealed run that hit the usage limit is not re-run",
+        "    if usage_limited(run_dir):\n        return CANDIDATE_LIMIT\n",
+        "",
+        "test_manifest",
+        ["TestEntryPoints.test_a_run_whose_last_call_hit_the_usage_limit_is_run_again_once"],
+    ),
+    (
+        "spec_eval.py",
+        "revision 13: a run sealed UsageLimit is not re-run",
+        '    if outcome.get("reason") == "UsageLimit":\n        return CANDIDATE_LIMIT\n',
+        "",
+        "test_manifest",
+        ["TestEntryPoints.test_a_run_ended_on_a_limit_outside_it_is_run_again_once_and_no_other"],
+    ),
+    (
+        "spec_eval.py",
+        "revision 13: a cause is re-run more than once",
+        "            if why is None or why in seen:",
+        "            if why is None:",
+        "test_manifest",
+        ["TestEntryPoints.test_each_attempt_is_run_once_more_for_each_outside_cause_and_no_other"],
+    ),
+    (
+        "spec_eval.py",
+        "revision 13: an attempt that ended on no outside limit is re-run",
+        "            if why is None or why in seen:",
+        "            if why in seen:",
+        "test_manifest",
+        ["TestEntryPoints.test_each_attempt_is_run_once_more_for_each_outside_cause_and_no_other"],
+    ),
+    (
+        "spec_eval.py",
+        "revision 13: the usage limit's violation still stops the walk",
+        "    if found and not usage_violation(run_dir, found):",
+        "    if found:",
+        "test_manifest",
+        ["TestEntryPoints.test_a_run_whose_last_call_hit_the_usage_limit_is_run_again_once"],
+    ),
+    (
+        "spec_eval.py",
+        "revision 13: any violation beside the usage limit is passed over",
+        "    return found == [last] and usage_limited(run_dir)",
+        "    return usage_limited(run_dir)",
+        "test_manifest",
+        [
+            "TestEntryPoints.test_a_real_second_model_beside_the_usage_limit_still_stops_the_schedule"
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "revision 13: the first candidate call is read, not the last",
+        "    events, _ = proc.read_events(calls[-1])",
+        "    events, _ = proc.read_events(calls[0])",
+        "test_manifest",
+        [
+            "TestEntryPoints.test_a_run_whose_last_call_hit_the_usage_limit_is_run_again_once",
+            "TestEntryPoints.test_a_real_second_model_beside_the_usage_limit_still_stops_the_schedule",
+        ],
+    ),
+    (
+        "spec_eval.py",
+        "revision 13: a candidate model of another type is read",
+        "    if not isinstance(model, str) or not calls:",
+        "    if not calls:",
+        "test_manifest",
+        ["TestEntryPoints.test_odd_candidate_calls_are_no_usage_limit_and_never_raise"],
     ),
     # ---- revision 12: the API key's spend limit, runs set aside (2026-12-30) ----
     (
@@ -6697,7 +6826,7 @@ MUTANTS = [
     (
         "spec_eval.py",
         "revision 12: a dialogue ended on the spend limit is not re-run",
-        "    if spent(run_dir):\n        return True\n",
+        "    if spent(run_dir):\n        return EVALUATOR_QUOTA\n",
         "",
         "test_manifest",
         ["TestEntryPoints.test_a_dialogue_ended_on_the_key_s_spend_limit_is_run_again_once"],
@@ -6745,16 +6874,16 @@ MUTANTS = [
     (
         "spec_eval.py",
         "revision 12: a run set aside is run again under its own id",
-        'if run["run_id"] in aside else run',
-        "if False else run",
+        '            if run["run_id"] in aside:\n                why = OPERATOR_STOP',
+        "            if False:\n                why = OPERATOR_STOP",
         "test_manifest",
         ["TestEntryPoints.test_a_run_set_aside_is_run_once_more_under_the_next_id"],
     ),
     (
         "spec_eval.py",
         "revision 12: a re-run set aside is run again under its own id",
-        '            yield placed({**entry, "run_id": again(entry["run_id"])})',
-        '            yield {**entry, "run_id": again(entry["run_id"])}',
+        '            if run["run_id"] in aside:\n                why = OPERATOR_STOP',
+        '            if run["run_id"] in aside and run is entry:\n                why = OPERATOR_STOP',  # noqa: E501
         "test_manifest",
         ["TestEntryPoints.test_a_run_set_aside_is_run_once_more_under_the_next_id"],
     ),

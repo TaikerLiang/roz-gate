@@ -495,6 +495,50 @@ class TestErrors(Case):
         r = self.claude([{"emit": other}, {"sleep": 600}], timeout=1)
         self.assertEqual(r["error"], "model_mismatch")
 
+    LIMITED = "API Error: 400 You have reached your specified workspace API usage limits. Later."
+
+    def synthetic(self, text=LIMITED, content=None):
+        """The CLI's stand-in for a reply it never got (revision 13)."""
+        blocks = [{"type": "text", "text": text}] if content is None else content
+        return {"type": "assistant", "message": {"id": "s-1", "model": "<synthetic>",
+                                                 "content": blocks}}  # fmt: skip
+
+    def test_claude_usage_limit_is_a_limit_outside_the_run_not_a_mismatch(self):
+        # revision 13: four arm C runs of the ten-task expansion (2026-12-30)
+        failed = {**RESULT, "is_error": True, "result": self.LIMITED}
+        for steps in (
+            [{"emit": INIT}, {"emit": self.synthetic()}, {"emit": failed}, {"exit": 1}],
+            [{"emit": INIT}, {"emit": ASSISTANT}, {"emit": self.synthetic()}, {"emit": failed}],
+            [{"emit": INIT}, {"emit": self.synthetic(content=[self.LIMITED])}, {"emit": failed}],
+            [{"emit": INIT}, {"emit": self.synthetic(content=self.LIMITED)}, {"emit": failed}],
+        ):
+            r = self.claude(steps)
+            self.assertEqual(r["error"], "usage_limit")
+            self.assertNotIn(r["error"], proc.INTEGRITY)
+        self.assertTrue(cli_claude.usage_limited([INIT, self.synthetic()], MODEL))
+
+    def test_claude_usage_limit_beside_a_real_other_model_is_a_mismatch(self):
+        other = {**ASSISTANT, "message": {**ASSISTANT["message"], "model": "model-other"}}
+        usage = {**RESULT, "modelUsage": {MODEL: {}, "model-other": {}}}
+        for steps in (
+            [{"emit": INIT}, {"emit": other}, {"emit": self.synthetic()}, {"emit": RESULT}],
+            [{"emit": {**INIT, "model": "model-other"}}, {"emit": self.synthetic()},
+             {"emit": RESULT}],
+            [{"emit": INIT}, {"emit": self.synthetic()}, {"emit": usage}],
+            # a synthetic message that is not the usage limit
+            [{"emit": INIT}, {"emit": self.synthetic("API Error: 500 overloaded")},
+             {"emit": RESULT}],
+            [{"emit": INIT}, {"emit": self.synthetic(content=[{"text": 5}, 7, None])},
+             {"emit": RESULT}],
+        ):  # fmt: skip
+            r = self.claude(steps)
+            self.assertEqual(r["error"], "model_mismatch")
+        # and it does not hide a session that is not the one asked for
+        mixed = {**INIT, "session_id": "sid-other"}
+        r = self.claude([{"emit": mixed}, {"emit": self.synthetic()}, {"emit": RESULT}],
+                        resume="sid-1")  # fmt: skip
+        self.assertEqual(r["error"], "session_mismatch")
+
     def test_claude_model_mismatch_in_an_assistant_message(self):
         other = {**ASSISTANT, "message": {**ASSISTANT["message"], "model": "model-other"}}
         r = self.claude([{"emit": INIT}, {"emit": ASSISTANT}, {"emit": other}, {"emit": RESULT}])

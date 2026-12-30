@@ -572,6 +572,19 @@ class TestOutcomes(RunCase):
             ],
         )
 
+    def test_a_candidate_at_its_usage_limit_ends_infrastructure_with_no_violation(self):
+        # revision 13: the CLI's synthetic usage-limit message is a limit
+        # outside the run, not a second model
+        said = "API Error: 400 You have reached your specified workspace API usage limits."
+        message = {"id": "s-1", "model": "<synthetic>", "content": [{"type": "text", "text": said}]}
+        synthetic = {"type": "assistant", "message": message}
+        calls = [[{"emit": INIT}, {"emit": synthetic}, {"emit": result(said, is_error=True)},
+                  {"exit": 1}]]  # fmt: skip
+        out, run_dir, _ = self.generate("A", calls)
+        self.assertEqual((out["outcome"], out["reason"]), ("infrastructure", "UsageLimit"))
+        self.assertEqual(out["integrity_violations"], [])
+        self.assertEqual(bundle.verify(run_dir), [])
+
     def test_an_ordinary_failure_and_a_good_run_list_no_integrity_violation(self):
         out, _, _ = self.generate("A", [[{"stderr": "it broke\n"}, {"exit": 3}]])
         self.assertEqual((out["outcome"], out["integrity_violations"]), ("agent_failed", []))
