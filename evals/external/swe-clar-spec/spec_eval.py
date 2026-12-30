@@ -729,14 +729,15 @@ def spent(run_dir):
     events), whatever its outcome reads. Run 20 of the ten-task expansion was
     sealed `dialogue_ended` before that message was a quota error."""
     path = run_dir / "dialogue" / "exchanges.jsonl"
-    rows = [json.loads(x) for x in path.read_text().splitlines()] if path.is_file() else []
+    # not splitlines(): a message may hold U+2028, which JSON leaves as it is
+    rows = [json.loads(x) for x in path.read_text().split("\n") if x] if path.is_file() else []
     if not rows or rows[-1]["client"]["status"] != "terminal" or not rows[-1]["attempts"]:
         return False
     for role in ("client_call", "supervisor_call"):
         made = rows[-1]["attempts"][-1].get(role) or {}
         raw = run_dir / "dialogue" / "raw" / Path(made.get("raw_events", "-")).name
         if made.get("error") and raw.is_file():
-            events = [json.loads(x) for x in raw.read_text().splitlines() if x.strip()]
+            events = [json.loads(x) for x in raw.read_text().split("\n") if x.strip()]
             return any(
                 e.get("type") in ("error", "turn.failed") and cli_codex.SPEND_LIMIT in json.dumps(e)
                 for e in events

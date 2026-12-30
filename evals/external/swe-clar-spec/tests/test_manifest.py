@@ -1132,18 +1132,21 @@ class TestEntryPoints(Case):
         "its configured spend limit. Update your limit at https://example.invalid/."
     )
 
-    def ended_on(self, said, kind="error", status="terminal", role="supervisor_call"):
+    def ended_on(self, said, kind="error", status="terminal", role="supervisor_call", asked="x"):
         """A run's sealed dialogue whose last call's raw events hold `said` in
-        an event of `kind`, the exchange ended `status` (revision 12)."""
+        an event of `kind`, the exchange ended `status` (revision 12); each
+        line written as the adapter and codex write it, U+2028 unescaped."""
         call = {"error": "error_result", "raw_events": "/x/dialogue/raw/002-01-call.jsonl"}
         other = {"error": None, "raw_events": "/x/dialogue/raw/002-01-other.jsonl"}
         attempt = {"attempt": 1, role: call,
                    ({"client_call", "supervisor_call"} - {role}).pop(): other}  # fmt: skip
         events = [{"type": "thread.started"}, {"type": kind, "message": said}]
-        exchange = {"question_id": "B002", "client": {"status": status}, "attempts": [attempt]}
+        exchange = {"question_id": "B002", "asked": asked, "client": {"status": status},
+                    "attempts": [attempt]}  # fmt: skip
+        line = lambda record: json.dumps(record, ensure_ascii=False) + "\n"  # noqa: E731
         return {
-            "dialogue/exchanges.jsonl": json.dumps(exchange) + "\n",
-            "dialogue/raw/002-01-call.jsonl": "".join(json.dumps(e) + "\n" for e in events),
+            "dialogue/exchanges.jsonl": line(exchange),
+            "dialogue/raw/002-01-call.jsonl": "".join(line(e) for e in events),
             "dialogue/raw/002-01-other.jsonl": "",
         }
 
@@ -1156,6 +1159,8 @@ class TestEntryPoints(Case):
             (self.ended_on(self.SPENT), True),  # the Supervisor's call
             (self.ended_on(self.SPENT, role="client_call"), True),  # the Client's
             (self.ended_on(self.SPENT, kind="turn.failed"), True),
+            # U+2028 inside a JSON string is no line break
+            (self.ended_on(self.SPENT + "\u2028", asked="one\u2028two\u2029three"), True),
             (self.ended_on("stream error: 500 internal server error"), False),
             (self.ended_on(self.SPENT, kind="agent_message"), False),  # not an error
             (self.ended_on(self.SPENT, status="answered"), False),  # not how it ended

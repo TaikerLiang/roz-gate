@@ -6599,6 +6599,22 @@ MUTANTS = [
     ),
     # ---- revision 12: the API key's spend limit, runs set aside (2026-12-30) ----
     (
+        "spec_eval.py",
+        "revision 12: an exchange is split at U+2028 inside a string",
+        'json.loads(x) for x in path.read_text().split("\\n") if x]',
+        "json.loads(x) for x in path.read_text().splitlines()]",
+        "test_manifest",
+        ["TestEntryPoints.test_a_dialogue_ended_on_the_key_s_spend_limit_is_run_again_once"],
+    ),
+    (
+        "spec_eval.py",
+        "revision 12: a raw event is split at U+2028 inside a string",
+        'json.loads(x) for x in raw.read_text().split("\\n") if x.strip()]',
+        "json.loads(x) for x in raw.read_text().splitlines() if x.strip()]",
+        "test_manifest",
+        ["TestEntryPoints.test_a_dialogue_ended_on_the_key_s_spend_limit_is_run_again_once"],
+    ),
+    (
         "cli_codex.py",
         "revision 12: the key's spend limit is no quota error",
         '|"\n    + re.escape(SPEND_LIMIT)\n)',
