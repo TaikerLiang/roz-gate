@@ -5,7 +5,7 @@ third-party task four ways, and an independent evaluator reads each one
 against the task's reference requirements. Nothing is implemented and no
 acceptance test is run.
 
-**Revision 11 is not approved.** Attempt 4, on revision 7, ran the 12-run
+**Revision 12 is not approved.** Attempt 4, on revision 7, ran the 12-run
 pilot and one supplementary run; its results are in `results/`. The
 protocol is frozen at revision 8, the ten-task expansion on Roz Gate
 v2.29.0 (§ Revision 8), ran runs 01 to 04 and paused; revision 9 stops
@@ -13,8 +13,10 @@ counting interpreter bytecode as a workspace change and runs the rest in
 parallel (§ Revision 9), and stopped after run 17 on the host's Docker
 network pool; revision 10 runs four at once (§ Revision 10), and revision
 11 counts no tokens for an evaluator call the provider refused for credit
-(§ Revision 11). The
-protocol is frozen at revision 11; the execution manifest freeze is
+(§ Revision 11); revision 11's run stopped on the evaluator's API key
+spend limit, which revision 12 takes for a quota error, and the runs it
+left are run once more (§ Revision 12). The
+protocol is frozen at revision 12; the execution manifest freeze is
 established and not approved (§ Two freezes). Attempt 1, on revision 4, was
 aborted (§ Attempt 1); attempts 2 and 3, on revision 5, did not complete
 (§ Attempt 2, § Attempt 3). Revision 6 runs arm C on the plugin's
@@ -60,7 +62,7 @@ frozen `../hil-bench/` (#439) and `../swe-clar/` (#464).
 | freeze | state | what it fixes | who makes it |
 |---|---|---|---|
 | **protocol freeze** | established, `protocol_revision` 9 | the pins (the plugin at `v2.29.0` among them), the task selection and its judgment scope, the schedule, the frozen files (this page, the adapters, the policy, the arms and arm C's driver, the task-context loader, the sandbox command lines, the bundle, the judge and its rubric, `spec_eval.py`, the ledger, history, report and payload modules, the version check's CLIs), the limits other than `approved_by`, and one `protocol_digest` over all of these and the revision. Since revision 6 the holder, `arm_c_config.json`, #439's holder, forge server and client, `submit.py`, `askhuman.py` and the replay forge stub are not frozen: arm C runs none of them | `spec_eval.py freeze` writes the hashes; `check` verifies them |
-| **execution manifest freeze** | **established, not approved**: it names revision 11's protocol digest and runtime digest (the candidate `claude-sonnet-5-5`), and carries revision 8's four sealed runs and revision 9's thirteen (`carries`); its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
+| **execution manifest freeze** | **established, not approved**: it names revision 12's protocol digest and runtime digest (the candidate `claude-sonnet-5-5`), carries revision 8's four sealed runs, revision 9's thirteen and revision 11's four (`carries`), and sets aside four runs (`set_aside`); its `approved_by` is empty | the protocol revision and digest the pilot runs on, the verified runtime configuration (`runtime_digest`: model identifiers, reasoning settings, CLI versions, the containers), the approved limits | the maintainer, and nobody else: no command here sets it |
 
 The protocol freeze says what would be run. It authorizes nothing. A later PR
 that changes a frozen file, the selection or the limits raises
@@ -92,7 +94,7 @@ complete (all four PRs); a live preflight, itself separately approved, has
 verified the models and both CLIs; every limit has a value and is approved;
 and the maintainer formally approves the manifest at a named protocol
 revision, protocol digest and runtime digest. Until then `generate` and
-`judge` refuse. It is established with revision 11's digests and an
+`judge` refuse. It is established with revision 12's digests and an
 empty `approved_by`, as are the limits': `generate` refuses on those two
 (`execution manifest freeze is not approved`, `limits are proposed`) and,
 until a live call confirms it, on the candidate model (`candidate model is
@@ -213,6 +215,9 @@ checked.
   (2026-12-29/30, `workers_4_2026_12_29`, revision 10): § Revision 10.
 - **A call refused for credit counts no tokens** (2026-12-30,
   `refused_call_2026_12_30`, revision 11): § Revision 11.
+- **The API key's spend limit is a quota error, and the runs it left run
+  once more** (2026-12-30, `spend_limit_2026_12_30`, revision 12):
+  § Revision 12.
 
 ## Revision 8: the ten-task expansion (2026-12-29)
 
@@ -381,6 +386,43 @@ remaining"). The maintainer's ruling `refused_call_2026_12_30`:
   06 and 15.
 - Nothing else changes: revision 10's limits, re-run rule and carries are
   revision 11's, and no run was generated under revision 10.
+
+## Revision 12: the API key's spend limit (2026-12-30)
+
+Revision 11's `go` at cad86c9 judged runs 08, 12, 13, 14 and 16 and sealed
+`15-SWECLAR-009-C-r2`, 18, 19 and 20. About five minutes in, the
+evaluator's API key reached its configured spend limit: the provider's
+message ("Your API key has reached its configured spend limit") was not one
+`cli_codex.QUOTA` knew, so run 20's Supervisor call was an `error_result`,
+the run sealed `dialogue_ended` (`terminal_error`), and the driver did not
+stop. The operator stopped it, with `06-SWECLAR-050-C-r2`,
+`17-SWECLAR-035-C-r2`, `21-SWECLAR-002-A-r1` and `22-SWECLAR-002-C-r1` in
+flight; their containers and networks were removed by id. The maintainer's
+ruling `spend_limit_2026_12_30`:
+
+- **The spend limit is a quota error** (`cli_codex.SPEND_LIMIT`, in
+  `QUOTA`): a call that meets it is `quota`, its exchange ends
+  `QuotaExhausted`, the run seals `infrastructure` and the driver admits
+  nothing more.
+- **A dialogue that ended on the spend limit is run once more**
+  (`spec_eval.spent`, in `outside_limit`): read from the sealed raw events,
+  not the outcome. The last exchange ended `terminal`, and the call of its
+  last attempt that failed holds the message in an `error` or
+  `turn.failed` event. No other message counts. Of the sealed runs this is
+  run 20, which stays as sealed; it is run again as `20-SWECLAR-002-B-r2`.
+- **A run set aside is run once more under the next id**
+  (`execution_freeze.set_aside`, `spec_eval.walked`): a run in flight when
+  the operator stopped the driver for a limit outside it, its directory
+  moved out of `--out` unsealed (to
+  `~/.cache/roz-gate-research/479/expand10-leftovers/`, `MOVES.txt`), not
+  deleted. The four above run as `06-SWECLAR-050-C-r3`,
+  `17-SWECLAR-035-C-r3`, `21-SWECLAR-002-A-r2` and `22-SWECLAR-002-C-r2`,
+  each in its run's place. The runs set aside are in the protocol digest.
+- **Revision 11's sealed runs are carried** (`carries`): 15-r2, 18, 19 and
+  20, by revision 11's digests. `15-SWECLAR-009-C-r2` stands as `blocked`.
+- Run 20's failed Supervisor call reported its tokens, so the ledger has no
+  call without a figure. Nothing else changes: revision 10's limits and
+  revision 11's inference stand.
 
 ## Attempt 1 (2026-12-20, aborted)
 

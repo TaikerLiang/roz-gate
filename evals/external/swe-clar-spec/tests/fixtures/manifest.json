@@ -5,13 +5,13 @@
   "protocol_freeze": {
     "state": "established",
     "protocol_revision": 1,
-    "protocol_digest": "010784296357fb5446c78b7dbf2a9d4f182bbd4271ec8f699ceb4503c23e337d"
+    "protocol_digest": "6ac88019bda81aeb968d2dd199e7a5108efe995fe643b5ccbf1267ab4e2f49c0"
   },
   "execution_freeze": {
     "state": "established",
     "approved_by": "fixture",
     "protocol_revision": 1,
-    "protocol_digest": "010784296357fb5446c78b7dbf2a9d4f182bbd4271ec8f699ceb4503c23e337d",
+    "protocol_digest": "6ac88019bda81aeb968d2dd199e7a5108efe995fe643b5ccbf1267ab4e2f49c0",
     "runtime_digest": "3e0b80fd90ddbdefbacec1ddab7573653f018425101f8f1ce5f7ece9890f68e2"
   },
   "design": {

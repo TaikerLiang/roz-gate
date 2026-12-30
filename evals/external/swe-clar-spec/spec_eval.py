@@ -68,6 +68,7 @@ from pathlib import Path
 
 import arms
 import bundle
+import cli_codex
 import client_adapter
 import history
 import judge
@@ -153,7 +154,8 @@ def protocol_digest(manifest, base):
     files as they are now: the revision, the pins, the task selection, the
     schedule that follows from it, every frozen file, the limits (without
     `approved_by`) and, revision 9, the runs the execution freeze carries
-    from an earlier revision with the digests recorded for them.
+    from an earlier revision with the digests recorded for them, and,
+    revision 12, the runs it sets aside (`set_aside`).
     An execution approval names this digest, so it cannot outlive a change."""
     d = manifest["design"]
     path = base / d["task_selection"]["file"]
@@ -170,6 +172,7 @@ def protocol_digest(manifest, base):
             {k: c[k] for k in ("protocol_revision", "protocol_digest", "runtime_digest", "runs")}
             for c in manifest.get("execution_freeze", {}).get("carries", [])
         ],
+        "set_aside": sorted(set_aside(manifest)),
     }
     return hashlib.sha256(canonical(fixed)).hexdigest()
 
@@ -719,35 +722,101 @@ def live(args, entry, manifest, limits, digest, selection, texts):
 NETWORK_CREATE = "['docker', 'network', 'create'"
 
 
+def sealed_object(path):
+    """A sealed JSON file's object, or {} when the file is missing or holds
+    no JSON object (revision 12: the walk never stops on a sealed file)."""
+    try:
+        value = json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def spent(run_dir):
+    """Revision 12: whether a sealed run's dialogue ended on an evaluator call
+    the provider refused because the API key reached its configured spend
+    limit (`cli_codex.SPEND_LIMIT` in an error event of that call's sealed raw
+    events), whatever its outcome reads. Run 20 of the ten-task expansion was
+    sealed `dialogue_ended` before that message was a quota error. Lines are
+    read as the adapter reads them (`proc.read_events`: at newlines only, a
+    line that is no JSON object skipped); an exchange log with such a line,
+    or anything else missing or odd, is not spent, and nothing here raises."""
+    path = run_dir / "dialogue" / "exchanges.jsonl"
+    rows, malformed = proc.read_events(path) if path.is_file() else ([], 0)
+    last = rows[-1] if rows and not malformed else {}
+    client = last.get("client")
+    if not isinstance(client, dict) or client.get("status") != "terminal":
+        return False
+    attempts = last.get("attempts")
+    if not isinstance(attempts, list) or not attempts or not isinstance(attempts[-1], dict):
+        return False
+    for role in ("client_call", "supervisor_call"):
+        made = attempts[-1].get(role)
+        if not isinstance(made, dict) or not isinstance(made.get("raw_events"), str):
+            continue
+        raw = run_dir / "dialogue" / "raw" / Path(made["raw_events"]).name
+        if made.get("error") and raw.is_file():
+            events, _ = proc.read_events(raw)
+            return any(
+                e.get("type") in ("error", "turn.failed") and cli_codex.SPEND_LIMIT in json.dumps(e)
+                for e in events
+            )
+    return False
+
+
 def outside_limit(run_dir):
     """Whether a sealed run ended `infrastructure` on a host or account limit
     outside the run (revision 10): the provider out of credit or quota
     (`QuotaExhausted`), or a container's Docker network not created (the
     exception `error.txt` ends on is `docker network create`'s, the host's
-    address pools)."""
+    address pools); or, revision 12, its dialogue ended on the API key's
+    spend limit (`spent`). A sealed file missing or odd is no such limit."""
     if not (run_dir / bundle.SEAL).is_file():
         return False
-    outcome = json.loads((run_dir / "outcome.json").read_text())
-    if outcome["outcome"] != "infrastructure":
+    if spent(run_dir):
+        return True
+    outcome = sealed_object(run_dir / "outcome.json")
+    if outcome.get("outcome") != "infrastructure":
         return False
-    if outcome["reason"] == "QuotaExhausted":
+    if outcome.get("reason") == "QuotaExhausted":
         return True
     error = run_dir / arms.ERROR
-    last = error.read_text().strip().splitlines()[-1] if error.is_file() else ""
-    return outcome["reason"] == "CalledProcessError" and NETWORK_CREATE in last
+    text = error.read_bytes().decode(errors="replace") if error.is_file() else ""
+    lines = text.strip().splitlines()
+    last = lines[-1] if lines else ""
+    return outcome.get("reason") == "CalledProcessError" and NETWORK_CREATE in last
+
+
+def set_aside(manifest):
+    """Revision 12: the run ids the execution freeze sets aside, each a run in
+    flight when the operator stopped the driver for a limit outside it, its
+    directory moved out of --out unsealed."""
+    return [s["run_id"] for s in manifest.get("execution_freeze", {}).get("set_aside", [])]
+
+
+def again(run_id):
+    """The run id of a run's next attempt: `r1` to `r2`, `r2` to `r3`."""
+    stem, n = run_id.rsplit("-r", 1)
+    return f"{stem}-r{int(n) + 1}"
 
 
 def walked(manifest, selection, out):
     """The schedule's runs in its order, each followed, revision 10 (the
     maintainer's ruling of 2026-12-29/30), by its one re-run when it is
-    sealed as `infrastructure` on a limit outside the run (`outside_limit`):
-    the same task and arm, its run id ending `r2`; the `r1` record stays.
-    No other run is re-run, and a re-run is not re-run."""
+    sealed on a limit outside the run (`outside_limit`): the same task and
+    arm, its run id ending `r2`; the `r1` record stays. No other run is
+    re-run, and a re-run is not re-run. Revision 12 (2026-12-30): a run set
+    aside (`set_aside`) is run once more in its place, under the next id."""
+    aside = set(set_aside(manifest))
+
+    def placed(run):
+        return {**run, "run_id": again(run["run_id"])} if run["run_id"] in aside else run
+
     for entry in planned(manifest, selection):
-        yield entry
+        yield placed(entry)
         run_dir = Path(out).resolve() / "runs" / entry["run_id"]
         if entry["run_id"].endswith("-r1") and outside_limit(run_dir):
-            yield {**entry, "run_id": entry["run_id"][: -len("r1")] + "r2"}
+            yield placed({**entry, "run_id": again(entry["run_id"])})
 
 
 def generate(args, manifest, limits, digest):
