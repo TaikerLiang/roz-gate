@@ -1688,19 +1688,13 @@ class TestCommittedManifest(unittest.TestCase):
         self.assertEqual(len(d["schedule"]), d["runs"])
         self.assertEqual(3 * 1 + 7 * len(d["arms"]), d["runs"])
 
-    def test_the_limits_are_proposed_not_approved(self):
+    def test_the_limits_are_approved(self):
         limits = json.loads((CODE / self.manifest["limits"]["file"]).read_text())
-        self.assertEqual(limits["approved_by"], "")
+        self.assertTrue(limits["approved_by"].startswith("Paul Liang, 2026-12-30"))
         digest = spec_eval.protocol_digest(self.manifest, CODE)
         self.assertEqual(digest, self.manifest["protocol_freeze"]["protocol_digest"])
-        # every value is set: only the two approvals are missing
-        self.assertEqual(
-            spec_eval.refusal(self.manifest, limits, {}, digest),
-            [
-                "execution manifest freeze is not approved: approved_by is empty",
-                "limits are proposed, not approved: approved_by is empty",
-            ],
-        )
+        # every value is set and both approvals stand
+        self.assertEqual(spec_eval.refusal(self.manifest, limits, {}, digest), [])
         self.assertEqual(limits["workers"], 4)  # revision 10
         # the per-run limits are revision 7's
         self.assertEqual(
@@ -1800,21 +1794,21 @@ class TestCommittedManifest(unittest.TestCase):
                 if (CODE / beside).is_file():
                     self.assertIn(beside.as_posix(), frozen, f"{rel} imports {module}")
 
-    def test_the_execution_freeze_is_established_and_not_approved(self):
+    def test_the_execution_freeze_is_established_and_approved(self):
         self.assertEqual(self.manifest["protocol_freeze"]["state"], "established")
         self.assertEqual(self.manifest["protocol_freeze"]["protocol_revision"], 11)
         execution = self.manifest["execution_freeze"]
         self.assertEqual(
             (
                 execution["state"],
-                execution["approved_by"],
+                execution["approved_by"].startswith("Paul Liang, 2026-12-30"),
                 execution["protocol_revision"],
                 execution["protocol_digest"],
                 execution["runtime_digest"],
             ),
             (
                 "established",
-                "",
+                True,
                 11,
                 spec_eval.protocol_digest(self.manifest, CODE),
                 spec_eval.runtime_digest(self.manifest),
