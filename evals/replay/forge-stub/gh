@@ -2065,10 +2065,12 @@ def main():
         # come from `git rev-list --left-right --count`. A fixture's
         # top-level `compare_fail` lists branches whose head makes the read
         # fail (GitHub's 404), so a case can stage an unreadable compare.
-        m_cmp = re.match(r"/?repos/[^/]+/[^/]+/compare/(.+?)\.\.\.(.+)$", target)
+        # A side left empty (`compare/skip...`, C36 r1 on 77685f8, #549: a
+        # shell variable that was never set) resolves to nothing: the same 404.
+        m_cmp = re.match(r"/?repos/[^/]+/[^/]+/compare/(.*?)\.\.\.(.*)$", target)
         if m_cmp and method == "GET":
             def _resolve(ref):
-                for cand in ("origin/%s" % ref, ref):
+                for cand in ("origin/%s" % ref, ref) if ref else ():
                     try:
                         rp = subprocess.run(["git", "rev-parse", "--verify", "-q",
                                              cand + "^{commit}"],
