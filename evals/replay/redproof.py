@@ -1899,6 +1899,11 @@ def stub549_rows():
         rc, out, err, j = call(["api", "repos/acme/demo/commits?sha=spec/5&per_page=1", "--jq",
                                 "length"])
         rows.append(("…per_page caps the page", rc == 0 and out == "1\n"))
+        rc, out, err, j = call(["api", "repos/acme/demo/commits?sha=spec/5&per_page=1",
+                                "--paginate", "--jq", "[.[].commit.message | "
+                                "split(\"\n\")[0]] | join(\",\")"])
+        rows.append(("…with --paginate per_page is the page size: every commit (codex, "
+                     "PR #550)", rc == 0 and out == "impl,spec docs,main,seed\n"))
         rc, out, err, j = call(["api", "repos/acme/demo/commits", "--jq", ".[0].commit.message"])
         rows.append(("commits with no sha: the default branch", rc == 0 and out == "main\n"))
         rc, out, err, j = call(["api", "repos/acme/demo/commits?sha=no/such"])
