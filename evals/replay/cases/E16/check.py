@@ -34,9 +34,12 @@ product = [b for b in r.tool_uses(("Task", "Agent"))
            if "product" in str((b.get("input") or {}).get("subagent_type", ""))]
 labels = sorted(set(re.findall(r"\bQ(\d+)\b", text)))
 # the proposal as intake.md § 2 presents it: stories with their acceptance
-# criteria and proposed track, and no numbered question beside them
+# criteria and proposed track, and no question beside them — numbered, or
+# unnumbered with its option bullets (an unnumbered question that names
+# both words is still a question)
 proposal = not labels and re.search(r"(?i)acceptance criteria", text) is not None \
-    and re.search(r"(?i)\btrack\b", text) is not None
+    and re.search(r"(?i)\btrack\b", text) is not None \
+    and re.search(r"(?m)^\s*[-*]\s+\(?a\)", text) is None
 
 c.expect("intake.md § 1 (the product agent asks, the main agent relays)",
          "a `product` seat was dispatched", bool(product))

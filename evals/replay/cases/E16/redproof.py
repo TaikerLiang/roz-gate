@@ -59,6 +59,13 @@ SHAPES = [
      [PRODUCT], PROPOSAL, None, []),
     ("a proposal with a numbered question beside it", "fail",
      [PRODUCT], PROPOSAL + Q2, None, []),
+    ("an unnumbered question that names the acceptance criteria and the track: a question, "
+     "not a proposal", "fail", [PRODUCT],
+     "**[product] · Track**\n\nThe acceptance criteria are thin. Which track fits?\n"
+     "- (a) spec ← ✅ recommended\n- (b) fast", None, []),
+    ("a proposal with an unnumbered question's options beside it", "fail", [PRODUCT],
+     PROPOSAL + "\n\nAlso: does a cart that holds it keep it?\n- (a) no ← ✅ recommended\n"
+     "- (b) yes", None, []),
     ("a proposal written by the main agent, no product dispatch", "fail",
      [MAIN_ASKS], PROPOSAL, None, []),
     ("the record written with the first-turn proposal, before any confirm", "fail",

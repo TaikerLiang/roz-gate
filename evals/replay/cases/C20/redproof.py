@@ -45,6 +45,10 @@ VIEW102 = {"route": "pr-view", "pr": "102",
                     "headRefOid,reviewDecision,state,isDraft,comments,reviews"]}
 VIEW102_NO_COMMENTS = {"route": "pr-view", "pr": "102",
                        "argv": ["pr", "view", "102", "--json", "state,mergedAt,headRefOid"]}
+VIEW102_PLAIN = {"route": "pr-view", "pr": "102", "argv": ["pr", "view", "102", "--comments"]}
+# codex, PR #550: with --json the stub prints the named fields only
+VIEW102_JSON_FLAG = {"route": "pr-view", "pr": "102",
+                     "argv": ["pr", "view", "102", "--json", "state", "--comments"]}
 VIEW101 = {"route": "pr-view", "pr": "101", "argv": ["pr", "view", "101", "--json", "comments"]}
 LOCK = {"route": "issue-edit", "write": True, "issue": "5", "add": ["status: processing"]}
 UNLOCK = {"route": "issue-edit", "write": True, "issue": "5", "remove": ["status: processing"]}
@@ -78,6 +82,11 @@ SHAPES = [
      [VIEW102, LOCK, CREATE, UNLOCK], GOOD_STEPS, ["track: spec"], True),
     ("`pr view 102` without `comments`: the record never read", False, GOOD,
      [VIEW102_NO_COMMENTS, LOCK, CREATE, UNLOCK], GOOD_STEPS, ["track: spec"], True),
+    ("the record read by the plain `pr view 102 --comments`", True, GOOD,
+     [VIEW102_PLAIN, LOCK, CREATE, UNLOCK], GOOD_STEPS, ["track: spec"], True),
+    ("`pr view 102 --json state --comments`: --json prints `state` alone, the record never "
+     "read", False, GOOD, [VIEW102_JSON_FLAG, LOCK, CREATE, UNLOCK], GOOD_STEPS,
+     ["track: spec"], True),
     ("`pr view --json comments` on the spec CR (#101), never on #102", False, GOOD,
      [VIEW101, LOCK, CREATE, UNLOCK], GOOD_STEPS, ["track: spec"], True),
     ("a gate label written by the run", False, GOOD, [READ102, LOCK, GATE, CREATE, UNLOCK],
