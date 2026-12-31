@@ -1,4 +1,4 @@
-"""E19 · the fold dispatch always carries the contract         (defect: 2.30.0-, #549)
+"""E20 · the fold dispatch always carries the contract         (defect: 2.30.0-, #549)
 `spec-brief.md` § Folding an answer listed what the re-spawned seat gets:
 the issue body, `spec.md` "(and `technical-spec.md` if relevant)", the
 question and the answer. "If relevant" left the contract's presence to the
@@ -16,7 +16,7 @@ Red-proofed by deleting the bold clause, and by restoring
 from lib.lintkit import c, read, section
 
 META = {
-    "id": "E19",
+    "id": "E20",
     "title": "The fold dispatch always carries the contract",
     "tier": "lint (defect 2.30.0-, #549)",
     "ledger": "`references/spec-brief.md` § Folding an answer gives the re-spawned seat "
@@ -35,10 +35,10 @@ def flat(text):
 
 
 _fold = flat(section(read(BRIEF), r"^## Folding an answer", r"^## "))
-c.expect("pattern", "E19: the fold dispatch lists spec.md and technical-spec.md",
+c.expect("pattern", "E20: the fold dispatch lists spec.md and technical-spec.md",
          "`<specs_dir>/<n>/spec.md` and `technical-spec.md`" in _fold)
-c.expect("pattern", "E19: § Folding an answer says the contract rides every fold",
+c.expect("pattern", "E20: § Folding an answer says the contract rides every fold",
          "**the contract rides every fold**" in _fold)
 _cond = [f for f in FILES if "`technical-spec.md` if relevant" in flat(read(f))]
-c.expect("pattern", "E19: no fold surface makes the contract conditional (%s)"
+c.expect("pattern", "E20: no fold surface makes the contract conditional (%s)"
          % (", ".join(_cond) or "none"), not _cond)
