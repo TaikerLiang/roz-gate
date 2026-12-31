@@ -31,7 +31,7 @@ c.expect("pattern", "A12: the brief's test skips ignored entries when finding th
          "The latest entry is the latest one not ignored" in _test)
 c.expect("pattern", "A12: an item made only of ignored entries is not one",
          "A thread or an item with no other entry is not one" in _test
-         and "does not keep a fast CR from review-clean" in _test)
+         and "it keeps no CR from review-clean" in _test)
 c.expect("pattern", "A12: `bot_login` gets no implicit treatment in the test",
          "bot_login" not in _test)
 for _row, _lit in (
@@ -46,8 +46,8 @@ src("A12: patrol hands the scanner the list, normalized", "commands/patrol.md",
     "config block's `review_ignore_logins` list (normalized the same way; empty\n"
     "when the key is absent) for the scanner's ignored-login test")
 c.expect("pattern", "A12: the fast track's address-review leaves ignored comments out",
-         "an ignored comment gets no fix and no reply, and a thread made only of them is not an "
-         "open review thread, here or in step 3"
+         "On either track, the comments the config block's `review_ignore_logins` ignores are "
+         "left out"
          in re.sub(r"\s+", " ", read("commands/patrol.md")))
 c.expect("pattern", "A12: review-answers § 1 reads the key from the block",
          "the config block's %s (optional, comma-separated logins; absent or empty → nothing "

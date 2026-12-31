@@ -67,7 +67,10 @@ right after the lock; the comment names it and `/roz-gate:init`.
   stops the run as it always has.
   Verify the **implementation CR is review-clean** (`workflow.md` (5)) —
   open or merged alike, a merged MR can still carry an unresolved thread:
-  THREADS-LIST shows **no open review threads**, **and** CR-COMMENTS-LIST
+  THREADS-LIST shows **no open review threads** (here and for the QA CR
+  below, a thread made only of comments the config block's
+  `review_ignore_logins` ignores is not one — `references/patrol-scan.md`
+  § The ignored-login test), **and** CR-COMMENTS-LIST
   carries a `**[reviewer] · code-review**` comment whose `reviewed-sha:` is
   the CR's head. Open threads → stop and list them. **No record, or a
   stale one → stop: no code review on record — patrol runs it (the

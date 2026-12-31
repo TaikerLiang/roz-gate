@@ -161,12 +161,7 @@ workspace).
    every step, with `seat=qa`) (it may
    decline a finding that lacks verbatim citations) — fix and/or reply.
    Fast track: the main agent addresses its own CR's threads directly
-   (it wrote the code; `implementer` is never dispatched onto `<fast-branch>`)
-   — with the comments the config block's `review_ignore_logins` ignores
-   left out (`references/patrol-scan.md` § The ignored-login test: the
-   author is on the list and the body does not open with `**[` or
-   `✅ [`): an ignored comment gets no fix and no reply, and a thread made
-   only of them is not an open review thread, here or in step 3 (#547).
+   (it wrote the code; `implementer` is never dispatched onto `<fast-branch>`).
    Either way the seat never commits: commit through the **commit**
    sub-agent — one dispatch per branch, on `helper_model` when set,
    `${CLAUDE_PLUGIN_ROOT}/references/commit-brief.md` plus the worktree
@@ -174,6 +169,12 @@ workspace).
    row and the pre-commit output stays out of your context — then push
    from the returned `sha` (`no-verify:` → say so; `failed:` → STOP with
    the excerpt).
+   On either track, the comments the config block's `review_ignore_logins`
+   ignores are left out (`references/patrol-scan.md` § The ignored-login
+   test: the author is on the list and the body does not open with `**[`
+   or `✅ [`): an ignored comment is not handed to the seat and gets no fix
+   and no reply, and a thread made only of them is not an open review
+   thread or an open fidelity thread, here or in step 3 (#547).
 3. Dispatch `reviewer` to re-check the addressed threads and THREAD-RESOLVE
    those it is satisfied with; what stays open waits for the next round.
    On the implementation CR (spec or fast track), when the re-check resolves
