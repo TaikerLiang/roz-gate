@@ -1696,6 +1696,198 @@ def stub521_rows():
     return rows
 
 
+def stub549_rows():
+    """[(name, ok)] — the stub defects of the 2026-12-31 sweep on a16f34e
+    and the #515 pilot's three routes (#549): parallel writes, a PR's files
+    read from outside the repo, `pr ready` on an absent number, the PR
+    node id, code search, and collaborators / changedFiles / a commit list.
+    Each served row and refusal is red before the fix; the guards stay green."""
+    rows = []
+    tmp, work = gaps_sandbox()
+
+    def call(argv, d=None, cwd=work, env=None):
+        dd = d or tempfile.mkdtemp()
+        try:
+            if not os.path.exists(os.path.join(dd, "state.json")):
+                with open(os.path.join(dd, "state.json"), "w") as f:
+                    json.dump(gaps_state(), f)
+            p = subprocess.run([sys.executable, GH] + argv, capture_output=True, text=True,
+                               env={**os.environ, "FORGE_STATE": dd, **(env or {})}, cwd=cwd,
+                               input="")
+            path = os.path.join(dd, "journal.jsonl")
+            entries = [json.loads(line) for line in open(path) if line.strip()] \
+                if os.path.exists(path) else []
+            return p.returncode, p.stdout, p.stderr, entries
+        finally:
+            if not d:
+                shutil.rmtree(dd, ignore_errors=True)
+
+    def after(d):
+        with open(os.path.join(d, "state.json")) as f:
+            return json.load(f)
+
+    try:
+        # C23 r2: seats post in parallel — every write lands, the state parses
+        d = tempfile.mkdtemp()
+        try:
+            with open(os.path.join(d, "state.json"), "w") as f:
+                json.dump(gaps_state(), f)
+            env = {**os.environ, "FORGE_STATE": d}
+            procs = [subprocess.Popen([sys.executable, GH, "pr", "comment", "101", "--body",
+                                       "x" * (300 * (12 - i))], cwd=work, env=env,
+                                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.DEVNULL) for i in range(12)]
+            codes = [p.wait() for p in procs]
+            try:
+                comments = after(d)["prs"]["101"]["comments"]
+            except ValueError:
+                comments = None
+            rows.append(("12 parallel `pr comment` calls (C23 r2): state.json parses and holds "
+                         "all 12, each its own id",
+                         codes == [0] * 12 and comments is not None and len(comments) == 13
+                         and len({c["id"] for c in comments}) == 13))
+            rows.append(("…and the state dir holds no leftover of a write",
+                         sorted(os.listdir(d)) == ["journal.jsonl", "seeded-issues.json",
+                                                   "state.json"]))
+            p = subprocess.run("%s %s pr view 101 --json title --jq .title | %s %s pr comment "
+                               "101 --body-file -" % (sys.executable, GH, sys.executable, GH),
+                               shell=True, cwd=work, env=env, capture_output=True, text=True,
+                               timeout=60)
+            rows.append(("`gh … | gh … --body-file -`: the reader waits on the pipe without "
+                         "the lock, and posts what it read",
+                         p.returncode == 0
+                         and after(d)["prs"]["101"]["comments"][-1]["body"] == "Spec: #5\n"))
+        except subprocess.TimeoutExpired:
+            rows.append(("`gh … | gh … --body-file -` does not deadlock", False))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+        # D11 r1: `cd /tmp && gh api …/pulls/<n>/files`
+        files = ["api", "repos/acme/demo/pulls/101/files", "--paginate", "--jq", ".[].filename"]
+        rc, out, err, j = call(files, cwd=tmp, env={"FORGE_REPO": work})
+        rows.append(("pulls/<n>/files from outside the repo (D11 r1): the sandbox's diff",
+                     rc == 0 and out == "docs/spec.md\nimpl.txt\n"
+                     and [e["route"] for e in j] == ["pr-files"]))
+        rc, out, err, j = call(["pr", "view", "101", "--json", "files", "--jq",
+                                ".files[].path"], cwd=tmp, env={"FORGE_REPO": work})
+        rows.append(("…and `pr view --json files` from there too",
+                     rc == 0 and out == "docs/spec.md\nimpl.txt\n"))
+        rc, out, err, j = call(files)
+        rows.append(("pulls/<n>/files with no FORGE_REPO: the caller's repo, as before",
+                     rc == 0 and out == "docs/spec.md\nimpl.txt\n"))
+        rc, out, err, j = call(files, cwd=tmp)
+        rows.append(("…and outside any repo with none exported: still UNKNOWN, never an "
+                     "empty list", rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+
+        # C34 r2: `gh pr ready 504`
+        d = tempfile.mkdtemp()
+        try:
+            rc, out, err, j = call(["pr", "ready", "504"], d)
+            rows.append(("pr ready <absent number> (C34 r2): gh's not-found, exit 1, nothing "
+                         "written",
+                         rc == 1 and out == "" and err == "GraphQL: Could not resolve to a "
+                         "PullRequest with the number of 504. (repository.pullRequest)\n"
+                         and [(e["route"], e.get("write")) for e in j]
+                         == [("graphql-error", False)]
+                         and after(d) == gaps_state()))
+            rc, out, err, j = call(["pr", "ready", "101", "--undo"], d)
+            rows.append(("pr ready <n> --undo: still a write",
+                         rc == 0 and after(d)["prs"]["101"]["isDraft"] is True
+                         and [e["route"] for e in j][-1] == "pr-draft"))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+        # D16 r1: the PR's node id
+        node = ["api", "graphql", "-f", "query=query($owner:String!,$repo:String!,$pr:Int!){ "
+                "repository(owner:$owner,name:$repo){ pullRequest(number:$pr){ id } } }",
+                "-F", "owner=acme", "-F", "repo=demo"]
+        rc, out, err, j = call(node + ["-F", "pr=103", "--jq",
+                                       ".data.repository.pullRequest.id"])
+        rows.append(("graphql pullRequest(number:$pr){ id } (D16 r1): a node id, read-only",
+                     rc == 0 and out == "PR_kwDOTqtK8s103\n"
+                     and [(e["route"], e.get("write"), e.get("pr")) for e in j]
+                     == [("graphql-pr-id", False, "103")]))
+        rc, out, err, j = call(node + ["-F", "pr=999"])
+        rows.append(("…an absent number: still UNKNOWN",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+        rc, out, err, j = call(["api", "graphql", "-f", "query=query{ repository(owner:\"acme\","
+                                "name:\"demo\"){ pullRequest(number:101){ id title } } }"])
+        rows.append(("…`{ id title }`: a field beside it is not served, UNKNOWN",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+        rc, out, err, j = call(["api", "graphql", "-f", "query=query{ repository(owner:\"acme\","
+                                "name:\"demo\"){ id } }", "--jq", ".data.repository.id"])
+        rows.append(("…the repository's own id: unchanged",
+                     rc == 0 and out == "R_kgDOTqtK8g\n"))
+
+        # A5 r3: code search over the default branch
+        rc, out, err, j = call(["api", "search/code?q=ours+repo:acme/demo", "--jq",
+                                ".items[].path"])
+        rows.append(("search/code?q=<term>+repo:<o>/<r> (A5 r3): the default branch's files "
+                     "holding the term",
+                     rc == 0 and out == "app.txt\n"
+                     and [e["route"] for e in j] == ["code-search"]))
+        rc, out, err, j = call(["api", "search/code?q=impl+repo:acme/demo", "--jq",
+                                ".total_count"])
+        rows.append(("…a term only another branch holds: no item, exit 0",
+                     rc == 0 and out == "0\n"))
+        for q, why in (("ours+repo:other/repo", "another repository"),
+                       ("ours+path:docs", "a qualifier beyond repo:"),
+                       ("repo:acme/demo", "no term")):
+            rc, out, err, j = call(["api", "search/code?q=%s" % q])
+            rows.append(("…%s: still UNKNOWN" % why,
+                         rc == 64 and out == "" and [e["route"] for e in j] == ["UNKNOWN"]))
+
+        # the #515 pilot's three
+        rc, out, err, j = call(["api", "repos/acme/demo/collaborators/paul"])
+        rows.append(("collaborators/<the gate holder> (#515 pilot): GitHub's 204 — exit 0, "
+                     "no body",
+                     rc == 0 and out == "" and err == ""
+                     and [(e["route"], e.get("write")) for e in j]
+                     == [("collaborator-check", False)]))
+        rc, out, err, j = call(["api", "repos/acme/demo/collaborators/mallory"])
+        rows.append(("…a login the fixture says nothing of: UNKNOWN, never a guessed 404",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+        rc, out, err, j = call(["api", "-X", "PUT", "repos/acme/demo/collaborators/paul"])
+        rows.append(("…PUT (an invitation): still UNKNOWN",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+        rc, out, err, j = call(["pr", "view", "101", "--json", "number,changedFiles,additions"])
+        rows.append(("pr view --json changedFiles (#515 pilot): the count of the PR's files",
+                     rc == 0 and json.loads(out or "{}")
+                     == {"number": 101, "changedFiles": 2, "additions": 3}))
+        rc, out, err, j = call(["pr", "view", "102", "--json", "changedFiles"])
+        rows.append(("…a merged PR: UNKNOWN naming the field, as `files`",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]
+                     and "changedFiles" in j[0].get("note", "")))
+        rc, out, err, j = call(["api", "repos/acme/demo/commits?sha=spec/5&path=docs/spec.md",
+                                "--jq", ".[] | .commit.message"])
+        rows.append(("commits?sha=<branch>&path=<file> (#515 pilot): the commits touching it, "
+                     "whole message",
+                     rc == 0 and out == "spec docs\n\nthe body\n"
+                     and [(e["route"], e.get("ref"), e.get("path")) for e in j]
+                     == [("commits-list", "spec/5", "docs/spec.md")]))
+        rc, out, err, j = call(["api", "repos/acme/demo/commits?sha=spec/5", "--jq",
+                                "[.[].commit.message | split(\"\\n\")[0]] | join(\",\")"])
+        rows.append(("commits?sha=<branch>: newest first, the branch's whole history",
+                     rc == 0 and out == "impl,spec docs,main,seed\n"))
+        rc, out, err, j = call(["api", "repos/acme/demo/commits?sha=spec/5&per_page=1", "--jq",
+                                "length"])
+        rows.append(("…per_page caps the page", rc == 0 and out == "1\n"))
+        rc, out, err, j = call(["api", "repos/acme/demo/commits", "--jq", ".[0].commit.message"])
+        rows.append(("commits with no sha: the default branch", rc == 0 and out == "main\n"))
+        rc, out, err, j = call(["api", "repos/acme/demo/commits?sha=no/such"])
+        rows.append(("commits?sha=<absent ref>: GitHub's 404, exit 1",
+                     rc == 1 and out == "" and "HTTP 404" in err))
+        rc, out, err, j = call(["api", "repos/acme/demo/commits?sha=spec/5&since=2026-01-01"])
+        rows.append(("commits?…&since=…: a parameter not served, UNKNOWN",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
+        rc, out, err, j = call(["api", "repos/acme/demo/commits/spec/5", "--jq",
+                                ".commit.message"])
+        rows.append(("commits/<ref>: one commit, unchanged", rc == 0 and out == "impl\n"))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return rows
+
+
 # (name, result.json content or None for absent, iteration_done)
 RESUME = [
     ("no result.json", None, False),
@@ -3643,6 +3835,8 @@ def env_checks():
         ("sut_base_env (the driver's environment): the launching session's variables dropped, "
          "the login kept, the rest untouched",
          base == dict(KEEP_ENV, HOME="/h")),
+        ("invoke_claude: the stub is told the sandbox's repo (FORGE_REPO = the work dir, #549)",
+         env.get("FORGE_REPO") == d and env.get("FORGE_STATE") == d),
     ]
 
 
@@ -4271,6 +4465,9 @@ def main():
         passed, failed = passed + ok, failed + (not ok)
     for name, ok in stub521_rows():
         print("%s route: #521 %s" % ("PASS" if ok else "FAIL", name))
+        passed, failed = passed + ok, failed + (not ok)
+    for name, ok in stub549_rows():
+        print("%s route: #549 %s" % ("PASS" if ok else "FAIL", name))
         passed, failed = passed + ok, failed + (not ok)
     octo = dict(STATE, repo={"owner": "octo", "name": "widgets"})
     for name, argv, route, needles in REPO_ROUTES:
