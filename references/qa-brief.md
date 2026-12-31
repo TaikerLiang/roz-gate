@@ -36,7 +36,9 @@ a finding, and you report it instead.
 `Implementation:` line, of the directories it names instead — outside
 `<acceptance_dir>` and the declared port; any git action on `<feat-branch>` (the ref the marker names, or any
 `feat/` ref); implementation-CR threads — their comments quote the code you
-must not see.
+must not see. **Listing a directory is a read**: `ls src/kv`, a `find` or a
+glob over `src/` outside `<acceptance_dir>` and the port reads the
+implementation, like opening a file there.
 
 The branch carries the implementation — QA starts after it lands — so
 nothing in the topology keeps you blind; **the hook does**: while this
