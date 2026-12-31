@@ -713,18 +713,19 @@ TOKEN_COUNTER = 2
 
 
 def _process_tokens(transcript):
-    """One process's (in, out, cache_read), in = input + cache creation.
-    The last result event's modelUsage is the process's running total, its
-    seats included; without it the result events' usage (one per turn, the
-    main thread) is summed; with no result event at all, each message once
-    at its last usage."""
-    results, msgs = [], {}
+    """One process's ((in, out, cache_read), session id, running), in =
+    input + cache creation. The last result event's modelUsage is the
+    running total, its seats included (`running` is then True); without it
+    the result events' usage (one per turn, the main thread) is summed;
+    with no result event at all, each message once at its last usage."""
+    results, msgs, sid = [], {}, None
     try:
         for line in open(transcript, encoding="utf-8"):
             try:
                 ev = json.loads(line)
             except ValueError:
                 continue
+            sid = sid or (ev.get("session_id") if isinstance(ev, dict) else None)
             if ev.get("type") == "result":
                 results.append(ev)
             elif ev.get("type") == "assistant":
@@ -732,26 +733,38 @@ def _process_tokens(transcript):
                 if m.get("usage"):
                     msgs[m.get("id") or len(msgs)] = m["usage"]
     except OSError:
-        return 0, 0, 0
+        return (0, 0, 0), None, False
     mu = next((r["modelUsage"] for r in reversed(results) if r.get("modelUsage")), None)
     if mu:
-        return (sum(v.get("inputTokens", 0) + v.get("cacheCreationInputTokens", 0)
-                    for v in mu.values()),
-                sum(v.get("outputTokens", 0) for v in mu.values()),
-                sum(v.get("cacheReadInputTokens", 0) for v in mu.values()))
+        return ((sum(v.get("inputTokens", 0) + v.get("cacheCreationInputTokens", 0)
+                     for v in mu.values()),
+                 sum(v.get("outputTokens", 0) for v in mu.values()),
+                 sum(v.get("cacheReadInputTokens", 0) for v in mu.values())), sid, True)
     usages = [r.get("usage") or {} for r in results] if results else list(msgs.values())
-    return (sum(u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0)
-                for u in usages),
-            sum(u.get("output_tokens", 0) for u in usages),
-            sum(u.get("cache_read_input_tokens", 0) for u in usages))
+    return ((sum(u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0)
+                 for u in usages),
+             sum(u.get("output_tokens", 0) for u in usages),
+             sum(u.get("cache_read_input_tokens", 0) for u in usages)), sid, False)
 
 
 def session_tokens(transcripts):
-    """A session's tokens over its transcripts — one per `claude -p`
-    process, so a resumed session (F6's turns) sums them (#308)."""
+    """The tokens of a run's transcripts, one per `claude -p` process
+    (#308). A resumed session's modelUsage runs on from the turn before
+    (#549: E18's nine turns on 77685f8 reported 141,501 → 458,572 input
+    tokens, and their sum, 3,219,412, was recorded), so the transcripts of
+    one session id count once, at the largest running total — the last
+    turn's, in whatever order they are given. A transcript with no running
+    total (a turn cut short) or no session id adds its own count."""
     tin = tout = tcr = 0
+    running = {}
     for t in transcripts:
-        i, o, c = _process_tokens(t)
+        tok, sid, total = _process_tokens(t)
+        if total and sid:
+            if sum(tok) > sum(running.get(sid, (0, 0, 0))):
+                running[sid] = tok
+            continue
+        tin, tout, tcr = tin + tok[0], tout + tok[1], tcr + tok[2]
+    for i, o, c in running.values():
         tin, tout, tcr = tin + i, tout + o, tcr + c
     return {"in": tin, "out": tout, "cache_read": tcr, "counter": TOKEN_COUNTER}
 

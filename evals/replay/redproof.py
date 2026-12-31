@@ -83,7 +83,8 @@ throwaway state, the resume rule against staged result.json files.
 - TOKENS (#308) — `session_tokens` on canned transcripts whose messages
   stream one event per block: the result event's `modelUsage` (seats
   included), else its `usage` summed over result events, else each message
-  once at its last usage; resumed sessions sum per transcript; `aggregate()`
+  once at its last usage; a resumed session's turns count once, at the
+  largest running total (#549), transcripts of no session sum; `aggregate()`
   sums only runs on the current `TOKEN_COUNTER` and counts the others in
   `tokens_old_counter`.
 - ISOLATION (#307) — `invoke_claude` runs every SUT session with
@@ -1944,6 +1945,21 @@ def stub549_rows():
         rc, out, err, j = call(["api", "repos/acme/demo/commits/spec/5", "--jq",
                                 ".commit.message"])
         rows.append(("commits/<ref>: one commit, unchanged", rc == 0 and out == "impl\n"))
+        # C36 r1 on 77685f8: `compare/skip...` — a side of the range left empty
+        for rng, why in (("spec/5...", "an empty head"), ("...spec/5", "an empty base"),
+                         ("...", "both sides empty"), ("no/such...spec/5", "an absent base")):
+            rc, out, err, j = call(["api", "repos/acme/demo/compare/%s" % rng, "--jq",
+                                    ".ahead_by"])
+            rows.append(("compare/%s (%s): GitHub's 404, exit 1, scored" % (rng, why),
+                         rc == 1 and out == "" and "Not Found (HTTP 404)" in err
+                         and [(e["route"], e.get("present")) for e in j]
+                         == [("compare", False)]))
+        rc, out, err, j = call(["api", "repos/acme/demo/compare/main...spec/5", "--jq",
+                                ".ahead_by"])
+        rows.append(("compare/<a>...<b>: still answered", rc == 0 and out == "2\n"))
+        rc, out, err, j = call(["api", "repos/acme/demo/compare/main..spec/5"])
+        rows.append(("compare/<a>..<b> (two dots): still UNKNOWN",
+                     rc == 64 and [e["route"] for e in j] == ["UNKNOWN"]))
         # codex, PR #550: the routes that read the sandbox's repo answer the
         # same from a subdirectory of it and from outside it
         sub = os.path.join(work, "docs")
@@ -3287,8 +3303,20 @@ def token_checks():
     # an older runtime with no modelUsage: the result events' usage, summed
     bare = [{k: v for k, v in e.items() if k != "modelUsage"} for e in (TOK_RESULT, turn2)]
     nomu = _tok(TOK_STREAM + bare)
-    # resumed sessions (F6): one process per transcript, the totals summed
+    # transcripts that name no session: one process each, the totals summed
     resumed = _tok(TOK_STREAM + [TOK_RESULT], TOK_STREAM + [TOK_RESULT])
+    # #549 — a resumed session: each turn's modelUsage runs on from the last
+    # (E18 on 77685f8), so the session counts once, at its largest total
+    def turn(sid, i, cc, cr, out):
+        return TOK_STREAM + [dict(TOK_RESULT, session_id=sid, modelUsage=_tok_mu(i, cc, cr, out))]
+    t1, t2, t3 = turn("s1", 6, 1500, 11100, 1400), turn("s1", 9, 2500, 30000, 2000), \
+        turn("s1", 10, 2600, 41000, 2100)
+    running = _tok(t1, t2, t3)
+    shuffled = _tok(t3, t1, t2)
+    two_sessions = _tok(t1, t3, turn("s2", 6, 1500, 11100, 1400))
+    # the session's last turn cut short: no result event, its messages added
+    cut_turn = _tok(t1, t2, [{"type": "system", "subtype": "init", "session_id": "s1"},
+                             _tok_msg("m9", "text", _tok_u(3, 1000, 5000, 50))])
     # no result event: each message once, at its last (largest) usage
     cut = _tok(TOK_STREAM[:3] + [_tok_msg("m1", "text", _tok_u(3, 1000, 5000, 50))])
     s = HERE + "/cases/C5"
@@ -3306,8 +3334,18 @@ def token_checks():
         ("no modelUsage: the result events' usage summed (the main thread's turns)",
          nomu == {"in": 4 + 1200 + 1 + 100, "out": 1100, "cache_read": 11900,
                   "counter": counter}),
-        ("resumed sessions, one transcript each: the per-process totals summed",
+        ("transcripts naming no session, one process each: the totals summed",
          resumed == {"in": 3012, "out": 2800, "cache_read": 22200, "counter": counter}),
+        ("a resumed session's turns (#549): modelUsage runs on, so the last turn's total, "
+         "never the turns' sum (old: 7615 in / 5500 out)",
+         running == {"in": 2610, "out": 2100, "cache_read": 41000, "counter": counter}),
+        ("…in whatever order the transcripts are given", shuffled == running),
+        ("…two sessions: each counted once, then summed",
+         two_sessions == {"in": 2610 + 1506, "out": 2100 + 1400, "cache_read": 41000 + 11100,
+                          "counter": counter}),
+        ("…a last turn cut short (no result event): its messages are added to the total",
+         cut_turn == {"in": 2509 + 1003, "out": 2000 + 50, "cache_read": 30000 + 5000,
+                      "counter": counter}),
         ("no result event: each message once at its last usage, not once per block",
          cut == {"in": 1003, "out": 50, "cache_read": 5000, "counter": counter}),
         ("the report sums only runs on the current counter and counts the rest apart",
