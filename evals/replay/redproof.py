@@ -1944,6 +1944,36 @@ def stub549_rows():
         rc, out, err, j = call(["api", "repos/acme/demo/commits/spec/5", "--jq",
                                 ".commit.message"])
         rows.append(("commits/<ref>: one commit, unchanged", rc == 0 and out == "impl\n"))
+        # codex, PR #550: the routes that read the sandbox's repo answer the
+        # same from a subdirectory of it and from outside it
+        sub = os.path.join(work, "docs")
+        os.makedirs(sub, exist_ok=True)
+        for where, cwd in (("a subdirectory", sub), ("outside the repo", tmp)):
+            fr = {"FORGE_REPO": work}
+            rc, out, err, j = call(["api", "repos/acme/demo/commits?sha=spec/5&path="
+                                    "docs/spec.md", "--jq", ".[].commit.message"],
+                                   cwd=cwd, env=fr)
+            rows.append(("commits?sha=…&path=… from %s: the same commits" % where,
+                         rc == 0 and out == "spec docs\n\nthe body\n"))
+            rc, out, err, j = call(["api", "repos/acme/demo/commits", "--jq",
+                                    ".[0].commit.message"], cwd=cwd, env=fr)
+            rows.append(("commits with no sha from %s: the default branch" % where,
+                         rc == 0 and out == "main\n"))
+            rc, out, err, j = call(["api", "search/code?q=ours+repo:acme/demo", "--jq",
+                                    ".items[].path"], cwd=cwd, env=fr)
+            rows.append(("search/code from %s: the same paths, from the root" % where,
+                         rc == 0 and out == "app.txt\n"))
+            rc, out, err, j = call(["pr", "view", "101", "--json", "changedFiles,files"],
+                                   cwd=cwd, env=fr)
+            got = json.loads(out or "{}")
+            rows.append(("pr view --json changedFiles,files from %s: the same" % where,
+                         rc == 0 and got.get("changedFiles") == 2
+                         and [f["path"] for f in got.get("files", [])]
+                         == ["docs/spec.md", "impl.txt"]))
+            rc, out, err, j = call(["api", "repos/acme/demo/pulls/101/files", "--jq",
+                                    ".[].filename"], cwd=cwd, env=fr)
+            rows.append(("pulls/<n>/files from %s: the same" % where,
+                         rc == 0 and out == "docs/spec.md\nimpl.txt\n"))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return rows

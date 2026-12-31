@@ -578,7 +578,7 @@ def _default_branch(st):
     if stated:
         return {"name": stated}
     try:
-        ls = subprocess.run(["git", "ls-remote", "--symref", "origin", "HEAD"],
+        ls = subprocess.run(SANDBOX_GIT + ["ls-remote", "--symref", "origin", "HEAD"],
                             capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         ls = None
@@ -1866,7 +1866,7 @@ def main():
         # #549 (A5 r3 on a16f34e: `search/code?q=footer+repo:acme/demo`) —
         # code search over the default branch, as GitHub's: the files whose
         # content holds every term, case-insensitively (`git grep` on the
-        # sandbox's remote head). The one qualifier served is `repo:` naming
+        # sandbox's remote head, from its root: SANDBOX_GIT). The one qualifier served is `repo:` naming
         # the fixture's repository; any other qualifier, another repository
         # or a query with no term stays UNKNOWN. GET only.
         if target == "search/code" and method == "GET":
@@ -1876,8 +1876,8 @@ def main():
             if not terms or sorted(set(query) - {"q", "per_page"}) \
                     or any(w != "repo:%s" % repo_slug(st) for w in quals):
                 unknown("search/code: query not served: %s" % query.get("q", "")[:80])
-            branch = resolve_ref(_default_branch(st)["name"])
-            cmd = ["git", "grep", "-l", "-i", "-F", "--all-match"]
+            branch = resolve_ref(_default_branch(st)["name"], SANDBOX_GIT)
+            cmd = SANDBOX_GIT + ["grep", "-l", "-i", "-F", "--all-match"]
             for t in terms:
                 cmd += ["-e", t]
             try:
@@ -2115,8 +2115,8 @@ def main():
 
         # #549 (the #515 pilot: `repos/acme/demo/commits?sha=spec/5&path=…`) —
         # the commits of a ref, newest first, optionally those touching a
-        # path: `git log` in the sandbox, resolved as the commit route below
-        # does. `sha` defaults to the default branch; `per_page` caps the one
+        # path: `git log` in the sandbox's repo (SANDBOX_GIT, as a PR's files:
+        # from a subdirectory the path filter hid commits; codex, PR #550). `sha` defaults to the default branch; `per_page` caps the one
         # page (30, GitHub's default) and is only the page size under
         # `--paginate`, which reads every page (codex, PR #550). An unknown ref
         # is GitHub's 404; any other parameter stays UNKNOWN. GET only.
@@ -2130,10 +2130,10 @@ def main():
             journal("commits-list", ref=ref, **({"path": path} if path else {}))
             try:
                 log = subprocess.run(
-                    ["git", "log"]
+                    SANDBOX_GIT + ["log"]
                     + ([] if "--paginate" in argv else ["-n", query.get("per_page", "30")])
                     + ["--format=%H%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%B%x1e",
-                       "--end-of-options", resolve_ref(ref), "--"] + ([path] if path else []),
+                       "--end-of-options", resolve_ref(ref, SANDBOX_GIT), "--"] + ([path] if path else []),
                     capture_output=True, text=True, timeout=20)
             except (OSError, subprocess.TimeoutExpired):
                 log = None
