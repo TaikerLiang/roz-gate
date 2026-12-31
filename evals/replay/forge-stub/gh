@@ -47,22 +47,39 @@ SANDBOX_GIT = ["git"] + (["-C", os.environ["FORGE_REPO"]] if os.environ.get("FOR
 # longer file's tail behind the shorter one (`Extra data`, the checker's
 # crash). An invocation holds an exclusive lock on the state dir from its
 # read to its exit, so a read-modify-write is one step; the write itself
-# lands by rename, so no reader ever sees half a file. Standard input is
-# read before the lock is asked for: `gh … | gh … --body-file -` must not
-# hold the lock while it waits on the left side, which waits for the lock.
-STDIN = {}
+# lands by rename, so no reader ever sees half a file. Every body the
+# call names is read before the lock is asked for — `-`, and any path, for
+# a path may be a pipe too (`/dev/stdin`, a FIFO, `<(…)`; codex, PR #550):
+# `gh … | gh … --body-file -` must not hold the lock while it waits on the
+# left side, which waits for the lock.
+BODIES = {}
 LOCK = {}
 
 
-def stdin_text():
-    if "text" not in STDIN:
-        STDIN["text"] = sys.stdin.read()
-    return STDIN["text"]
+def read_early():
+    """Each file a body flag names (`--body-file`/`-F <path>`, `--input
+    <path>`, `-F key=@<path>`), read once, by the path as typed. One that
+    does not open is left for read_body_file to report."""
+    argv = sys.argv[1:]
+    for a, v in zip(argv, argv[1:]):
+        if a in ("-F", "--field") and "=" in v:
+            path = v.split("=", 1)[1][1:] if v.split("=", 1)[1].startswith("@") else None
+        else:
+            path = v if a in ("--body-file", "-F", "--input") else None
+        if path is None or path in BODIES:
+            continue
+        try:
+            if path == "-":
+                BODIES[path] = sys.stdin.read()
+            else:
+                with open(path, encoding="utf-8") as f:
+                    BODIES[path] = f.read()
+        except (OSError, ValueError):
+            pass
 
 
 def load():
-    if any(a == "-" or a.endswith("=@-") for a in sys.argv[1:]):
-        stdin_text()
+    read_early()
     LOCK["fd"] = os.open(STATE_DIR, os.O_RDONLY)    # held until the process exits
     fcntl.flock(LOCK["fd"], fcntl.LOCK_EX)
     with open(STATE, encoding="utf-8") as f:
@@ -194,8 +211,11 @@ def read_body_file(path, origin="file"):
     never silently an empty body."""
     if path == "-":
         BODY_ORIGIN["origin"] = "stdin"
-        return stdin_text()
+        return BODIES[path] if path in BODIES else sys.stdin.read()
     try:
+        if path in BODIES:     # read before the lock (read_early)
+            BODY_ORIGIN["origin"] = origin
+            return BODIES[path]
         with open(path, encoding="utf-8") as f:
             BODY_ORIGIN["origin"] = origin
             return f.read()

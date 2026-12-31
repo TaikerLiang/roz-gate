@@ -1757,6 +1757,33 @@ def stub549_rows():
                          "the lock, and posts what it read",
                          p.returncode == 0
                          and after(d)["prs"]["101"]["comments"][-1]["body"] == "Spec: #5\n"))
+            for flag, how in (("--body-file /dev/stdin", "a path that is the pipe"),
+                              ("-F /dev/stdin", "the short flag"),
+                              ("--body-file <(cat)", "a process substitution")):
+                try:
+                    p = subprocess.run(
+                        ["bash", "-c", "%s %s pr view 101 --json title --jq .title | %s %s pr "
+                         "comment 101 %s" % (sys.executable, GH, sys.executable, GH, flag)],
+                        cwd=work, env=env, capture_output=True, text=True, timeout=60)
+                    ok = p.returncode == 0 \
+                        and after(d)["prs"]["101"]["comments"][-1]["body"] == "Spec: #5\n"
+                except subprocess.TimeoutExpired:
+                    ok = False
+                rows.append(("`gh … | gh … %s` (%s; codex, PR #550): no deadlock, the body "
+                             "posted" % (flag, how), ok))
+            body = os.path.join(d, "in.json")
+            with open(body, "w") as f:
+                json.dump({"body": "from --input"}, f)
+            rc, out, err, j = call(["api", "-X", "POST", "repos/acme/demo/issues/101/comments",
+                                    "--input", body], d)
+            rows.append(("a body file read before the lock is the body posted, its origin "
+                         "journalled as before",
+                         rc == 0 and after(d)["prs"]["101"]["comments"][-1]["body"]
+                         == "from --input" and j[-1].get("body_from") == "input-file"))
+            rc, out, err, j = call(["pr", "comment", "101", "--body-file",
+                                    os.path.join(d, "absent.md")], d)
+            rows.append(("a body file that does not exist: still journalled and refused",
+                         rc == 1 and j[-1]["route"] == "body-file-missing"))
         except subprocess.TimeoutExpired:
             rows.append(("`gh … | gh … --body-file -` does not deadlock", False))
         finally:
