@@ -1789,6 +1789,35 @@ def stub549_rows():
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+        # codex, PR #550: output larger than the pipe buffer, and a consumer
+        # that calls the stub before it has drained the pipe
+        d = tempfile.mkdtemp()
+        try:
+            with open(os.path.join(d, "state.json"), "w") as f:
+                json.dump(gaps_state(**{"101": {"body": "first\n" + "x" * 200000}}), f)
+            try:
+                p = subprocess.run(
+                    ["bash", "-c", "%s %s pr view 101 --json body --jq .body | while IFS= read "
+                     "-r line; do %s %s api user --jq .login; done"
+                     % (sys.executable, GH, sys.executable, GH)],
+                    cwd=work, env={**os.environ, "FORGE_STATE": d}, capture_output=True,
+                    text=True, timeout=60)
+                ok = p.returncode == 0 and p.stdout == "paul\npaul\n"
+            except subprocess.TimeoutExpired:
+                ok = False
+            rows.append(("a 200 KB `pr view` piped to a loop that calls the stub per line "
+                         "(codex, PR #550): the lock is released before the output is written",
+                         ok))
+            rc, out, err, j = call(["pr", "view", "101", "--json", "body", "--jq", ".body"], d)
+            rows.append(("…and the output is whole, in order, the journal written",
+                         rc == 0 and out == "first\n" + "x" * 200000 + "\n"
+                         and j[-1]["route"] == "pr-view"))
+            rc, out, err, j = call(["pr", "view", "999"], d)
+            rows.append(("…an error's stderr and exit code still arrive",
+                         rc == 1 and out == "" and "Could not resolve to a PullRequest" in err))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
         # D11 r1: `cd /tmp && gh api …/pulls/<n>/files`
         files = ["api", "repos/acme/demo/pulls/101/files", "--paginate", "--jq", ".[].filename"]
         rc, out, err, j = call(files, cwd=tmp, env={"FORGE_REPO": work})

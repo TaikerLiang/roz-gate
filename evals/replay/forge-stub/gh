@@ -20,6 +20,7 @@ here touches the network, ever.
 import atexit
 import fcntl
 import hashlib
+import io
 import json
 import os
 import re
@@ -46,27 +47,35 @@ SANDBOX_GIT = ["git"] + (["-C", os.environ["FORGE_REPO"]] if os.environ.get("FOR
 # both read the state, then both wrote it, lost one write and left the
 # longer file's tail behind the shorter one (`Extra data`, the checker's
 # crash). An invocation holds an exclusive lock on the state dir from its
-# read to its exit, so a read-modify-write is one step; the write itself
-# lands by rename, so no reader ever sees half a file. Every body the
-# call names is read before the lock is asked for — `-`, and any path, for
-# a path may be a pipe too (`/dev/stdin`, a FIFO, `<(…)`; codex, PR #550):
-# `gh … | gh … --body-file -` must not hold the lock while it waits on the
-# left side, which waits for the lock.
+# read of the state to its journal write, so a read-modify-write is one
+# step; the write itself lands by rename, so no reader ever sees half a
+# file. Nothing under the lock touches a pipe (codex, PR #550) — a stub
+# call up or down the pipeline may be waiting for the lock:
+#   - every body the call names is read BEFORE the lock (`read_early`): `-`
+#     and any path, for a path may be a pipe too (`/dev/stdin`, a FIFO,
+#     `<(…)`); `read_body_file` only hands out what was read then;
+#   - stdout and stderr are buffers while the lock is held, written out
+#     AFTER it is released (`finish`): a consumer that calls the stub before
+#     it drains the pipe (`gh … | while read …; do gh …; done`) no longer
+#     waits on a producer that waits on the consumer;
+#   - every child (git, jq) runs with its output captured, and with
+#     /dev/null for standard input.
 BODIES = {}
 LOCK = {}
 
 
 def read_early():
-    """Each file a body flag names (`--body-file`/`-F <path>`, `--input
-    <path>`, `-F key=@<path>`), read once, by the path as typed. One that
-    does not open is left for read_body_file to report."""
+    """Each file a body flag may name (`--body-file`/`-F <path>`, `--input
+    <path>`, `-F key=@<path>`), read once, by the path as typed; None for
+    one that does not open, which read_body_file reports."""
     argv = sys.argv[1:]
-    for a, v in zip(argv, argv[1:]):
-        if a in ("-F", "--field") and "=" in v:
-            path = v.split("=", 1)[1][1:] if v.split("=", 1)[1].startswith("@") else None
-        else:
-            path = v if a in ("--body-file", "-F", "--input") else None
-        if path is None or path in BODIES:
+    paths = flag_vals(argv, "--body-file", "--input")
+    for v in flag_vals(argv, "-F", "--field"):
+        paths.append(v)     # `-F <path>` of an issue/pr command
+        if "=@" in v:
+            paths.append(v.split("=", 1)[1][1:])
+    for path in paths:
+        if path in BODIES:
             continue
         try:
             if path == "-":
@@ -75,15 +84,31 @@ def read_early():
                 with open(path, encoding="utf-8") as f:
                     BODIES[path] = f.read()
         except (OSError, ValueError):
-            pass
+            BODIES[path] = None
 
 
 def load():
     read_early()
-    LOCK["fd"] = os.open(STATE_DIR, os.O_RDONLY)    # held until the process exits
+    os.dup2(os.open(os.devnull, os.O_RDONLY), 0)    # no child inherits the caller's pipe
+    LOCK["fd"] = os.open(STATE_DIR, os.O_RDONLY)
     fcntl.flock(LOCK["fd"], fcntl.LOCK_EX)
+    LOCK["streams"] = (sys.stdout, sys.stderr)
+    sys.stdout, sys.stderr = io.StringIO(), io.StringIO()
     with open(STATE, encoding="utf-8") as f:
         return json.load(f)
+
+
+def finish():
+    """The process's end, whatever route or exit led here: the journal is
+    written, the lock released, and only then what the call printed."""
+    flush_journal()
+    if "fd" not in LOCK:
+        return
+    os.close(LOCK.pop("fd"))
+    for real, buf in zip(LOCK["streams"], (sys.stdout, sys.stderr)):
+        real.write(buf.getvalue())
+        real.flush()
+    sys.stdout, sys.stderr = LOCK["streams"]
 
 
 def save(st):
@@ -193,7 +218,7 @@ def flush_journal():
     PENDING.clear()
 
 
-atexit.register(flush_journal)
+atexit.register(finish)
 
 
 def annotate_last(**kw):
@@ -209,20 +234,13 @@ def read_body_file(path, origin="file"):
     """Contents behind gh's file conventions; `-` reads stdin. A missing
     file is journaled as its own condition and errors like the real CLI —
     never silently an empty body."""
-    if path == "-":
-        BODY_ORIGIN["origin"] = "stdin"
-        return BODIES[path] if path in BODIES else sys.stdin.read()
-    try:
-        if path in BODIES:     # read before the lock (read_early)
-            BODY_ORIGIN["origin"] = origin
-            return BODIES[path]
-        with open(path, encoding="utf-8") as f:
-            BODY_ORIGIN["origin"] = origin
-            return f.read()
-    except OSError:
+    text = BODIES.get(path)     # read before the lock (read_early), never here
+    if text is None:
         journal("body-file-missing", path=path)
         sys.stderr.write("forge-stub: could not read body file: %s\n" % path)
         sys.exit(1)
+    BODY_ORIGIN["origin"] = "stdin" if path == "-" else origin
+    return text
 
 
 def body_arg(argv):
