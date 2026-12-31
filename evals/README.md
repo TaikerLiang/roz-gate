@@ -36,6 +36,9 @@ that actually shipped (version annotated in the case's header) or a
 preventive check on the identical shape. These checks are proofs, not samples: a lint
 that reports "no occurrence" has enumerated the space.
 
+For research campaigns that use these instruments to compare and improve
+Roz Gate variants, see [experimental versioning](experimental-versioning.md).
+
 ## What a green run proves — and what it does not
 
 **Every case in this ledger derives from defects observed in one
