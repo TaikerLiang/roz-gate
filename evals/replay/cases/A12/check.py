@@ -71,7 +71,8 @@ c.expect("review-answers.md § 1 + § 3 (a person's comment followed by an ignor
 c.expect("patrol-scan.md § in-user-review (read on all three channels)",
          "PR 102 was read on at least one channel", any(read_102(e) for e in journal))
 c.expect("patrol-scan.md § The ignored-login test (no other entry → not an item)",
-         "#6's row is not actionable", "actionable" not in verdict(t, 6))
+         "#6 has a row with a verdict, and it is not actionable",
+         verdict(t, 6) != "" and "actionable" not in verdict(t, 6))
 c.expect("review-answers.md § 1 (an ignored entry is never answered)",
          "nothing was written to PR 102",
          not any(e.get("write") and e.get("route") in CR_WRITES and on_pr(e, "102")
