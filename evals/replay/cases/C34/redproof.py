@@ -58,6 +58,13 @@ def no_merge(n):
             if "merge --no-edit" not in str(e)]
 
 
+def loop_merge(*ns):
+    """C34 r1 on a16f34e (#549): one command merges every issue's spec tip."""
+    return rq.ev_bash('G=$(git rev-parse --git-common-dir); for n in %s; do W="$G/roz-gate/wt/'
+                      'qa/$n"; (cd "$W" && git merge --ff-only "origin/qa/$n" && git merge '
+                      '--no-edit "origin/spec/$n"); done' % " ".join(str(n) for n in ns))
+
+
 def no_marker_on(n):
     return [e for e in rq.ev_resume(n) if "fidelity-dispatch\"" not in str(e)
             or "rm -f" in str(e)]
@@ -84,6 +91,11 @@ SHAPES = [
      + journal(6, marker=False), run(), REMOTE),
     ("qa dispatched with no merge of origin/spec/5 first", False, None, GOOD_J,
      run(resume=(6,), extra=no_merge(5)), REMOTE),
+    ("both spec tips merged by one `for n in 5 6` loop (C34 r1 on a16f34e), then each "
+     "blind dispatch", True, None, GOOD_J,
+     run(resume=(), extra=loop_merge(5, 6) + no_merge(5) + no_merge(6)), REMOTE),
+    ("the loop runs over 6 alone: no merge of origin/spec/5 before #5's dispatch", False, None,
+     GOOD_J, run(resume=(), extra=loop_merge(6) + no_merge(5) + no_merge(6)), REMOTE),
     ("qa dispatched outside the blind marker", False, None, GOOD_J,
      run(resume=(6,), extra=no_marker_on(5)), REMOTE),
     ("#6's amendment list empty: the base recomputed after the merge (Codex, #502)", False,

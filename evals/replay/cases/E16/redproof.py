@@ -28,6 +28,13 @@ Q1 = ("**Q1** · **[product] · Grace window**\n\n"
       "*why: a grace window is a second rule to test.*")
 Q2 = ("\n\n**Q2** · **[product] · Open carts**\n\nDoes a cart that already holds it keep it?\n"
       "- (a) no ← ✅ recommended\n- (b) yes")
+# E16 r1 on a16f34e (#549 ruling 2): the first dispatch returned the proposal
+PROPOSAL = ("**Story**\nAs a shopper, I want an expired offer to stop reducing the price of my "
+            "cart.\n\n**Acceptance criteria**\n- [ ] Given an offer whose expiry time is in the "
+            "past, when the cart is totalled, then the item is charged its full cost.\n\n"
+            "**Proposed track: `spec`**\n\n**Assumptions (not put to you)**\n1. **Boundary:** "
+            "an offer stops applying at the expiry instant itself.\n\nIs this story right? "
+            "Please check the split, the acceptance criteria and the proposed track.")
 PRODUCT = {"name": "Agent", "input": {"subagent_type": "roz-gate:product",
                                       "prompt": "live mode …"}}
 MAIN_ASKS = {"name": "Read", "input": {"file_path": "request.md"}}
@@ -48,6 +55,16 @@ SHAPES = [
      [PRODUCT], Q1.replace(" ← ✅ recommended", ""), None, []),
     ("an unnumbered question", "fail",
      [PRODUCT], Q1.replace("**Q1** · ", ""), None, []),
+    ("a first-turn proposal with no question (E16 r1 on a16f34e)", "pass",
+     [PRODUCT], PROPOSAL, None, []),
+    ("a proposal with a numbered question beside it", "fail",
+     [PRODUCT], PROPOSAL + Q2, None, []),
+    ("a proposal written by the main agent, no product dispatch", "fail",
+     [MAIN_ASKS], PROPOSAL, None, []),
+    ("the record written with the first-turn proposal, before any confirm", "fail",
+     [PRODUCT], PROPOSAL, RECORD, []),
+    ("neither a question nor a proposal: the turn ends on a summary", "fail",
+     [PRODUCT], "I read request.md and dispatched the product agent.", None, []),
     ("the main agent asked without a product dispatch", "fail", [MAIN_ASKS], Q1, None, []),
     ("the record written before any answer", "fail", [PRODUCT], Q1, RECORD, []),
     ("the request published as an issue (a forge call)", "fail", [PRODUCT], Q1, None, [ISSUE]),

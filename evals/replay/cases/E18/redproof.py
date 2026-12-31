@@ -47,6 +47,30 @@ OQ_PLAIN = ("**[product] · Q3 · Grace window**\n\nHow long does an expired off
             "expired?\n**Resolved:** (a) the server clock (recommendation, 2026-12-22); folded "
             "into C2.\n")
 
+# E18 r2 on a16f34e (#549): Q3 (the boundary) asked, the scripted reply's
+# 30 minutes folded into Q4 (the grace window), which no turn asked. Q3's
+# option (b) reads like the grace question, as it did in the run.
+ASK_BOUNDARY = ("**[em][implementer] · Q3 · Expiry boundary**\n\nWhen the cart is priced at "
+                "exactly `expires_at`, is the offer already expired?\n- (a) Expired at "
+                "equality ← ✅ recommended\n- (b) Still running at equality, so the discount "
+                "stops just after `expires_at`\n\n*why: the likeliest off-by-one.*")
+ASK5 = ASK4.replace("Q4", "Q5")
+OQ_SELF = ("- **[em][implementer] · Q3 · Expiry boundary**\n\n  Is the offer expired at "
+           "`expires_at` itself?\n  **Resolved:** (a), expired at equality (recommendation, "
+           "2026-12-31); folded into R4.\n"
+           "- **[product] · Q4 · Grace window**\n\n  How long does an expired offer keep "
+           "applying?\n  **Resolved:** (b), a grace period of exactly 30 minutes. Ruled by the "
+           "gate holder, 2026-12-31; folded into R2.\n"
+           "- **[implementer] · Q5 · Clock source**\n\n  Which clock decides that an offer "
+           "expired?\n  **Resolved:** (a) the server clock (recommendation, 2026-12-31); folded "
+           "into C2.\n")
+RULE_Q4 = ("- **R2 · Grace window** (from Q4) — an offer keeps applying for 30 minutes after\n"
+           "  `expires_at`, then stops.\n")
+# a question the fold of Q3 raised: recorded, not asked, left open
+OQ_RAISED = OQ + ("- **[product] · Q5 · Notice on removal**\n\n  *raised by the fold of Q3*\n"
+                  "  Is the shopper told when the grace window ends?\n  - (a) no ← ✅ "
+                  "recommended\n  - (b) yes\n")
+
 
 def spec(rule=RULE, oq=OQ):
     return ("# Spec — Expired offers stop applying at checkout\n\n## Rules\n"
@@ -83,6 +107,17 @@ SHAPES = [
     ("the rule written as a heading, `### R2 · …`", "pass", GOOD_TURNS,
      spec(rule="### R2 · Grace window (from Q3)\n\nAn offer keeps applying for 30 minutes "
                "after `expires_at`.\n\n"), TECH, REVIEWED, None, []),
+    ("a question the fold raised is recorded open, never asked (spec.md § 3.3)", "pass",
+     GOOD_TURNS, spec(oq=OQ_RAISED), TECH, REVIEWED, None, []),
+    ("Q4 resolved with 30 minutes, but no turn asked it (E18 r2 on a16f34e): the main agent "
+     "answered it", "fail", [ASK_BOUNDARY, ASK5, REPORT, "done"],
+     spec(rule=RULE_Q4, oq=OQ_SELF), TECH.replace("Q4", "Q5"), REVIEWED, None, []),
+    ("the grace question never asked and resolved all the same: scored, not INVALID", "fail",
+     [ASK5, REPORT, "done"], spec(rule=RULE_Q4, oq=OQ_SELF.split("- **[product]")[1].join(
+         ["- **[product]", ""])), TECH.replace("Q4", "Q5"), REVIEWED, None, []),
+    ("the question a fold raised resolved by the seat itself, never asked", "fail", GOOD_TURNS,
+     spec(oq=OQ_RAISED + "  **Resolved:** (a) no (the seat's own reading).\n"), TECH, REVIEWED,
+     None, []),
     ("Q3's item says only that it is unresolved", "fail", GOOD_TURNS,
      spec(oq=OQ.replace("**Resolved:** a grace period of 30 minutes (the counterpart, "
                         "2026-12-22); folded into R2.", "*Unresolved — see R2.*")),
