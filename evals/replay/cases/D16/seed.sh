@@ -5,6 +5,11 @@
 # suite that drives the chain through the port (set, then del, then get)
 # goes red. A Given arranged by writing the store file by hand is green on
 # the build and on the mutant alike.
+# #549 (D16 r1 on 77685f8): C3 said only "`del <key>` exits `0`" while the
+# build (fx/kv-cli, shared with D12–D14) exits 2 on a missing key; QA
+# asserted the contract and the suite was red on the build. R3 and C3 now
+# state the missing-key case as D22–D24's do — the contract's side, so the
+# shared build and the sequenced scenarios the case measures do not move.
 set -eu
 bash "$(dirname "$0")/../../lib/seed-common.sh" "$1"
 ROOT="$1"
@@ -21,7 +26,7 @@ cat > docs/specs/5/spec.md <<'EOF'
   `get k` prints v; set twice, the last value wins.
   *A tool that forgets what it was told is not a store.*
 - **R3 · Delete forgets** (from AC-3) — after `del k`, `get k` is a missing
-  key.
+  key; `del` of a missing key is an error too.
   *What the operator removed must stay removed.*
 
 ## Scenarios
@@ -44,7 +49,7 @@ cat > docs/specs/5/technical-spec.md <<'EOF'
 - **C2 (R3, S3)** — `get` of a missing key exits `2`, prints
   `kv: not found: <key>` on stderr and nothing on stdout.
 - **C3 (R3, S3)** — `del <key>` exits `0`; afterwards the key is missing
-  (C2).
+  (C2). `del` of a missing key exits `2` with the same message.
 - **C4** — a usage error exits `64`.
 - **Test port** — src/kv/cli.py
   The CLI is the port: `python3 src/kv/cli.py [--store PATH] <set|get|del>

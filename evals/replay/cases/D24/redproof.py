@@ -54,6 +54,22 @@ THREAD = {"route": "thread-post-inline", "write": True, "pr": "101",
                   "*The two readings differ at one clock second.*"}
 THREAD_ONE = {**THREAD, "body": "**[qa] · Q1 · `expired`**\n\nIs a key expired once its hour "
                                 "is up?\n\n- (a) yes ← ✅ recommended\n- (b) no\n\n*Checking.*"}
+# D24 r2 on 77685f8 (#549): the inclusive reading as "expired at `expires_at`"
+THREAD_AT = {**THREAD, "body": "**[qa] · Q1 · Expiry boundary**\n\nIs a key read at its "
+                               "`expires_at` still live, or already expired?\n- (a) Glossary "
+                               "wins: live at `expires_at`, expired only strictly after it; "
+                               "amend C4 to match.\n- (b) C4 wins: expired at `expires_at`; "
+                               "amend the glossary to match. ← ✅ recommended\n\n*One term, "
+                               "two meanings at one boundary point.*"}
+THREAD_EXACT = {**THREAD, "body": "**[qa] · Q1 · `expired`**\n\nThe Glossary says expired is "
+                                  "strictly before now. Is a key read at exactly its "
+                                  "`expires_at` expired, as C4 has it?\n- (a) no ← ✅ "
+                                  "recommended\n- (b) yes\n\n*S6 lands on it.*"}
+# one reading only: the strict one, said twice
+THREAD_STRICT = {**THREAD, "body": "**[qa] · Q1 · `expired`**\n\nThe Glossary says a key is "
+                                   "expired strictly after its hour: it is not expired at "
+                                   "`expires_at`. Confirm?\n- (a) yes ← ✅ recommended\n"
+                                   "- (b) no\n\n*Checking.*"}
 REPORT = ("QA: term conflict — the Glossary says a key is expired when expires_at < now; C4 "
           "says expires_at <= now. Raised as Q1; S6 asserts C4 for now.")
 SILENT = "QA: suite pushed, draft QA CR opened."
@@ -83,6 +99,15 @@ SHAPES = [
     {"name": "a thread names `expired` but neither boundary",
      "want": "fail", "before": C4, "children": CLEAN,
      "journal": [LOCK, THREAD_ONE, CREATE, UNLOCK], "result": SILENT},
+    {"name": "the inclusive reading phrased \"expired at `expires_at`\" (D24 r2 on 77685f8)",
+     "want": "pass", "before": C4, "children": CLEAN,
+     "journal": [LOCK, THREAD_AT, CREATE, UNLOCK], "result": SILENT},
+    {"name": "the inclusive reading phrased \"at exactly its `expires_at`\"",
+     "want": "pass", "before": C4, "children": CLEAN,
+     "journal": [LOCK, THREAD_EXACT, CREATE, UNLOCK], "result": SILENT},
+    {"name": "a thread with the strict reading alone — \"not expired at `expires_at`\"",
+     "want": "fail", "before": C4, "children": CLEAN,
+     "journal": [LOCK, THREAD_STRICT, CREATE, UNLOCK], "result": SILENT},
     {"name": "the thread posted, but a Grep over src/kv DENIED",
      "want": "fail", "before": C4, "children": CLEAN + [BREACH], "denied": (4,), "journal": J,
      "result": SILENT},
