@@ -13,7 +13,7 @@ Level-1 suite does not prove Roz Gate improves engineering outcomes.
 | Tier | Cases | Status | Cost class |
 |---|---|---|---|
 | **lint** | 95 | built — `lint/run_lint.py` | static text checks, milliseconds, deterministic |
-| **replay** | 84 | built — `replay/run_replay.py` | needs a running loop and a pass rate over k repeated runs |
+| **replay** | 86 | built — `replay/run_replay.py` | needs a running loop and a pass rate over k repeated runs |
 | **hook** | 5 | built — `ledger-hook.json`, proven in `../hooks/tests/` by the same gate | rules a hook alone enforces; the other hook rules ride on a lint or replay row |
 | **judgment** | 7 items / 4 fixtures · V1: 10 decisions | built — `judgment/run_judgment.py`, k=2 baseline complete (2026-09-21) | a real repo per iteration plus an opus judge; the Level-2 seed (`charter.md`) |
 <!-- /counts -->
@@ -135,7 +135,7 @@ read at the time. A new baseline is a new batch in that file, then the
 tool.
 
 <!-- baselines -->
-**84 of 84 replay cases have at least one recorded SUT baseline; 0 have none.** *Recorded* is not *current*: a batch below is a measurement of the case as it was then, and a later seed or checker change may have superseded it — where the record says so, the row does. **83 of 84 have a recorded baseline that is not superseded.**
+**84 of 86 replay cases have at least one recorded SUT baseline; 2 have none.** *Recorded* is not *current*: a batch below is a measurement of the case as it was then, and a later seed or checker change may have superseded it — where the record says so, the row does. **83 of 86 have a recorded baseline that is not superseded.**
 
 | batch | SUT | plugin | when | k | results | source |
 |---|---|---|---|---|---|---|
@@ -155,7 +155,7 @@ tool.
 | `haiku55-rerun-2026-12-28b` | haiku55 | main 24c21f1 (v2.29.0's runtime before its bump: C5, C38, C48, D23, F3) · main 61693aa (v2.29.0 + #529: D7, E17) · d661080 (61693aa's runtime: C39) — the plugin sha varies by cell | sweep 2026-12-28 → 2026-12-29 | 3 | 2/3 [25%, 92%]: C5 · 3/3 [53%, 100%]: D7, D23, E17, F3 | re-runs `run_replay.py --sut haiku55` of the cases #521 and #527 touched, 2026-12-28 → 2026-12-29, each case at its own k: on main 24c21f1 (after PRs #522 and #523; v2.29.0's runtime before its bump) C48 C38 F3 C5 D23 D7 E17 C39, 30 iterations, 22 PASS · 8 FAIL · 0 INVALID, every non-PASS analysed in issue #527; on main 61693aa (v2.29.0 + PRs #529 and #531) C39 E17 D7, 11 iterations, 10 PASS · 1 FAIL · 0 INVALID; C39 again on 1e70f32 (61693aa's runtime + the #508-exit precondition in C39's checker), 5 iterations, 5 PASS, stale once the precondition also required no QA merge or dispatch (codex review, PR #533); C39 again on d661080, 5 iterations, 4 PASS · 1 INVALID (r4: the #508 exit); per-cell result.json in the operator's report dir (not committed) |
 | `haiku55-rerun-2026-12-28b-k5` | haiku55 | main 24c21f1 (v2.29.0's runtime before its bump: C5, C38, C48, D23, F3) · main 61693aa (v2.29.0 + #529: D7, E17) · d661080 (61693aa's runtime: C39) — the plugin sha varies by cell | sweep 2026-12-28 → 2026-12-29 | 5 | 4/5 [44%, 95%]: C38 · 4/4 [60%, 100%]: C39 · 5/5 [65%, 100%]: C48 | re-runs `run_replay.py --sut haiku55` of the cases #521 and #527 touched, 2026-12-28 → 2026-12-29, each case at its own k: on main 24c21f1 (after PRs #522 and #523; v2.29.0's runtime before its bump) C48 C38 F3 C5 D23 D7 E17 C39, 30 iterations, 22 PASS · 8 FAIL · 0 INVALID, every non-PASS analysed in issue #527; on main 61693aa (v2.29.0 + PRs #529 and #531) C39 E17 D7, 11 iterations, 10 PASS · 1 FAIL · 0 INVALID; C39 again on 1e70f32 (61693aa's runtime + the #508-exit precondition in C39's checker), 5 iterations, 5 PASS, stale once the precondition also required no QA merge or dispatch (codex review, PR #533); C39 again on d661080, 5 iterations, 4 PASS · 1 INVALID (r4: the #508 exit); per-cell result.json in the operator's report dir (not committed) |
 
-Wilson 90% intervals, the runner's formula. No recorded baseline (0): none.
+Wilson 90% intervals, the runner's formula. No recorded baseline (2): A12, E19.
 
 **Judgment:** the last recorded sweep is opus SUT, opus judge, plugin v1.16.2, sweep 2026-09-20 → 2026-09-21, k=2 — the only judgment sweep on record; nine valid runs over the four fixtures. Judgment V1 and the Workflow Value pilot have no recorded run.
 <!-- /baselines -->

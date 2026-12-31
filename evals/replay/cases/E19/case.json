@@ -1,0 +1,8 @@
+{
+  "ledger": "E19 · A comment by a login on `review_ignore_logins` is never a ruling",
+  "tier": "replay + lint (#547)",
+  "ledger_text": "\"Config `review_ignore_logins: review-bot`; spec-answers on two threads and one top-level comment. T2 (the question, paul's answer, then a `review-bot` comment) is folded into `technical-spec.md`, replied `✅ [` and resolved. T1 (the question, answered only by `review-bot`) stays unresolved with no reply and Q1 carries no `**Resolved:**`; `review-bot`'s top-level amendment gets no `✅ [` reply and no document says `refund`; labels end `in-spec-review` alone.\" (any text that opened with no agent marker was a human answer: a review bot's reply to a question was folded into the spec as the holder's ruling — #547)",
+  "prompt": "/roz-gate:spec-answers 5",
+  "k": 5,
+  "timeout": 1200
+}
