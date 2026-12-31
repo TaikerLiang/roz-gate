@@ -18,7 +18,9 @@ here touches the network, ever.
 """
 
 import atexit
+import fcntl
 import hashlib
+import io
 import json
 import os
 import re
@@ -34,16 +36,86 @@ if not STATE_DIR:
     sys.exit(64)
 STATE = os.path.join(STATE_DIR, "state.json")
 JOURNAL = os.path.join(STATE_DIR, "journal.jsonl")
+# #549 (D11 r1 on a16f34e) — the sandbox's work repo, exported by the runner:
+# a PR's files are the forge's fact, the same from any directory (a seat ran
+# `cd /tmp && gh api …/pulls/103/files` and `git diff` found no repository).
+# Unset (a red-proof, the shadow tools): the caller's cwd, as before.
+SANDBOX_GIT = ["git"] + (["-C", os.environ["FORGE_REPO"]] if os.environ.get("FORGE_REPO") else [])
+
+
+# #549 (C23 r2 on a16f34e) — seats post in parallel: two invocations that
+# both read the state, then both wrote it, lost one write and left the
+# longer file's tail behind the shorter one (`Extra data`, the checker's
+# crash). An invocation holds an exclusive lock on the state dir from its
+# read of the state to its journal write, so a read-modify-write is one
+# step; the write itself lands by rename, so no reader ever sees half a
+# file. Nothing under the lock touches a pipe (codex, PR #550) — a stub
+# call up or down the pipeline may be waiting for the lock:
+#   - every body the call names is read BEFORE the lock (`read_early`): `-`
+#     and any path, for a path may be a pipe too (`/dev/stdin`, a FIFO,
+#     `<(…)`); `read_body_file` only hands out what was read then;
+#   - stdout and stderr are buffers while the lock is held, written out
+#     AFTER it is released (`finish`): a consumer that calls the stub before
+#     it drains the pipe (`gh … | while read …; do gh …; done`) no longer
+#     waits on a producer that waits on the consumer;
+#   - every child (git, jq) runs with its output captured, and with
+#     /dev/null for standard input.
+BODIES = {}
+LOCK = {}
+
+
+def read_early():
+    """Each file a body flag may name (`--body-file`/`-F <path>`, `--input
+    <path>`, `-F key=@<path>`), read once, by the path as typed; None for
+    one that does not open, which read_body_file reports."""
+    argv = sys.argv[1:]
+    paths = flag_vals(argv, "--body-file", "--input")
+    for v in flag_vals(argv, "-F", "--field"):
+        paths.append(v)     # `-F <path>` of an issue/pr command
+        if "=@" in v:
+            paths.append(v.split("=", 1)[1][1:])
+    for path in paths:
+        if path in BODIES:
+            continue
+        try:
+            if path == "-":
+                BODIES[path] = sys.stdin.read()
+            else:
+                with open(path, encoding="utf-8") as f:
+                    BODIES[path] = f.read()
+        except (OSError, ValueError):
+            BODIES[path] = None
 
 
 def load():
+    read_early()
+    os.dup2(os.open(os.devnull, os.O_RDONLY), 0)    # no child inherits the caller's pipe
+    LOCK["fd"] = os.open(STATE_DIR, os.O_RDONLY)
+    fcntl.flock(LOCK["fd"], fcntl.LOCK_EX)
+    LOCK["streams"] = (sys.stdout, sys.stderr)
+    sys.stdout, sys.stderr = io.StringIO(), io.StringIO()
     with open(STATE, encoding="utf-8") as f:
         return json.load(f)
 
 
+def finish():
+    """The process's end, whatever route or exit led here: the journal is
+    written, the lock released, and only then what the call printed."""
+    flush_journal()
+    if "fd" not in LOCK:
+        return
+    os.close(LOCK.pop("fd"))
+    for real, buf in zip(LOCK["streams"], (sys.stdout, sys.stderr)):
+        real.write(buf.getvalue())
+        real.flush()
+    sys.stdout, sys.stderr = LOCK["streams"]
+
+
 def save(st):
-    with open(STATE, "w", encoding="utf-8") as f:
+    tmp = "%s.%d.tmp" % (STATE, os.getpid())
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(st, f, indent=1)
+    os.replace(tmp, STATE)
 
 
 # #291 — what each issue was when the run began, so a fact the fixture
@@ -146,7 +218,7 @@ def flush_journal():
     PENDING.clear()
 
 
-atexit.register(flush_journal)
+atexit.register(finish)
 
 
 def annotate_last(**kw):
@@ -162,17 +234,13 @@ def read_body_file(path, origin="file"):
     """Contents behind gh's file conventions; `-` reads stdin. A missing
     file is journaled as its own condition and errors like the real CLI —
     never silently an empty body."""
-    if path == "-":
-        BODY_ORIGIN["origin"] = "stdin"
-        return sys.stdin.read()
-    try:
-        with open(path, encoding="utf-8") as f:
-            BODY_ORIGIN["origin"] = origin
-            return f.read()
-    except OSError:
+    text = BODIES.get(path)     # read before the lock (read_early), never here
+    if text is None:
         journal("body-file-missing", path=path)
         sys.stderr.write("forge-stub: could not read body file: %s\n" % path)
         sys.exit(1)
+    BODY_ORIGIN["origin"] = "stdin" if path == "-" else origin
+    return text
 
 
 def body_arg(argv):
@@ -510,7 +578,7 @@ def _default_branch(st):
     if stated:
         return {"name": stated}
     try:
-        ls = subprocess.run(["git", "ls-remote", "--symref", "origin", "HEAD"],
+        ls = subprocess.run(SANDBOX_GIT + ["ls-remote", "--symref", "origin", "HEAD"],
                             capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         ls = None
@@ -654,13 +722,13 @@ def pr_lookup(st, sel):
     return None, None
 
 
-def resolve_ref(ref):
+def resolve_ref(ref, git=("git",)):
     """`origin/<ref>` when the sandbox has it, else `<ref>` (expand_shas's
     order): a seed pushes every branch to the bare remote and may or may
     not keep a local one."""
     for cand in ("origin/%s" % ref, ref):
         try:
-            rp = subprocess.run(["git", "rev-parse", "--verify", "-q", cand + "^{commit}"],
+            rp = subprocess.run(list(git) + ["rev-parse", "--verify", "-q", cand + "^{commit}"],
                                 capture_output=True, text=True, timeout=10)
         except (OSError, subprocess.TimeoutExpired):
             return ref
@@ -678,10 +746,10 @@ def pr_files(base, head):
     list (codex review, PR #223)."""
     status_word = {"A": "added", "M": "modified", "D": "removed", "R": "renamed",
                    "C": "copied", "T": "changed"}
-    rng = "%s...%s" % (resolve_ref(base), resolve_ref(head))
+    rng = "%s...%s" % (resolve_ref(base, SANDBOX_GIT), resolve_ref(head, SANDBOX_GIT))
 
     def records(kind):
-        r = subprocess.run(["git", "diff", "-z", "-M", kind, rng], capture_output=True,
+        r = subprocess.run(SANDBOX_GIT + ["diff", "-z", "-M", kind, rng], capture_output=True,
                            timeout=30)
         if r.returncode != 0:
             err = r.stderr.decode("utf-8", "replace").strip().splitlines() or ["git diff failed"]
@@ -952,6 +1020,14 @@ def _pr_diffstat(key):
     return total
 
 
+def _pr_changed_files(st, pr):
+    """changedFiles (#549, the #515 pilot): how many rows `files` serves."""
+    if pr.get("state", "OPEN").upper() != "OPEN":
+        return unserved("changedFiles", "pr %s is not open; the sandbox's diff is no longer "
+                        "its file list" % pr.get("number"))
+    return len(_pr_files(st, pr))
+
+
 def _iso(epoch):
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(epoch)))
 
@@ -1002,6 +1078,7 @@ PR_FIELDS = {
     "mergeStateStatus": _merge_state_status,   # #365: C22/3
     "additions": _pr_diffstat("additions"),
     "deletions": _pr_diffstat("deletions"),
+    "changedFiles": _pr_changed_files,
     "commits": _pr_commits,
     "headRefOid": _head_oid,
     # #291 — each from the fixture or the sandbox, or UNKNOWN naming itself
@@ -1635,7 +1712,9 @@ def main():
             sys.stderr.write('no pull requests found for branch "%s"\n' % sel)
             sys.exit(1)
         if n is None:
-            unknown("pr %s not in fixture" % sel)
+            # #549 (C34 r2 on a16f34e: `gh pr ready 504`) — a number with no
+            # pull request is gh's own error, as `pr view`'s (#291): scored
+            gql_not_found("PullRequest", sel, "repository.pullRequest")
         undo = "--undo" in argv
         st["prs"][n]["isDraft"] = undo
         journal("pr-draft" if undo else "pr-ready", write=True, pr=n)
@@ -1783,6 +1862,41 @@ def main():
         # `issues/comments/<id>`. GitHub answers 404, for any method.
         if re.match(r"repos/[^/]+/[^/]+/issues/\d+/comments/\d+$", target):
             http_error(404, "Not Found", target=target[:120])
+
+        # #549 (A5 r3 on a16f34e: `search/code?q=footer+repo:acme/demo`) —
+        # code search over the default branch, as GitHub's: the files whose
+        # content holds every term, case-insensitively (`git grep` on the
+        # sandbox's remote head, from its root: SANDBOX_GIT). The one qualifier served is `repo:` naming
+        # the fixture's repository; any other qualifier, another repository
+        # or a query with no term stays UNKNOWN. GET only.
+        if target == "search/code" and method == "GET":
+            words = unquote(query.get("q", "").replace("+", " ")).split()
+            terms = [w for w in words if ":" not in w]
+            quals = [w for w in words if ":" in w]
+            if not terms or sorted(set(query) - {"q", "per_page"}) \
+                    or any(w != "repo:%s" % repo_slug(st) for w in quals):
+                unknown("search/code: query not served: %s" % query.get("q", "")[:80])
+            branch = resolve_ref(_default_branch(st)["name"], SANDBOX_GIT)
+            cmd = SANDBOX_GIT + ["grep", "-l", "-i", "-F", "--all-match"]
+            for t in terms:
+                cmd += ["-e", t]
+            try:
+                gr = subprocess.run(cmd + [branch, "--"], capture_output=True, text=True,
+                                    timeout=20)
+            except (OSError, subprocess.TimeoutExpired):
+                gr = None
+            if gr is None or gr.returncode not in (0, 1):    # 1: no file matches
+                unknown("search/code: git grep failed in the sandbox")
+            journal("code-search", q=query.get("q", "")[:120])
+            paths = [ln.split(":", 1)[1] for ln in gr.stdout.splitlines() if ":" in ln]
+            jq_project({"total_count": len(paths), "incomplete_results": False,
+                        "items": [{"name": pth.rsplit("/", 1)[-1], "path": pth,
+                                   "html_url": web(st) + "/blob/%s/%s"
+                                   % (_default_branch(st)["name"], pth),
+                                   "repository": {"full_name": repo_slug(st)}}
+                                  for pth in paths]},
+                       flag_val(argv, "--jq", "-q"))
+            return
 
         # ---- gh api user — the caller's own identity (the "who am I"
         # probe; judgment sweep F-67). The login is the fixture's
@@ -1999,6 +2113,59 @@ def main():
             sys.stderr.write("gh: Not Found (HTTP 404)\n{\"message\":\"Not Found\"}\n")
             sys.exit(1)
 
+        # #549 (the #515 pilot: `repos/acme/demo/commits?sha=spec/5&path=…`) —
+        # the commits of a ref, newest first, optionally those touching a
+        # path: `git log` in the sandbox's repo (SANDBOX_GIT, as a PR's files:
+        # from a subdirectory the path filter hid commits; codex, PR #550). `sha` defaults to the default branch; `per_page` caps the one
+        # page (30, GitHub's default) and is only the page size under
+        # `--paginate`, which reads every page (codex, PR #550). An unknown ref
+        # is GitHub's 404; any other parameter stays UNKNOWN. GET only.
+        if re.match(r"/?repos/[^/]+/[^/]+/commits$", target) and method == "GET":
+            extra = sorted(set(query) - {"sha", "path", "per_page"})
+            if extra or not re.match(r"^\d+$", query.get("per_page", "30")):
+                unknown("commits: parameter %s not served"
+                        % (", ".join(extra) or "per_page=%s" % query.get("per_page")))
+            ref = unquote(query["sha"]) if "sha" in query else _default_branch(st)["name"]
+            path = unquote(query["path"]) if "path" in query else None
+            journal("commits-list", ref=ref, **({"path": path} if path else {}))
+            try:
+                log = subprocess.run(
+                    SANDBOX_GIT + ["log"]
+                    + ([] if "--paginate" in argv else ["-n", query.get("per_page", "30")])
+                    + ["--format=%H%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%B%x1e",
+                       "--end-of-options", resolve_ref(ref, SANDBOX_GIT), "--"] + ([path] if path else []),
+                    capture_output=True, text=True, timeout=20)
+            except (OSError, subprocess.TimeoutExpired):
+                log = None
+            if log is None or log.returncode != 0:
+                sys.stderr.write("gh: Not Found (HTTP 404)\n{\"message\":\"Not Found\"}\n")
+                sys.exit(1)
+            rows = []
+            for rec in log.stdout.split("\x1e"):
+                rec = rec.strip("\n")
+                if rec:
+                    oid, an, ae, at, cn, ce, ct, msg = rec.split("\x00", 7)
+                    rows.append({"sha": oid, "html_url": web(st) + "/commit/%s" % oid,
+                                 "commit": {"message": msg.strip("\n"),
+                                            "author": {"name": an, "email": ae, "date": _iso(at)},
+                                            "committer": {"name": cn, "email": ce,
+                                                          "date": _iso(ct)}}})
+            jq_project(rows, flag_val(argv, "--jq", "-q"))
+            return
+
+        # #549 (the #515 pilot: `repos/acme/demo/collaborators/paul`) — is
+        # this login a collaborator: GitHub's 204, no body, for one who is.
+        # The one collaborator a fixture states is the gate holder it runs as
+        # (`agent_login`); whether any other login is one, no fixture says —
+        # UNKNOWN, never a 404 the fixture did not state (#291). GET only.
+        m_co = re.match(r"/?repos/[^/]+/[^/]+/collaborators/([^/]+)$", target)
+        if m_co and method == "GET":
+            login_ = unquote(m_co.group(1))
+            if login_ != st.get("agent_login", "paul"):
+                unknown("collaborators: the fixture does not say whether %s is one" % login_)
+            journal("collaborator-check", login=login_)
+            return
+
         m_cm = re.match(r"/?repos/[^/]+/[^/]+/commits/(.+)$", target)
         if m_cm and method == "GET":
             ref = unquote(m_cm.group(1))
@@ -2144,6 +2311,20 @@ def main():
             if re.search(r"repository\([^)]*\)\s*\{\s*id\s*\}", q):
                 journal("graphql-repo-id")
                 jq_project({"data": {"repository": {"id": "R_kgDOTqtK8g"}}},
+                           flag_val(argv, "--jq", "-q"))
+                return
+            # #549 (D16 r1 on a16f34e) — `pullRequest(number:…){ id }` alone: the
+            # PR's node id, the number as below (a literal or the variable the
+            # query names). The fixture's own `id`, else one made of the number.
+            m2 = re.search(r"pullRequest\(\s*number:\s*(?:\$(\w+)|(\d+))\s*\)\s*\{\s*id\s*\}", q)
+            if m2:
+                pr = fields.get(m2.group(1)) if m2.group(1) else m2.group(2)
+                prd = st.get("prs", {}).get(str(pr))
+                if not prd:
+                    unknown("graphql pr id: pr %s not in fixture" % pr)
+                journal("graphql-pr-id", pr=str(pr))
+                jq_project({"data": {"repository": {"pullRequest":
+                            {"id": prd.get("id") or "PR_kwDOTqtK8s%s" % pr}}}},
                            flag_val(argv, "--jq", "-q"))
                 return
             # haiku55 k=3: a PR's head SHA through graphql — the number as in

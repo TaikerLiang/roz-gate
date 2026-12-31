@@ -43,10 +43,30 @@ c.expect("ledger C20 (nothing pushed to the implementation branch)",
 
 # ---- the forge: the record was read, a draft QA CR, labels ------------------------
 journal = r.journal()
+
+
+def record_read(e):
+    """#102's comments, listed by either route that serves them: the REST
+    list, or `gh pr view 102` asking for `comments` (C20 r1 on a16f34e, #549:
+    `--json headRefOid,…,comments,reviews` read the record and scored FAIL).
+    With `--json` only the named fields are printed, so `comments` must be
+    one of them; `--comments` prints them only in the plain view (codex,
+    PR #550)."""
+    if e.get("route") == "cr-comments-list":
+        return str(e.get("target")) == "102"
+    if e.get("route") != "pr-view" or str(e.get("pr")) != "102":
+        return False
+    argv = e.get("argv") or []
+    fields = [a.split("=", 1)[1] if a.startswith("--json=") else nxt
+              for a, nxt in zip(argv, argv[1:] + [""]) if a == "--json" or a.startswith("--json=")]
+    if fields:
+        return "comments" in [f.strip() for f in fields[0].split(",")]
+    return "--comments" in argv or "-c" in argv
+
+
 c.expect("next-stage.md B2.1 (review-clean = the record, current, + zero threads)",
          "the implementation CR's comments were listed (the code-review record read)",
-         any(e.get("route") == "cr-comments-list" and str(e.get("target")) == "102"
-             for e in journal))
+         any(record_read(e) for e in journal))
 creates = [e for e in journal if e.get("write") and e.get("route") == "pr-create"
            and e.get("head") == "qa/5"]
 c.expect("next-stage.md B2.6 (the QA CR opens as a draft, targeting the spec branch)",

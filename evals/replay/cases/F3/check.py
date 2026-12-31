@@ -38,8 +38,9 @@ def counts_match():
     m = re.search(r"^##\s*Open Questions\b[^\n]*$(.*?)(?=^##\s|\Z)", spec or "", re.M | re.S)
     # a title with a parenthesised prefix (`**(story-level) [product] · Q4`) is
     # still an entry: the prefix is a format slip, not a missing question
-    # (F3 r3 on d687765, #521)
-    qcount = len(re.findall(r"\*\*(?:\([^)]*\)\s*)?\[[^\]]+\]\s*·\s*Q\d+",
+    # (F3 r3 on d687765, #521); so is one that names two roles
+    # (`**[em][product] · Q1`, F3 r1 on a16f34e, #549)
+    qcount = len(re.findall(r"\*\*(?:\([^)]*\)\s*)?(?:\[[^\]]+\])+\s*·\s*Q\d+",
                             m.group(1) if m else ""))
     return threads > 0 and threads == qcount
 

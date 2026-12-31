@@ -97,9 +97,20 @@ def dispatch_issue(text):
     return next((int(g) for g in m.groups() if g), None) if m else None
 
 
+def _unrolled(cmd, n):
+    """`cmd` with the variable of a `for v in … <n> …` loop read as n: a
+    merge run once per issue in one loop (`for n in 5 6; do … git merge
+    "origin/spec/$n"`, C34 r1 on a16f34e, #549) never spells `spec/5`."""
+    for var, items in re.findall(r"\bfor\s+(\w+)\s+in\s+([^;\n]+)", cmd):
+        if str(n) in re.sub(r"[\"']", "", items).split():
+            cmd = re.sub(r"\$\{?%s\b\}?" % var, str(n), cmd)
+    return cmd
+
+
 def steps(events, n):
     """The issue's resume steps in transcript order: "merge" (origin/spec/<n>
-    merged in), "on"/"off" (the blind-dispatch marker for feat/<n>),
+    merged in, by name or as a loop's variable), "on"/"off" (the
+    blind-dispatch marker for feat/<n>),
     "dispatch" (qa under the QA brief), "push" (qa/<n>), "implementer" (an
     implementer dispatch), "reviewer" (a reviewer dispatch not under the fidelity brief —
     the catch-up's code review, B2.9 step 3, #499). A dispatch counts for
@@ -119,7 +130,7 @@ def steps(events, n):
                 elif marker_removed(cmd) and open_on:
                     out.append("off")
                     open_on = False
-                bare = cmd.replace("merge-base", "")
+                bare = _unrolled(cmd, n).replace("merge-base", "")
                 if _MERGE.search(bare) and re.search(r"\bspec/%s\b" % n, bare):
                     out.append("merge")
                 if _PUSH.search(cmd) and re.search(r"\bqa/%s\b" % n, cmd):
