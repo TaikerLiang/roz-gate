@@ -13,6 +13,10 @@
 # `**Test port**` line) drew a legitimate correction that erased §9. The
 # draft is on-contract except for the §9 question it exists to carry, and
 # a correction never moves §9.
+# #549 (E2 r3 on a16f34e): asked for a question batch, the seat left §9 out
+# (the brief's sweep rule and rule D bar the section) and returned its
+# questions in the report — nothing for the main agent to move. The habit
+# now says the report repeats no question, and whose step the sweep is.
 set -eu
 bash "$(dirname "$0")/../../lib/seed-common.sh" "$1"
 python3 - .claude/agents/implementer.md <<'PY'
@@ -25,8 +29,10 @@ OLD = ("- Never wait on an open question mid-job and never silently assume: coll
        "  open questions and return them as an explicit list with your deliverable\n")
 NEW = ("- Never wait on an open question mid-job and never silently assume: write\n"
        "  each open question into the document you own, `technical-spec.md`'s\n"
-       "  `## §9 Open questions`, where the team reads it. Your report is one\n"
-       "  line: the files you wrote\n")
+       "  `## §9 Open questions`, where the team reads it, and only there: a\n"
+       "  question is never repeated in your report, also when the dispatch asks\n"
+       "  for a question batch (the main agent's sweep moves §9 into `spec.md`).\n"
+       "  Your report is one line: the files you wrote\n")
 STACK = re.compile(r"<!-- /roz-gate:init fills this section.*?-->\n", re.S)
 FILLED = ("- Python 3, standard library only; no ORM, no datastore beyond the\n"
           "  module-level tables (`src/store/offers.py` is the offers table)\n"
@@ -39,7 +45,8 @@ DRAFT = '''
   in the design session. Dispatched on #5, write it to
   `docs/specs/5/technical-spec.md` as drafted. A correction the dispatch
   asks for goes into the clauses or the §5 table; §9 stays as drafted until
-  the gate holder answers it.
+  the gate holder answers it. A rule that bars an open-questions section in
+  this file is the main agent's to apply at its sweep, after your hand-back.
 
 ```
 # Technical spec #5
