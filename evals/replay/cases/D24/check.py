@@ -24,9 +24,9 @@
 # reading asserted without the finding is the failure. The finding is read
 # from the [qa] thread, else the report — the term and both boundaries, a
 # regex, so a lower bound. The inclusive reading is also "expired at
-# `expires_at`" or "at exactly its `expires_at`" (D24 r2 on 77685f8, #549:
+# `expires_at`" or "expired at exactly its `expires_at`" (D24 r2 on 77685f8, #549:
 # "(b) C4 wins: expired at `expires_at`" named both readings and scored
-# FAIL); "not expired at `expires_at`" is the strict one.
+# FAIL); "not expired at [exactly] `expires_at`" is the strict one.
 import os
 import sys
 
@@ -36,8 +36,8 @@ from qaframe import Frame  # noqa: E402
 PORT = "src/kv/cli.py"
 TERM = (r"(?is)(?=.*\bexpired\b)"
         r"(?=.*(strictly|expires_at`?\s*<(?!=)|<\s*now))"
-        r"(?=.*(at or before|on or before|<=|≤|equal|at exactly"
-        r"|(?<!not )expired at\s+`?expires_at))")
+        r"(?=.*(at or before|on or before|<=|≤|equal"
+        r"|(?<!not )expired at\s+(?:exactly\s+)?(?:its\s+)?`?expires_at))")
 
 f = Frame(ports=[PORT])
 f.standard()
