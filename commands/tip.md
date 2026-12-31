@@ -59,7 +59,9 @@ it waits on or clears.
   REVIEWS-LIST (review summary bodies — GitHub only), CR-COMMENTS-LIST
   (top-level comments). An item is **unheard** when its latest entry does
   NOT start with `**[` or `✅ [` (the rule `references/patrol-scan.md`
-  classifies by — the gate-kit comment is the loop's own, never an item);
+  classifies by — the gate-kit comment is the loop's own, never an item;
+  entries the block's `review_ignore_logins` ignores are left out first,
+  that file's § The ignored-login test);
   a thread is **answered** when it is unresolved and its
   last comment is a human's; a thread with one human comment and no agent
   reply is an **amendment request** (`spec-answers` folds it).

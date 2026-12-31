@@ -271,6 +271,8 @@
 
         <label>fix_rounds</label><input id="f_rounds" placeholder="3">
         <div class="hint"><span class="en">Fix-and-rerun rounds on a red suite at (6) and in a (7) hand-back, per run. Absent: 3. <code>0</code>: every red stops at once. Hitting the cap at (6) is a <code>blocked</code> STOP whose comment lists every round and your three doors; at (7) the turn stops and reports in the review conversation — (7) has no <code>blocked</code>.</span><span class="zh">(6) 與 (7) hand-back 時紅燈套件的修正重跑輪數,每次執行各自計算。不填:3。<code>0</code>:每個紅燈立刻停。在 (6) 撞到上限會以 <code>blocked</code> 停下,留言列出每一輪與你的三扇門;在 (7) 則是該回合停下、在審查對話裡回報——(7) 沒有 <code>blocked</code>。</span></div>
+        <label>review_ignore_logins</label><input id="f_ignore" placeholder="review-bot, another-bot">
+        <div class="hint"><span class="en">Logins whose review comments the loop never answers — on the spec CR, on a fast CR and in the (7) conversation — comma-separated. Absent: every comment is answered, a bot's included. Your own bot identity is skipped only if you list it; a person's comment followed by a listed login's is still answered.</span><span class="zh">loop 永遠不回覆這些登入名的 review 留言——spec CR、fast CR 與 (7) 的對話都一樣——逗號分隔。不填:每則留言都會回,bot 的也回。自己的 bot 身分要列進來才會被略過;人的留言後面跟著名單內登入名的留言,人的那則照樣會回。</span></div>
 
         <h4><span class="en">Yours — per clone, never committed (/roz-gate:config)</span><span class="zh">你的——每個 clone 一份、永不 commit(/roz-gate:config)</span></h4>
         <label>default_branch</label><input id="f_branch" placeholder="main (remote HEAD)">
@@ -557,6 +559,7 @@ const OPT = [
   ['bot_app_id',     () => seg.ident==='bot' && seg.forge==='github' ? $('f_appid').value.trim() : ''],
   ['operator',       () => seg.ident==='bot' ? $('f_op').value.trim() : ''],
   ['fix_rounds',      () => $('f_rounds').value.trim()],
+  ['review_ignore_logins', () => $('f_ignore').value.trim()],
 ];
 const PERSONAS = [['product','roz-gate:product'], ['em','roz-gate:em'], ['implementer','implementer'],
   ['qa','roz-gate:qa'], ['reviewer','roz-gate:reviewer']];   // the template's defaults; init links your own agents
@@ -587,7 +590,7 @@ function renderCfg(){
     : `<p style="font-size:.9rem;color:var(--muted)">${B('Nothing local set — the defaults are the remote\'s HEAD branch and no inbox filter. Come back the day your tracker fills with issues that aren\'t ideas (<code>/roz-gate:config inbox_label discuss</code>), or when a sprint hands over (<code>/roz-gate:config default_branch release/20261020</code>).',
         '沒設本地 key——預設是 remote 的 HEAD 分支、inbox 不篩。哪天 tracker 塞滿不是 idea 的 issue(<code>/roz-gate:config inbox_label discuss</code>),或 sprint 交接(<code>/roz-gate:config default_branch release/20261020</code>),再回來。')}</p>`;
   $('cfgsteps').innerHTML = steps;
-  store.set('cfg', {seg, f: Object.fromEntries(['f_branch','f_test','f_adir','f_atest','f_sync','f_lock','f_regen','f_specs','f_layout','f_impl','f_trace','f_bot','f_appid','f_op','f_tpl','f_rounds','f_ilabel','f_iassg','f_model','f_buser','f_wcopy','f_npass'].map(id => [id, $(id).value]))});
+  store.set('cfg', {seg, f: Object.fromEntries(['f_branch','f_test','f_adir','f_atest','f_sync','f_lock','f_regen','f_specs','f_layout','f_impl','f_trace','f_bot','f_appid','f_op','f_tpl','f_rounds','f_ignore','f_ilabel','f_iassg','f_model','f_buser','f_wcopy','f_npass'].map(id => [id, $(id).value]))});
 }
 function wireCfg(){
   document.querySelectorAll('#cfgform .seg').forEach(g => g.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {

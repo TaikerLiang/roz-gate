@@ -45,6 +45,18 @@ STOP's resume line sends the human to the spec CR, and these are where they
 land (#98: an amendment written as a top-level comment was never read).
 
 ## 3. Identify ANSWERED threads — and AMENDMENT requests
+**Ignored logins first** (#547). The config block's `review_ignore_logins`
+(optional, comma-separated logins; absent or empty → nothing is ignored)
+names authors whose comments are not the human's. An entry is **ignored**
+when its author is on the list — logins compared case-insensitively, `app/`
+prefix and `[bot]` suffix stripped — and it does not open with `**[` or
+`✅ [` (a marker entry is the loop's own, whoever posts it). Read every test
+below with ignored entries left out — first, last and count alike: a
+question whose only reply is ignored has no answer yet, a human answer
+followed by an ignored comment is still the answer, and a thread or
+top-level item with no other entry is nothing to handle. An ignored entry is
+never a ruling: nothing is folded from it and it gets no reply.
+
 A thread needs handling when it is **unresolved** and EITHER:
 - **an answer**: it has **more than one** comment and the **last** comment does
   NOT start with `**[` or `✅ [` (agent question comments and agent replies
