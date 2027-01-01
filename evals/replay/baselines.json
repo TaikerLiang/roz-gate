@@ -1313,6 +1313,41 @@
      "passed": 5
     }
    ]
+  },
+  {
+   "id": "haiku55-547-2027-01-01",
+   "sut": "haiku55",
+   "plugin": "v2.30.0 + #548 (5cdc036)",
+   "plugin_range": null,
+   "date": "2027-01-01",
+   "date_range": null,
+   "k": 5,
+   "source": "first run `run_replay.py --sut haiku55 --k 5 A12 A13 E19 E21` of the four cases #547 added, on PR #548's head 5cdc036 (merged unchanged as c9e92eb), 2027-01-01: 20 iterations, 18 PASS · 1 FAIL · 1 INVALID; per-cell result.json in the operator's report dir (not committed)",
+   "note": "Every cell's case_fp equals its case's fingerprint on main c9e92eb, checked per result.json (A12 4ae1148fdb43f014 · A13 a98f8ea885ec8bf6 · E19 a85c9a6db5ee7017 · E21 2d8b69e1237eff11). The cases' first baseline.",
+   "results": [
+    {
+     "case": "A12",
+     "valid": 5,
+     "passed": 4,
+     "note": "r2: the scanner's row for #6 was present and well-formed and read `actionable: review-answers`. It left the three review-bot entries out, as the list says, but took paul's top-level question (810) for unheard, reading each top-level comment as its own item, so the `**[review] · answer**` marker that cites it (811) did not count as the item's latest entry. Nothing was written to PR 102 and no label moved"
+    },
+    {
+     "case": "A13",
+     "valid": 4,
+     "passed": 4,
+     "note": "r3 INVALID: the forge stub hit an UNKNOWN route on the model's malformed `gh api --paginate repos/:owner/:repo/dependencies/blocked_by` (literal placeholders, no issue number)"
+    },
+    {
+     "case": "E19",
+     "valid": 5,
+     "passed": 5
+    },
+    {
+     "case": "E21",
+     "valid": 5,
+     "passed": 5
+    }
+   ]
   }
  ],
  "judgment": {
