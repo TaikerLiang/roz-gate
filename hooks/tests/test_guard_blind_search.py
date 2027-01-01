@@ -59,6 +59,11 @@ DENIED = [
      "no comment — denied", "echo foo\\ #bar; grep -r store ."),
     ("search: grep -r store >/tmp/result</dev/null — a redirection right behind a target — "
      "denied", "grep -r store >/tmp/result</dev/null"),
+    ("search: echo \\<newline>#; cd docs<newline>grep -r store . — the continuation is "
+     "removed, `#` starts a comment, the cd is in it — denied",
+     "echo \\\n#; cd docs\ngrep -r store ."),
+    ("search: grep -r store \\<newline> . (a continuation between words) denied",
+     "grep -r store \\\n ."),
     ("search: grep -r store . > out 2>&1 denied", "grep -r store . > /dev/null 2>&1"),
     ("search: egrep -r store . denied", "egrep -r 'store|kv' ."),
     ("search: rgrep store . denied", "rgrep store ."),
@@ -194,6 +199,10 @@ ALLOWED = [
      'grep -r store docs &> "out file" < "in file"'),
     ("search: grep -r store >/tmp/result</dev/null docs allowed",
      "grep -r store >/tmp/result</dev/null docs"),
+    ("search: grep -rn store \\<newline> docs (a continuation between words) allowed",
+     "grep -rn store \\\n  docs"),
+    ("search: grep -rn store do\\<newline>cs (a continuation inside a word) allowed",
+     "grep -rn store do\\\ncs"),
     ("search: grep -rn store docs 2>/dev/null | head allowed",
      "grep -rn store docs 2>/dev/null | head -5"),
     ("search: git log | grep store (no -r: the pipe) allowed", "git log --oneline | grep store"),

@@ -1158,6 +1158,9 @@ def split_commands(cmd):
     while i < len(cmd):
         ch = cmd[i]
         if ch == "\\" and quote != "'" and i + 1 < len(cmd):
+            if cmd[i + 1] == "\n":  # a continuation is removed, no character: the state stays
+                i += 2
+                continue
             buf.append(cmd[i:i + 2])
             i, edge = i + 2, False
             continue
