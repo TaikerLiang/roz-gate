@@ -1034,7 +1034,8 @@ def all_trees(top):
 # find . -path ./.git -prune -o -type f -print`, every file under `src/` was
 # printed, and nothing was denied. A recursive listing is denied when its
 # root is, holds, or lies inside an implementation directory of any tree of
-# the repo — unless the command itself keeps the listing out of it:
+# the repo (ImplementationRoots: by default every directory named `src`, at
+# any depth) — unless the command itself keeps the listing out of it:
 #   - `find [root…]`: a `<test> <pattern> -prune` branch in front, a negated
 #     `-path` in the one printing branch, a `-maxdepth` that stops at the
 #     directory, a `-name`/`-path` test of that branch no entry under the
@@ -1106,6 +1107,7 @@ LISTING_TOKENS = {
 }
 UNMODELLED = re.compile(r"[{}\[\]\\]")  # pattern syntax fnmatch is not shown to share
 ENTRY_CAP = 20000
+WALK_CAP = 50000
 
 
 def split_commands(cmd):
@@ -1135,23 +1137,38 @@ def split_commands(cmd):
     return out + [(sep, "".join(buf))]
 
 
-def implementation_roots(member, trees):
-    """[(real path, name)] of every implementation directory that exists:
-    the listed ones in every tree, or `src` and a module's `<module>/src`."""
-    out = []
-    for tree in trees:
-        tree = os.path.realpath(tree)
-        if member.custom:
-            cands = [(os.path.join(tree, d), d + "/") for d in member.dirs]
-        else:
-            try:
-                kids = sorted(k for k in os.listdir(tree) if k != ".git")
-            except OSError:
-                kids = []
-            cands = [(os.path.join(tree, *k), "src/") for k in [("src",)] + [
-                (k, "src") for k in kids]]
-        out += [(os.path.realpath(c), name) for c, name in cands if os.path.isdir(c)]
-    return out
+class ImplementationRoots:
+    """[(real path, name)] of every implementation directory that exists,
+    found when a listing is first judged — a call that lists nothing walks
+    nothing. The listed ones in every tree, or every directory named `src`
+    at any depth (SrcMembership: a `src` segment anywhere), not looked for
+    inside a `src`, under `.git` or inside another tree of `trees`. A tree
+    of more than WALK_CAP directories is not walked to the end: the tree
+    itself stands for its implementation, and a listing in it is denied."""
+
+    def __init__(self, member, trees):
+        self.member, self.trees, self.found = member, trees, None
+
+    def __iter__(self):
+        if self.found is None:
+            self.found = [(os.path.realpath(d), name) for tree in self.trees
+                          for d, name in self.of(tree)]
+        return iter(self.found)
+
+    def of(self, tree):
+        if self.member.custom:
+            return [(os.path.join(tree, d), d + "/") for d in self.member.dirs
+                    if os.path.isdir(os.path.join(tree, d))]
+        out, seen = [], 0
+        for base, dirs, _ in os.walk(tree):
+            seen += len(dirs)
+            if seen > WALK_CAP:
+                return [(tree, "src/")]
+            if "src" in dirs:
+                out.append((os.path.join(base, "src"), "src/"))
+            dirs[:] = [d for d in dirs if d not in ("src", ".git")
+                       and os.path.join(base, d) not in self.trees]
+        return out
 
 
 def known_path(word, base, trees=()):
@@ -1512,14 +1529,14 @@ def listing(tool, inp, member, roots, top, tops, base, common=None):
     if not top or not base:
         return None
     trees = [os.path.realpath(t) for t in all_trees(top)]
-    impl = implementation_roots(member, trees)
+    impl = ImplementationRoots(member, trees)
 
     def readable(path):
         return exempt(path, roots, top, tops, base, member if member.custom else None)
     name = None
-    if tool == "Bash" and impl:
+    if tool == "Bash":
         name = bash_lists(inp.get("command") or "", impl, readable, base, trees, common)
-    elif tool == "Glob" and impl and "**" in (inp.get("pattern") or ""):
+    elif tool == "Glob" and "**" in (inp.get("pattern") or ""):
         segs = inp["pattern"].split("/")
         fixed = next(i for i, seg in enumerate(segs) if WILDCARD.search(seg))
         at = known_path(inp["path"], base) if inp.get("path") else os.path.realpath(base)

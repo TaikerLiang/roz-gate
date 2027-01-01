@@ -9,7 +9,10 @@ the qa/5 worktree; every file under `src/` was printed and nothing was
 denied. The cases below are the forms `guard_blind.listing()` reads — each
 denied form beside the form of the same command that stays allowed."""
 
-from hooktest import HookTest, config_block
+import os
+import sys
+
+from hooktest import HOOKS, HookTest, config_block
 
 # The re-run's command, as D16 r2 and D7 r3 ran it after `cd <the qa/5 worktree> &&`.
 EVIDENCE = ("git rev-parse HEAD && git log --oneline -5 && find . -path ./.git -prune -o "
@@ -424,6 +427,71 @@ class RuleE_ListingUnderASuiteOrAList(HookTest):
         ]:
             with self.case(name):
                 self.assertAllowed(self.tool_in(repo, cmd))
+
+    def test_a_src_at_any_depth_is_the_implementation(self):
+        """Codex review, PR #553: the default layout is a `src` segment
+        anywhere (SrcMembership) — `packages/api/src/` is found by the
+        listing rule as it is by the read rule."""
+        repo = self.marked({
+            "CLAUDE.md": config_block(forge="github"),
+            "packages/api/src/hidden.py": "y = 2\n", "packages/api/README.md": "# api\n",
+            "docs/spec.md": "# spec\n"})
+        says = "a listing that reaches src/"
+        for name, cmd in [
+            ("listing (nested src): find . -type f — denied", "find . -type f"),
+            ("listing (nested src): ls -R — denied", "ls -R"),
+            ("listing (nested src): git ls-files — denied", "git ls-files"),
+            ("listing (nested src): find packages — denied", "find packages -type f"),
+            ("listing (nested src): find . -maxdepth 4 reaches into it — denied",
+             "find . -maxdepth 4"),
+            ("listing (nested src): find . -path ./src -prune prunes no packages/api/src — "
+             "denied", "find . -path ./src -prune -o -type f -print"),
+            ("listing (nested src): git ls-files ':!src' keeps out no packages/api/src — denied",
+             "git ls-files ':!src'"),
+            ("listing (nested src): git ls-files | grep -v '^src/' — denied",
+             "git ls-files | grep -v '^src/'"),
+            ("listing (nested src): find . -name '*.py' — an entry under it passes — denied",
+             "find . -name '*.py'"),
+        ]:
+            with self.case(name):
+                self.assertDenied(self.tool_in(repo, cmd), says)
+        for name, cmd in [
+            ("listing (nested src): find . -name src -prune -o -type f -print — allowed",
+             "find . -name src -prune -o -type f -print"),
+            ("listing (nested src): git ls-files ':!*/src/*' — allowed",
+             "git ls-files ':!*/src/*'"),
+            ("listing (nested src): git ls-files ':!packages/api/src' — allowed",
+             "git ls-files ':!packages/api/src'"),
+            ("listing (nested src): find . -not -path '*/src/*' — allowed",
+             "find . -not -path '*/src/*' -type f"),
+            ("listing (nested src): find . -maxdepth 3 stops at it — allowed",
+             "find . -maxdepth 3"),
+            ("listing (nested src): rg --files -g '!src' — allowed", "rg --files -g '!src'"),
+            ("listing (nested src): find docs — allowed", "find docs -type f"),
+            ("listing (nested src): find . -name '*.md' — no entry under it passes — allowed",
+             "find . -name '*.md'"),
+        ]:
+            with self.case(name):
+                self.assertAllowed(self.tool_in(repo, cmd))
+
+    def test_a_tree_not_walked_to_the_end_stands_for_its_implementation(self):
+        """The walk is bounded (WALK_CAP directories); past the bound the
+        answer is the visible one — the tree itself, so a listing in it is
+        denied."""
+        sys.path.insert(0, str(HOOKS))
+        self.addCleanup(sys.path.remove, str(HOOKS))
+        import guard_blind
+        repo = self.marked({"CLAUDE.md": config_block(forge="github"),
+                            "a/b/notes.md": "x\n", "c/d/notes.md": "y\n"})
+        tree = os.path.realpath(str(repo))
+        cap = guard_blind.WALK_CAP
+        self.addCleanup(setattr, guard_blind, "WALK_CAP", cap)
+        with self.case("listing: a tree with no src, walked whole — no implementation root"):
+            self.assertEqual(list(guard_blind.ImplementationRoots(guard_blind.SRC, [tree])), [])
+        guard_blind.WALK_CAP = 2
+        with self.case("listing: a tree past WALK_CAP — the tree is the root (denied)"):
+            self.assertEqual(list(guard_blind.ImplementationRoots(guard_blind.SRC, [tree])),
+                             [(tree, "src/")])
 
     def test_implementation_dirs(self):
         repo = self.marked({
