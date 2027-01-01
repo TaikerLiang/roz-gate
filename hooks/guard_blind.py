@@ -1062,9 +1062,14 @@ def all_trees(top):
 # `--hidden`, `-t`; `git ls-files -o`, `-z` — voids every exception of that
 # invocation, and it is judged as the plain listing of its roots (for `ls`,
 # `tree`, `rg` and `git`, whose operands an unknown option may have taken,
-# of the cwd too). The seat narrows the command instead.
+# of the cwd too). The seat narrows the command instead. The same holds of
+# a pattern's syntax (third round): fnmatch is shown to match the tool only
+# for plain characters, `*` and `?` — a `-name`/`-path`, `-I`, `-g` or
+# pathspec pattern holding `{`, `}`, `[`, `]` or `\` (rg reads `*.{py,md}`
+# as two globs, fnmatch as one literal) narrows and excludes nothing.
 # The root is where the shell would list: the hook's cwd moved by each
-# literal `cd`/`pushd` before it in the command, `$(git rev-parse
+# literal `cd`/`pushd` before it in the same shell (a `cd` that is a stage
+# of a pipeline, or sent to the background, moves nothing), `$(git rev-parse
 # --git-common-dir)` and `--show-toplevel` written out, a literal variable
 # expanded as above. A root or a `cd` target that cannot be known from the
 # command — any other substitution or variable, `~`, a glob — decides
@@ -1097,6 +1102,7 @@ LISTING_TOKENS = {
     "ls-files": {},
     "grep": {"-v": False, "--invert-match": False},
 }
+UNMODELLED = re.compile(r"[{}\[\]\\]")  # pattern syntax fnmatch is not shown to share
 ENTRY_CAP = 20000
 
 
@@ -1171,7 +1177,7 @@ def glob_reaches(segs, rel):
     for i, seg in enumerate(segs):
         if seg == "**" or i >= len(rel):
             return True
-        if "{" not in seg and not fnmatch.fnmatchcase(rel[i], seg):
+        if not UNMODELLED.search(seg) and not fnmatch.fnmatchcase(rel[i], seg):
             return False
     return False
 
@@ -1213,7 +1219,8 @@ def covers(pattern, path):
     """An fnmatch pattern matches every path below `path`: it ends in `*`
     and matches `path/` — what the final `*` takes there it takes of any
     longer path too. (`./src/*` covers `./src`, never `./api/src`.)"""
-    return path is not None and pattern.endswith("*") and fnmatch.fnmatchcase(path + "/", pattern)
+    return (path is not None and pattern.endswith("*") and not UNMODELLED.search(pattern)
+            and fnmatch.fnmatchcase(path + "/", pattern))
 
 
 def modelled(args, table):
@@ -1298,6 +1305,8 @@ def find_listing(args):
     if not all(v.isdigit() for v in levels) or any(
             w == "-type" and v not in ("f", "d") for w, v in toks):
         return plain
+    if any(w in ("-name", "-path") and UNMODELLED.search(v) for w, v in toks):
+        return plain
     depth = [int(v) for w, v in toks if w == "-maxdepth"]
     branches = [[]]
     for tok in toks:
@@ -1364,7 +1373,8 @@ def listings_of(name, args, base):
     if name == "tree":
         found = modelled(args, LISTING_TOKENS["tree"])
         level = [v for o, v in found[0] if o == "-L"] if found else []
-        if not found or not all(v.isdigit() for v in level):
+        if not found or not all(v.isdigit() for v in level) or any(
+                o == "-I" and UNMODELLED.search(v) for o, v in found[0]):
             return whole(args, base)
         skips = [lambda rel, path, p=p: any(fnmatch.fnmatchcase(x, p) for x in rel)
                  for o, v in found[0] if o == "-I" for p in v.split("|") if p]
@@ -1390,7 +1400,8 @@ def listings_of(name, args, base):
                 skips.append(lambda rel, path, n=m.group(2): n in rel)
             elif m and not roots:
                 skips.append(lambda rel, path, n=m.group(2): rel[:1] == [n])
-        if keep and not any("/" in g for g in keep):  # a path glob narrows nothing here
+        # a path glob, or one in syntax fnmatch does not share, narrows nothing here
+        if keep and not any("/" in g or "**" in g or UNMODELLED.search(g) for g in keep):
             def test(entry, root, keep=keep):
                 return any(fnmatch.fnmatchcase(os.path.basename(entry), g) for g in keep)
         return [([w], int(level[-1]) if level else None, skips, test, base,
@@ -1429,7 +1440,8 @@ def listings_of(name, args, base):
         if globs:  # every pathspec is judged: a glob one lists what passes it, from the cwd
             def test(entry, root, globs=globs, real=real):
                 return any(fnmatch.fnmatchcase(os.path.relpath(entry, real), g) for g in globs)
-            out.append((["."], None, skips, test, base, shown))
+            out.append((["."], None, skips,
+                        None if any(UNMODELLED.search(g) for g in globs) else test, base, shown))
         return out
     return None
 
@@ -1458,6 +1470,9 @@ def bash_lists(cmd, impl, readable, base, trees=(), common=None):
             continue
         name, args = os.path.basename(words[0]), words[1:]
         if name in ("cd", "pushd"):
+            # a stage of a pipeline, or a background job, is a subshell: its `cd` moves nothing
+            if sep == "|" or [later for later, _, _ in chunks[n + 1:n + 2]] in (["|"], ["&"]):
+                continue
             target = operands(args)
             base = known_path(target[0], base, trees) if target else None
             continue
