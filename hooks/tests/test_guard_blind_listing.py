@@ -290,6 +290,15 @@ class RuleE_ListingIsARead(HookTest):
              "find %s -type f" % qa),
             ("listing: W=<the qa/5 worktree>; find $W denied", "W=%s; find $W -type f" % qa),
             ("listing: git -C <the qa/5 worktree> ls-files denied", "git -C %s ls-files" % qa),
+            ("listing: cd docs && git -C .. -c x=y ls-files — an unmodelled git option beside "
+             "`-C` keeps the `-C` — denied", "cd docs && git -C .. -c x=y ls-files"),
+            ("listing: cd docs && git -c x=y ls-files — where git reads is not known: the "
+             "whole tree is judged — denied", "cd docs && git -c x=y ls-files"),
+            ("listing: cd docs && git --config-env k=V -C .. ls-files — the verb behind an "
+             "unmodelled valued option — denied",
+             "cd docs && git --config-env k=V -C .. ls-files"),
+            ("listing: git -C '' ls-files — an empty -C leaves the directory — denied",
+             "cd %s && git -C '' ls-files" % qa),
             ("listing: cd docs && find .. climbs back above src/ — denied",
              "cd docs && find .. -type f"),
             ("listing: a cd in a subshell does not move the listing after it — denied",

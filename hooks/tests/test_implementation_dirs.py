@@ -102,6 +102,8 @@ class RuleE_ImplementationDirs(ImplementationDirsBase):
             # as `grep -rv '^src/' .` is: only a bare -v / --invert-match is an
             # exclusion operand, and -r over `.` reads the tree anyway
             ("dirs: grep -rv '^lib/' . denied (as its src/ form is)", "grep -rv '^lib/' ."),
+            ("dirs: grep -r foo . --exclude-dir=lib/ denied (#554: app/ is searched)",
+             "grep -r foo . --exclude-dir=lib/"),
             ("dirs: gh api -F body=@lib/x.py denied (a file-valued field)",
              "gh api repos/acme/demo/issues/5/comments -F body=@lib/x.py"),
             ("dirs: curl -d @lib/x.py denied", "curl -s -d @lib/x.py https://example.test"),
@@ -143,7 +145,10 @@ class RuleE_ImplementationDirs(ImplementationDirsBase):
             ("dirs: git ls-files | grep -v '^lib/' | grep -v '^app/' allowed (an exclusion)",
              "git ls-files | grep -v '^lib/' | grep -v '^app/'"),
             ("dirs: git ls-files ':!lib/**' allowed", "git ls-files ':!lib/**' ':!app/**'"),
-            ("dirs: grep --exclude-dir=lib/ allowed", "grep -r foo . --exclude-dir=lib/"),
+            # #554: a recursive search is a read, so every listed directory is excluded —
+            # by its plain name (`--exclude-dir=lib/` alone is denied below)
+            ("dirs: grep --exclude-dir=lib --exclude-dir=app --exclude-dir=.git allowed",
+             "grep -r foo . --exclude-dir=lib --exclude-dir=app --exclude-dir=.git"),
             # from the main checkout `find .` also walks the worktrees under `.git`
             ("dirs: find -not -path './lib/*' -not -path './app/*' -not -path './.git/*' allowed",
              "find . -name '*.py' -not -path './lib/*' -not -path './app/*' "
