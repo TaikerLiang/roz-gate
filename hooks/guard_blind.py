@@ -1053,11 +1053,16 @@ def all_trees(top):
 # own, against the path the listing would print for it — `-not -path
 # './src/*'` keeps out `./src`, never `./api/src`; `^src/` keeps out
 # nothing of a `find .` that prints `./src/…` — and every root and every
-# pathspec is judged (`git ls-files docs '*.py'`). A form that proves
-# nothing — a `find` expression with a second printing branch, parentheses
-# or `,`; a glob after the exclusion it overrides (`-g '!src' -g '*'`); a
-# `grep -v` with a regex or `-w`/`-x` — keeps nothing out, and the listing
-# is denied.
+# pathspec is judged (`git ls-files docs '*.py'`).
+# And only in an invocation this rule models whole (codex review, PR #553,
+# second round): LISTING_TOKENS is every option, test and action an
+# exception was written for, one set per tool. Any other token — `-printf`,
+# `-print0`, `-exec`, `-iname`, `-regex`, `-mmin`, an action before a test;
+# `grep -F -v`, `-E`, `-i`, `-w`; `--iglob`, `--glob-case-insensitive`,
+# `--hidden`, `-t`; `git ls-files -o`, `-z` — voids every exception of that
+# invocation, and it is judged as the plain listing of its roots (for `ls`,
+# `tree`, `rg` and `git`, whose operands an unknown option may have taken,
+# of the cwd too). The seat narrows the command instead.
 # The root is where the shell would list: the hook's cwd moved by each
 # literal `cd`/`pushd` before it in the command, `$(git rev-parse
 # --git-common-dir)` and `--show-toplevel` written out, a literal variable
@@ -1065,10 +1070,6 @@ def all_trees(top):
 # command — any other substitution or variable, `~`, a glob — decides
 # nothing: the listing is left alone rather than denied on a guess. A root
 # inside a readable root (the suite, a `read=` directory) is not denied.
-# Nor does a listing narrowed by a test the command does not carry the
-# answer to: `find -newer`/`-mmin`/`-mtime`/`-size`/`-empty`/`-regex`/`-perm`,
-# `git ls-files -o`/`-m`/`-d`/`-i`/`-u` (the untracked, the modified…),
-# `rg --files -t <type>`.
 # Not judged, by design: a non-recursive `ls` of any directory above the
 # implementation (it prints the name `src`, not what is in it), `fd`,
 # `git ls-tree`, `du`, one-level globs (`*/*`), and a recursive content
@@ -1082,22 +1083,19 @@ GIT_TOPLEVEL = "$(git rev-parse --show-toplevel)"
 TOPLEVEL_MARK = "\x00toplevel\x00"
 SHELL_PREFIX = re.compile(r"[A-Za-z_]\w*=.*|if|then|else|elif|do|while|until|!|\{|time|command",
                           re.S)
-FIND_TESTS = ("-name", "-iname", "-path", "-ipath", "-wholename")
-# A test whose answer the command does not carry — what it lists of the
-# directory is not known without running it, so nothing is decided.
-FIND_UNDECIDED = re.compile(r"-(?:newer\w*|[acm](?:min|time)|size|empty|i?regex|perm|user|group"
-                            r"|samefile|inum|links|used)")
-GIT_LS_SUBSETS = re.compile(r"-[A-Za-z]*[omdiuk][A-Za-z]*|--(?:others|modified|deleted|ignored"
-                            r"|unmerged|killed)")
-RG_TYPES = ("-t", "--type", "-T", "--type-not")
-VALUE_OPTIONS = {
-    "tree": ("-L", "-I", "-P", "-o", "-H", "-T", "--filelimit", "--charset", "--sort"),
-    "ls-files": ("-x", "--exclude", "-X", "--exclude-from", "--exclude-per-directory",
-                 "--with-tree", "--abbrev", "--format"),
-    "rg": ("-g", "--glob", "--iglob", "-t", "--type", "-T", "--type-not", "-d", "--max-depth",
-           "-j", "--threads", "--sort", "--sortr", "--ignore-file", "--max-filesize",
-           "--path-separator", "--color", "--colors", "-e", "--regexp", "-f", "--file",
-           "-m", "--max-count", "-M", "--max-columns", "-A", "-B", "-C", "-E", "--encoding"),
+# The whole surface the exceptions model: option → takes a value. `find`'s
+# tokens stand in the shapes find_listing() reads; `ls` takes clusters of
+# the letters; `git` is `git [-C <dir>] [--no-pager] ls-files [--] [pathspec…]`
+# and the piped grep is `grep -v <plain pattern>`, nothing else.
+LISTING_TOKENS = {
+    "find": {"-type": True, "-name": True, "-path": True, "-maxdepth": True, "-mindepth": True,
+             "-not": False, "!": False, "-prune": False, "-o": False, "-print": False},
+    "ls": "1AFGRSahlprt",
+    "tree": {"-L": True, "-I": True, "-a": False, "-d": False, "-f": False},
+    "rg": {"--files": False, "-g": True, "--glob": True, "--max-depth": True},
+    "git": {"-C": True, "--no-pager": False},
+    "ls-files": {},
+    "grep": {"-v": False, "--invert-match": False},
 }
 ENTRY_CAP = 20000
 
@@ -1218,152 +1216,171 @@ def covers(pattern, path):
     return path is not None and pattern.endswith("*") and fnmatch.fnmatchcase(path + "/", pattern)
 
 
-def grep_keeps_out(args):
-    r"""The exclusions of a `grep -v` behind a listing, as predicates — only
-    a pattern that is plain text (`^` in front, `\.` for a dot allowed):
-    anchored, every line below the directory starts with it; unanchored,
-    every such line holds it. Any other pattern or flag (`-w`, `-x`, a
-    regex) proves nothing and keeps nothing out."""
-    flags = [a for a in args if a.startswith("-") and a != "-e"]
-    if not any(a == "--invert-match" or re.fullmatch(r"-[A-Za-z]*v[A-Za-z]*", a)
-               for a in flags) or not all(re.fullmatch(r"--invert-match|-[vEFGih]+", a)
-                                          for a in flags):
-        return []
-    out = []
-    for pat in option_values(args, ("-e",)) or operands(args)[:1]:
-        text = pat[1:] if pat.startswith("^") else pat
-        text = text.replace("\\.", ".")
-        if not text or re.search(r"[^\w./-]", text):
-            continue
-        if pat.startswith("^"):
-            out.append(lambda rel, path, t=text: path is not None and (path + "/").startswith(t))
-        else:
-            out.append(lambda rel, path, t=text: path is not None and t in path + "/")
-    return out
-
-
-def operands(args, valued=()):
-    """The non-option words of a command, option values dropped."""
-    out, i = [], 0
+def modelled(args, table):
+    """(options [(name, value)], operands) of an invocation whose every
+    option is in `table` (name → takes a value; `--long=value` too; `--`
+    ends the options) — or None: a token the exceptions were not written
+    for."""
+    opts, ops, i = [], [], 0
     while i < len(args):
-        if args[i] == "--":
-            return out + args[i + 1:]
-        if args[i] in valued:
+        a = args[i]
+        name, eq, value = a.partition("=") if a.startswith("--") else (a, "", "")
+        if a == "--":
+            return opts, ops + args[i + 1:]
+        if not a.startswith("-") or a == "-":
+            ops.append(a)
+        elif eq and table.get(name):
+            opts.append((name, value))
+        elif table.get(a) and i + 1 < len(args):
+            opts.append((a, args[i + 1]))
             i += 1
-        elif not args[i].startswith("-"):
-            out.append(args[i])
+        elif a in table and not table[a]:
+            opts.append((a, None))
+        else:
+            return None
         i += 1
-    return out
+    return opts, ops
 
 
-def option_values(args, names):
-    """The values of the options `names`, `-x v`, `--long v` or `--long=v`."""
-    out = []
-    for i, a in enumerate(args):
-        if a in names and i + 1 < len(args):
-            out.append(args[i + 1])
-        elif a.startswith("--") and "=" in a and a.split("=", 1)[0] in names:
-            out.append(a.split("=", 1)[1])
-    return out
+def operands(args):
+    """The non-option words of a command."""
+    return [a for a in args if not a.startswith("-")]
+
+
+def whole(args, base):
+    """An invocation with a token no exception models: the plain listing of
+    its operands and — an unknown option may have taken one — of the cwd."""
+    return [(operands(args) + ["."], None, [], None, base, None)]
+
+
+def grep_keeps_out(args):
+    r"""The exclusion of a `grep -v <pattern>` behind a listing — that
+    invocation only, and only a pattern that is plain text (`^` in front,
+    `\.` for a dot allowed): anchored, every line below the directory starts
+    with it; unanchored, every such line holds it."""
+    found = modelled(args, LISTING_TOKENS["grep"])
+    if not found or len(found[0]) != 1 or len(found[1]) != 1:
+        return []
+    pat = found[1][0]
+    text = (pat[1:] if pat.startswith("^") else pat).replace("\\.", ".")
+    if not text or re.search(r"[^\w./-]", text):
+        return []
+    if pat.startswith("^"):
+        return [lambda rel, path: path is not None and (path + "/").startswith(text)]
+    return [lambda rel, path: path is not None and text in path + "/"]
 
 
 def find_listing(args):
-    """`find`'s roots, depth, exclusions and narrowing test. The expression
-    is read as the `-o` branches it is: a `<test> <pattern> -prune` branch
-    in front keeps out what it matches; the one branch left is what prints,
-    and only its tests narrow the listing — with a second printing branch,
-    a parenthesis or a `,` nothing narrows and nothing is kept out (`-name
-    absent -o -type f` prints every file). Returns None — not decided — when
-    the printing branch holds a test the command does not carry the answer
-    to."""
-    i = 0
-    while i < len(args) and re.fullmatch(r"-[HLP]|-O\d|-D", args[i]):
-        i += 2 if args[i] == "-D" else 1
-    j = i
-    while j < len(args) and not (args[j].startswith("-") or args[j] in ("(", ")", "!")):
+    """`find`'s roots, depth, exclusions, narrowing tests and whether the
+    expression is modelled — the middle three only for an expression made
+    of LISTING_TOKENS["find"] in the one shape modelled: `<test> <pattern>
+    -prune -o` branches in front (a test is `-name` or `-path`, `-type d`
+    may precede it), then ONE printing
+    branch of `-type`, tests and negated tests, ending in at most one
+    `-print`. Anything else — another token, an action before a test, a
+    second printing branch, a parenthesis — and the listing is plain."""
+    j = lead = len(args[:1]) if args[:1] in (["-H"], ["-L"], ["-P"]) else 0
+    while j < len(args) and not (args[j].startswith("-") or args[j] in ("(", ")", "!", ",")):
         j += 1
-    roots, expr = args[i:j] or ["."], args[j:]
-    depth = [int(expr[k + 1]) for k, w in enumerate(expr[:-1])
-             if w == "-maxdepth" and expr[k + 1].isdigit()]
-    skips, tests, branches, branch = [], [], [], []
-    for w in expr:
-        if w in ("-o", "-or"):
-            branches.append(branch)
-            branch = []
+    roots, expr = args[lead:j] or ["."], args[:lead] + args[j:]
+    plain = roots, None, [], [], False
+    table, toks, k = LISTING_TOKENS["find"], [], 0
+    while k < len(expr):
+        if table.get(expr[k]) and k + 1 < len(expr):
+            toks.append((expr[k], expr[k + 1]))
+            k += 2
+        elif expr[k] in table and not table[expr[k]]:
+            toks.append((expr[k], None))
+            k += 1
         else:
-            branch.append(w)
-    branches.append(branch)
-    plain = not {"(", ")", ","} & set(expr)
-    while plain and len(branches) > 1 and branches[0][-1:] == ["-prune"]:
-        head = branches.pop(0)[:-1]
-        head = head[2:] if head[:2] == ["-type", "d"] else head
-        if len(head) == 2 and head[0] in ("-name", "-iname"):
-            skips.append(lambda rel, path, p=head[1]: any(fnmatch.fnmatchcase(x, p) for x in rel))
-        elif len(head) == 2 and head[0] in FIND_TESTS:  # the pruned directory, or one above it
-            skips.append(lambda rel, path, p=head[1]: path is not None and any(
+            return plain
+    levels = [v for w, v in toks if w in ("-maxdepth", "-mindepth")]
+    if not all(v.isdigit() for v in levels) or any(
+            w == "-type" and v not in ("f", "d") for w, v in toks):
+        return plain
+    depth = [int(v) for w, v in toks if w == "-maxdepth"]
+    branches = [[]]
+    for tok in toks:
+        if tok[0] == "-o":
+            branches.append([])
+        elif tok[0] not in ("-maxdepth", "-mindepth"):
+            branches[-1].append(tok)
+    skips, tests = [], []
+    for head in branches[:-1]:
+        head = head[1:] if head[:1] == [("-type", "d")] else head
+        if len(head) != 2 or head[1] != ("-prune", None) or head[0][0] not in ("-name", "-path"):
+            return plain
+        if head[0][0] == "-name":
+            skips.append(lambda rel, path, p=head[0][1]: any(
+                fnmatch.fnmatchcase(x, p) for x in rel))
+        else:  # the pruned directory, or one above it, as find prints it
+            skips.append(lambda rel, path, p=head[0][1]: path is not None and any(
                 fnmatch.fnmatchcase(path.rsplit("/", n)[0], p) for n in range(len(rel))))
-    if plain and len(branches) == 1:
-        only = branches[0]
-        if any(FIND_UNDECIDED.fullmatch(w) for w in only):
-            return None
-        for k, w in enumerate(only[:-1]):
-            neg = k > 0 and only[k - 1] in ("!", "-not")
-            if w in FIND_TESTS and neg and w not in ("-name", "-iname"):
-                skips.append(lambda rel, path, p=only[k + 1]: covers(p, path))
-            elif w in FIND_TESTS and not neg:
-                tests.append((w, only[k + 1]))
-    return roots, depth[-1] if depth else None, skips, tests
+    last = branches[-1][:-1] if branches[-1][-1:] == [("-print", None)] else branches[-1]
+    for k, (w, v) in enumerate(last):
+        neg = k > 0 and last[k - 1][0] in ("-not", "!")
+        if w in ("-prune", "-print") or w in ("-not", "!") and (
+                k + 1 >= len(last) or last[k + 1][0] not in ("-name", "-path")):
+            return plain
+        if w == "-path" and neg:
+            skips.append(lambda rel, path, p=v: covers(p, path))
+        elif w in ("-name", "-path") and not neg:
+            tests.append((w, v))
+    return roots, depth[-1] if depth else None, skips, tests, True
 
 
 def listings_of(name, args, base):
     """What a simple command lists recursively — a list of (roots as
     written, depth, exclusions, test(entry, root) or None, base, how a path
     under a root is printed) — or None when it is not one of the listings
-    this rule reads, or is one it cannot decide."""
+    this rule reads. Depth, exclusions and test are the exceptions: they
+    exist only for an invocation LISTING_TOKENS models whole."""
     def under(written):  # `find docs` prints `docs/…`; `rg --files` alone, the bare path
         def shown(rel, d, written=written):
             return "/".join(([written.rstrip("/")] if written is not None else []) + rel)
         return shown
     if name == "find":
-        found = find_listing(args)
-        if not found:
-            return None
-        roots, depth, skips, tests = found
+        roots, depth, skips, tests, whole_model = find_listing(args)
         out = []
         for written in roots:
             def test(entry, root, tests=tests, written=written):
-                for w, pat in tests:
-                    subject = (os.path.basename(entry) if w in ("-name", "-iname") else
-                               written.rstrip("/") + "/" + os.path.relpath(entry, root))
-                    if w in ("-iname", "-ipath"):
-                        subject, pat = subject.lower(), pat.lower()
-                    if fnmatch.fnmatchcase(subject, pat):
-                        return True
-                return False
-            out.append(([written], depth, skips, test if tests else None, base, under(written)))
+                return any(fnmatch.fnmatchcase(
+                    os.path.basename(entry) if w == "-name" else
+                    written.rstrip("/") + "/" + os.path.relpath(entry, root), pat)
+                    for w, pat in tests)
+            # an unmodelled expression may respell the output (`-printf`): no printed path
+            out.append(([written], depth, skips, test if tests else None, base,
+                        under(written) if whole_model else None))
         return out
     if name == "ls":
+        flags = [a for a in args if a.startswith("-") and a != "-"]
         if not any(a == "--recursive" or re.fullmatch(r"-[A-Za-z0-9]*R[A-Za-z0-9]*", a)
-                   for a in args):
+                   for a in flags):
             return None
+        if not all(a == "--recursive" or re.fullmatch("-[%s]+" % LISTING_TOKENS["ls"], a)
+                   for a in flags):
+            return whole(args, base)
         return [(operands(args) or ["."], None, [], None, base, None)]
     if name == "tree":
-        level = option_values(args, ("-L",))
+        found = modelled(args, LISTING_TOKENS["tree"])
+        level = [v for o, v in found[0] if o == "-L"] if found else []
+        if not found or not all(v.isdigit() for v in level):
+            return whole(args, base)
         skips = [lambda rel, path, p=p: any(fnmatch.fnmatchcase(x, p) for x in rel)
-                 for v in option_values(args, ("-I",)) for p in v.split("|") if p]
-        return [(operands(args, VALUE_OPTIONS["tree"]) or ["."],
-                 int(level[-1]) if level and level[-1].isdigit() else None, skips, None, base,
-                 None)]
+                 for o, v in found[0] if o == "-I" for p in v.split("|") if p]
+        return [(found[1] or ["."], int(level[-1]) if level else None, skips, None, base, None)]
     if name == "rg":
-        if "--files" not in args or any(a in RG_TYPES or a.startswith("--type") for a in args):
+        if "--files" not in args:
             return None
-        globs = option_values(args, ("-g", "--glob", "--iglob"))
+        found = modelled(args, LISTING_TOKENS["rg"])
+        level = [v for o, v in found[0] if o == "--max-depth"] if found else []
+        if not found or not all(v.isdigit() for v in level):
+            return whole(args, base)
+        globs, roots = [v for o, v in found[0] if o in ("-g", "--glob")], found[1]
         keep = [g for g in globs if not g.startswith("!")]
-        roots = operands(args, VALUE_OPTIONS["rg"])
-        # without `--hidden` rg never enters `.git` — the worktrees under it are not listed
-        skips = [] if any(re.fullmatch(r"--hidden|--no-ignore-vcs|-[A-Za-z]*[.u][A-Za-z.]*", a)
-                          for a in args) else [lambda rel, path: ".git" in rel]
-        test = None
+        # with no `--hidden` (not modelled) rg never enters `.git`: the worktrees under it
+        # are not listed
+        skips, test = [lambda rel, path: ".git" in rel], None
         # a later glob wins: an exclusion counts only with no positive glob behind it, and
         # only as a plain name — `!src`, `!src/`, `!src/**`, `!**/src/**`, `!/src` at the cwd
         last = max([k for k, g in enumerate(globs) if not g.startswith("!")], default=-1)
@@ -1373,43 +1390,45 @@ def listings_of(name, args, base):
                 skips.append(lambda rel, path, n=m.group(2): n in rel)
             elif m and not roots:
                 skips.append(lambda rel, path, n=m.group(2): rel[:1] == [n])
-        level = option_values(args, ("-d", "--max-depth"))
         if keep and not any("/" in g for g in keep):  # a path glob narrows nothing here
             def test(entry, root, keep=keep):
                 return any(fnmatch.fnmatchcase(os.path.basename(entry), g) for g in keep)
-        return [([w], int(level[-1]) if level and level[-1].isdigit() else None, skips, test,
-                 base, under(w if roots else None)) for w in roots or ["."]]
+        return [([w], int(level[-1]) if level else None, skips, test, base,
+                 under(w if roots else None)) for w in roots or ["."]]
     if name == "git":
-        i = 0
+        i = 0  # the subcommand: the first word that is no option and no `-C`/`-c` value
         while i < len(args) and args[i].startswith("-"):
-            if args[i].startswith(("--git-dir", "--work-tree")):
-                return None
-            if args[i] == "-C" and i + 1 < len(args):
-                base = known_path(args[i + 1], base)
             i += 2 if args[i] in ("-C", "-c") else 1
-        if args[i:i + 1] != ["ls-files"] or not base:
+        if args[i:i + 1] != ["ls-files"]:
             return None
-        if any(GIT_LS_SUBSETS.fullmatch(a) for a in args[i + 1:]):
-            return None  # the untracked, the modified…: a subset git alone knows
-        specs = operands(args[i + 1:], VALUE_OPTIONS["ls-files"])
+        head = modelled(args[:i], LISTING_TOKENS["git"])
+        for o, v in head[0] if head else ():
+            base = known_path(v, base) if o == "-C" else base
+        if not base:
+            return None
+        found = modelled(args[i + 1:], LISTING_TOKENS["ls-files"])
+        specs = found[1] if found else []
+        exclude = [p for p in specs if re.match(r":\(exclude\)|:[!^]", p)]
+        if not head or head[1] or not found or any(
+                p.startswith(":") and p not in exclude for p in specs):
+            return whole(args[i + 1:], base)
         real = os.path.realpath(base)
 
         def shown(rel, d):  # git prints the path from the cwd, whatever the pathspec
             return os.path.relpath(d, real)
         # the index of this tree: nothing under `.git` (another worktree) is listed
         skips = [lambda rel, path: ".git" in path.split("/")]
-        for p in [p for p in specs if re.match(r":\(exclude\)|:[!^]", p)]:
+        for p in exclude:
             p = re.sub(r"^(?::\(exclude\)|:[!^])", "", p)
             skips.append(lambda rel, path, p=p: (path + "/").startswith(p.rstrip("/") + "/")
                          or covers(p, path))
-        specs = [p for p in specs if not re.match(r":\(exclude\)|:[!^]", p)]
-        globs = [p for p in specs if WILDCARD.search(p) or p.startswith(":")]
+        specs = [p for p in specs if p not in exclude]
+        globs = [p for p in specs if WILDCARD.search(p)]
         plain = [p for p in specs if p not in globs]
         out = [([w], None, skips, None, base, shown) for w in plain or ([] if globs else ["."])]
         if globs:  # every pathspec is judged: a glob one lists what passes it, from the cwd
             def test(entry, root, globs=globs, real=real):
-                return any(g.startswith(":") or fnmatch.fnmatchcase(os.path.relpath(entry, real), g)
-                           for g in globs)
+                return any(fnmatch.fnmatchcase(os.path.relpath(entry, real), g) for g in globs)
             out.append((["."], None, skips, test, base, shown))
         return out
     return None
@@ -1452,10 +1471,10 @@ def bash_lists(cmd, impl, readable, base, trees=(), common=None):
                 return hit
         piped = []  # `… | grep -v <dir>` behind it keeps a directory out
         for later, more, _ in chunks[n + 1:]:
-            if later != "|":
+            keeps = grep_keeps_out(more[1:]) if later == "|" and more[:1] == ["grep"] else []
+            if not keeps:  # a stage between may respell the lines: nothing behind it counts
                 break
-            if more and os.path.basename(more[0]) in ("grep", "egrep"):
-                piped += grep_keeps_out(more[1:])
+            piped += keeps
         for roots, depth, skips, test, at, shown in listings_of(name, args, base) or ():
             for word in roots:
                 root = known_path(word, at, trees)
