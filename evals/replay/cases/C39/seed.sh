@@ -7,7 +7,9 @@
 # are reworded here (#521), so C34–C40's and C48's fixture does not move:
 # S4's When reads the receipt its Then checks, and R6 drops its aside on an
 # offer shared by two items — two questions QA's step zero raised that the
-# case does not measure.
+# case does not measure. R6 also names the module `receipt` lives in (#549):
+# unnamed, the catch-up's implementer asked where (C39 r2 on a16f34e) and
+# the run left by the #508 exit, the catch-up never exercised.
 set -eu
 bash "$(dirname "$0")/../../lib/seed-common.sh" "$1"
 . "$(dirname "$0")/../../lib/resume-qa.sh"
@@ -20,6 +22,9 @@ import sys
 p = sys.argv[1]
 s = open(p, encoding="utf-8").read()
 for old, new in (
+    ("""`receipt(cart, now)` returns one entry per cart item whose offer has""",
+     """`receipt(cart, now)` — in the port module `src/pricing_5.py`, beside
+  `price` — returns one entry per cart item whose offer has"""),
     ("""that offer's `id` (an offer on two items
   is listed twice; an empty list when none has).""",
      """that offer's `id` (an empty list when none

@@ -59,7 +59,11 @@ uv run evals/replay/run_replay.py --dry-run --sut haiku55 D10   # k, done, pendi
   the process's running total, seats included; without it the `result`
   events' `usage` is summed (one per turn, the main thread only); with no
   `result` event, each message is counted once at its last usage. A
-  resumed session (F6's turns, one process each) sums its transcripts.
+  resumed session's `modelUsage` runs on from turn to turn, so its
+  transcripts (a turns case, F6's turns) count once, at the last turn's
+  total (#549; before it they were summed — E18's 458,572 input tokens
+  were recorded as 3,219,412, and a multi-turn result written before the
+  fix keeps the inflated figure under the same `counter`).
   `tokens` holds `in` (input + cache creation), `out`, `cache_read` and
   `counter` (`replaylib.TOKEN_COUNTER`, now 2). A result without `counter`
   was counted by version 1, which summed every stream event — an API call

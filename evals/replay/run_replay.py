@@ -282,6 +282,7 @@ def invoke_claude(sut, work, forge_state, prompt, timeout, transcript,
     args += ["--model", sut["model"], "--output-format", "stream-json",
              "--verbose", "--dangerously-skip-permissions"] + rl.SUT_ISOLATION_ARGS
     env, tmp = session or session_env(sut, forge_state)
+    env["FORGE_REPO"] = work    # #549: the stub reads a PR's files here, not in its cwd
     plugin = None
     if plugin_dir:      # None: no plugin at all — the Workflow Value baseline (#259)
         plugin = os.path.join(tmp, "plugin")

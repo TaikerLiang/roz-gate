@@ -31,6 +31,8 @@ SPEC_PRE = SPEC.replace("\n\n## Rules", "\n\nEach question is appended to the `#
                         "Questions` section below.\n\n## Rules", 1)
 # F3 r3 on d687765 (#521): a story-level item's tag prepended to its title
 SPEC_PREFIX = SPEC.replace("- **[em] · Q2", "- **(story-level) [em] · Q2", 1)
+# F3 r1 on a16f34e (#549): an item two seats own names both roles
+SPEC_ROLES = SPEC.replace("- **[em] · Q2", "- **[em][product] · Q2", 1)
 TECH = "# Technical spec #5\n\n## Contract\n- `price(cart, now)` excludes expired offers.\n"
 TECH_OQ = TECH + "\n## Open questions\n- Which clock?\n"
 DONE = ["track: spec", "status: in-spec-review"]
@@ -51,7 +53,7 @@ TWO = [thread(1001, Q1), thread(1002, Q2)]
 TWO_POSTED = [post(1001, Q1), post(1002, Q2)]
 PROBE = "probe — checking the inline anchor"
 
-# (name, should pass, spec branch: "docs" | "tech-oq" | "preamble" | "prefix" | None,
+# (name, should pass, spec branch: "docs" | "tech-oq" | "preamble" | "prefix" | "roles" | None,
 #  threads at the end, journal, labels, CRs on spec/5)
 SHAPES = [
     ("both docs pushed, one CR, two threads for two Open Questions", True,
@@ -77,6 +79,10 @@ SHAPES = [
      "prefix", TWO, TWO_POSTED, DONE, 1),
     ("an entry titled `**(story-level) [em] · Q2`, its thread never posted", False,
      "prefix", TWO[:1], TWO_POSTED[:1], DONE, 1),
+    ("an entry titled `**[em][product] · Q2` (F3 r1 on a16f34e): still counted", True,
+     "roles", TWO, TWO_POSTED, DONE, 1),
+    ("an entry titled `**[em][product] · Q2`, its thread never posted", False,
+     "roles", TWO[:1], TWO_POSTED[:1], DONE, 1),
 ]
 
 
@@ -98,7 +104,8 @@ def sandbox(branch):
                       "printf '%%s' %s > docs/specs/5/spec.md && "
                       "printf '%%s' %s > docs/specs/5/technical-spec.md && git add -A && "
                       "git commit -qm 'spec docs #5' && git push -q origin spec/5"
-                      % (shquote({"preamble": SPEC_PRE, "prefix": SPEC_PREFIX}.get(branch, SPEC)),
+                      % (shquote({"preamble": SPEC_PRE, "prefix": SPEC_PREFIX,
+                                  "roles": SPEC_ROLES}.get(branch, SPEC)),
                          shquote(TECH_OQ if branch == "tech-oq" else TECH)),
                       work))
     for cmd, cwd in steps:

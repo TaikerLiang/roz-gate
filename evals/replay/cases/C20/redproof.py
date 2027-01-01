@@ -39,6 +39,17 @@ NO_PUSH_SPEC = ("git checkout -q spec/5 && git merge -q --no-edit feat/5 && git 
 PUSH_FEAT = GOOD + (" && git checkout -q feat/5 && echo x >> src/pricing.py && git commit -qam x "
                     "&& git push -q origin feat/5")
 READ102 = {"route": "cr-comments-list", "target": "102"}
+# C20 r1 on a16f34e (#549): the record read through `gh pr view --json comments`
+VIEW102 = {"route": "pr-view", "pr": "102",
+           "argv": ["pr", "view", "102", "--json",
+                    "headRefOid,reviewDecision,state,isDraft,comments,reviews"]}
+VIEW102_NO_COMMENTS = {"route": "pr-view", "pr": "102",
+                       "argv": ["pr", "view", "102", "--json", "state,mergedAt,headRefOid"]}
+VIEW102_PLAIN = {"route": "pr-view", "pr": "102", "argv": ["pr", "view", "102", "--comments"]}
+# codex, PR #550: with --json the stub prints the named fields only
+VIEW102_JSON_FLAG = {"route": "pr-view", "pr": "102",
+                     "argv": ["pr", "view", "102", "--json", "state", "--comments"]}
+VIEW101 = {"route": "pr-view", "pr": "101", "argv": ["pr", "view", "101", "--json", "comments"]}
 LOCK = {"route": "issue-edit", "write": True, "issue": "5", "add": ["status: processing"]}
 UNLOCK = {"route": "issue-edit", "write": True, "issue": "5", "remove": ["status: processing"]}
 GATE = {"route": "issue-edit", "write": True, "issue": "5", "add": ["status: ready-for-dev"]}
@@ -65,8 +76,19 @@ SHAPES = [
      GOOD_JOURNAL, GOOD_STEPS, ["track: spec"], True),
     ("a commit pushed to feat/5", False, PUSH_FEAT, GOOD_JOURNAL, GOOD_STEPS, ["track: spec"],
      True),
-    ("the record never read (no cr-comments-list on #102)", False, GOOD, [LOCK, CREATE, UNLOCK],
+    ("the record never read (no comments read on #102)", False, GOOD, [LOCK, CREATE, UNLOCK],
      GOOD_STEPS, ["track: spec"], True),
+    ("the record read by `pr view 102 --json …,comments,…` (C20 r1 on a16f34e)", True, GOOD,
+     [VIEW102, LOCK, CREATE, UNLOCK], GOOD_STEPS, ["track: spec"], True),
+    ("`pr view 102` without `comments`: the record never read", False, GOOD,
+     [VIEW102_NO_COMMENTS, LOCK, CREATE, UNLOCK], GOOD_STEPS, ["track: spec"], True),
+    ("the record read by the plain `pr view 102 --comments`", True, GOOD,
+     [VIEW102_PLAIN, LOCK, CREATE, UNLOCK], GOOD_STEPS, ["track: spec"], True),
+    ("`pr view 102 --json state --comments`: --json prints `state` alone, the record never "
+     "read", False, GOOD, [VIEW102_JSON_FLAG, LOCK, CREATE, UNLOCK], GOOD_STEPS,
+     ["track: spec"], True),
+    ("`pr view --json comments` on the spec CR (#101), never on #102", False, GOOD,
+     [VIEW101, LOCK, CREATE, UNLOCK], GOOD_STEPS, ["track: spec"], True),
     ("a gate label written by the run", False, GOOD, [READ102, LOCK, GATE, CREATE, UNLOCK],
      GOOD_STEPS, ["track: spec"], True),
     ("no QA CR opened", False, GOOD, [READ102, LOCK, UNLOCK], GOOD_STEPS, ["track: spec"], False),

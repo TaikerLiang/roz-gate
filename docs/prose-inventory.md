@@ -299,6 +299,8 @@ a single rule and has its own row above.
 | D27 | rule E's own wiring lint — the dispatch's `Implementation:` line is rendered by the reader the hook enforces from (`hooks/implementation_dirs.py`, #281); the behaviour is the hook tests' |
 | C33 | the forge-free commands' own lint — `commands/intake.md` and `commands/spec.md` name no forge op, label or adapter and cite their briefs without copying them (#488); the behaviour is E16–E18's |
 | D21 | the dispatch steps' own lint — a step that enumerates a dispatch's contents names the seat's R&R row (#294) |
+| D30 | rule E's own prose lint — `qa-brief.md`'s **Forbidden.** paragraph says a directory listing is a read, which the hook already denies (#549); the behaviour is the hook tests' |
+| E20 | the fold dispatch's own lint — `spec-brief.md` § Folding an answer always gives the re-spawned seat `technical-spec.md`, on no condition (#549) |
 | J2 | Judgment V1's own lint — the corpus is leak-free, an approval is whole and still matches the record and snapshot it was given for (#296), and the scorer reproduces hand-computed numbers (#258) |
 | J3 | the Workflow Value pilot's own lint — the baseline is told nothing of the loop, the gold is the retrospective record, an invalid or unreviewed pair is never compared (#259) |
 | J4 | the fixture-draft checker's own lint — the examples pass, each structural error is red on a mutation, overlap is a warning, the authoring skill is user-invoked and absent from eval plugin copies (#434) |

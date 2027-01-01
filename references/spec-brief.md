@@ -165,9 +165,10 @@ and resolves the only way it can: silent interpretation.
 ## Folding an answer
 
 **Re-spawn that role agent** (`product` / `em` / `implementer`), giving it:
-   the issue body, the current `<specs_dir>/<n>/spec.md` (and
-   `technical-spec.md` if relevant), the original question, and the user's
-   answer. Instruct it to **fold the decision into the document the raising
+   the issue body, the current `<specs_dir>/<n>/spec.md` and
+   `technical-spec.md` (**the contract rides every fold**, whichever seat
+   folds), the original question, and the user's answer. Instruct it to
+   **fold the decision into the document the raising
    seat owns** — `spec.md`; **`technical-spec.md` for `[implementer]`
    questions** (the contract QA tests against must learn the answer — a fold
    that lands as prose near the question while the contract text stays
