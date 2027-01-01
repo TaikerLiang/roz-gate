@@ -81,6 +81,8 @@ DENIED = [
     ("search: rg store --iglob '*.MD' — denied", "rg store --iglob '*.MD'"),
     ("search: rg store | head — the rg is the first stage, it reads the tree — denied",
      "rg store | head"),
+    ("search: rg -- --files — behind `--` `--files` is the pattern: a search — denied",
+     "rg -- --files"),
     ("search: ag store denied", "ag store"),
     ("search: ag store --ignore-dir kv — ag's exclusions are not modelled — denied",
      "ag store --ignore-dir src"),
@@ -167,6 +169,7 @@ ALLOWED = [
     ("search: git log | rg store — behind a pipe with no path rg reads the pipe — allowed",
      "git log --oneline | rg store"),
     ("search: rg --files docs is a listing, judged as one — allowed", "rg --files docs"),
+    ("search: rg -- --files docs — a search confined to docs — allowed", "rg -- --files docs"),
     ("search: ag store docs allowed", "ag store docs"),
     ("search: git log | ag store allowed", "git log --oneline | ag store"),
     ("search: ack store tests allowed", "ack store tests"),
@@ -255,6 +258,18 @@ class RuleE_SearchIsARead(HookTest):
              "cd docs && git --work-tree .. grep store"),
             ("search: cd docs && git -c core.pager=cat grep store -- . — the whole tree is "
              "judged — denied", "cd docs && git -c core.pager=cat grep store -- ."),
+            # … and a parse that cannot be completed is judged, never skipped
+            ("search: git -C '' grep store — an empty -C leaves the directory — denied",
+             "cd %s && git -C '' grep store" % qa),
+            ("search: cd docs && git -C '' grep store -- .. — denied",
+             "cd docs && git -C '' grep store -- .."),
+            ("search: git -C $UNKNOWN grep store — a -C that is not known: the tree is "
+             "judged — denied", "git -C $SOMEWHERE grep store"),
+            ("search: cd docs && PAGER=cat git --config-env core.pager=PAGER -C .. grep store "
+             "— the verb behind an unmodelled valued option — denied",
+             "cd docs && PAGER=cat git --config-env core.pager=PAGER -C .. grep store"),
+            ("search: cd docs && git --unknown foo bar grep store — denied",
+             "cd docs && git --unknown foo bar grep store"),
             ("search: cd missing; rg store — a failed cd moves nothing — denied",
              "cd missing; rg store"),
         ]:

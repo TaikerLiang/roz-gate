@@ -1400,6 +1400,12 @@ def printed(written):
     return shown
 
 
+def rg_lists(args):
+    """An `rg` lists files instead of searching them: `--files` among its
+    options — behind `--` the word is the pattern (`rg -- --files`)."""
+    return "--files" in args[:args.index("--") if "--" in args else len(args)]
+
+
 def rg_reads(opts, roots, level, base):
     """What a modelled `rg` reads below its roots: its `-g` globs and
     `--max-depth` as exclusions, depth and test."""
@@ -1428,24 +1434,27 @@ def rg_reads(opts, roots, level, base):
 def git_verb(args, base, verb):
     """(the words behind `git … <verb>`, the base `-C` leaves, whether the
     words in front are modelled) — the words None when the subcommand is
-    another or the base is not known. Every `-C` counts, whatever stands
-    beside it; with an option in front that is not modelled (`-c`,
-    `--work-tree`) where git reads is not known, and the words end in the
-    tree's toplevel: judged unmodelled — whole() — it is a root too."""
+    another or there is no base. A parse that cannot be completed never
+    means "another subcommand": a `-C` whose directory is not known, or an
+    option in front that is not modelled (`-c`, `--work-tree`,
+    `--config-env <v>`), leaves where git reads unknown — the invocation is
+    not modelled, its words end in the tree's toplevel (judged unmodelled —
+    whole() — it is a root too), and the verb is looked for among all the
+    words behind (`git --config-env k=V -C .. grep x`). An empty `-C`
+    leaves the directory where it is."""
     table = LISTING_TOKENS["git"]
-    i, clean, valued = 0, True, False
-    # the subcommand: the first word that is no option and no `-C`/`-c` value — or, behind
-    # an option that is not modelled, the word its value may stand in front of
+    i, clean = 0, True
+    # the subcommand: the first word that is no option and no `-C`/`-c` value
     while i < len(args) and args[i].startswith("-"):
-        if args[i] == "-C":
-            base = base and known_path("".join(args[i + 1:i + 2]), base)
-        clean = clean and args[i] in table
-        valued = valued or args[i] not in table and args[i] != "-c"
+        moved = known_path(args[i + 1], base) if base and args[i:i + 2][1:] not in (
+            [], [""]) and args[i] == "-C" else base
+        clean = clean and args[i] in table and bool(moved)
+        base = moved or base
         i += 2 if args[i] in ("-C", "-c") else 1
     if args[i:i + 1] != [verb]:
-        if not valued or args[i + 1:i + 2] != [verb]:
+        if clean or verb not in args[i:]:
             return None, base, False
-        i += 1
+        i = args.index(verb, i)
     return args[i + 1:] + ([] if clean else [TOPLEVEL_MARK]) if base else None, base, clean
 
 
@@ -1515,7 +1524,7 @@ def listings_of(name, args, base):
                  for o, v in found[0] if o == "-I" for p in v.split("|") if p]
         return [(found[1] or ["."], int(level[-1]) if level else None, skips, None, base, None)]
     if name == "rg":
-        if "--files" not in args:
+        if not rg_lists(args):
             return None
         found = modelled(args, LISTING_TOKENS["rg"])
         level = [v for o, v in found[0] if o == "--max-depth"] if found else []
@@ -1608,7 +1617,7 @@ def searches_of(name, args, base, piped):
                 UNMODELLED.search(g) for g in keep) else None, base, None))
         return out
     if name in ("rg", "ag", "ack"):
-        if name == "rg" and "--files" in args:
+        if name == "rg" and rg_lists(args):
             return None  # a listing
         found = modelled(args, SEARCH_TOKENS[name])
         if not found:
