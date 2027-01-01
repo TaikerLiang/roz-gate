@@ -1146,7 +1146,10 @@ WALK_CAP = 50000
 def split_commands(cmd):
     """[(separator before it, text)] — the simple commands of a command
     line, split at unquoted `;`, `&&`, `||`, `|`, `&`, a newline and
-    parentheses; the `&` of a redirection (`2>&1`, `&>f`) is no separator."""
+    parentheses; the `&` of a redirection (`2>&1`, `&>f`) is no separator.
+    A redirection and a `#` comment are dropped here, where the quotes are
+    known: inside a quoted word `#`, `>` and `<` are text (`grep -rn '^ #
+    trace:' tests` keeps its root, `rg '=>' docs` its pattern)."""
     out, buf, sep, i, quote = [], [], "", 0, None
     while i < len(cmd):
         ch = cmd[i]
@@ -1159,6 +1162,14 @@ def split_commands(cmd):
         elif ch in "'\"":
             quote = ch
         else:
+            if ch == "#" and (i == 0 or cmd[i - 1] in " \t\n;|&("):
+                i = cmd.find("\n", i) if "\n" in cmd[i:] else len(cmd)
+                continue
+            m = REDIRECT.match(cmd, i)
+            if m:
+                buf.append(" ")
+                i = m.end()
+                continue
             m = COMMAND_SEP.match(cmd, i)
             if m and not (ch == "&" and m.group(0) == "&"
                           and (cmd[i - 1:i] in ("<", ">") or cmd[i + 1:i + 2] == ">")):
@@ -1680,13 +1691,13 @@ def bash_lists(cmd, impl, readable, base, trees=(), common=None):
     listing that reaches <dir>`, `a recursive search that reaches <dir>` —
     or None."""
     text = blank_heredoc_bodies(cmd)
-    text = SRC_MENTIONED.sub(" ", expand_literal_variables(
-        cmd, text, blank_variable_bodies(cmd, text, blank_forge_bodies(text))))
+    text = expand_literal_variables(
+        cmd, text, blank_variable_bodies(cmd, text, blank_forge_bodies(text)))
     text = text.replace(GIT_TOPLEVEL, TOPLEVEL_MARK)
     if common:
         text = text.replace(GIT_COMMON_DIR, common)
-    chunks = [(sep, [w for w, _, _ in shell_words(REDIRECT.sub(" ", part))],
-               [w for w, quoted, _ in shell_words(REDIRECT.sub(" ", part))
+    chunks = [(sep, [w for w, _, _ in shell_words(part)],
+               [w for w, quoted, _ in shell_words(part)
                 if not quoted and "**" in w and not w.startswith("-")])
               for sep, part in split_commands(text)]
     stack, failed = [], (None, None)
