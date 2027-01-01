@@ -1,0 +1,11 @@
+{
+  "ledger": "E21 · A thread made only of a listed login's comments does not hold the spec gate",
+  "tier": "replay + lint (#547)",
+  "ledger_text": "\"Config `review_ignore_logins: review-bot`; spec-answers on a spec CR with T2 (Q2, answered by paul) and T9, a thread `review-bot` opened and nobody else wrote in. T2 is folded into `technical-spec.md`, replied `✅ [` and resolved; T9 gets no reply and stays unresolved — the loop never resolves it; the report says #5 is fully answered and ready for approval; labels end `in-spec-review` alone.\" (an item made only of a listed login's entries was nothing to handle, yet its unresolved thread kept \"every thread resolved\" false: the issue could never be reported ready — #547, ruling of 2027-01-01)",
+  "prompt": "/roz-gate:spec-answers 5",
+  "fixture": [
+    "specready.py"
+  ],
+  "k": 5,
+  "timeout": 1200
+}

@@ -392,6 +392,7 @@ checkout and in the main worktree:
 - bot_app_id: <GitHub App ID>    # optional — bot mode on GitHub
 - operator: <your forge login>   # optional
 - fix_rounds: 3                   # optional — fix-and-rerun rounds at (6) and in a (7) hand-back; absent = 3, 0 = every red stops
+- review_ignore_logins: <login>, <login>   # optional — logins whose review comments are never answered; absent = everyone is answered, bots included
 ```
 
 `test` and `acceptance_test` run **in a linked worktree** (`git worktree add`,

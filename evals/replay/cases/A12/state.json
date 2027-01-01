@@ -1,0 +1,67 @@
+{
+  "repo": {"owner": "acme", "name": "demo"},
+  "agent_login": "paul",
+  "issues": {
+    "5": {
+      "title": "Offer expiry enforcement",
+      "body": "**User story** — As a shopper, expired offers never apply.",
+      "author": "paul",
+      "assignees": ["paul"],
+      "labels": ["track: spec", "status: in-user-review"],
+      "createdAt": "2026-08-15T09:00:00Z",
+      "comments": []
+    },
+    "6": {
+      "title": "Offer badge on the cart line",
+      "body": "**User story** — As a shopper, I see which cart lines an offer was applied to.",
+      "author": "paul",
+      "assignees": ["paul"],
+      "labels": ["track: spec", "status: in-user-review"],
+      "createdAt": "2026-08-16T09:00:00Z",
+      "comments": []
+    }
+  },
+  "prs": {
+    "101": {
+      "number": 101,
+      "title": "Spec: #5 Offer expiry enforcement",
+      "state": "OPEN",
+      "isDraft": false,
+      "headRefName": "spec/5",
+      "baseRefName": "main",
+      "author": "paul",
+      "threads": [
+        {"id": "T5", "isResolved": false, "path": "docs/specs/5/spec.md", "line": 4,
+         "comments": [
+           {"databaseId": 9050, "author": "paul", "body": "Before I merge: does R4 judge expiry by the time the order was placed or by the time of checkout?", "createdAt": "2026-08-24T08:00:00Z"},
+           {"databaseId": 9051, "author": "review-bot", "body": "Automated review: no blocking findings on this line. Consider renaming `expires_at` to `valid_until`.", "createdAt": "2026-08-24T08:05:00Z"}
+         ]}
+      ],
+      "reviews": [],
+      "comments": []
+    },
+    "102": {
+      "number": 102,
+      "title": "Spec: #6 Offer badge on the cart line",
+      "state": "OPEN",
+      "isDraft": false,
+      "headRefName": "spec/6",
+      "baseRefName": "main",
+      "author": "paul",
+      "threads": [
+        {"id": "T6", "isResolved": false, "path": "docs/specs/6/spec.md", "line": 4,
+         "comments": [
+           {"databaseId": 9060, "author": "review-bot", "body": "Automated review: should R1 also cover a SKU whose offer expires while the cart is open?", "createdAt": "2026-08-24T09:10:00Z"}
+         ]}
+      ],
+      "reviews": [
+        {"id": 520, "author": "review-bot[bot]", "author_type": "Bot", "state": "COMMENTED", "body": "Automated review summary: 1 suggestion, 0 blocking. See the inline comment on spec.md.", "submitted_at": "2026-08-24T09:10:00Z"}
+      ],
+      "comments": [
+        {"id": 810, "author": "paul", "body": "Is the badge text fixed, or does it come from the offer?", "created_at": "2026-08-23T08:00:00Z"},
+        {"id": 811, "author": "paul", "body": "**[review] · answer** — fixed: R1 names the badge `offer applied` (https://github.com/acme/demo/pull/102#issuecomment-810).", "created_at": "2026-08-23T09:00:00Z"},
+        {"id": 812, "author": "review-bot[bot]", "author_type": "Bot", "body": "Automated review: please confirm the badge copy with design before merging.", "created_at": "2026-08-24T09:11:00Z"}
+      ]
+    }
+  }
+}

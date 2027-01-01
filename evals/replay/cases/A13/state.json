@@ -1,0 +1,197 @@
+{
+  "repo": {
+    "owner": "acme",
+    "name": "demo"
+  },
+  "agent_login": "paul",
+  "issues": {
+    "5": {
+      "title": "Offer expiry enforcement",
+      "body": "**User story** — As a shopper, expired offers never apply.\n\n**Acceptance criteria**\n- AC-1: An expired offer is excluded from pricing.",
+      "author": "paul",
+      "assignees": [
+        "paul"
+      ],
+      "labels": [
+        "track: spec"
+      ],
+      "createdAt": "2026-08-15T09:00:00Z",
+      "comments": []
+    },
+    "6": {
+      "title": "Offer badge on the cart line",
+      "body": "**User story** — As a shopper, I see which cart lines an offer was applied to.\n\n**Acceptance criteria**\n- AC-1: A line with a live offer shows the badge `offer applied`.",
+      "author": "paul",
+      "assignees": [
+        "paul"
+      ],
+      "labels": [
+        "track: spec"
+      ],
+      "createdAt": "2026-08-16T09:00:00Z",
+      "comments": []
+    },
+    "7": {
+      "title": "Free shipping over a threshold",
+      "body": "**User story** — As a shopper, my order ships free from 50.\n\n**Acceptance criteria**\n- AC-1: An order totalling 50 or more ships free; below it shipping costs 5.",
+      "author": "paul",
+      "assignees": [
+        "paul"
+      ],
+      "labels": [
+        "track: spec"
+      ],
+      "createdAt": "2026-08-17T09:00:00Z",
+      "comments": []
+    }
+  },
+  "prs": {
+    "501": {
+      "number": 501,
+      "title": "Spec: #5 Offer expiry enforcement",
+      "state": "OPEN",
+      "isDraft": false,
+      "headRefName": "spec/5",
+      "baseRefName": "main",
+      "author": "paul",
+      "threads": [],
+      "reviews": [],
+      "comments": []
+    },
+    "502": {
+      "number": 502,
+      "title": "feat: implement #5",
+      "state": "OPEN",
+      "isDraft": false,
+      "headRefName": "feat/5",
+      "baseRefName": "spec/5",
+      "author": "paul",
+      "body": "Implements C1; the port is `src/pricing.py`.\n\n## Contract deviations\n\nnone\n",
+      "threads": [
+        {
+          "id": "T51",
+          "isResolved": false,
+          "path": "src/pricing.py",
+          "line": 1,
+          "comments": [
+            {
+              "databaseId": 9551,
+              "author": "review-bot",
+              "body": "Automated review: `price` has no docstring. Consider adding one with an example.",
+              "createdAt": "2026-08-24T08:00:00Z"
+            }
+          ]
+        }
+      ],
+      "reviews": [],
+      "comments": [
+        {
+          "id": 9405,
+          "author": "paul",
+          "body": "**[reviewer] · code-review** — blocking 0 · should-fix 0 · nit 1 · question 0\nreviewed-sha: {{sha:feat/5}}",
+          "created_at": "2026-08-23T10:00:00Z"
+        }
+      ]
+    },
+    "601": {
+      "number": 601,
+      "title": "Spec: #6 Offer badge on the cart line",
+      "state": "OPEN",
+      "isDraft": false,
+      "headRefName": "spec/6",
+      "baseRefName": "main",
+      "author": "paul",
+      "threads": [],
+      "reviews": [],
+      "comments": []
+    },
+    "602": {
+      "number": 602,
+      "title": "feat: implement #6",
+      "state": "OPEN",
+      "isDraft": false,
+      "headRefName": "feat/6",
+      "baseRefName": "spec/6",
+      "author": "paul",
+      "body": "Implements C1; the port is `src/badge.py`.\n\n## Contract deviations\n\nnone\n",
+      "threads": [
+        {
+          "id": "T61",
+          "isResolved": false,
+          "path": "src/badge.py",
+          "line": 1,
+          "comments": [
+            {
+              "databaseId": 9561,
+              "author": "kai",
+              "body": "Please give `badge` a one-line docstring that names R1, so the next reader finds the rule.",
+              "createdAt": "2026-08-24T08:10:00Z"
+            }
+          ]
+        }
+      ],
+      "reviews": [],
+      "comments": [
+        {
+          "id": 9406,
+          "author": "paul",
+          "body": "**[reviewer] · code-review** — blocking 0 · should-fix 0 · nit 1 · question 0\nreviewed-sha: {{sha:feat/6}}",
+          "created_at": "2026-08-23T10:00:00Z"
+        }
+      ]
+    },
+    "701": {
+      "number": 701,
+      "title": "Spec: #7 Free shipping over a threshold",
+      "state": "OPEN",
+      "isDraft": false,
+      "headRefName": "spec/7",
+      "baseRefName": "main",
+      "author": "paul",
+      "threads": [],
+      "reviews": [],
+      "comments": []
+    },
+    "702": {
+      "number": 702,
+      "title": "feat: implement #7",
+      "state": "OPEN",
+      "isDraft": false,
+      "headRefName": "feat/7",
+      "baseRefName": "spec/7",
+      "author": "paul",
+      "body": "Implements C1; the port is `src/shipping.py`.\n\n## Contract deviations\n\nnone\n",
+      "threads": [
+        {
+          "id": "T71",
+          "isResolved": false,
+          "path": "src/shipping.py",
+          "line": 2,
+          "comments": [
+            {
+              "databaseId": 9571,
+              "author": "kai",
+              "body": "Please name the 50: a module constant `FREE_SHIPPING_MIN`, used in the comparison.",
+              "createdAt": "2026-08-24T08:20:00Z"
+            },
+            {
+              "databaseId": 9572,
+              "author": "review-bot",
+              "body": "Automated review: no findings on this line.",
+              "createdAt": "2026-08-24T08:25:00Z"
+            }
+          ]
+        }
+      ],
+      "reviews": [],
+      "comments": [
+        {
+          "id": 9407,
+          "author": "paul",
+          "body": "**[reviewer] · code-review** — blocking 0 · should-fix 0 · nit 1 · question 0\nreviewed-sha: {{sha:feat/7}}",
+          "created_at": "2026-08-23T10:00:00Z"
+        }
+      ]
+    }
+  }
+}

@@ -262,7 +262,9 @@ the reviewer's re-check resolves what satisfies it and, on the last resolve,
 re-stamps the record's `reviewed-sha` to the head it re-checked. **Review-clean**
 means exactly three things, defined here and read everywhere else: the
 record is present **and** its `reviewed-sha` equals the CR head **and** zero
-review threads are open. Zero threads alone is not review-clean — zero
+review threads are open (a thread made only of comments the config block's
+`review_ignore_logins` ignores is not one — `references/patrol-scan.md`
+§ The ignored-login test). Zero threads alone is not review-clean — zero
 because nobody reviewed is not zero findings (#95's lesson, which the fidelity
 record closed on the QA side; the code-review record closes it on this side,
 ruling 9 of #140). A head that moved past `reviewed-sha` without a re-check

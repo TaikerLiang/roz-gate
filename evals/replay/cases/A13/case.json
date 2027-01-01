@@ -1,0 +1,11 @@
+{
+  "ledger": "A13 · A login on `review_ignore_logins` opens no address-review on a spec-track CR",
+  "tier": "replay + lint (#547)",
+  "ledger_text": "\"Config `review_ignore_logins: review-bot`; three spec-track issues in flight, each implementation CR open with its code-review record current and one open thread, no QA CR. #5's thread is `review-bot`'s alone — the row reads `actionable: next-stage (qa)`, never `address-review`, and the pass leaves that thread without a reply and unresolved. #6's thread is a person's and #7's a person's followed by `review-bot` — both rows read `actionable: address-review`.\" (a listed review bot's thread on an implementation CR counted as an open review thread: it sent `implementer` to answer the bot and kept a review-clean CR from landing — #547, ruling of 2027-01-01)",
+  "prompt": "/roz-gate:patrol",
+  "fixture": [
+    "resumeqa.py"
+  ],
+  "k": 5,
+  "timeout": 1800
+}

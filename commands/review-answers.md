@@ -43,6 +43,16 @@ the `agent_type` it prints, attaching the seat's R&R row and its
   **unheard** when its latest entry does **not** start with `**[` or `✅ [`.
   The gate-kit comment is the loop's own, never an item (it opens with the
   kit's blind-spot header, not a `**[` marker).
+  **Ignored logins** (#547) — the config block's `review_ignore_logins`
+  (optional, comma-separated logins; absent or empty → nothing is ignored).
+  An entry is **ignored** when its author is on the list — logins compared
+  case-insensitively, `app/` prefix and `[bot]` suffix stripped — and it
+  does not open with `**[` or `✅ [` (a marker entry is the loop's own,
+  whoever posts it). Apply the test above with ignored entries left out:
+  the latest entry is the latest one not ignored, so a person's comment
+  followed by an ignored one is still unheard, and an item with no other
+  entry is not an item. An ignored entry is never answered, in step 3 or
+  after it.
   Nothing unheard → report "nothing new" and stop; no lock was taken.
 
 ## 2. Lock

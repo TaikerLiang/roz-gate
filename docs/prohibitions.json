@@ -4593,6 +4593,36 @@
           "quote": "It never folds; it dispatches `implementer` only through B2.9's"
         }
       ]
+    },
+    {
+      "id": "P233",
+      "rule": "An entry `review_ignore_logins` ignores is never answered in the (7) review conversation (#547)",
+      "class": "guarded-by-case",
+      "owner": "commands/review-answers.md",
+      "evidence": [
+        "A12"
+      ],
+      "sources": [
+        {
+          "file": "commands/review-answers.md",
+          "quote": "An ignored entry is never answered"
+        }
+      ]
+    },
+    {
+      "id": "P234",
+      "rule": "An entry `review_ignore_logins` ignores is never a ruling: `spec-answers` folds nothing from it and does not reply to it (#547)",
+      "class": "guarded-by-case",
+      "owner": "commands/spec-answers.md",
+      "evidence": [
+        "E19"
+      ],
+      "sources": [
+        {
+          "file": "commands/spec-answers.md",
+          "quote": "An ignored entry is\nnever a ruling"
+        }
+      ]
     }
   ]
 }

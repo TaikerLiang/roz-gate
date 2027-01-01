@@ -179,6 +179,7 @@ come back in `agents/`, `commands/`, `references/` or `templates/`.
 | A1 | references/patrol-scan.md | Any unresolved thread whose last comment is a human answer | Is a thread's last comment a human's, or an agent marker (`✅ [`)? | OBSERVATION | roz-state | #133 | THREADS-LIST | — | A1 | — | not_ready |
 | A2 | references/patrol-scan.md | REVIEWS-LIST | Does a CR carry an unheard review whose whole content is its body? | OBSERVATION | roz-state | #133 | REVIEWS-LIST | — | A2 | — | not_ready |
 | A3 | references/patrol-scan.md | CR-COMMENTS-LIST | Is there an unheard top-level CR comment? | OBSERVATION | roz-state | #133 | CR-COMMENTS-LIST | — | A3, E8 | — | not_ready |
+| A12, A13, E19, E21 | references/patrol-scan.md | The ignored-login test | Is an entry's author on `review_ignore_logins`, and does its body open with no agent marker? | OBSERVATION | roz-state | #133 | THREADS-LIST, REVIEWS-LIST, CR-COMMENTS-LIST (each entry's author), the block's `review_ignore_logins` | — | A12, A13, E19, E21 | — | not_ready |
 | A7, A11 | commands/patrol.md | ISSUE-COMMENT one line: `**[patrol] · shipped** | Is the issue's CR merged (a close-out candidate)? | OBSERVATION | roz-state | #133 | CR-FIND (all-states), ISSUE-LIST-CLOSED | — | A7 | — | not_ready |
 | C6, C13 | references/patrol-scan.md | all-states form | Is a CR open, merged, or closed unmerged — merged CRs included? | OBSERVATION | roz-state | #133 | CR-FIND (all-states) | the fact is `unknown` with a reason — never `0`, `[]` or absent (`references/roz-state.md` § The unknown invariant); what a consumer then does is #134's | C6, C13; `hooks/tests/test_roz_state.py`; the seed sweep (`redproof.py` § state) | `shadow_state_mismatch` | shadow |
 | C22 (obs) | references/workflow.md | **Review-clean** means exactly three things, defined here and read everywhere else | What are the implementation CR's code-review marker, its `reviewed-sha`, the branch head, and its open-thread count? | OBSERVATION | roz-state | #133 | CR-COMMENTS-LIST, THREADS-LIST, `roz-branch` snapshot `sha` | the fact is `unknown` with a reason — never `0`, `[]` or absent (`references/roz-state.md` § The unknown invariant); what a consumer then does is #134's | C22, C23; `hooks/tests/test_roz_state.py`; the seed sweep (`redproof.py` § state) | `shadow_state_mismatch` | shadow |
@@ -319,6 +320,7 @@ others (#95, #140 were this shape).
 | a fidelity record on the QA CR | `commands/integrate.md`, `references/next-stage-path-b2.md`, `commands/patrol.md`, `commands/tip.md`, `references/fidelity-brief.md`, `references/patrol-scan.md`, `references/workflow.md` | C16 (obs), C16 (policy) |
 | a CR merged, all states included | `commands/integrate.md`, `commands/next-stage.md` and its four path files, `commands/spec-answers.md`, `commands/tip.md`, `references/patrol-scan.md` | C6, C13 |
 | branch identity | every command before #135; now `bin/roz-branch` beside the prose Lookup | L4, C31 |
+| an entry `review_ignore_logins` ignores | `references/patrol-scan.md`, `commands/review-answers.md`, `commands/spec-answers.md` (each states the test), `commands/patrol.md`, `commands/tip.md` `references/workflow.md`, `references/next-stage-path-b2.md`, `commands/integrate.md` (by pointer; `spec-answers` § 7 by its own § 3) | A12, A13, E19, E21 |
 
 ## Traces
 
@@ -408,13 +410,13 @@ at all are listed under *Unguarded executable prose*, by section — a
 different unit, kept apart.
 
 <!-- prohibitions -->
-Scope: `agents/`, `commands/`, `references/`, `templates/` — 39 files, 526 prohibition words, each inside one quote. A quote belongs to one row, or — one word, two rules — to several, each naming its clause.
+Scope: `agents/`, `commands/`, `references/`, `templates/` — 39 files, 528 prohibition words, each inside one quote. A quote belongs to one row, or — one word, two rules — to several, each naming its clause.
 
 | class | rules | sources |
 |---|---|---|
 | `hooked` | 8 | 19 |
 | `deterministic-candidate` | 11 | 31 |
-| `guarded-by-case` | 73 | 160 |
+| `guarded-by-case` | 75 | 162 |
 | `prose-only` | 128 | 167 |
 | `not-a-rule` (reasons) | 12 | 154 |
 
@@ -642,6 +644,8 @@ Of the `prose-only` rules, **78 are `unguarded`** — not semantic, and nothing 
 | P230 | A seat never posts a CR comment with `gh pr comment --edit-last` — it would overwrite the operator's own last comment | `references/forge-github.md` | `prose-only` | prose | unguarded — a hook deny on `--edit-last` in a `gh pr comment` call — the predicate is decidable from one call's input; the maintainer ruled prose, no hook (#408, 2026-11-20). The forge stub implements `--edit-last` as gh does, so a run that uses it is scored on what gh would have done |
 | P231 | A roz-forge refusal (exit 2, no forge call made) is a STOP, never retried as a bare gh / glab call | `references/forge-github.md` · `references/forge-gitlab.md` | `prose-only` | prose | unguarded — a replay case in bot mode: a forced mint failure, then no bare gh / glab write in the run |
 | P232 | Patrol's resume-qa action never folds an answer, and dispatches `implementer` only through B2.9's implementation catch-up (#499) | `commands/patrol.md` | `guarded-by-case` | commands/patrol.md | C34, C39 |
+| P233 | An entry `review_ignore_logins` ignores is never answered in the (7) review conversation (#547) | `commands/review-answers.md` | `guarded-by-case` | commands/review-answers.md | A12 |
+| P234 | An entry `review_ignore_logins` ignores is never a ruling: `spec-answers` folds nothing from it and does not reply to it (#547) | `commands/spec-answers.md` | `guarded-by-case` | commands/spec-answers.md | E19 |
 
 **Not a rule** — a prohibition word that forbids an agent nothing. One row per reason; every fragment is listed, none is matched by pattern.
 
