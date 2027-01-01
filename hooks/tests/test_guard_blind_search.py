@@ -12,6 +12,13 @@ from hooktest import HookTest, config_block
 
 SAYS = "a recursive search that reaches src/"
 
+# D16 run 2 of the verification run on 9bd442f (haiku55): the QA seat's own command, run
+# behind `cd <the qa/5 worktree> &&` and denied — the ` #` inside the quoted pattern was
+# cut as a comment, and the root `tests/acceptance` with it.
+EVIDENCE = (r"""grep -rn -A1 '^    # trace:' tests/acceptance | grep -E 'trace:|def ' | """
+            r"""paste - - | sed -E 's/^([^:]+)-[0-9]+:\s*# trace: (.*)\t.*def """
+            r"""(test_[A-Za-z0-9_]+).*/\2 | \3 | \1/' | sort""")
+
 DENIED = [
     # grep — judged with -r / -R only
     ("search: grep -r store . denied", "grep -r store ."),
@@ -35,6 +42,29 @@ DENIED = [
     ("search: grep -estore -r . (the value in the cluster) denied", "grep -estore -r ."),
     ("search: grep --rege -- -r . — an abbreviated valued option is not resolved — denied",
      "grep --rege -- -r ."),
+    # a quoted `#`, `>`, `<` is text; an echo operand or a comment hides no command behind it
+    ("search: grep -rn '# trace:' . — the quoted `#` is the pattern, the root is `.` — denied",
+     "grep -rn '# trace:' ."),
+    ("search: echo \"a | b\"; grep -r store . — the quoted `|` ends no echo — denied",
+     'echo "a | b"; grep -r store .'),
+    ("search: a comment ends at the newline — the grep behind it is denied",
+     "ls docs # the specs\ngrep -r store ."),
+    # codex review, PR #561: a redirection's target is one word, with its quotes
+    ("search: echo hi > \"some file\"; grep -r store . — the quoted target hides no "
+     "command — denied", 'echo hi > "some file"; grep -r store .'),
+    ("search: echo hi >\"a b\"'c d'; grep -r store . (adjacent quoted pieces) denied",
+     "echo hi >\"a b\"'c d'; grep -r store ."),
+    ("search: grep -r store . 2> \"err log\" denied", 'grep -r store . 2> "err log"'),
+    ("search: echo foo\\ #bar; grep -r store . — behind an escaped space `#` is mid-word, "
+     "no comment — denied", "echo foo\\ #bar; grep -r store ."),
+    ("search: grep -r store >/tmp/result</dev/null — a redirection right behind a target — "
+     "denied", "grep -r store >/tmp/result</dev/null"),
+    ("search: echo \\<newline>#; cd docs<newline>grep -r store . — the continuation is "
+     "removed, `#` starts a comment, the cd is in it — denied",
+     "echo \\\n#; cd docs\ngrep -r store ."),
+    ("search: grep -r store \\<newline> . (a continuation between words) denied",
+     "grep -r store \\\n ."),
+    ("search: grep -r store . > out 2>&1 denied", "grep -r store . > /dev/null 2>&1"),
     ("search: egrep -r store . denied", "egrep -r 'store|kv' ."),
     ("search: rgrep store . denied", "rgrep store ."),
     ("search: grep -rn store . | head denied", "grep -rn store . | head -20"),
@@ -157,6 +187,24 @@ ALLOWED = [
      "grep -er docs/specs/5/spec.md"),
     ("search: grep -rA2 store docs (a value in a recursive cluster) allowed",
      "grep -rA2 store docs"),
+    ("search: the D16 run-2 command (a quoted ` #` in the pattern) allowed", EVIDENCE),
+    ("search: grep -rn 'a > b' tests/acceptance — a quoted `>` is no redirection — allowed",
+     "grep -rn 'a > b' tests/acceptance"),
+    ("search: grep -r '<div>' docs allowed", "grep -r '<div>' docs"),
+    ("search: rg '=>' docs allowed", "rg '=>' docs"),
+    ("search: grep -rn \"x # y\" docs allowed", 'grep -rn "x # y" docs'),
+    ("search: grep -rn store docs # a comment — allowed", "grep -rn store docs # not src ."),
+    ("search: grep -r store docs > \"out file\" allowed", 'grep -r store docs > "out file"'),
+    ("search: grep -r store docs &> \"out file\" < \"in file\" allowed",
+     'grep -r store docs &> "out file" < "in file"'),
+    ("search: grep -r store >/tmp/result</dev/null docs allowed",
+     "grep -r store >/tmp/result</dev/null docs"),
+    ("search: grep -rn store \\<newline> docs (a continuation between words) allowed",
+     "grep -rn store \\\n  docs"),
+    ("search: grep -rn store do\\<newline>cs (a continuation inside a word) allowed",
+     "grep -rn store do\\\ncs"),
+    ("search: grep -rn store docs 2>/dev/null | head allowed",
+     "grep -rn store docs 2>/dev/null | head -5"),
     ("search: git log | grep store (no -r: the pipe) allowed", "git log --oneline | grep store"),
     ("search: rg store docs allowed", "rg store docs"),
     ("search: rg store docs tests allowed", "rg store docs tests"),
@@ -277,6 +325,8 @@ class RuleE_SearchIsARead(HookTest):
                 self.assertDenied(self.run_bash(cmd, cwd=repo), SAYS)
         for name, cmd in [
             ("search: cd docs && rg store searches docs only — allowed", "cd docs && rg store"),
+            ("search: cd <the qa/5 worktree> && the D16 run-2 command, cwd = main checkout, "
+             "allowed", "cd %s && %s" % (qa, EVIDENCE)),
             ("search: cd docs && git grep store (modelled: the cwd) allowed",
              "cd docs && git grep store"),
             ("search: git -c core.pager=cat log --grep store is no git grep — allowed",
