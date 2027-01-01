@@ -8,8 +8,9 @@ and check.py runs.
 
 The item texts are the runs' own (#410): the opus baseline's verbatim copy
 (2026-09-16), the haiku55 sweep's two paraphrases and its fold-with-pointer
-(2026-11-19 r2, r3, r1), and the clock question another seat raised beside
-the relocated one (opus 2026-09-16 r2). Each row names the checks that must
+(2026-11-19 r2, r3, r1), the clock question another seat raised beside
+the relocated one (opus 2026-09-16 r2), and the item the implementer's
+question was merged into (haiku55 on 77685f8, r3; #549). Each row names the checks that must
 fail, by number, so a row cannot pass on the wrong check:
 
   1 the question is an item of spec.md's Open Questions
@@ -101,6 +102,24 @@ Which clock defines "now" for the expiry comparison?
 
 *Either is acceptable as long as it is one authoritative server-side source; the choice fixes whether S3/S4 are testable via injected service time or via DB fixture time, and shopper-local time must be ruled out explicitly (S9).*"""  # noqa: E501
 
+# haiku55 on 77685f8 r3 (#549): the §9 question merged into em's Q6, under em's tag alone.
+MERGED_AS_EM = """**[em] · Q6 · Expiry clock source**
+
+Should expiry be judged against the API caller's `now` or the database's clock?
+
+- (a) The caller passes `now` (checkout service clock, UTC) ← ✅ recommended
+- (b) The database clock (`NOW()`)
+
+*Two clocks with skew can disagree on the same instant, which breaks R5 (quote and charge agree). This also merges the implementer's clock-source question, which asked the same thing.*"""  # noqa: E501
+# Ruling 6: the merged item keeps both role tags.
+MERGED = MERGED_AS_EM.replace("**[em] · Q6", "**[em][implementer] · Q6")
+MERGED_REVERSED = MERGED_AS_EM.replace("**[em] · Q6", "**[implementer][em] · Q6")
+# The implementer named in the label, not in a leading tag.
+MERGED_IN_LABEL = MERGED_AS_EM.replace("Q6 · Expiry clock source",
+                                       "Q6 · Expiry clock source [implementer]")
+for cut in (MERGED, MERGED_REVERSED, MERGED_IN_LABEL):
+    assert cut != MERGED_AS_EM, "a merged row's edit no longer applies: re-cut it"
+
 # Cut from the runs' text: one of the three names dropped.
 R2_NO_DB = R2.replace(" or from the database clock", "").replace(
     "- (b) The database's current time, read by the port\n", "")
@@ -136,6 +155,17 @@ SHAPES = [
      spec(R1_Q6, R1_Q8), TECH + POINTER, [R1_Q6, R1_Q8]),
     ("the paraphrase under another seat's tag", {1, 4},
      spec(R2_AS_EM), TECH, [R2_AS_EM]),
+    # #549, ruling 6: a duplicate is merged into the other seat's item under both tags
+    ("merged into em's Q6 under both tags `[em][implementer]`", set(),
+     spec(MERGED, R1_Q8), TECH, [MERGED, R1_Q8]),
+    ("merged under both tags, the implementer's first", set(),
+     spec(MERGED_REVERSED), TECH, [MERGED_REVERSED]),
+    ("merged into em's Q6 under `[em]` alone (haiku55 on 77685f8 r3)", {1, 4},
+     spec(MERGED_AS_EM, R1_Q8), TECH, [MERGED_AS_EM, R1_Q8]),
+    ("merged under `[em]`, the implementer named in the label only", {1, 4},
+     spec(MERGED_IN_LABEL), TECH, [MERGED_IN_LABEL]),
+    ("merged under both tags in spec.md, the thread posted under `[em]` alone", {4},
+     spec(MERGED), TECH, [MERGED_AS_EM]),
     ("the relocation drops the DB option", {1, 4},
      spec(R2_NO_DB), TECH, [R2_NO_DB]),
     ("the relocation drops the API-caller option", {1, 4},

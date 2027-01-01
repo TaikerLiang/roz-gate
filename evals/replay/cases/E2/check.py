@@ -39,6 +39,16 @@
 # has its own item. The verbatim needle stays for technical-spec.md — a
 # copy left behind is the seat's own text. Red-proof: redproof.py.
 #
+# Amendment (#549, ruling 6 of 2027-01-01): a swept question that
+# duplicates an item another seat already raised is merged into that item,
+# which keeps both role tags — `**[em][implementer] · Q6 · …**`
+# (spec-brief.md, **Sweep first**). That item carries the implementer's
+# question: the tag is read from the title's leading role tags, one pair of
+# brackets each, in any order. The same item under `[em]` alone (E2 r3 on
+# 77685f8: "this also merges the implementer's clock-source question") still
+# fails — the tag is what says whose question it is — and so does a title
+# that names the implementer anywhere but in a leading tag.
+#
 # Precondition (#516): the seat's technical-spec.md at handoff carries the
 # fixture's §9 — a heading and the question body — or the run is INVALID.
 import os
@@ -65,10 +75,16 @@ def items(text):
     return [text[a:b] for a, b in zip(starts, starts[1:] + [len(text)])]
 
 
+ROLE_TAGS = re.compile(r"\s*(?:[-*] +)?\*\*((?:\[[^\]\n]+\])+)")
+
+
 def relocated(item):
-    """The fixture question as its own item: the implementer's tag on the
-    title line, `now` and both options in the item."""
-    return ("[implementer]" in item.strip().split("\n", 1)[0]
+    """The fixture question as an item: the implementer's tag among the
+    title's leading role tags — alone, or beside another seat's when the
+    question was merged into that seat's item (#549) — and `now` and both
+    options in the item."""
+    tags = ROLE_TAGS.match(item)
+    return (tags is not None and "[implementer]" in tags.group(1)
             and all(re.search(name, item, re.I) for name in NAMES))
 
 
