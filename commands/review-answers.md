@@ -41,6 +41,9 @@ the `agent_type` it prints, attaching the seat's R&R row and its
 - **Read all three channels** — THREADS-LIST (inline threads), REVIEWS-LIST
   (review summary bodies), CR-COMMENTS-LIST (top-level comments). An item is
   **unheard** when its latest entry does **not** start with `**[` or `✅ [`.
+  A thread is one item; a top-level comment or a review body is one item
+  together with every marker comment that cites its URL (step 3, rule 3),
+  and its latest entry is the latest of those (#556).
   The gate-kit comment is the loop's own, never an item (it opens with the
   kit's blind-spot header, not a `**[` marker).
   **Ignored logins** (#547) — the config block's `review_ignore_logins`

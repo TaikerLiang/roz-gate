@@ -60,6 +60,8 @@ it waits on or clears.
   (top-level comments). An item is **unheard** when its latest entry does
   NOT start with `**[` or `✅ [` (the rule `references/patrol-scan.md`
   classifies by — the gate-kit comment is the loop's own, never an item;
+  a marker comment that cites a comment's URL belongs to that comment's
+  item;
   entries the block's `review_ignore_logins` ignores are left out first,
   that file's § The ignored-login test);
   a thread is **answered** when it is unresolved and its
