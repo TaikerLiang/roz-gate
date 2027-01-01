@@ -1518,15 +1518,34 @@ def listings_of(name, args, base):
     return None
 
 
+def grep_recursive(args):
+    """A grep's options make it recursive: a short cluster holding `r` or
+    `R`; `--recursive`, `--dereference-recursive` or a prefix of one (GNU
+    takes an abbreviation — whether it is unambiguous is not asked);
+    `-d` / `--directories` (or a prefix) with the value `recurse` or a
+    prefix of it. A word that is no such option's value is not looked at."""
+    for i, a in enumerate(args):
+        if a == "--":
+            break
+        name, eq, value = a.partition("=")
+        if re.fullmatch(r"-[A-Za-z0-9]*[rR][A-Za-z0-9]*", a) or len(name) > 2 and (
+                "--recursive".startswith(name) or "--dereference-recursive".startswith(name)):
+            return True
+        if len(name) > 2 and "--directories".startswith(name) or re.fullmatch(
+                r"-[A-Za-z0-9]*d", a):
+            value = value if eq else "".join(args[i + 1:i + 2])
+            if value and "recurse".startswith(value):
+                return True
+    return False
+
+
 def searches_of(name, args, base, piped):
     """What a simple command searches recursively (#554), as listings_of()
     gives a listing — the exceptions only for an invocation SEARCH_TOKENS
     models whole — or None: no recursive content search. `piped`: the
     command is a stage behind a pipe."""
     if name in ("grep", "egrep", "fgrep", "rgrep"):
-        if name != "rgrep" and "recurse" not in args and not any(
-                a in ("--recursive", "--dereference-recursive", "--directories=recurse")
-                or re.fullmatch(r"-[A-Za-z0-9]*[rR][A-Za-z0-9]*", a) for a in args):
+        if name != "rgrep" and not grep_recursive(args):
             return None
         found = modelled(args, SEARCH_TOKENS["grep"])
         if not found:
