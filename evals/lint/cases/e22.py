@@ -1,4 +1,4 @@
-"""E21 · a swept question that duplicates an item is merged into it   (defect: 2.30.0-, #549)
+"""E22 · a swept question that duplicates an item is merged into it   (defect: 2.30.0-, #549)
 `spec-brief.md`'s **Sweep first** paragraph moves a question out of another
 spec document into `spec.md`'s `## Open Questions`, "tagged with the raising
 role". It did not say what to do when another seat had already raised the
@@ -18,7 +18,7 @@ one tag (`**[em] · Q<k> · <label>**`).
 from lib.lintkit import c, read
 
 META = {
-    "id": "E21",
+    "id": "E22",
     "title": "A swept question that duplicates an item is merged into it",
     "tier": "lint (defect 2.30.0-, #549)",
     "ledger": "`references/spec-brief.md`'s **Sweep first** paragraph says a swept question "
@@ -30,11 +30,11 @@ META = {
 
 _paras = [" ".join(p.split()) for p in read("references/spec-brief.md").split("\n\n")]
 _sweep = [p for p in _paras if p.startswith("**Sweep first:**")]
-c.expect("pattern", "E21: spec-brief has one **Sweep first:** paragraph", len(_sweep) == 1)
+c.expect("pattern", "E22: spec-brief has one **Sweep first:** paragraph", len(_sweep) == 1)
 _para = _sweep[0] if _sweep else ""
-c.expect("pattern", "E21: the sweep paragraph merges a duplicate into the existing item",
+c.expect("pattern", "E22: the sweep paragraph merges a duplicate into the existing item",
          "**A swept question that duplicates an item another seat already raised is merged "
          "into that item**" in _para)
-c.expect("pattern", "E21: the merged item's title keeps both role tags",
+c.expect("pattern", "E22: the merged item's title keeps both role tags",
          "both role tags (`**[em][implementer] · Q<k> · <label>**`)" in _para)
-c.expect("pattern", "E21: the user is asked once", "the user is asked once" in _para)
+c.expect("pattern", "E22: the user is asked once", "the user is asked once" in _para)
