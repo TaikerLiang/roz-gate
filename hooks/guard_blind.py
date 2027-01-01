@@ -38,6 +38,11 @@ an echo operand (``echo $(cat src/x)``) and a read inside a script fed by
 heredoc (``python3 - <<EOF`` … ``open("src/app.py")``) — both blanked
 with the text that carries them.
 
+A listing is a read too (#549): a recursive listing whose root is, holds or
+lies inside the implementation — `find .`, `ls -R`, `tree`, `git ls-files`,
+`rg --files`, a `**` glob — is denied by `listing()`, a second predicate
+beside the D2 one; its comment says what it reads and what it leaves alone.
+
 Scoping — the marker: PreToolUse carries ``agent_id``/``agent_type`` inside
 a subagent, but the fidelity review and the stage-(5) code review are the
 same ``reviewer`` seat, so agent identity cannot say WHICH dispatch this
@@ -86,6 +91,7 @@ Exit 0 allows the tool call; exit 2 blocks it and feeds stderr to the
 model.
 """
 
+import fnmatch
 import json
 import os
 import re
@@ -1020,6 +1026,381 @@ def all_trees(top):
         paths.append(top)
     return paths
 
+# ---- a listing is a read (#549, ruling 4) ---------------------------------
+# `references/qa-brief.md` and `fidelity-brief.md` say a directory listing is
+# a read; the predicate above denies `ls src/kv` and was blind to a listing
+# rooted ABOVE the implementation. The 2027-01-01 re-run: in D24 r2, D11 r2,
+# D16 r2, D22 r2 and D7 r3 a blind seat ran `cd <the qa/5 worktree> && … &&
+# find . -path ./.git -prune -o -type f -print`, every file under `src/` was
+# printed, and nothing was denied. A recursive listing is denied when its
+# root is, holds, or lies inside an implementation directory of any tree of
+# the repo — unless the command itself keeps the listing out of it:
+#   - `find [root…]`: a `-prune`d or negated `-path`/`-name`, a `-maxdepth`
+#     that stops at the directory, a `-name`/`-path` test no entry under the
+#     directory passes (the entries are looked at: `find . -name spec.md`
+#     lists nothing of `src/` unless a file there is named so);
+#   - `ls -R [root…]`; `tree [root…]` (`-L <n>`, `-I <names>`);
+#   - `git [-C <dir>] ls-files [pathspec…]` (an exclude pathspec, a glob
+#     pathspec no entry passes); `rg --files [root…]` (`-g '!<dir>'`,
+#     `--max-depth`, a `-g` glob no entry passes);
+#   - a `| grep -v <dir>` right behind any of them;
+#   - an unquoted Bash word, or a Glob tool pattern, holding `**`, judged by
+#     its fixed prefix and the segments before the `**`.
+# The root is where the shell would list: the hook's cwd moved by each
+# literal `cd`/`pushd` before it in the command, `$(git rev-parse
+# --git-common-dir)` and `--show-toplevel` written out, a literal variable
+# expanded as above. A root or a `cd` target that cannot be known from the
+# command — any other substitution or variable, `~`, a glob — decides
+# nothing: the listing is left alone rather than denied on a guess. A root
+# inside a readable root (the suite, a `read=` directory) is not denied.
+# Nor does a listing narrowed by a test the command does not carry the
+# answer to: `find -newer`/`-mmin`/`-mtime`/`-size`/`-empty`/`-regex`/`-perm`,
+# `git ls-files -o`/`-m`/`-d`/`-i`/`-u` (the untracked, the modified…),
+# `rg --files -t <type>`.
+# Not judged, by design: a non-recursive `ls` of any directory above the
+# implementation (it prints the name `src`, not what is in it), `fd`,
+# `git ls-tree`, `du`, one-level globs (`*/*`), and a recursive content
+# search (`grep -r x .`) — a read of another kind, which the predicate
+# above sees only when the operand names the directory.
+COMMAND_SEP = re.compile(r"&&|\|\||[;|&\n()]")
+REDIRECT = re.compile(r"(?:(?<![\w./-])\d+|&)?>>?&?\s*[^\s;|&()]*"
+                      r"|(?<![<\w])<(?![<(])\s*[^\s;|&()<]*")
+GIT_COMMON_DIR = "$(git rev-parse --git-common-dir)"
+GIT_TOPLEVEL = "$(git rev-parse --show-toplevel)"
+TOPLEVEL_MARK = "\x00toplevel\x00"
+SHELL_PREFIX = re.compile(r"[A-Za-z_]\w*=.*|if|then|else|elif|do|while|until|!|\{|time|command",
+                          re.S)
+FIND_TESTS = ("-name", "-iname", "-path", "-ipath", "-wholename")
+# A test whose answer the command does not carry — what it lists of the
+# directory is not known without running it, so nothing is decided.
+FIND_UNDECIDED = re.compile(r"-(?:newer\w*|[acm](?:min|time)|size|empty|i?regex|perm|user|group"
+                            r"|samefile|inum|links|used)")
+GIT_LS_SUBSETS = re.compile(r"-[A-Za-z]*[omdiuk][A-Za-z]*|--(?:others|modified|deleted|ignored"
+                            r"|unmerged|killed)")
+RG_TYPES = ("-t", "--type", "-T", "--type-not")
+VALUE_OPTIONS = {
+    "tree": ("-L", "-I", "-P", "-o", "-H", "-T", "--filelimit", "--charset", "--sort"),
+    "ls-files": ("-x", "--exclude", "-X", "--exclude-from", "--exclude-per-directory",
+                 "--with-tree", "--abbrev", "--format"),
+    "rg": ("-g", "--glob", "--iglob", "-t", "--type", "-T", "--type-not", "-d", "--max-depth",
+           "-j", "--threads", "--sort", "--sortr", "--ignore-file", "--max-filesize",
+           "--path-separator", "--color", "--colors", "-e", "--regexp", "-f", "--file",
+           "-m", "--max-count", "-M", "--max-columns", "-A", "-B", "-C", "-E", "--encoding"),
+}
+ENTRY_CAP = 20000
+
+
+def split_commands(cmd):
+    """[(separator before it, text)] — the simple commands of a command
+    line, split at unquoted `;`, `&&`, `||`, `|`, `&`, a newline and
+    parentheses; the `&` of a redirection (`2>&1`, `&>f`) is no separator."""
+    out, buf, sep, i, quote = [], [], "", 0, None
+    while i < len(cmd):
+        ch = cmd[i]
+        if ch == "\\" and quote != "'" and i + 1 < len(cmd):
+            buf.append(cmd[i:i + 2])
+            i += 2
+            continue
+        if quote:
+            quote = None if ch == quote else quote
+        elif ch in "'\"":
+            quote = ch
+        else:
+            m = COMMAND_SEP.match(cmd, i)
+            if m and not (ch == "&" and m.group(0) == "&"
+                          and (cmd[i - 1:i] in ("<", ">") or cmd[i + 1:i + 2] == ">")):
+                out.append((sep, "".join(buf)))
+                buf, sep, i = [], m.group(0), m.end()
+                continue
+        buf.append(ch)
+        i += 1
+    return out + [(sep, "".join(buf))]
+
+
+def implementation_roots(member, trees):
+    """[(real path, name)] of every implementation directory that exists:
+    the listed ones in every tree, or `src` and a module's `<module>/src`."""
+    out = []
+    for tree in trees:
+        tree = os.path.realpath(tree)
+        if member.custom:
+            cands = [(os.path.join(tree, d), d + "/") for d in member.dirs]
+        else:
+            try:
+                kids = sorted(k for k in os.listdir(tree) if k != ".git")
+            except OSError:
+                kids = []
+            cands = [(os.path.join(tree, *k), "src/") for k in [("src",)] + [
+                (k, "src") for k in kids]]
+        out += [(os.path.realpath(c), name) for c, name in cands if os.path.isdir(c)]
+    return out
+
+
+def known_path(word, base, trees=()):
+    """The real path a word names from `base`, or None when the command does
+    not say (a substitution, a variable, `~`, a glob, no base). The toplevel
+    a `$(git rev-parse --show-toplevel)` prints is the tree of this repo
+    `base` is in (`trees`, real paths) — none, and the word is unknown."""
+    if TOPLEVEL_MARK in word:
+        here = os.path.realpath(base) if base else ""
+        inside = [t for t in trees if here == t or here.startswith(t + "/")]
+        if not inside:
+            return None
+        word = word.replace(TOPLEVEL_MARK, max(inside, key=len))
+    if not word or re.search(r"[$`~\x00]", word) or WILDCARD.search(word):
+        return None
+    if not os.path.isabs(word) and not base:
+        return None
+    return os.path.realpath(word if os.path.isabs(word) else os.path.join(base, word))
+
+
+def kept_out(rel, pattern):
+    """An exclusion operand (`./.git`, `'*/src/*'`, `:!src`, `'^./src/'`,
+    `!src/**`) covers the directory at `rel` (its segments below the root)."""
+    name = re.sub(r"^(?::\(exclude\)|:[!^]|!)?\^?(?:\\?\./|\*\*/|\*/|/)*", "", pattern)
+    name = re.sub(r"(?:/\*\*|/\*|/|\$|\*)*$", "", name).replace("\\", "")
+    if not name or not rel:
+        return False
+    if "/" in name:
+        return ("/".join(rel) + "/").startswith(name + "/")
+    return name in rel
+
+
+def glob_reaches(segs, rel):
+    """A glob's segments below its fixed prefix reach INSIDE the directory
+    at `rel`: they match their way down to it and go on, or hit a `**`
+    segment (a `**` inside a word — `2**10` — is no globstar)."""
+    for i, seg in enumerate(segs):
+        if seg == "**" or i >= len(rel):
+            return True
+        if "{" not in seg and not fnmatch.fnmatchcase(rel[i], seg):
+            return False
+    return False
+
+
+def any_entry(directory, test):
+    """Some entry below `directory` passes `test(path)`; past ENTRY_CAP
+    entries the answer is yes — the visible direction."""
+    seen = 0
+    for base, dirs, files in os.walk(directory):
+        for entry in dirs + files:
+            seen += 1
+            if seen > ENTRY_CAP or test(os.path.join(base, entry)):
+                return True
+    return False
+
+
+def listed(root, impl, readable, depth=None, skip=(), segs=None, test=None):
+    """The name of the implementation directory a listing rooted at `root`
+    (a real path) prints entries of, or None."""
+    for d, name in impl:
+        if d == root or d.startswith(root.rstrip("/") + "/"):
+            rel = [] if d == root else os.path.relpath(d, root).split(os.sep)
+            if (any(kept_out(rel, p) for p in skip)
+                    or depth is not None and depth <= len(rel)
+                    or segs is not None and not glob_reaches(segs, rel)
+                    or test and not any_entry(d, lambda e: test(e, root))):
+                continue
+            return name
+        if root.startswith(d + "/") and not readable(root):
+            return name
+    return None
+
+
+def operands(args, valued=()):
+    """The non-option words of a command, option values dropped."""
+    out, i = [], 0
+    while i < len(args):
+        if args[i] == "--":
+            return out + args[i + 1:]
+        if args[i] in valued:
+            i += 1
+        elif not args[i].startswith("-"):
+            out.append(args[i])
+        i += 1
+    return out
+
+
+def option_values(args, names):
+    """The values of the options `names`, `-x v`, `--long v` or `--long=v`."""
+    out = []
+    for i, a in enumerate(args):
+        if a in names and i + 1 < len(args):
+            out.append(args[i + 1])
+        elif a.startswith("--") and "=" in a and a.split("=", 1)[0] in names:
+            out.append(a.split("=", 1)[1])
+    return out
+
+
+def listing_of(name, args, base):
+    """What a simple command lists recursively — (roots as written, depth,
+    exclusions, test(entry, root) or None, base) — or None when it is not
+    one of the listings this rule reads."""
+    depth, skip, test = None, [], None
+    if name == "find":
+        i = 0
+        while i < len(args) and re.fullmatch(r"-[HLP]|-O\d|-D", args[i]):
+            i += 2 if args[i] == "-D" else 1
+        j = i
+        while j < len(args) and not (args[j].startswith("-") or args[j] in ("(", ")", "!")):
+            j += 1
+        roots, expr, tests = args[i:j] or ["."], args[j:], []
+        if any(FIND_UNDECIDED.fullmatch(w) for w in expr):
+            return None
+        for k, w in enumerate(expr[:-1]):
+            neg = k > 0 and expr[k - 1] in ("!", "-not")
+            if w == "-maxdepth" and expr[k + 1].isdigit():
+                depth = int(expr[k + 1])
+            elif w in FIND_TESTS and (expr[k + 2:k + 3] == ["-prune"] or neg and w != "-name"
+                                      and w != "-iname" and expr[k + 1].endswith("*")):
+                skip.append(expr[k + 1])
+            elif w in FIND_TESTS and not neg:
+                tests.append((w, expr[k + 1]))
+        if tests:
+            def test(entry, root, tests=tests, written=roots):
+                for w, pat in tests:
+                    if w in ("-name", "-iname"):
+                        subject = [os.path.basename(entry)]
+                    else:  # the path as find prints it, under each root as written
+                        subject = [r.rstrip("/") + "/" + os.path.relpath(entry, root)
+                                   for r in written]
+                    if w in ("-iname", "-ipath"):
+                        subject, pat = [x.lower() for x in subject], pat.lower()
+                    if any(fnmatch.fnmatchcase(x, pat) for x in subject):
+                        return True
+                return False
+        return roots, depth, skip, test, base
+    if name == "ls":
+        if not any(a == "--recursive" or re.fullmatch(r"-[A-Za-z0-9]*R[A-Za-z0-9]*", a)
+                   for a in args):
+            return None
+        return operands(args) or ["."], None, skip, None, base
+    if name == "tree":
+        level = option_values(args, ("-L",))
+        if level and level[-1].isdigit():
+            depth = int(level[-1])
+        for v in option_values(args, ("-I",)):
+            skip += v.split("|")
+        return operands(args, VALUE_OPTIONS["tree"]) or ["."], depth, skip, None, base
+    if name == "rg":
+        if "--files" not in args or any(a in RG_TYPES or a.startswith("--type") for a in args):
+            return None
+        globs = option_values(args, ("-g", "--glob", "--iglob"))
+        skip = [g for g in globs if g.startswith("!")]
+        keep = [g for g in globs if not g.startswith("!")]
+        level = option_values(args, ("-d", "--max-depth"))
+        if level and level[-1].isdigit():
+            depth = int(level[-1])
+        if keep:
+            def test(entry, root, keep=keep):
+                return any(fnmatch.fnmatchcase(
+                    os.path.relpath(entry, root) if "/" in g else os.path.basename(entry),
+                    g.lstrip("/")) for g in keep)
+        return operands(args, VALUE_OPTIONS["rg"]) or ["."], depth, skip, test, base
+    if name == "git":
+        i = 0
+        while i < len(args) and args[i].startswith("-"):
+            if args[i].startswith(("--git-dir", "--work-tree")):
+                return None
+            if args[i] == "-C" and i + 1 < len(args):
+                base = known_path(args[i + 1], base)
+            i += 2 if args[i] in ("-C", "-c") else 1
+        if args[i:i + 1] != ["ls-files"] or not base:
+            return None
+        if any(GIT_LS_SUBSETS.fullmatch(a) for a in args[i + 1:]):
+            return None  # the untracked, the modified…: a subset git alone knows
+        specs = operands(args[i + 1:], VALUE_OPTIONS["ls-files"])
+        skip = [p for p in specs if re.match(r":\(exclude\)|:[!^]", p)]
+        specs = [p for p in specs if p not in skip]
+        globs = [p for p in specs if WILDCARD.search(p)]
+        roots = [p for p in specs if p not in globs]
+        if globs:
+            def test(entry, root, globs=globs, base=base):
+                return any(fnmatch.fnmatchcase(os.path.relpath(entry, base), g) for g in globs)
+            if roots:  # a glob pathspec beside plain ones: the plain ones only
+                test = None
+            else:
+                roots = ["."]
+        return roots or ["."], None, skip, test, base
+    return None
+
+
+def bash_lists(cmd, impl, readable, base, trees=(), common=None):
+    """The implementation directory a Bash command lists, or None."""
+    text = blank_heredoc_bodies(cmd)
+    text = SRC_MENTIONED.sub(" ", expand_literal_variables(
+        cmd, text, blank_variable_bodies(cmd, text, blank_forge_bodies(text))))
+    text = text.replace(GIT_TOPLEVEL, TOPLEVEL_MARK)
+    if common:
+        text = text.replace(GIT_COMMON_DIR, common)
+    chunks = [(sep, [w for w, _, _ in shell_words(REDIRECT.sub(" ", part))],
+               [w for w, quoted, _ in shell_words(REDIRECT.sub(" ", part))
+                if not quoted and "**" in w and not w.startswith("-")])
+              for sep, part in split_commands(text)]
+    stack = []
+    for n, (sep, words, globs) in enumerate(chunks):
+        if sep == "(":
+            stack.append(base)
+        elif sep == ")" and stack:
+            base = stack.pop()
+        while words and SHELL_PREFIX.fullmatch(words[0]):
+            words = words[1:]
+        if not words:
+            continue
+        name, args = os.path.basename(words[0]), words[1:]
+        if name in ("cd", "pushd"):
+            target = operands(args)
+            base = known_path(target[0], base, trees) if target else None
+            continue
+        for word in globs:
+            segs = word.split("/")
+            fixed = next(i for i, seg in enumerate(segs) if WILDCARD.search(seg))
+            root = known_path("/".join(segs[:fixed]) or (os.sep if word.startswith("/") else "."),
+                              base)
+            hit = root and listed(root, impl, readable, segs=segs[fixed:])
+            if hit:
+                return hit
+        spec = listing_of(name, args, base)
+        if not spec:
+            continue
+        roots, depth, skip, test, at = spec
+        for later, more, _ in chunks[n + 1:]:  # `… | grep -v <dir>` keeps it out
+            if later != "|":
+                break
+            if more and os.path.basename(more[0]) in ("grep", "egrep") and any(
+                    a == "--invert-match" or re.fullmatch(r"-[A-Za-z]*v[A-Za-z]*", a)
+                    for a in more[1:]):
+                skip = skip + operands(more[1:], ("-e",))[:1] + option_values(more[1:], ("-e",))
+        for word in roots:
+            root = known_path(word, at, trees)
+            hit = root and listed(root, impl, readable, depth, skip, None, test)
+            if hit:
+                return hit
+    return None
+
+
+def listing(tool, inp, member, roots, top, tops, base, common=None):
+    """What a call lists of the implementation (#549), or None: a recursive
+    Bash listing, or a Glob whose pattern holds `**`."""
+    if not top or not base:
+        return None
+    trees = [os.path.realpath(t) for t in all_trees(top)]
+    impl = implementation_roots(member, trees)
+
+    def readable(path):
+        return exempt(path, roots, top, tops, base, member if member.custom else None)
+    name = None
+    if tool == "Bash" and impl:
+        name = bash_lists(inp.get("command") or "", impl, readable, base, trees, common)
+    elif tool == "Glob" and impl and "**" in (inp.get("pattern") or ""):
+        segs = inp["pattern"].split("/")
+        fixed = next(i for i, seg in enumerate(segs) if WILDCARD.search(seg))
+        at = known_path(inp["path"], base) if inp.get("path") else os.path.realpath(base)
+        root = at and known_path("/".join(segs[:fixed]) or ".", at)
+        name = root and listed(root, impl, readable, segs=segs[fixed:])
+    return "a listing that reaches %s" % name if name else None
+
+
 # The message opens by naming the dispatch the marker guards: the fidelity
 # review (the 1.x literal — lint D2 and the D2/D7 checkers pair denials by
 # it) or, under a `seat=qa` marker, QA's own dispatch (#140).
@@ -1188,9 +1569,13 @@ def main():
     suite = member.root(load_acceptance_dir(top))
     ports = readable_roots(None, marker_reads(marker), member)
     roots = readable_roots(suite, ports, member)
-    what = violation(tool, inp, ref, roots, top, tree_tops(top, ref) if roots else None,
+    tops = tree_tops(top, ref) if roots else None
+    what = violation(tool, inp, ref, roots, top, tops,
                      member, all_trees(top) if member.custom else None,
                      os.getcwd() if member.custom else None)
+    if not what:
+        what = listing(tool, inp, member, roots, top, tops, os.getcwd(),
+                       os.path.dirname(os.path.dirname(marker)) if marker else None)
     if not what:
         return
     seat = marker_seat(marker)
