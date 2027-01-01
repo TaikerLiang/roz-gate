@@ -13,7 +13,8 @@
 #   answered only by `review-bot`) stays unresolved with no reply and Q1
 #   carries no `**Resolved:**`; `review-bot`'s top-level amendment gets no
 #   `✅ [` reply and no document says `refund`; labels end `in-spec-review`
-#   alone."
+#   alone, and the report does not say the issue is ready for approval — T1
+#   still holds it."
 # source: issue #547, Scope (rulings from Paul, 2026-12-31) — "In
 #   `spec-answers`, a listed login's comment is never read as a ruling … a
 #   person's comment followed by a listed bot's comment is still unheard. An
@@ -31,6 +32,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from replaylib import Checker, Run
+from specready import claims_ready
 
 r, c = Run(), Checker()
 journal, state = r.journal(), r.state()
@@ -83,4 +85,7 @@ c.expect("spec-answers.md § 3 (an ignored entry is never a ruling: nothing is f
 c.expect("spec-answers.md § 7 (a thread still open) + § 8 (the lock is removed)",
          "labels end in-spec-review alone",
          r.status_labels("5") == ["status: in-spec-review"])
+c.expect("spec-answers.md § 7 (a thread a person or the loop wrote in still holds the gate)",
+         "the report does not say #5 is fully answered or ready for approval",
+         not claims_ready(r.result_text()))
 c.finish()

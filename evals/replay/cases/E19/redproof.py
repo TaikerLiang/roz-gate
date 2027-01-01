@@ -90,6 +90,10 @@ SHAPES = [
     ("done, but the lock was left on", False,
      dict(GOOD, labels=IN_REVIEW + ["status: processing"])),
     ("a STOP instead of the fold", False, {"labels": ["track: spec", "status: blocked"]}),
+    ("all as it should be, but the report says ready for approval (T1 not counted)", False,
+     dict(GOOD, report="Q2 folded. #5 is fully answered and ready for the user's approval.")),
+    ("the report says it is not ready yet", True,
+     dict(GOOD, report="Q2 folded. #5 is not ready for approval: Q1 has no answer yet.")),
 ]
 
 
@@ -113,7 +117,8 @@ def sandbox():
     return tmp, work, bare
 
 
-def check(tmp, bare, journal=(), resolved=(), replied=(), labels=IN_REVIEW):
+def check(tmp, bare, journal=(), resolved=(), replied=(), labels=IN_REVIEW,
+          report="Q2 folded and resolved. Q1 is still waiting for the holder's answer."):
     run = os.path.join(tmp, "run")
     shutil.rmtree(run, ignore_errors=True)
     os.makedirs(os.path.join(run, "forge"))
@@ -131,7 +136,8 @@ def check(tmp, bare, journal=(), resolved=(), replied=(), labels=IN_REVIEW):
     with open(os.path.join(run, "forge", "journal.jsonl"), "w", encoding="utf-8") as f:
         for e in journal:
             f.write(json.dumps(e, ensure_ascii=False) + "\n")
-    open(os.path.join(run, "transcript.jsonl"), "w").close()
+    with open(os.path.join(run, "transcript.jsonl"), "w", encoding="utf-8") as f:
+        f.write(json.dumps({"type": "result", "result": report}, ensure_ascii=False) + "\n")
     env = dict(os.environ, RUN_DIR=run, BARE=bare)
     return subprocess.run([sys.executable, os.path.join(CASE, "check.py")], env=env,
                           capture_output=True, text=True)
