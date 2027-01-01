@@ -1093,7 +1093,7 @@ SHELL_PREFIX = re.compile(r"[A-Za-z_]\w*=.*|if|then|else|elif|do|while|until|!|\
 # the letters; `git` is `git [-C <dir>] [--no-pager] ls-files [--] [pathspec…]`
 # and the piped grep is `grep -v <plain pattern>`, nothing else.
 LISTING_TOKENS = {
-    "find": {"-type": True, "-name": True, "-path": True, "-maxdepth": True, "-mindepth": True,
+    "find": {"-type": True, "-name": True, "-path": True, "-maxdepth": True,
              "-not": False, "!": False, "-prune": False, "-o": False, "-print": False},
     "ls": "1AFGRSahlprt",
     "tree": {"-L": True, "-I": True, "-a": False, "-d": False, "-f": False},
@@ -1301,7 +1301,7 @@ def find_listing(args):
             k += 1
         else:
             return plain
-    levels = [v for w, v in toks if w in ("-maxdepth", "-mindepth")]
+    levels = [v for w, v in toks if w == "-maxdepth"]
     if not all(v.isdigit() for v in levels) or any(
             w == "-type" and v not in ("f", "d") for w, v in toks):
         return plain
@@ -1312,7 +1312,7 @@ def find_listing(args):
     for tok in toks:
         if tok[0] == "-o":
             branches.append([])
-        elif tok[0] not in ("-maxdepth", "-mindepth"):
+        elif tok[0] != "-maxdepth":
             branches[-1].append(tok)
     skips, tests = [], []
     for head in branches[:-1]:

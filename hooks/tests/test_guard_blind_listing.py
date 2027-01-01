@@ -94,6 +94,11 @@ DENIED = [
     ("listing: find . -iname spec.md — an unmodelled test — denied", "find . -iname spec.md"),
     ("listing: find . -name spec.md -exec … — denied", "find . -name spec.md -exec cat {} +"),
     ("listing: find . -mmin -5 — an unmodelled test — denied", "find . -mmin -5 -type f"),
+    ("listing: find . -mindepth 2 -name src -prune -o … — -mindepth keeps the prune from "
+     "./src; it is not modelled — denied",
+     "find . -mindepth 2 -name src -prune -o -type f -print"),
+    ("listing: find . -mindepth 1 -maxdepth 1 — -mindepth voids the depth — denied",
+     "find . -mindepth 1 -maxdepth 1"),
     ("listing: find -L . -maxdepth 1 — an unmodelled option — denied", "find -L . -maxdepth 1"),
     ("listing: find -L docs src — the roots behind an unmodelled option are still read — "
      "denied", "find -L docs src -maxdepth 0"),
@@ -193,7 +198,6 @@ ALLOWED = [
      "allowed", "find . -path ./.git -prune -o -name spec.md -print"),
     ("listing: find . -type d -name src -prune -o -type f -name '*.md' -print — the modelled "
      "shape whole — allowed", "find . -type d -name src -prune -o -type f -name '*.md' -print"),
-    ("listing: find . -mindepth 1 -maxdepth 1 allowed", "find . -mindepth 1 -maxdepth 1"),
     ("listing: ls -laR docs tests (modelled letters) allowed", "ls -laR docs tests"),
     ("listing: tree -a -L 1 allowed", "tree -a -L 1"),
     ("listing: rg --files --glob='!src' --max-depth=3 allowed",
