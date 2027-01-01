@@ -135,6 +135,10 @@ ALLOWED = [
     ("search: grep --directories=skip store . allowed", "grep --directories=skip store ."),
     ("search: grep --regexp=store docs/specs/5/spec.md (no prefix of --recursive) allowed",
      "grep --regexp=store docs/specs/5/spec.md"),
+    ("search: printf … | grep -e --recursive — the value of -e is no option — allowed",
+     "printf '%s\\n' --recursive | grep -e --recursive"),
+    ("search: git log | grep -n -e -r -e store — the value of -e is no option — allowed",
+     "git log --oneline | grep -n -e -r -e store"),
     ("search: git log | grep store (no -r: the pipe) allowed", "git log --oneline | grep store"),
     ("search: rg store docs allowed", "rg store docs"),
     ("search: rg store docs tests allowed", "rg store docs tests"),
@@ -225,6 +229,16 @@ class RuleE_SearchIsARead(HookTest):
             ("search: git -C <the qa/5 worktree> grep store denied", "git -C %s grep store" % qa),
             ("search: cd docs && rg store .. climbs back above src/ — denied",
              "cd docs && rg store .."),
+            # codex review, PR #560: an unmodelled git option beside `-C` keeps the `-C`
+            ("search: cd docs && git -C .. -c core.pager=cat grep store — denied",
+             "cd docs && git -C .. -c core.pager=cat grep store"),
+            ("search: cd docs && git -c core.pager=cat -C .. grep store — denied",
+             "cd docs && git -c core.pager=cat -C .. grep store"),
+            ("search: cd docs && git --work-tree .. grep store — where git reads is not "
+             "known: the whole tree is judged — denied",
+             "cd docs && git --work-tree .. grep store"),
+            ("search: cd docs && git -c core.pager=cat grep store -- . — the whole tree is "
+             "judged — denied", "cd docs && git -c core.pager=cat grep store -- ."),
             ("search: cd missing; rg store — a failed cd moves nothing — denied",
              "cd missing; rg store"),
         ]:
@@ -232,6 +246,10 @@ class RuleE_SearchIsARead(HookTest):
                 self.assertDenied(self.run_bash(cmd, cwd=repo), SAYS)
         for name, cmd in [
             ("search: cd docs && rg store searches docs only — allowed", "cd docs && rg store"),
+            ("search: cd docs && git grep store (modelled: the cwd) allowed",
+             "cd docs && git grep store"),
+            ("search: git -c core.pager=cat log --grep store is no git grep — allowed",
+             "git -c core.pager=cat log --grep store"),
             ("search: grep -r over the qa/5 worktree's tests allowed",
              "grep -rn trace .git/roz-gate/wt/qa/5/tests"),
             ("search: a search outside the repository allowed",

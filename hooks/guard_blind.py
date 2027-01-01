@@ -1424,16 +1424,25 @@ def rg_reads(opts, roots, level, base):
 def git_verb(args, base, verb):
     """(the words behind `git … <verb>`, the base `-C` leaves, whether the
     words in front are modelled) — the words None when the subcommand is
-    another or the base is not known."""
-    i = 0  # the subcommand: the first word that is no option and no `-C`/`-c` value
+    another or the base is not known. Every `-C` counts, whatever stands
+    beside it; with an option in front that is not modelled (`-c`,
+    `--work-tree`) where git reads is not known, and the words end in the
+    tree's toplevel: judged unmodelled — whole() — it is a root too."""
+    table = LISTING_TOKENS["git"]
+    i, clean, valued = 0, True, False
+    # the subcommand: the first word that is no option and no `-C`/`-c` value — or, behind
+    # an option that is not modelled, the word its value may stand in front of
     while i < len(args) and args[i].startswith("-"):
+        if args[i] == "-C":
+            base = base and known_path("".join(args[i + 1:i + 2]), base)
+        clean = clean and args[i] in table
+        valued = valued or args[i] not in table and args[i] != "-c"
         i += 2 if args[i] in ("-C", "-c") else 1
     if args[i:i + 1] != [verb]:
-        return None, base, False
-    head = modelled(args[:i], LISTING_TOKENS["git"])
-    for o, v in head[0] if head else ():
-        base = known_path(v, base) if o == "-C" else base
-    return args[i + 1:] if base else None, base, bool(head and not head[1])
+        if not valued or args[i + 1:i + 2] != [verb]:
+            return None, base, False
+        i += 1
+    return args[i + 1:] + ([] if clean else [TOPLEVEL_MARK]) if base else None, base, clean
 
 
 def git_reads(specs, base):
@@ -1523,10 +1532,14 @@ def grep_recursive(args):
     `R`; `--recursive`, `--dereference-recursive` or a prefix of one (GNU
     takes an abbreviation — whether it is unambiguous is not asked);
     `-d` / `--directories` (or a prefix) with the value `recurse` or a
-    prefix of it. A word that is no such option's value is not looked at."""
+    prefix of it. A word that is no such option's value is not looked at,
+    nor is the value of another option (`grep -e --recursive`)."""
     for i, a in enumerate(args):
         if a == "--":
             break
+        if i and (args[i - 1] in ("--regexp", "--file") or SEARCH_TOKENS["grep"].get(
+                args[i - 1]) or re.fullmatch(r"-[A-Za-z0-9]*[efABCm]", args[i - 1])):
+            continue
         name, eq, value = a.partition("=")
         if re.fullmatch(r"-[A-Za-z0-9]*[rR][A-Za-z0-9]*", a) or len(name) > 2 and (
                 "--recursive".startswith(name) or "--dereference-recursive".startswith(name)):
