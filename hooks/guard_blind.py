@@ -1080,9 +1080,24 @@ def all_trees(top):
 # inside a readable root (the suite, a `read=` directory) is not denied.
 # Not judged, by design: a non-recursive `ls` of any directory above the
 # implementation (it prints the name `src`, not what is in it), `fd`,
-# `git ls-tree`, `du`, one-level globs (`*/*`), and a recursive content
-# search (`grep -r x .`) — a read of another kind, which the predicate
-# above sees only when the operand names the directory.
+# `git ls-tree`, `du`, one-level globs (`*/*`).
+#
+# A recursive content search is a read too (#554): `grep -r x .`, `rg x`,
+# `git grep x`, the Grep tool with no `path` hand the seat the
+# implementation's lines, and the predicate above sees a search only when
+# an operand names the directory. It is judged as a listing is — the same
+# roots, the same base, the same ImplementationRoots — and denied unless
+# the command keeps the search out of every implementation directory: its
+# roots (`grep -r x docs tests`), `grep --exclude-dir=<name>`, `grep
+# --include=<glob>` / `rg -g <glob>` no entry under the directory passes,
+# `rg -g '!<dir>'` / `--max-depth`, `ack --ignore-dir=<name>`, `git grep`
+# pathspecs. SEARCH_TOKENS is the whole modelled surface, one entry per
+# tool as LISTING_TOKENS is, and the rule is the same: any other option
+# voids the exceptions and the search is judged as the plain recursive
+# search of its operands and the cwd. `rg`, `ag` and `ack` with no path
+# behind a pipe read the pipe, not the tree; a `git grep` operand that is
+# no existing path may be a revision — the whole tree is judged. A `grep`
+# with no `-r` is not judged here: its named files are the predicate's.
 COMMAND_SEP = re.compile(r"&&|\|\||[;|&\n()]")
 REDIRECT = re.compile(r"(?:(?<![\w./-])\d+|&)?>>?&?\s*[^\s;|&()]*"
                       r"|(?<![<\w])<(?![<(])\s*[^\s;|&()<]*")
@@ -1105,6 +1120,20 @@ LISTING_TOKENS = {
     "ls-files": {},
     "grep": {"-v": False, "--invert-match": False},
 }
+# Content searches (#554). `""` holds the letters a short cluster may be made
+# of — none changes which files are read; `grep` is judged only with `-r` /
+# `-R` (as `egrep`, `fgrep`; `rgrep` always); for `rg`, `ag`, `ack` and
+# `git grep` the first operand is the pattern unless `-e` gives it.
+SEARCH_TOKENS = {
+    "grep": {"": "rRnHhilLcoqsEFwxvIa", "-e": True, "-A": True, "-B": True, "-C": True,
+             "-m": True, "--include": True, "--exclude-dir": True},
+    "rg": {"": "nilFwcSNHo", "-e": True, "-A": True, "-B": True, "-C": True,
+           "-g": True, "--glob": True, "--max-depth": True},
+    "ag": {"": "ilQwsS"},
+    "ack": {"": "ilQw", "--ignore-dir": True},
+    "git grep": {"": "nilFwcEIhH", "-e": True},
+}
+PLAIN_NAME = re.compile(r"[\w.-]+")
 UNMODELLED = re.compile(r"[{}\[\]\\]")  # pattern syntax fnmatch is not shown to share
 ENTRY_CAP = 20000
 WALK_CAP = 50000
@@ -1244,9 +1273,9 @@ def covers(pattern, path):
 
 def modelled(args, table):
     """(options [(name, value)], operands) of an invocation whose every
-    option is in `table` (name → takes a value; `--long=value` too; `--`
-    ends the options) — or None: a token the exceptions were not written
-    for."""
+    option is in `table` (name → takes a value; `--long=value` too; `""` →
+    the letters of a short cluster; `--` ends the options) — or None: a
+    token the exceptions were not written for."""
     opts, ops, i = [], [], 0
     while i < len(args):
         a = args[i]
@@ -1262,6 +1291,8 @@ def modelled(args, table):
             i += 1
         elif a in table and not table[a]:
             opts.append((a, None))
+        elif table.get("") and re.fullmatch("-[%s]+" % table[""], a):
+            opts += [("-" + c, None) for c in a[1:]]
         else:
             return None
         i += 1
@@ -1357,16 +1388,88 @@ def find_listing(args):
     return roots, depth[-1] if depth else None, skips, tests, True
 
 
+def printed(written):
+    """How a path under a root is printed: `find docs` prints `docs/…`;
+    `rg --files` alone (`written` None), the bare path."""
+    def shown(rel, d):
+        return "/".join(([written.rstrip("/")] if written is not None else []) + rel)
+    return shown
+
+
+def rg_reads(opts, roots, level, base):
+    """What a modelled `rg` reads below its roots: its `-g` globs and
+    `--max-depth` as exclusions, depth and test."""
+    globs = [v for o, v in opts if o in ("-g", "--glob")]
+    keep = [g for g in globs if not g.startswith("!")]
+    # with no `--hidden` (not modelled) rg never enters `.git`: the worktrees under it
+    # are not listed
+    skips, test = [lambda rel, path: ".git" in rel], None
+    # a later glob wins: an exclusion counts only with no positive glob behind it, and
+    # only as a plain name — `!src`, `!src/`, `!src/**`, `!**/src/**`, `!/src` at the cwd
+    last = max([k for k, g in enumerate(globs) if not g.startswith("!")], default=-1)
+    for g in globs[last + 1:]:
+        m = re.fullmatch(r"!(/|\*\*/)?([^/*?\[{!]+)(?:/|/\*\*)?", g)
+        if m and m.group(1) != "/":
+            skips.append(lambda rel, path, n=m.group(2): n in rel)
+        elif m and not roots:
+            skips.append(lambda rel, path, n=m.group(2): rel[:1] == [n])
+    # a path glob, or one in syntax fnmatch does not share, narrows nothing here
+    if keep and not any("/" in g or "**" in g or UNMODELLED.search(g) for g in keep):
+        def test(entry, root, keep=keep):
+            return any(fnmatch.fnmatchcase(os.path.basename(entry), g) for g in keep)
+    return [([w], int(level[-1]) if level else None, skips, test, base,
+             printed(w if roots else None)) for w in roots or ["."]]
+
+
+def git_verb(args, base, verb):
+    """(the words behind `git … <verb>`, the base `-C` leaves, whether the
+    words in front are modelled) — the words None when the subcommand is
+    another or the base is not known."""
+    i = 0  # the subcommand: the first word that is no option and no `-C`/`-c` value
+    while i < len(args) and args[i].startswith("-"):
+        i += 2 if args[i] in ("-C", "-c") else 1
+    if args[i:i + 1] != [verb]:
+        return None, base, False
+    head = modelled(args[:i], LISTING_TOKENS["git"])
+    for o, v in head[0] if head else ():
+        base = known_path(v, base) if o == "-C" else base
+    return args[i + 1:] if base else None, base, bool(head and not head[1])
+
+
+def git_reads(specs, base):
+    """What git reads of its index for these pathspecs — plain, a glob or
+    an exclude — or None: magic that is not modelled."""
+    exclude = [p for p in specs if re.match(r":\(exclude\)|:[!^]", p)]
+    if any(p.startswith(":") and p not in exclude for p in specs):
+        return None
+    real = os.path.realpath(base)
+
+    def shown(rel, d):  # git prints the path from the cwd, whatever the pathspec
+        return os.path.relpath(d, real)
+    # the index of this tree: nothing under `.git` (another worktree) is listed
+    skips = [lambda rel, path: ".git" in path.split("/")]
+    for p in exclude:
+        p = re.sub(r"^(?::\(exclude\)|:[!^])", "", p)
+        skips.append(lambda rel, path, p=p: (path + "/").startswith(p.rstrip("/") + "/")
+                     or covers(p, path))
+    specs = [p for p in specs if p not in exclude]
+    globs = [p for p in specs if WILDCARD.search(p)]
+    plain = [p for p in specs if p not in globs]
+    out = [([w], None, skips, None, base, shown) for w in plain or ([] if globs else ["."])]
+    if globs:  # every pathspec is judged: a glob one lists what passes it, from the cwd
+        def test(entry, root, globs=globs, real=real):
+            return any(fnmatch.fnmatchcase(os.path.relpath(entry, real), g) for g in globs)
+        out.append((["."], None, skips,
+                    None if any(UNMODELLED.search(g) for g in globs) else test, base, shown))
+    return out
+
+
 def listings_of(name, args, base):
     """What a simple command lists recursively — a list of (roots as
     written, depth, exclusions, test(entry, root) or None, base, how a path
     under a root is printed) — or None when it is not one of the listings
     this rule reads. Depth, exclusions and test are the exceptions: they
     exist only for an invocation LISTING_TOKENS models whole."""
-    def under(written):  # `find docs` prints `docs/…`; `rg --files` alone, the bare path
-        def shown(rel, d, written=written):
-            return "/".join(([written.rstrip("/")] if written is not None else []) + rel)
-        return shown
     if name == "find":
         roots, depth, skips, tests, whole_model = find_listing(args)
         out = []
@@ -1378,7 +1481,7 @@ def listings_of(name, args, base):
                     for w, pat in tests)
             # an unmodelled expression may respell the output (`-printf`): no printed path
             out.append(([written], depth, skips, test if tests else None, base,
-                        under(written) if whole_model else None))
+                        printed(written) if whole_model else None))
         return out
     if name == "ls":
         flags = [a for a in args if a.startswith("-") and a != "-"]
@@ -1405,68 +1508,98 @@ def listings_of(name, args, base):
         level = [v for o, v in found[0] if o == "--max-depth"] if found else []
         if not found or not all(v.isdigit() for v in level):
             return whole(args, base)
-        globs, roots = [v for o, v in found[0] if o in ("-g", "--glob")], found[1]
-        keep = [g for g in globs if not g.startswith("!")]
-        # with no `--hidden` (not modelled) rg never enters `.git`: the worktrees under it
-        # are not listed
-        skips, test = [lambda rel, path: ".git" in rel], None
-        # a later glob wins: an exclusion counts only with no positive glob behind it, and
-        # only as a plain name — `!src`, `!src/`, `!src/**`, `!**/src/**`, `!/src` at the cwd
-        last = max([k for k, g in enumerate(globs) if not g.startswith("!")], default=-1)
-        for g in globs[last + 1:]:
-            m = re.fullmatch(r"!(/|\*\*/)?([^/*?\[{!]+)(?:/|/\*\*)?", g)
-            if m and m.group(1) != "/":
-                skips.append(lambda rel, path, n=m.group(2): n in rel)
-            elif m and not roots:
-                skips.append(lambda rel, path, n=m.group(2): rel[:1] == [n])
-        # a path glob, or one in syntax fnmatch does not share, narrows nothing here
-        if keep and not any("/" in g or "**" in g or UNMODELLED.search(g) for g in keep):
-            def test(entry, root, keep=keep):
-                return any(fnmatch.fnmatchcase(os.path.basename(entry), g) for g in keep)
-        return [([w], int(level[-1]) if level else None, skips, test, base,
-                 under(w if roots else None)) for w in roots or ["."]]
+        return rg_reads(found[0], found[1], level, base)
     if name == "git":
-        i = 0  # the subcommand: the first word that is no option and no `-C`/`-c` value
-        while i < len(args) and args[i].startswith("-"):
-            i += 2 if args[i] in ("-C", "-c") else 1
-        if args[i:i + 1] != ["ls-files"]:
+        rest, base, clean = git_verb(args, base, "ls-files")
+        if rest is None:
             return None
-        head = modelled(args[:i], LISTING_TOKENS["git"])
-        for o, v in head[0] if head else ():
-            base = known_path(v, base) if o == "-C" else base
-        if not base:
-            return None
-        found = modelled(args[i + 1:], LISTING_TOKENS["ls-files"])
-        specs = found[1] if found else []
-        exclude = [p for p in specs if re.match(r":\(exclude\)|:[!^]", p)]
-        if not head or head[1] or not found or any(
-                p.startswith(":") and p not in exclude for p in specs):
-            return whole(args[i + 1:], base)
-        real = os.path.realpath(base)
+        found = modelled(rest, LISTING_TOKENS["ls-files"])
+        return clean and found and git_reads(found[1], base) or whole(rest, base)
+    return None
 
-        def shown(rel, d):  # git prints the path from the cwd, whatever the pathspec
-            return os.path.relpath(d, real)
-        # the index of this tree: nothing under `.git` (another worktree) is listed
-        skips = [lambda rel, path: ".git" in path.split("/")]
-        for p in exclude:
-            p = re.sub(r"^(?::\(exclude\)|:[!^])", "", p)
-            skips.append(lambda rel, path, p=p: (path + "/").startswith(p.rstrip("/") + "/")
-                         or covers(p, path))
-        specs = [p for p in specs if p not in exclude]
-        globs = [p for p in specs if WILDCARD.search(p)]
-        plain = [p for p in specs if p not in globs]
-        out = [([w], None, skips, None, base, shown) for w in plain or ([] if globs else ["."])]
-        if globs:  # every pathspec is judged: a glob one lists what passes it, from the cwd
-            def test(entry, root, globs=globs, real=real):
-                return any(fnmatch.fnmatchcase(os.path.relpath(entry, real), g) for g in globs)
-            out.append((["."], None, skips,
-                        None if any(UNMODELLED.search(g) for g in globs) else test, base, shown))
+
+def searches_of(name, args, base, piped):
+    """What a simple command searches recursively (#554), as listings_of()
+    gives a listing — the exceptions only for an invocation SEARCH_TOKENS
+    models whole — or None: no recursive content search. `piped`: the
+    command is a stage behind a pipe."""
+    if name in ("grep", "egrep", "fgrep", "rgrep"):
+        if name != "rgrep" and "recurse" not in args and not any(
+                a in ("--recursive", "--dereference-recursive", "--directories=recurse")
+                or re.fullmatch(r"-[A-Za-z0-9]*[rR][A-Za-z0-9]*", a) for a in args):
+            return None
+        found = modelled(args, SEARCH_TOKENS["grep"])
+        if not found:
+            return whole(args, base)
+        opts, roots = found[0], found[1][not any(o == "-e" for o, _ in found[0]):]
+        skips = [lambda rel, path, n=v: n in rel
+                 for o, v in opts if o == "--exclude-dir" and PLAIN_NAME.fullmatch(v)]
+        keep = [v for o, v in opts if o == "--include"]
+        out = []
+        for written in roots or ["."]:
+            # GNU grep tests the file's name, BSD grep its path as well: either passes
+            def test(entry, root, keep=keep, written=written):
+                return any(fnmatch.fnmatchcase(e, g) for g in keep for e in (
+                    os.path.basename(entry),
+                    written.rstrip("/") + "/" + os.path.relpath(entry, root)))
+            out.append(([written], None, skips, test if keep and not any(
+                UNMODELLED.search(g) for g in keep) else None, base, None))
         return out
+    if name in ("rg", "ag", "ack"):
+        if name == "rg" and "--files" in args:
+            return None  # a listing
+        found = modelled(args, SEARCH_TOKENS[name])
+        if not found:
+            return whole(args, base)
+        opts, roots = found[0], found[1][not any(o == "-e" for o, _ in found[0]):]
+        if piped and not roots:
+            return None  # the pipe is searched, not the tree
+        level = [v for o, v in opts if o == "--max-depth"]
+        if not all(v.isdigit() for v in level):
+            return whole(args, base)
+        if name == "rg":
+            return rg_reads(opts, roots, level, base)
+        # neither enters `.git` unasked (`--hidden`, `--noignore-dir` are not modelled)
+        skips = [lambda rel, path: ".git" in rel] + [
+            lambda rel, path, n=v: n in rel
+            for o, v in opts if o == "--ignore-dir" and PLAIN_NAME.fullmatch(v)]
+        return [(roots or ["."], None, skips, None, base, None)]
+    if name == "git":
+        rest, base, clean = git_verb(args, base, "grep")
+        if rest is None:
+            return None
+        cut = rest.index("--") if "--" in rest else len(rest)
+        found = modelled(rest[:cut], SEARCH_TOKENS["git grep"])
+        if not clean or not found:
+            return whole(rest, base)
+        # an operand in front of `--`, or with no `--` one that is no path here, may be a
+        # revision — its tree is the whole tree
+        specs = found[1][not any(o == "-e" for o, _ in found[0]):]
+        if specs and (cut < len(rest) or not all(
+                p.startswith(":") or WILDCARD.search(p)
+                or os.path.lexists(os.path.join(base, p)) for p in specs)):
+            return whole(rest, base)
+        return git_reads(specs + rest[cut + 1:], base) or whole(rest, base)
+    return None
+
+
+def reaches(found, impl, readable, trees=(), keeps=()):
+    """The implementation directory one of these listings or searches
+    (listings_of(), searches_of()) reaches, or None."""
+    for roots, depth, skips, test, at, shown in found or ():
+        for word in roots:
+            root = known_path(word, at, trees)
+            hit = root and listed(root, impl, readable, depth, skips + list(keeps), None, test,
+                                  shown)
+            if hit:
+                return hit
     return None
 
 
 def bash_lists(cmd, impl, readable, base, trees=(), common=None):
-    """The implementation directory a Bash command lists, or None."""
+    """What a Bash command lists or searches of the implementation — `a
+    listing that reaches <dir>`, `a recursive search that reaches <dir>` —
+    or None."""
     text = blank_heredoc_bodies(cmd)
     text = SRC_MENTIONED.sub(" ", expand_literal_variables(
         cmd, text, blank_variable_bodies(cmd, text, blank_forge_bodies(text))))
@@ -1506,26 +1639,28 @@ def bash_lists(cmd, impl, readable, base, trees=(), common=None):
                               here)
             hit = root and listed(root, impl, readable, segs=segs[fixed:])
             if hit:
-                return hit
+                return "a listing that reaches %s" % hit
         piped = []  # `… | grep -v <dir>` behind it keeps a directory out
         for later, more, _ in chunks[n + 1:]:
             keeps = grep_keeps_out(more[1:]) if later == "|" and more[:1] == ["grep"] else []
             if not keeps:  # a stage between may respell the lines: nothing behind it counts
                 break
             piped += keeps
-        for roots, depth, skips, test, at, shown in listings_of(name, args, here) or ():
-            for word in roots:
-                root = known_path(word, at, trees)
-                hit = root and listed(root, impl, readable, depth, skips + piped, None, test,
-                                      shown)
-                if hit:
-                    return hit
+        hit = reaches(listings_of(name, args, here), impl, readable, trees, piped)
+        if hit:
+            return "a listing that reaches %s" % hit
+        # a `grep -v` behind a search drops lines, not what was read: it keeps nothing out
+        hit = reaches(searches_of(name, args, here, sep == "|"), impl, readable, trees)
+        if hit:
+            return "a recursive search that reaches %s" % hit
     return None
 
 
 def listing(tool, inp, member, roots, top, tops, base, common=None):
-    """What a call lists of the implementation (#549), or None: a recursive
-    Bash listing, or a Glob whose pattern holds `**`."""
+    """What a call lists or searches of the implementation, or None: a
+    recursive Bash listing, a Glob whose pattern holds `**` (#549); a
+    recursive Bash content search, a Grep tool call — an `rg` of its `path`
+    or the cwd, its `glob` the `-g` (#554)."""
     if not top or not base:
         return None
     trees = [os.path.realpath(t) for t in all_trees(top)]
@@ -1535,8 +1670,13 @@ def listing(tool, inp, member, roots, top, tops, base, common=None):
         return exempt(path, roots, top, tops, base, member if member.custom else None)
     name = None
     if tool == "Bash":
-        name = bash_lists(inp.get("command") or "", impl, readable, base, trees, common)
-    elif tool == "Glob" and "**" in (inp.get("pattern") or ""):
+        return bash_lists(inp.get("command") or "", impl, readable, base, trees, common)
+    if tool == "Grep":
+        name = reaches(searches_of("rg", ["-e", "x"] + (
+            ["-g", inp["glob"]] if inp.get("glob") else []) + (
+            ["--", inp["path"]] if inp.get("path") else []), base, False), impl, readable)
+        return "a recursive search that reaches %s" % name if name else None
+    if tool == "Glob" and "**" in (inp.get("pattern") or ""):
         segs = inp["pattern"].split("/")
         fixed = next(i for i, seg in enumerate(segs) if WILDCARD.search(seg))
         at = known_path(inp["path"], base) if inp.get("path") else os.path.realpath(base)
