@@ -1572,14 +1572,22 @@ def searches_of(name, args, base, piped):
         found = modelled(rest[:cut], SEARCH_TOKENS["git grep"])
         if not clean or not found:
             return whole(rest, base)
-        # an operand in front of `--`, or with no `--` one that is no path here, may be a
-        # revision — its tree is the whole tree
-        specs = found[1][not any(o == "-e" for o, _ in found[0]):]
-        if specs and (cut < len(rest) or not all(
+        # with no `-e` the first operand is the pattern, wherever `--` sits (`git grep --
+        # <pattern>`): only what remains are pathspecs
+        front, behind, marked = found[1], rest[cut + 1:], cut < len(rest)
+        if not any(o == "-e" for o, _ in found[0]):
+            if front:
+                front = front[1:]
+            else:
+                behind, marked = behind[1:], False
+        # an operand in front of `--`, or one no `--` marks as a path and that is no path
+        # here, may be a revision — its tree is the whole tree
+        loose = [] if marked else front + behind
+        if front and marked or not all(
                 p.startswith(":") or WILDCARD.search(p)
-                or os.path.lexists(os.path.join(base, p)) for p in specs)):
+                or os.path.lexists(os.path.join(base, p)) for p in loose):
             return whole(rest, base)
-        return git_reads(specs + rest[cut + 1:], base) or whole(rest, base)
+        return git_reads(front + behind, base) or whole(rest, base)
     return None
 
 
