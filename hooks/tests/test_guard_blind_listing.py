@@ -62,6 +62,27 @@ DENIED = [
      "find . -type f | grep -v '\\.pyc$'"),
     ("listing: a positive grep behind the listing is no exclusion — denied",
      "git ls-files | grep -c ."),
+    # Codex review, PR #553: an exception applies only where it is shown to keep the
+    # directory out — judged on every argument, against the path the listing prints.
+    ("listing: git ls-files docs '*.py' — the glob pathspec beside a plain one is judged — "
+     "denied", "git ls-files docs '*.py'"),
+    ("listing: find . -name absent -o -type f — a second printing branch narrows nothing — "
+     "denied", "find . -name absent -o -type f"),
+    ("listing: find . \\( -name absent -o -type f \\) denied",
+     "find . \\( -name absent -o -type f \\)"),
+    ("listing: find . -mmin -5 -o -type f — the undecided test is one branch of two — denied",
+     "find . -mmin -5 -o -type f"),
+    ("listing: find . -type d -o -name src -prune — the prune sits behind a printing branch — "
+     "denied", "find . -type d -o -name src -prune"),
+    ("listing: find . -path src -prune — `src` is not the `./src` find tests — denied",
+     "find . -path src -prune -o -type f -print"),
+    ("listing: rg --files -g '!src' -g '*' — the later glob takes src back in — denied",
+     "rg --files -g '!src' -g '*'"),
+    ("listing: find . | grep -v '^src/' — find prints `./src/…`, the anchor misses — denied",
+     "find . -type f | grep -v '^src/'"),
+    ("listing: a grep -v whose pattern is a regex proves nothing — denied",
+     "git ls-files | grep -v '^s[a-z]*/'"),
+    ("listing: grep -vw / -vx proves nothing — denied", "git ls-files | grep -vx src"),
 ]
 
 ALLOWED = [
@@ -105,6 +126,14 @@ ALLOWED = [
     ("listing: git ls-files --modified allowed", "git ls-files --modified"),
     ("listing: rg --files -t md (a type git and the command do not define) allowed",
      "rg --files -t md"),
+    ("listing: rg --files -g '*' -g '!src' — the exclusion is the later glob — allowed",
+     "rg --files -g '*' -g '!src'"),
+    ("listing: git ls-files | grep -v src (plain text, every line under src/ holds it) allowed",
+     "git ls-files | grep -v src"),
+    ("listing: find docs . | grep -v '^./src/' — every root is judged, each kept out — allowed",
+     "find docs . -type f | grep -v '^./src/'"),
+    ("listing: find . -path ./.git -prune -o -name spec.md -print — one printing branch — "
+     "allowed", "find . -path ./.git -prune -o -name spec.md -print"),
     ("listing: a recursive glob under tests/ allowed", "ls tests/**/*.py"),
     ("listing: a quoted `**` is a pattern, not a glob", "git ls-files ':!**/*.lock' docs"),
     ("listing: `**` inside a word (an exponent) is no globstar", "echo $((2**10)) && ls"),
@@ -270,6 +299,47 @@ class RuleE_ListingUnderASuiteOrAList(HookTest):
             with self.case(name):
                 (repo / "api/src").mkdir(parents=True, exist_ok=True)
                 self.assertDenied(self.tool_in(repo, cmd), says)
+
+    def test_every_implementation_directory_is_judged(self):
+        """Codex review, PR #553: with `src/` and a module's `api/src/`, an
+        exclusion anchored at one keeps out that one only."""
+        repo = self.marked({
+            "CLAUDE.md": config_block(forge="github"),
+            "src/app.py": "x = 1\n", "api/src/hidden.py": "y = 2\n", "docs/spec.md": "# spec\n"})
+        says = "a listing that reaches src/"
+        for name, cmd in [
+            ("listing (two src): find . -not -path './src/*' still prints api/src — denied",
+             "find . -not -path './src/*' -type f"),
+            ("listing (two src): find . -path ./src -prune still prints api/src — denied",
+             "find . -path ./src -prune -o -type f -print"),
+            ("listing (two src): git ls-files ':!src' still lists api/src — denied",
+             "git ls-files ':!src'"),
+            ("listing (two src): | grep -v '^./src/' still prints ./api/src — denied",
+             "find . -type f | grep -v '^./src/'"),
+            ("listing (two src): git ls-files | grep -v '^src/' still lists api/src — denied",
+             "git ls-files | grep -v '^src/'"),
+            ("listing (two src): rg --files -g '!/src' (anchored) still lists api/src — denied",
+             "rg --files -g '!/src'"),
+        ]:
+            with self.case(name):
+                self.assertDenied(self.tool_in(repo, cmd), says)
+        for name, cmd in [
+            ("listing (two src): find . -not -path '*/src/*' keeps both out — allowed",
+             "find . -not -path '*/src/*' -type f"),
+            ("listing (two src): both anchored exclusions given — allowed",
+             "find . -not -path './src/*' -not -path './api/src/*' -type f"),
+            ("listing (two src): find . -name src -prune (any level) — allowed",
+             "find . -name src -prune -o -type f -print"),
+            ("listing (two src): tree -I src (any level) — allowed", "tree -I src"),
+            ("listing (two src): rg --files -g '!src' (any level) — allowed",
+             "rg --files -g '!src'"),
+            ("listing (two src): git ls-files ':!src' ':!api/src' — allowed",
+             "git ls-files ':!src' ':!api/src'"),
+            ("listing (two src): | grep -v src/ (unanchored) — allowed",
+             "git ls-files | grep -v src/"),
+        ]:
+            with self.case(name):
+                self.assertAllowed(self.tool_in(repo, cmd))
 
     def test_implementation_dirs(self):
         repo = self.marked({

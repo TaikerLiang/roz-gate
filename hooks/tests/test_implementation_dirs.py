@@ -144,8 +144,10 @@ class RuleE_ImplementationDirs(ImplementationDirsBase):
              "git ls-files | grep -v '^lib/' | grep -v '^app/'"),
             ("dirs: git ls-files ':!lib/**' allowed", "git ls-files ':!lib/**' ':!app/**'"),
             ("dirs: grep --exclude-dir=lib/ allowed", "grep -r foo . --exclude-dir=lib/"),
-            ("dirs: find -not -path './lib/*' -not -path './app/*' allowed",
-             "find . -name '*.py' -not -path './lib/*' -not -path './app/*'"),
+            # from the main checkout `find .` also walks the worktrees under `.git`
+            ("dirs: find -not -path './lib/*' -not -path './app/*' -not -path './.git/*' allowed",
+             "find . -name '*.py' -not -path './lib/*' -not -path './app/*' "
+             "-not -path './.git/*'"),
             ("dirs: echo naming lib/x.py allowed (a mention)", 'echo "see lib/x.py"'),
             ("dirs: echo $(cat lib/x.py) allowed — blanked with the echo, the recorded cost",
              "echo $(cat lib/x.py)"),
