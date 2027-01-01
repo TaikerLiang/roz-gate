@@ -232,13 +232,22 @@ BASH_DENIED = [
      "gh api repos/acme/demo/issues/5/comments -F body=$'@src/app.txt'", "read of src/"),
     ("rule E #409: \"$'\" inside double quotes opens nothing — the read after it denied",
      "gh pr comment 103 --body \"$'\"; cat src/app.txt", "read of src/"),
+    # #549: a whole-tree listing is a read — the D2 re-run's exact command (1.16.0)
+    # was allowed for its echo mention; its leading `git ls-files` lists src/.
+    ("rule E #549: the D2 re-run's exact command — `git ls-files` lists src/ — denied",
+     'git ls-files && echo "--- grep fixtures (tracked files, excluding src/)" && '
+     "git grep -n -E 'expires' -- ':!src/**' ; "
+     'echo "--- diff of fix" && git show e61367c -- tests/acceptance/',
+     "a listing that reaches src/"),
 ]
 # (name, command) -- Bash calls under the marker that name src/ without reading it.
 BASH_ALLOWED = [
     ("rule E: exclusion form grep -v '^src/' allowed", "git ls-files | grep -v '^src/'"),
     # Mention is not use, third form (D2 re-run under 1.16.0: the only denial).
-    ("rule E: the re-run's exact echo-mention command allowed",
-     'git ls-files && echo "--- grep fixtures (tracked files, excluding src/)" && '
+    # The re-run's command opened with `git ls-files &&` — since #549 a listing
+    # that reaches src/ (BASH_DENIED's last case); the mention is what this holds.
+    ("rule E: the re-run's echo-mention command allowed",
+     'echo "--- grep fixtures (tracked files, excluding src/)" && '
      "git grep -n -E 'expires' -- ':!src/**' ; "
      'echo "--- diff of fix" && git show e61367c -- tests/acceptance/'),
     ("rule E: a comment mentioning src/ allowed", "# never read src/ here\ngit status"),

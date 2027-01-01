@@ -301,6 +301,8 @@ a single rule and has its own row above.
 | D21 | the dispatch steps' own lint — a step that enumerates a dispatch's contents names the seat's R&R row (#294) |
 | D30 | rule E's own prose lint — `qa-brief.md`'s **Forbidden.** paragraph says a directory listing is a read, which the hook already denies (#549); the behaviour is the hook tests' |
 | E20 | the fold dispatch's own lint — `spec-brief.md` § Folding an answer always gives the re-spawned seat `technical-spec.md`, on no condition (#549) |
+| D31 | rule E's own prose lint, the reviewer's brief — `fidelity-brief.md`'s blindness paragraph carries D30's sentence (#549); the behaviour is the hook tests' |
+| E22 | the sweep's own lint — `spec-brief.md`'s **Sweep first** paragraph merges a duplicate into the existing item under a two-tag title (#549); the behaviour is E2's |
 | A14 | the item rule's own lint — `review-answers` § 1, the scanner's `in-user-review` row and `tip` put a marker comment in the item whose URL it cites (#556) |
 | J2 | Judgment V1's own lint — the corpus is leak-free, an approval is whole and still matches the record and snapshot it was given for (#296), and the scorer reproduces hand-computed numbers (#258) |
 | J3 | the Workflow Value pilot's own lint — the baseline is told nothing of the loop, the gold is the retrospective record, an invalid or unreviewed pair is never compared (#259) |

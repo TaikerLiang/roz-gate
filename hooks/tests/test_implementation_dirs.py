@@ -138,11 +138,16 @@ class RuleE_ImplementationDirs(ImplementationDirsBase):
             ("dirs: cat lib-old/x.py allowed", "cat lib-old/x.py"),
             ("dirs: cat vendor/pkg/lib/x.py allowed", "cat vendor/pkg/lib/x.py"),
             ("dirs: ls /usr/lib/ allowed", "ls /usr/lib/"),
-            ("dirs: git ls-files | grep -v '^lib/' allowed (an exclusion)",
-             "git ls-files | grep -v '^lib/'"),
+            # #549: a listing is a read, so the exclusion has to name every listed
+            # directory — `grep -v '^lib/'` alone still lists app/ (denied below).
+            ("dirs: git ls-files | grep -v '^lib/' | grep -v '^app/' allowed (an exclusion)",
+             "git ls-files | grep -v '^lib/' | grep -v '^app/'"),
             ("dirs: git ls-files ':!lib/**' allowed", "git ls-files ':!lib/**' ':!app/**'"),
             ("dirs: grep --exclude-dir=lib/ allowed", "grep -r foo . --exclude-dir=lib/"),
-            ("dirs: find -not -path './lib/*' allowed", "find . -name '*.py' -not -path './lib/*'"),
+            # from the main checkout `find .` also walks the worktrees under `.git`
+            ("dirs: find -not -path './lib/*' -not -path './app/*' -not -path './.git/*' allowed",
+             "find . -name '*.py' -not -path './lib/*' -not -path './app/*' "
+             "-not -path './.git/*'"),
             ("dirs: echo naming lib/x.py allowed (a mention)", 'echo "see lib/x.py"'),
             ("dirs: echo $(cat lib/x.py) allowed — blanked with the echo, the recorded cost",
              "echo $(cat lib/x.py)"),

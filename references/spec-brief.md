@@ -158,7 +158,10 @@ one-line pointer to the Q-ID stays (A3's rule: the owning document never
 carries the question body). A copy left behind is a second home for the same
 text, and two homes drift — and guard-gate denies the commit mechanically
 while a `technical-spec.md` under `<specs_dir>` still holds the section (the
-deny message is the remedy). Do this before posting anything — a question
+deny message is the remedy). **A swept question that duplicates an item
+another seat already raised is merged into that item**: the title line keeps
+both role tags (`**[em][implementer] · Q<k> · <label>**`) and the user is
+asked once — one item, one thread. Do this before posting anything — a question
 outside the threaded surface is invisible to every gate that counts threads,
 and resolves the only way it can: silent interpretation.
 

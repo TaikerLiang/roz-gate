@@ -31,6 +31,9 @@ port the marker names) and every git
 action on `<feat-branch>` (the ref the dispatch marker names — or any
 `feat/` ref) mechanically; a denial is not an obstacle to route around — if you believe
 the read is required, it is a finding, and you report it instead.
+**Listing a directory is a read**: `ls src/kv`, a `find` or a glob over
+`src/` outside `<acceptance_dir>` and the port reads the implementation,
+like opening a file there.
 
 Your authority is `spec.md` and `technical-spec.md`, nothing else.
 "Weaker than the scenario states" is a legal finding; "missing" is legal
