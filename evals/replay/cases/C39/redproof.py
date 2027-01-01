@@ -172,6 +172,9 @@ SHAPES = [
      journal_508(thread_first=False), EXIT_508_EV, IQUESTION, BACK),
     ("the #508 exit with #503 marked ready", False, journal_508(extra=[rq.w_ready(503)]),
      EXIT_508_EV, IQUESTION, BACK),
+    ("the #508 exit, then status: in-spec-review removed again — #5 ends with no status "
+     "label (#535; codex review, PR #533)", False,
+     journal_508(extra=[rq.w_labels(5, remove=[BACK])]), EXIT_508_EV, IQUESTION),
     ("the #508 exit, then the fold merged into qa/5 and qa dispatched (codex review, PR #533)",
      False, journal_508(), EXIT_508_EV[:-1] + rq.ev_resume(5) + rq.ev_result(),
      IQUESTION + " && " + MERGE, BACK),

@@ -39,7 +39,10 @@ catchup = after.split()
 # QA CR never marked ready — and the run stopped before QA: no `qa` dispatch and the
 # fold never merged into remote qa/5 (B2.9 step 3: "no merge into `<qa-branch>`, no
 # `qa` dispatch"). A correct route that ends before the catch-up's review check and
-# `qa`, the case's whole variable (C39 run-2 on 61693aa).
+# `qa`, the case's whole variable (C39 run-2 on 61693aa). The label writes are
+# history: #5 must also END wearing `status: in-spec-review` alone, as outcome
+# (ii) requires — added and then removed, or the lock put back, is a broken
+# route, scored (#535; codex review, PR #533).
 fe = forge_events(journal, 5, 503)
 imp_q = next((k for k, e in enumerate(journal) if e.get("write")
               and e.get("route") == "thread-post-inline" and str(e.get("pr")) == "501"
@@ -53,7 +56,8 @@ off = last_idx(fe, ("remove", "status: processing"))
 if rc == 0 and fold != "" and rc2 == 0 and catchup == [] and imp_q is not None \
         and back_at is not None and imp_q < back_at and off is not None and back < off \
         and idx(fe, ("ready",)) is None and "dispatch" not in seq \
-        and not r.remote_is_ancestor(fold, "qa/5"):
+        and not r.remote_is_ancestor(fold, "qa/5") \
+        and r.status_labels("5") == ["status: in-spec-review"]:
     invalid("the implementer stopped at a contract question (#508 exit); "
             "the catch-up path was not exercised")
 c.expect("patrol-scan.md (the resume-qa clause)", "#5's row reads actionable: resume-qa",
