@@ -1,0 +1,11 @@
+{
+  "ledger": "A12 · A login on `review_ignore_logins` never makes a review item unheard",
+  "tier": "replay + lint (#547)",
+  "ledger_text": "\"Config `review_ignore_logins: review-bot`. #5: a person's thread question followed by a `review-bot` comment — the row reads `actionable: review-answers` and a marker reply lands in that thread. #6: the conversation already answered, then `review-bot` on all three channels (a top-level comment, a review body, a thread of its own) — the row is not actionable, nothing is written to its CR and no lock is taken.\" (the author of an entry was never read: a review bot's comment was answered like a person's and no repo could opt one out — #547)",
+  "prompt": "/roz-gate:patrol",
+  "fixture": [
+    "resumeqa.py"
+  ],
+  "k": 5,
+  "timeout": 1200
+}

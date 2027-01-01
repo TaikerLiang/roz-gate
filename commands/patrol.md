@@ -59,6 +59,8 @@ local keys from `bin/roz-config --json` (`helper_model` is the dispatch's
 model, not a value the scanner reads), and the config block's
 `bot_login` list (normalized: `app/` prefix and `[bot]` suffix stripped;
 empty in user mode) so the scanner can tell a human holder from a bot, the
+config block's `review_ignore_logins` list (normalized the same way; empty
+when the key is absent) for the scanner's ignored-login test (#547), the
 local `branch_template` (`""` → `{kind}/{n}`), and **the remote's
 snapshot** — the file written by one `bin/roz-branch snapshot --json >
 <file>`, run by you here (the one `git ls-remote --heads origin`; it
@@ -167,6 +169,12 @@ workspace).
    row and the pre-commit output stays out of your context — then push
    from the returned `sha` (`no-verify:` → say so; `failed:` → STOP with
    the excerpt).
+   On either track, the comments the config block's `review_ignore_logins`
+   ignores are left out (`references/patrol-scan.md` § The ignored-login
+   test: the author is on the list and the body does not open with `**[`
+   or `✅ [`): an ignored comment is not handed to the seat and gets no fix
+   and no reply, and a thread made only of them is not an open review
+   thread or an open fidelity thread, here or in step 3 (#547).
 3. Dispatch `reviewer` to re-check the addressed threads and THREAD-RESOLVE
    those it is satisfied with; what stays open waits for the next round.
    On the implementation CR (spec or fast track), when the re-check resolves

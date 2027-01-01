@@ -31,7 +31,9 @@ form** (`--state all` / `--all`) for `<feat-branch>` and `<qa-branch>`.
 - The implementation CR `open` → it must be **review-clean**
   (`workflow.md` (5)): CR-COMMENTS-LIST carries a `**[reviewer] · code-review**`
   comment whose `reviewed-sha:` equals the CR's head (`git ls-remote --heads origin <feat-branch>`),
-  **and** THREADS-LIST shows zero open review threads. Any of the three
+  **and** THREADS-LIST shows zero open review threads (a thread made only
+  of comments `review_ignore_logins` ignores is not one —
+  `references/patrol-scan.md` § The ignored-login test). Any of the three
   missing → unlock and report which: no record or a stale one is patrol's
   `code-review` action, open threads are address-review — never merge on
   zero threads alone (#95; #140 ruling 9).
@@ -269,7 +271,9 @@ a state that looks clean.
 6. **Record exactly one outcome**, then unlock:
    - **(i) ready** — `qa` reports the suite complete, its finding batch is
      empty, and THREADS-LIST on the spec CR shows **every** thread resolved
-     → CR-READY the QA CR;
+     → CR-READY the QA CR (a spec-CR thread made only of comments
+     `review_ignore_logins` ignores is left out of that test and stays
+     unresolved — `references/patrol-scan.md` § The ignored-login test);
    - **(ii) back to spec review** — a non-empty finding batch → B2.5,
      verbatim (append, commit + push `<spec-branch>`, the threads,
      LABEL-ADD `status: in-spec-review`); the QA CR stays draft. So does

@@ -58,6 +58,12 @@ user, one compact block, not twenty questions:
   and in a (7) hand-back, a non-negative integer (`0` → every red stops at
   once). Absent → 3. Write it only when the project wants another number;
   any other value stops the reading command as a config error.
+- `review_ignore_logins` — optional: comma-separated forge logins whose
+  review comments the loop leaves unanswered on every CR it reads — the
+  spec CR at (2a), the implementation and QA CRs, the fast CR, and at (7) — a review bot the team wants no replies to, or the agent's
+  own bot identity (`bot_login` is not on it unless written here). Absent
+  → every comment is answered, a bot's included. Write it only when the
+  user names a login.
 - After confirming: `mkdir -p` the configured `acceptance_dir` and
   `specs_dir` — a configured path must exist from day one, not first
   materialize at stage (6).
