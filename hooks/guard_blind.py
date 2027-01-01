@@ -1069,8 +1069,10 @@ def all_trees(top):
 # as two globs, fnmatch as one literal) narrows and excludes nothing.
 # The root is where the shell would list: the hook's cwd moved by each
 # literal `cd`/`pushd` before it in the same shell (a `cd` that is a stage
-# of a pipeline, or sent to the background, moves nothing), `$(git rev-parse
-# --git-common-dir)` and `--show-toplevel` written out, a literal variable
+# of a pipeline, or sent to the background, moves nothing; nor does a `cd`
+# to no existing directory, nor any `cd` for the command `||` runs behind
+# it), `$(git rev-parse --git-common-dir)` and `--show-toplevel` written
+# out, a literal variable
 # expanded as above. A root or a `cd` target that cannot be known from the
 # command — any other substitution or variable, `~`, a glob — decides
 # nothing: the listing is left alone rather than denied on a guess. A root
@@ -1458,7 +1460,7 @@ def bash_lists(cmd, impl, readable, base, trees=(), common=None):
                [w for w, quoted, _ in shell_words(REDIRECT.sub(" ", part))
                 if not quoted and "**" in w and not w.startswith("-")])
               for sep, part in split_commands(text)]
-    stack = []
+    stack, failed = [], (None, None)
     for n, (sep, words, globs) in enumerate(chunks):
         if sep == "(":
             stack.append(base)
@@ -1474,13 +1476,17 @@ def bash_lists(cmd, impl, readable, base, trees=(), common=None):
             if sep == "|" or [later for later, _, _ in chunks[n + 1:n + 2]] in (["|"], ["&"]):
                 continue
             target = operands(args)
-            base = known_path(target[0], base, trees) if target else None
+            moved = known_path(target[0], base, trees) if target else None
+            # what `||` runs behind it runs where the cd failed; a cd to no directory fails
+            failed = (n + 1, base)
+            base = base if moved and not os.path.isdir(moved) else moved
             continue
+        here = failed[1] if sep == "||" and failed[0] == n else base
         for word in globs:
             segs = word.split("/")
             fixed = next(i for i, seg in enumerate(segs) if WILDCARD.search(seg))
             root = known_path("/".join(segs[:fixed]) or (os.sep if word.startswith("/") else "."),
-                              base)
+                              here)
             hit = root and listed(root, impl, readable, segs=segs[fixed:])
             if hit:
                 return hit
@@ -1490,7 +1496,7 @@ def bash_lists(cmd, impl, readable, base, trees=(), common=None):
             if not keeps:  # a stage between may respell the lines: nothing behind it counts
                 break
             piped += keeps
-        for roots, depth, skips, test, at, shown in listings_of(name, args, base) or ():
+        for roots, depth, skips, test, at, shown in listings_of(name, args, here) or ():
             for word in roots:
                 root = known_path(word, at, trees)
                 hit = root and listed(root, impl, readable, depth, skips + piped, None, test,
