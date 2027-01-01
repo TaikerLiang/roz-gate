@@ -1099,8 +1099,9 @@ def all_trees(top):
 # no existing path may be a revision — the whole tree is judged. A `grep`
 # with no `-r` is not judged here: its named files are the predicate's.
 COMMAND_SEP = re.compile(r"&&|\|\||[;|&\n()]")
-REDIRECT = re.compile(r"(?:(?<![\w./-])\d+|&)?>>?&?\s*[^\s;|&()]*"
-                      r"|(?<![<\w])<(?![<(])\s*[^\s;|&()<]*")
+# A redirection's operator; its target is the shell word behind it, read with its quotes
+# by split_commands().
+REDIRECT = re.compile(r"(?:(?:(?<![\w./-])\d+|&)?>>?&?|(?<![<\w])<(?![<(]))[ \t]*")
 GIT_COMMON_DIR = "$(git rev-parse --git-common-dir)"
 GIT_TOPLEVEL = "$(git rev-parse --show-toplevel)"
 TOPLEVEL_MARK = "\x00toplevel\x00"
@@ -1166,9 +1167,18 @@ def split_commands(cmd):
                 i = cmd.find("\n", i) if "\n" in cmd[i:] else len(cmd)
                 continue
             m = REDIRECT.match(cmd, i)
-            if m:
+            if m:  # … and its target, one word: `> "some file"`, `>"a b"'c'`, `2>&1`
+                i, quote = m.end(), None
+                while i < len(cmd) and (quote or cmd[i] not in " \t\n;|&()<>"):
+                    if cmd[i] == "\\" and quote != "'":
+                        i += 1
+                    elif quote:
+                        quote = None if cmd[i] == quote else quote
+                    elif cmd[i] in "'\"":
+                        quote = cmd[i]
+                    i += 1
                 buf.append(" ")
-                i = m.end()
+                quote = None
                 continue
             m = COMMAND_SEP.match(cmd, i)
             if m and not (ch == "&" and m.group(0) == "&"

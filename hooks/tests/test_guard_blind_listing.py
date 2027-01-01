@@ -158,6 +158,8 @@ DENIED = [
     ("listing: find . -name '# x' -prune … -o -print — a quoted ` #` cuts nothing off, the "
      "second printing branch is read — denied",
      "find . -name '# x' -prune -o -name src -prune -o -type f -print -o -print"),
+    ("listing: echo hi > \"some file\"; find . -type f — the quoted target hides no command "
+     "— denied", 'echo hi > "some file"; find . -type f'),
     ("listing: echo **/*.py — the shell lists what echo prints — denied", "echo **/*.py"),
     ("listing: tree -I src --prune — an unmodelled option voids the exclusion — denied",
      "tree -I src --prune"),

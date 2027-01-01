@@ -49,6 +49,12 @@ DENIED = [
      'echo "a | b"; grep -r store .'),
     ("search: a comment ends at the newline — the grep behind it is denied",
      "ls docs # the specs\ngrep -r store ."),
+    # codex review, PR #561: a redirection's target is one word, with its quotes
+    ("search: echo hi > \"some file\"; grep -r store . — the quoted target hides no "
+     "command — denied", 'echo hi > "some file"; grep -r store .'),
+    ("search: echo hi >\"a b\"'c d'; grep -r store . (adjacent quoted pieces) denied",
+     "echo hi >\"a b\"'c d'; grep -r store ."),
+    ("search: grep -r store . 2> \"err log\" denied", 'grep -r store . 2> "err log"'),
     ("search: grep -r store . > out 2>&1 denied", "grep -r store . > /dev/null 2>&1"),
     ("search: egrep -r store . denied", "egrep -r 'store|kv' ."),
     ("search: rgrep store . denied", "rgrep store ."),
@@ -179,6 +185,9 @@ ALLOWED = [
     ("search: rg '=>' docs allowed", "rg '=>' docs"),
     ("search: grep -rn \"x # y\" docs allowed", 'grep -rn "x # y" docs'),
     ("search: grep -rn store docs # a comment — allowed", "grep -rn store docs # not src ."),
+    ("search: grep -r store docs > \"out file\" allowed", 'grep -r store docs > "out file"'),
+    ("search: grep -r store docs &> \"out file\" < \"in file\" allowed",
+     'grep -r store docs &> "out file" < "in file"'),
     ("search: grep -rn store docs 2>/dev/null | head allowed",
      "grep -rn store docs 2>/dev/null | head -5"),
     ("search: git log | grep store (no -r: the pipe) allowed", "git log --oneline | grep store"),
