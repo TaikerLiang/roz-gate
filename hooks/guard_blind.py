@@ -1133,6 +1133,10 @@ SEARCH_TOKENS = {
     "ack": {"": "ilQw", "--ignore-dir": True},
     "git grep": {"": "nilFwcEIhH", "-e": True},
 }
+# grep's long options that take a value in the next word (`--color` takes one by `=` only)
+GREP_VALUED = ("--regexp", "--file", "--include", "--exclude", "--exclude-dir", "--exclude-from",
+               "--max-count", "--after-context", "--before-context", "--context",
+               "--directories", "--devices", "--binary-files", "--label")
 PLAIN_NAME = re.compile(r"[\w.-]+")
 UNMODELLED = re.compile(r"[{}\[\]\\]")  # pattern syntax fnmatch is not shown to share
 ENTRY_CAP = 20000
@@ -1527,29 +1531,55 @@ def listings_of(name, args, base):
     return None
 
 
-def grep_recursive(args):
-    """A grep's options make it recursive: a short cluster holding `r` or
-    `R`; `--recursive`, `--dereference-recursive` or a prefix of one (GNU
-    takes an abbreviation — whether it is unambiguous is not asked);
-    `-d` / `--directories` (or a prefix) with the value `recurse` or a
-    prefix of it. A word that is no such option's value is not looked at,
-    nor is the value of another option (`grep -e --recursive`)."""
-    for i, a in enumerate(args):
+def grep_read(args):
+    """(recursive, options [(name, value)] or None, operands) of a grep's
+    words, read once, left to right, as grep reads them: a valued option
+    takes its value — the rest of its cluster, what follows `=`, or the
+    next word, whatever that word looks like (`-e -r`, `-e --`) — and `--`
+    ends the options. Recursive: `r` / `R` in a cluster; `--recursive`,
+    `--dereference-recursive` or a prefix of one; `-d` / `--directories`
+    whose value is `recurse` or a prefix of it. GNU takes a long option
+    abbreviated: one cut short that may be a valued one is not resolved —
+    whether the next word is its value is not known, and the grep is taken
+    for recursive, the visible direction. The options are None when one is
+    not in SEARCH_TOKENS["grep"]."""
+    table = SEARCH_TOKENS["grep"]
+    opts, ops, recursive, known, i = [], [], False, True, 0
+    while i < len(args):
+        a = args[i]
+        i += 1
         if a == "--":
+            ops += args[i:]
             break
-        if i and (args[i - 1] in ("--regexp", "--file") or SEARCH_TOKENS["grep"].get(
-                args[i - 1]) or re.fullmatch(r"-[A-Za-z0-9]*[efABCm]", args[i - 1])):
+        if not a.startswith("-") or a == "-":
+            ops.append(a)
             continue
-        name, eq, value = a.partition("=")
-        if re.fullmatch(r"-[A-Za-z0-9]*[rR][A-Za-z0-9]*", a) or len(name) > 2 and (
-                "--recursive".startswith(name) or "--dereference-recursive".startswith(name)):
-            return True
-        if len(name) > 2 and "--directories".startswith(name) or re.fullmatch(
-                r"-[A-Za-z0-9]*d", a):
-            value = value if eq else "".join(args[i + 1:i + 2])
-            if value and "recurse".startswith(value):
-                return True
-    return False
+        if a.startswith("--"):
+            name, eq, value = a.partition("=")
+            found = [(name, value)]
+            if name in GREP_VALUED and not eq:
+                found, i = [(name, "".join(args[i:i + 1]))], i + 1
+            elif not eq and len(name) > 2 and any(v.startswith(name) for v in GREP_VALUED):
+                recursive = True
+            recursive = recursive or len(name) > 2 and (
+                "--recursive".startswith(name) or "--dereference-recursive".startswith(name))
+        else:
+            found = []
+            for k, c in enumerate(a[1:], 2):
+                if c in "efABCmdD":  # the short options that take a value
+                    found.append(("-" + c, a[k:] or "".join(args[i:i + 1])))
+                    i += not a[k:]
+                    break
+                found.append(("-" + c, None))
+                recursive = recursive or c in "rR"
+        for name, value in found:
+            if (name == "-d" or len(name) > 2 and "--directories".startswith(name)) and (
+                    value and "recurse".startswith(value)):
+                recursive = True
+            known = known and (value is None and name[1:] in table[""]
+                               or value is not None and bool(table.get(name)))
+        opts += found
+    return recursive, opts if known else None, ops
 
 
 def searches_of(name, args, base, piped):
@@ -1558,12 +1588,12 @@ def searches_of(name, args, base, piped):
     models whole — or None: no recursive content search. `piped`: the
     command is a stage behind a pipe."""
     if name in ("grep", "egrep", "fgrep", "rgrep"):
-        if name != "rgrep" and not grep_recursive(args):
+        recursive, opts, ops = grep_read(args)
+        if name != "rgrep" and not recursive:
             return None
-        found = modelled(args, SEARCH_TOKENS["grep"])
-        if not found:
-            return whole(args, base)
-        opts, roots = found[0], found[1][not any(o == "-e" for o, _ in found[0]):]
+        if opts is None:
+            return whole(ops, base)
+        roots = ops[not any(o == "-e" for o, _ in opts):]
         skips = [lambda rel, path, n=v: n in rel
                  for o, v in opts if o == "--exclude-dir" and PLAIN_NAME.fullmatch(v)]
         keep = [v for o, v in opts if o == "--include"]
