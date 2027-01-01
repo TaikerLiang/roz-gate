@@ -1102,6 +1102,7 @@ COMMAND_SEP = re.compile(r"&&|\|\||[;|&\n()]")
 # A redirection's operator; its target is the shell word behind it, read with its quotes
 # by split_commands().
 REDIRECT = re.compile(r"(?:(?:(?<![\w./-])\d+|&)?>>?&?|(?<![<\w])<(?![<(]))[ \t]*")
+REDIRECT_NEXT = re.compile(r"(?:>>?&?|<(?![<(]))[ \t]*")  # behind a target: no word in front
 GIT_COMMON_DIR = "$(git rev-parse --git-common-dir)"
 GIT_TOPLEVEL = "$(git rev-parse --show-toplevel)"
 TOPLEVEL_MARK = "\x00toplevel\x00"
@@ -1150,44 +1151,50 @@ def split_commands(cmd):
     parentheses; the `&` of a redirection (`2>&1`, `&>f`) is no separator.
     A redirection and a `#` comment are dropped here, where the quotes are
     known: inside a quoted word `#`, `>` and `<` are text (`grep -rn '^ #
-    trace:' tests` keeps its root, `rg '=>' docs` its pattern)."""
-    out, buf, sep, i, quote = [], [], "", 0, None
+    trace:' tests` keeps its root, `rg '=>' docs` its pattern). A comment
+    starts where a word would — at the start, behind unquoted, unescaped
+    whitespace or a separator (`foo\\ #bar` is one word)."""
+    out, buf, sep, i, quote, edge = [], [], "", 0, None, True
     while i < len(cmd):
         ch = cmd[i]
         if ch == "\\" and quote != "'" and i + 1 < len(cmd):
             buf.append(cmd[i:i + 2])
-            i += 2
+            i, edge = i + 2, False
             continue
         if quote:
             quote = None if ch == quote else quote
         elif ch in "'\"":
             quote = ch
         else:
-            if ch == "#" and (i == 0 or cmd[i - 1] in " \t\n;|&("):
+            if ch == "#" and edge:
                 i = cmd.find("\n", i) if "\n" in cmd[i:] else len(cmd)
                 continue
             m = REDIRECT.match(cmd, i)
-            if m:  # … and its target, one word: `> "some file"`, `>"a b"'c'`, `2>&1`
-                i, quote = m.end(), None
-                while i < len(cmd) and (quote or cmd[i] not in " \t\n;|&()<>"):
-                    if cmd[i] == "\\" and quote != "'":
+            if m:
+                # … and its target, one word: `> "some file"`, `>"a b"'c'`, `2>&1` — then
+                # the redirection that stands right behind that word (`>out</dev/null`)
+                while m:
+                    i = m.end()
+                    while i < len(cmd) and (quote or cmd[i] not in " \t\n;|&()<>"):
+                        if cmd[i] == "\\" and quote != "'":
+                            i += 1
+                        elif quote:
+                            quote = None if cmd[i] == quote else quote
+                        elif cmd[i] in "'\"":
+                            quote = cmd[i]
                         i += 1
-                    elif quote:
-                        quote = None if cmd[i] == quote else quote
-                    elif cmd[i] in "'\"":
-                        quote = cmd[i]
-                    i += 1
+                    quote, m = None, REDIRECT_NEXT.match(cmd, i)
                 buf.append(" ")
-                quote = None
+                edge = False
                 continue
             m = COMMAND_SEP.match(cmd, i)
             if m and not (ch == "&" and m.group(0) == "&"
                           and (cmd[i - 1:i] in ("<", ">") or cmd[i + 1:i + 2] == ">")):
                 out.append((sep, "".join(buf)))
-                buf, sep, i = [], m.group(0), m.end()
+                buf, sep, i, edge = [], m.group(0), m.end(), True
                 continue
         buf.append(ch)
-        i += 1
+        i, edge = i + 1, quote is None and ch in " \t"
     return out + [(sep, "".join(buf))]
 
 

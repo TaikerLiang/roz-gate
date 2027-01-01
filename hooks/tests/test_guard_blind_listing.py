@@ -160,6 +160,10 @@ DENIED = [
      "find . -name '# x' -prune -o -name src -prune -o -type f -print -o -print"),
     ("listing: echo hi > \"some file\"; find . -type f — the quoted target hides no command "
      "— denied", 'echo hi > "some file"; find . -type f'),
+    ("listing: find >out</dev/null — a redirection right behind a target — denied",
+     "find >out</dev/null"),
+    ("listing: echo foo\\ #bar; find . -type f — no comment behind an escaped space — denied",
+     "echo foo\\ #bar; find . -type f"),
     ("listing: echo **/*.py — the shell lists what echo prints — denied", "echo **/*.py"),
     ("listing: tree -I src --prune — an unmodelled option voids the exclusion — denied",
      "tree -I src --prune"),
