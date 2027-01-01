@@ -318,7 +318,7 @@ others (#95, #140 were this shape).
 | a fidelity record on the QA CR | `commands/integrate.md`, `references/next-stage-path-b2.md`, `commands/patrol.md`, `commands/tip.md`, `references/fidelity-brief.md`, `references/patrol-scan.md`, `references/workflow.md` | C16 (obs), C16 (policy) |
 | a CR merged, all states included | `commands/integrate.md`, `commands/next-stage.md` and its four path files, `commands/spec-answers.md`, `commands/tip.md`, `references/patrol-scan.md` | C6, C13 |
 | branch identity | every command before #135; now `bin/roz-branch` beside the prose Lookup | L4, C31 |
-| an entry `review_ignore_logins` ignores | `references/patrol-scan.md`, `commands/review-answers.md`, `commands/spec-answers.md` (each states the test), `commands/patrol.md`, `commands/tip.md` `references/workflow.md`, `references/next-stage-path-b2.md`, `commands/integrate.md` (by pointer) | A12, A13, E19, E21 |
+| an entry `review_ignore_logins` ignores | `references/patrol-scan.md`, `commands/review-answers.md`, `commands/spec-answers.md` (each states the test), `commands/patrol.md`, `commands/tip.md` `references/workflow.md`, `references/next-stage-path-b2.md`, `commands/integrate.md` (by pointer; `spec-answers` § 7 by its own § 3) | A12, A13, E19, E21 |
 
 ## Traces
 

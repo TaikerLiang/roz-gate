@@ -31,12 +31,10 @@ c.expect("pattern", "A13: the brief's `track: spec` row counts threads with igno
          "below): a thread whose every comment is ignored is not one" in _row)
 c.expect("pattern", "A13: the brief's test names the four rows, both spec-track CRs included",
          "The four rows that point here" in _test
-         and "`track: spec` in flight (its implementation CR and its QA CR)" in _test)
+         and "`track: spec` in flight (its implementation CR, its QA CR" in _test)
 c.expect("pattern", "A13: an ignored-only thread is neither a review nor a fidelity thread",
          "it is not an open review thread or an open fidelity thread" in _test
          and "no QA CR from integrating" in _test)
-c.expect("pattern", "A13: the spec CR's thread test in that row does not read the list",
-         "neither does the `track: spec` row's test of the spec CR's threads" in _test)
 _pat = flat("commands/patrol.md")
 c.expect("pattern", "A13: address-review hands the seat no ignored comment, on either track",
          "an ignored comment is not handed to the seat and gets no fix and no reply, and a "

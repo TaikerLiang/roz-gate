@@ -271,7 +271,9 @@ a state that looks clean.
 6. **Record exactly one outcome**, then unlock:
    - **(i) ready** — `qa` reports the suite complete, its finding batch is
      empty, and THREADS-LIST on the spec CR shows **every** thread resolved
-     → CR-READY the QA CR;
+     → CR-READY the QA CR (a spec-CR thread made only of comments
+     `review_ignore_logins` ignores is left out of that test and stays
+     unresolved — `references/patrol-scan.md` § The ignored-login test);
    - **(ii) back to spec review** — a non-empty finding batch → B2.5,
      verbatim (append, commit + push `<spec-branch>`, the threads,
      LABEL-ADD `status: in-spec-review`); the QA CR stays draft. So does
